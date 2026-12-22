@@ -55,7 +55,8 @@ export const OperationKind: {
   readonly ALL: readonly OperationKind[];
   /**
    * The text form, `identity`, `inversion`, `rotation`, `rotoinversion` or `reflection`, the name
-   * that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower case, which {@link OperationKind.parse} reads.
+   * that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower case, which {@link
+   * OperationKind.parse} reads.
    *
    * @throws TypeError where `x` is no `OperationKind`.
    * @example
@@ -67,7 +68,9 @@ export const OperationKind: {
    */
   format(x: OperationKind): string;
   /**
-   * The member whose text form {@link OperationKind.format} writes, read its words separated by any spaces, in any case.
+   * The member whose text form {@link OperationKind.format} writes, read in any case and with any
+   * spaces between and around its words, and the other terms that ITA 2016 § 1.2.1 (pp. 12–13)
+   * prints for the type: `identity operation` and `reflection through a plane`.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -101,7 +104,7 @@ export const OperationKind: {
  */
 export type Sense = 'Plus' | 'Minus';
 
-/** The constants of {@link Sense}, each the crate's. */
+/** The functions of {@link Sense}, each the crate's. */
 export const Sense: {
   /**
    * The two senses, `+` and `-`.
@@ -114,8 +117,37 @@ export const Sense: {
    * ```
    */
   readonly ALL: readonly Sense[];
+  /**
+   * The text form, `positive` or `negative`, as ITA 2016 § 1.2.1 (p. 12) names the senses of
+   * rotation, which {@link Sense.parse} reads.
+   *
+   * @throws TypeError where `x` is no `Sense`.
+   * @example
+   * ```ts
+   * import { Sense } from 'symcrys';
+   *
+   * Sense.format('Plus'); // => 'positive'
+   * ```
+   */
+  format(x: Sense): string;
+  /**
+   * The sense whose text form {@link Sense.format} writes, read in any case, spaces around it
+   * allowed.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { Sense } from 'symcrys';
+   *
+   * Sense.parse('Negative'); // => 'Minus'
+   * ```
+   */
+  parse(text: string): Sense;
 } = Object.freeze({
   ALL: members.Sense,
+  format: (x: Sense) => call(() => native.sense_format(x)),
+  parse: (text: string) => call(() => native.sense_parse(text)) as Sense,
 });
 
 /** The fields of a description of an operation as the native module gives them. */
@@ -835,7 +867,8 @@ export const AffineOperationKind: {
   readonly ALL: readonly AffineOperationKind[];
   /**
    * The text form, the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
-   * case and with its words separated by a space (`screw rotation`, `glide reflection`), which {@link AffineOperationKind.parse} reads.
+   * case and with its words separated by a space (`screw rotation`, `glide reflection`), which
+   * {@link AffineOperationKind.parse} reads.
    *
    * @throws TypeError where `x` is no `AffineOperationKind`.
    * @example
@@ -847,7 +880,9 @@ export const AffineOperationKind: {
    */
   format(x: AffineOperationKind): string;
   /**
-   * The member whose text form {@link AffineOperationKind.format} writes, read its words separated by any spaces, in any case.
+   * The member whose text form {@link AffineOperationKind.format} writes, read in any case and with
+   * any spaces between and around its words, and the other terms that ITA 2016 § 1.2.1 (pp. 12–13)
+   * prints for the type: `identity operation` and `reflection through a plane`.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -862,7 +897,8 @@ export const AffineOperationKind: {
 } = Object.freeze({
   ALL: members.AffineOperationKind,
   format: (x: AffineOperationKind) => call(() => native.affine_operation_kind_format(x)),
-  parse: (text: string) => call(() => native.affine_operation_kind_parse(text)) as AffineOperationKind,
+  parse: (text: string) =>
+    call(() => native.affine_operation_kind_parse(text)) as AffineOperationKind,
 });
 
 /** The description of an affine operation that the crate wrote next. */

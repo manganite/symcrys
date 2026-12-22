@@ -268,6 +268,30 @@ macro_rules! by_read_type {
                 type $T = SymmetryElementKind;
                 $body
             }
+            "Sense" => {
+                type $T = Sense;
+                $body
+            }
+            "TripleHexagonalCell" => {
+                type $T = TripleHexagonalCell;
+                $body
+            }
+            "PrimitiveTetragonalCell" => {
+                type $T = PrimitiveTetragonalCell;
+                $body
+            }
+            "BodyCentredTetragonalCell" => {
+                type $T = BodyCentredTetragonalCell;
+                $body
+            }
+            "HexagonalCell" => {
+                type $T = HexagonalCell;
+                $body
+            }
+            "CentredCubicCell" => {
+                type $T = CentredCubicCell;
+                $body
+            }
             "AxialSystem" => {
                 type $T = AxialSystem;
                 $body

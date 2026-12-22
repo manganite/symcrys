@@ -10,8 +10,9 @@
 //! crystal families of space and of the plane of Table 2.1.1.1, and none on the line; and the
 //! Bravais lattices that are centred, those whose conventional cell holds more than one lattice
 //! point by the centring types of Table 2.1.1.2 (p. 144). The text forms of the crystal systems,
-//! crystal families and lattice systems are the names these tables print, and Table 1.3.3.1
-//! (p. 29) for the lattice systems of the plane: the first in lower case, read with the second.
+//! crystal families and lattice systems are the names these tables print, Table 1.4.1.1 (p. 45)
+//! for the second name of the triclinic crystal system and Table 1.3.3.1 (p. 29) for the lattice
+//! systems of the plane: the first in lower case, read with the second.
 
 mod common;
 
@@ -607,4 +608,27 @@ fn the_lattice_systems_are_written_and_read_by_the_names_of_tables_1_3_4_1_and_1
             "{system}"
         );
     }
+}
+
+#[test]
+fn the_crystal_systems_are_read_by_the_names_of_table_1_4_1_1() {
+    // The column "Crystal system": the name of a system, with its second name in brackets
+    // ("Triclinic (anorthic)") or followed by the setting or lattice of the row ("Monoclinic b
+    // setting", "Trigonal, R lattice, …"), which is no part of the name.
+    let t = table("references/itc/vol-a-2016-table-1.4.1.1.md");
+    let mut named = BTreeSet::new();
+    for cell in t.column_cells("Crystal system").unwrap() {
+        if cell.trim().is_empty() {
+            continue;
+        }
+        let (first, second) = common::systems::names(cell);
+        let name = first.split([' ', ',']).next().unwrap();
+        let system: CrystalSystem = name.parse().unwrap();
+        assert_eq!(system.to_string(), name.to_lowercase(), "{cell}");
+        if let Some(second) = second {
+            assert_eq!(second.parse(), Ok(system), "{cell}");
+        }
+        named.insert(system);
+    }
+    assert_eq!(named.len(), CrystalSystem::ALL.len());
 }

@@ -1,38 +1,52 @@
-//! The kinds of operations and of symmetry elements are written and read by the names ITA prints:
-//! the kinds of operations as the types of isometries of ITA 2016 § 1.2.1 (pp. 12–13), the
-//! identity as Table 2.1.2.1 (p. 145) prints it among the defining operations; the kinds of
-//! symmetry elements by the word that their names share in every dimension, Table 1.2.3.1 (p. 20)
-//! naming the elements of space and Table 2.1.2.1 those of one, two and three dimensions, each of
-//! these names read as its kind.
+//! The kinds of operations, the senses of rotation and the kinds of symmetry elements are written
+//! and read by the names ITA prints: the kinds of operations as the types of isometries of ITA
+//! 2016 § 1.2.1 (pp. 12–13), each term of an item read as its kind, the identity written as Table
+//! 2.1.2.1 (p. 145) prints it among the defining operations; the senses as the same section names
+//! them; the kinds of symmetry elements by a word of one of their printed names, the same in every
+//! dimension, Table 1.2.3.1 (p. 20) naming the elements of space and Table 2.1.2.1 those of one,
+//! two and three dimensions, each of these names read as its kind.
 
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use common::symmetry_names::{defining_operation, elements, elements_of_space, isometries};
-use symcrys::{AffineOperationKind, OperationKind, SymmetryElementKind};
+use common::symmetry_names::{defining_operation, elements, elements_of_space, isometries, senses};
+use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind};
 
 #[test]
-fn every_kind_of_operation_is_written_as_its_type_of_isometry() {
+fn every_kind_of_operation_is_written_and_read_as_its_type_of_isometry() {
+    let identity = defining_operation("1").to_lowercase();
     let mut written = BTreeSet::new();
     for terms in isometries() {
-        let term = &terms[0];
-        // The identity operation of item (1) is the defining operation "Identity" of the symbol 1.
-        let name = if term.starts_with("identity") {
-            let identity = defining_operation("1");
-            assert!(term.starts_with(&identity.to_lowercase()), "{term}");
-            identity.to_lowercase()
+        // Every term of the item is read as one kind.
+        let kinds: Vec<AffineOperationKind> = terms
+            .iter()
+            .map(|term| {
+                term.parse()
+                    .unwrap_or_else(|e| panic!("{term} is read: {e}"))
+            })
+            .collect();
+        let kind = kinds[0];
+        assert!(
+            kinds.iter().all(|&k| k == kind),
+            "the terms {terms:?} name one kind"
+        );
+        // Its text is the first term, the identity operation of item (1) as the defining
+        // operation "Identity" of the symbol 1.
+        let text = kind.to_string();
+        if terms[0].starts_with(&identity) {
+            assert_eq!(text, identity, "{terms:?}");
         } else {
-            term.clone()
-        };
-        let kind: AffineOperationKind = name
-            .parse()
-            .unwrap_or_else(|e| panic!("{term} is read: {e}"));
-        assert_eq!(kind.to_string(), name, "{term}");
-        assert!(written.insert(kind.to_string()), "{term} once");
-        // A kind of point operation has the text of its kind of operation with translations.
-        if let Ok(point) = name.parse::<OperationKind>() {
-            assert_eq!(point.to_string(), name);
+            assert_eq!(text, terms[0], "{terms:?}");
+        }
+        assert!(written.insert(text.clone()), "{terms:?} once");
+        // A kind of point operation has the text and reads the terms of its kind with
+        // translations.
+        if let Ok(point) = text.parse::<OperationKind>() {
+            assert_eq!(point.to_string(), text);
+            for term in &terms {
+                assert_eq!(term.parse(), Ok(point), "{term}");
+            }
         }
     }
     let all: BTreeSet<String> = AffineOperationKind::ALL
@@ -42,6 +56,23 @@ fn every_kind_of_operation_is_written_as_its_type_of_isometry() {
     assert_eq!(written, all);
     for kind in OperationKind::ALL {
         assert!(written.contains(&kind.to_string()), "{kind:?}");
+    }
+}
+
+#[test]
+fn every_sense_of_rotation_is_written_and_read_as_printed() {
+    // `Sense::Plus` is the counter-clockwise rotation.
+    let printed = senses();
+    assert_eq!(printed.len(), Sense::ALL.len());
+    for (name, rotation) in &printed {
+        let sense: Sense = name.parse().unwrap();
+        assert_eq!(sense.to_string(), *name);
+        let expected = match rotation.as_str() {
+            "counter-clockwise" => Sense::Plus,
+            "clockwise" => Sense::Minus,
+            _ => panic!("no sense of a rotation {rotation}"),
+        };
+        assert_eq!(sense, expected, "{name}");
     }
 }
 

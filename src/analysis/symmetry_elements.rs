@@ -81,11 +81,12 @@ impl SymmetryElementKind {
 }
 
 impl std::fmt::Display for SymmetryElementKind {
-    /// Writes the word that the printed names of the kind share in every dimension, the name of
-    /// its defining operation: `mirror` (mirror plane, line or point), `glide` (glide plane or
-    /// line), `rotation` (rotation axis or point), `screw` (screw axis), `rotoinversion`
-    /// (rotoinversion axis) or `inversion centre`, as ITA 2016 Table 1.2.3.1 (p. 20) names the
-    /// elements of space and Table 2.1.2.1 (p. 145) those of one, two and three dimensions.
+    /// Writes a word of one of the printed names of the kind, the same in every dimension, which
+    /// the crate chooses: `mirror` (mirror plane, line or point), `glide` (glide plane or line),
+    /// `rotation` (rotation axis or point), `screw` (screw axis), `rotoinversion` (rotoinversion
+    /// axis) or `inversion centre` (centre, centre of symmetry), as ITA 2016 Table 1.2.3.1 (p. 20)
+    /// names the elements of space and Table 2.1.2.1 (p. 145) those of one, two and three
+    /// dimensions.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;
@@ -128,8 +129,6 @@ impl std::str::FromStr for SymmetryElementKind {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymmetryElementKind::from_str", || {
-            /// The operation of the error, which `named` replaces by this method.
-            const OPERATION: &str = "reading of a kind of symmetry element";
             crate::catalogue::read_name(
                 text,
                 &Self::ALL,
@@ -149,12 +148,8 @@ impl std::str::FromStr for SymmetryElementKind {
                     ("centre", Self::Centre),
                     ("centre of symmetry", Self::Centre),
                 ],
+                "a kind of symmetry element",
             )
-            .ok_or_else(|| Error::Parse {
-                operation: OPERATION,
-                input: text.to_string(),
-                expected: crate::error::one_of("a kind of symmetry element", Self::ALL).into(),
-            })
         })
     }
 }

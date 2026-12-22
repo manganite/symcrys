@@ -381,7 +381,7 @@ fn the_second_names_read_as_their_members_and_name_no_other_classification() {
     for text in ["anorthic", "Anorthic", " ANORTHIC "] {
         assert_eq!(text.parse(), Ok(CrystalFamily::Triclinic), "{text:?}");
         assert_eq!(text.parse(), Ok(LatticeSystem::Triclinic), "{text:?}");
-        refused::<CrystalSystem>(text, "CrystalSystem::from_str");
+        assert_eq!(text.parse(), Ok(CrystalSystem::Triclinic), "{text:?}");
     }
     for (text, family) in [
         ("monoclinic", PlaneCrystalFamily::Oblique),

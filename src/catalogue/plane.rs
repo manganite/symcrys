@@ -365,13 +365,7 @@ impl FromStr for PlaneCrystalSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneCrystalSystem::from_str", || {
-            /// The operation of the error, which `named` replaces by this method.
-            const OPERATION: &str = "reading of a crystal system of the plane";
-            super::read_name(text, &Self::ALL, &[]).ok_or_else(|| Error::Parse {
-                operation: OPERATION,
-                input: text.to_string(),
-                expected: crate::error::one_of("a crystal system of the plane", Self::ALL).into(),
-            })
+            super::read_name(text, &Self::ALL, &[], "a crystal system of the plane")
         })
     }
 }
@@ -501,8 +495,6 @@ impl FromStr for PlaneCrystalFamily {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneCrystalFamily::from_str", || {
-            /// The operation of the error, which `named` replaces by this method.
-            const OPERATION: &str = "reading of a crystal family of the plane";
             super::read_name(
                 text,
                 &Self::ALL,
@@ -511,12 +503,8 @@ impl FromStr for PlaneCrystalFamily {
                     ("orthorhombic", Self::Rectangular),
                     ("tetragonal", Self::Square),
                 ],
+                "a crystal family of the plane",
             )
-            .ok_or_else(|| Error::Parse {
-                operation: OPERATION,
-                input: text.to_string(),
-                expected: crate::error::one_of("a crystal family of the plane", Self::ALL).into(),
-            })
         })
     }
 }
@@ -634,13 +622,7 @@ impl FromStr for PlaneLatticeSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneLatticeSystem::from_str", || {
-            /// The operation of the error, which `named` replaces by this method.
-            const OPERATION: &str = "reading of a lattice system of the plane";
-            super::read_name(text, &Self::ALL, &[]).ok_or_else(|| Error::Parse {
-                operation: OPERATION,
-                input: text.to_string(),
-                expected: crate::error::one_of("a lattice system of the plane", Self::ALL).into(),
-            })
+            super::read_name(text, &Self::ALL, &[], "a lattice system of the plane")
         })
     }
 }

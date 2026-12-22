@@ -107,6 +107,13 @@ Schwarzenbach, _Kristallographie_ (2001), Bild 2.35, p. 88).
   groups share a lattice system (ITA § 1.3.4.4.4, p. 40). The hexagonal crystal family of space
   joins the trigonal crystal system, on hP and hR, and the hexagonal one, on hP; every other crystal
   family is one crystal system.
+- **Text forms.** A crystal system, crystal family or lattice system is written by the first
+  name that print gives it, in lower case (`trigonal`, `rhombohedral`, `oblique`), and read in any
+  case, as is the second name where print gives one to that classification: `anorthic` for the
+  triclinic crystal system (ITA Table 1.4.1.1, p. 45), crystal family (Table 2.1.1.1, p. 143) and
+  lattice system (Table 1.3.4.1, p. 39); for a crystal family of the plane the name of the family
+  of space, `monoclinic`, `orthorhombic`, `tetragonal` (Table 2.1.1.1). The crystal systems of the
+  plane and its lattice systems (Table 1.3.3.1, p. 29) have none in print and read none.
 
 ITA also assigns a point group given in a basis to a lattice system: that of the lattice the basis
 spans. A point group of the class 3̄m thus belongs to the hexagonal or to the rhombohedral lattice
@@ -500,6 +507,12 @@ of an index an integer; a basis vector has none.
   direction [-1,1,-1], Table 1.4.2.1, p. 52). The operations of a setting of a group with
   translations take the description of their linear parts from the setting of their point group,
   along its symmetry directions.
+- **Text forms of a kind and a sense.** A kind of operation is written by the name that ITA
+  § 1.2.1 (pp. 12–13) gives the type of isometry, in lower case, its words separated by a space
+  (`screw rotation`, `glide reflection`), the identity operation as `identity`, as Table 2.1.2.1
+  (p. 145) prints it; it reads the other terms of that section as well (`identity operation`,
+  `reflection through a plane`). A sense is written `positive` or `negative`, as § 1.2.1 (p. 12)
+  names the senses of rotation. All are read in any case.
 - **One dimension.** The operation −1 is the reflection m ≡ 1̄ (ITA § 2.1.3.16, p. 172), with the
   normal [1]: its Seitz symbol is `m_1`, a rule of the crate, as print writes none on a line.
 - **Locations of operations with translations.** An operation (W, w) is described by the general
@@ -560,6 +573,12 @@ Part 7, "Symmetry operations").
   directions, by the constant compared from its last coordinate backwards, by the kind (mirror,
   glide, rotation, screw, rotoinversion, centre), and by the screw or glide vector and the
   inversion point compared alike. Locations, vectors and the order are the crate's.
+- **Text form of a kind.** A kind of element is written by a word of one of its printed names,
+  the same in every dimension, which the crate chooses: `mirror` (mirror plane, line or point),
+  `glide`, `rotation`, `screw`, `rotoinversion` and `inversion centre`. It reads, in any case, as
+  well the names of the kind that ITA Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print in
+  one, two and three dimensions (`mirror plane`, `reflection line`, `rotation point`, `centre of
+  symmetry`).
 
 ## Indices
 
@@ -601,6 +620,12 @@ Part 7, "Symmetry operations").
   centred alike, their unique axes the three twofold axes of the lattice (ITA Figs. 1.5.1.9,
   1.5.1.10, p. 82), where a cell choice of a monoclinic lattice keeps the unique axis and changes
   the centring. This naming is the crate's.
+- **Text form of a cell.** A cell that ITA Table 1.5.1.1 (pp. 77–79) names by a symbol is
+  written by that symbol in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`), the conventional and the
+  primitive cell by `conventional` and `primitive`; the symbol is read in any case and with the
+  subscript of print (`C₁`). The cells of an `hR` lattice, of a centred orthorhombic lattice and of
+  a monoclinic lattice, and a cell of a lattice as a whole (`LatticeCell`), have no text form:
+  print gives no symbol for all of them, and the crate makes up none.
 - **P read from floating point.** An entry of P is the fraction it is written to rounding
   ("Fractions written to rounding"), else the simplest fraction within the tolerance of
   `Operations`, whose denominator must be at most Q, the largest q with q³ · tolerance ≤ 1 (46 at

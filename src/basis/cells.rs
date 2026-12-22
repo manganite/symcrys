@@ -393,6 +393,9 @@ impl TryFrom<u8> for CellChoice {
 }
 
 /// A cell of a monoclinic lattice: its unique axis and cell choice.
+///
+/// It has no text form: print gives no symbol for all of its cells, and the crate makes up
+/// none (ITA 2016 Table 1.5.1.1, pp. 77–80, names them in words).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -500,6 +503,9 @@ impl FromStr for OrthorhombicSetting {
 }
 
 /// A cell of an `oI` or `oF` lattice.
+///
+/// It has no text form: print gives no symbol for all of its cells, and the crate makes up
+/// none (ITA 2016 Table 1.5.1.1, pp. 77–78, names them in words).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -519,8 +525,6 @@ impl Default for CentredOrthorhombicCell {
 
 /// A cell of a `tP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum PrimitiveTetragonalCell {
     /// The conventional cell P.
@@ -544,10 +548,53 @@ impl PrimitiveTetragonalCell {
     pub const ALL: [Self; 3] = [Self::Conventional, Self::C1, Self::C2];
 }
 
+impl fmt::Display for PrimitiveTetragonalCell {
+    /// Writes `conventional`, or the symbol that ITA 2016 Table 1.5.1.1 (p. 78) gives the cell,
+    /// in ASCII: `C1` or `C2`.
+    ///
+    /// ```
+    /// use symcrys::lattices::PrimitiveTetragonalCell;
+    ///
+    /// assert_eq!(PrimitiveTetragonalCell::C1.to_string(), "C1");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Conventional => "conventional",
+            Self::C1 => "C1",
+            Self::C2 => "C2",
+        })
+    }
+}
+
+impl FromStr for PrimitiveTetragonalCell {
+    type Err = Error;
+
+    /// Reads the text as [`Display`](fmt::Display) writes it, in any case and with white
+    /// space around it, a subscript as print writes it as well (`C₁`).
+    ///
+    /// ```
+    /// use symcrys::lattices::PrimitiveTetragonalCell;
+    ///
+    /// assert_eq!("C₂".parse::<PrimitiveTetragonalCell>()?, PrimitiveTetragonalCell::C2);
+    /// assert_eq!(
+    ///     "Conventional".parse::<PrimitiveTetragonalCell>()?,
+    ///     PrimitiveTetragonalCell::Conventional
+    /// );
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("PrimitiveTetragonalCell::from_str", || {
+            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of a tP lattice")
+        })
+    }
+}
+
 /// A cell of a `tI` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum BodyCentredTetragonalCell {
     /// The conventional cell I.
@@ -573,10 +620,51 @@ impl BodyCentredTetragonalCell {
     pub const ALL: [Self; 4] = [Self::Conventional, Self::F1, Self::F2, Self::Primitive];
 }
 
+impl fmt::Display for BodyCentredTetragonalCell {
+    /// Writes `conventional` or `primitive`, or the symbol that ITA 2016 Table 1.5.1.1 (p. 78)
+    /// gives the cell, in ASCII: `F1` or `F2`.
+    ///
+    /// ```
+    /// use symcrys::lattices::BodyCentredTetragonalCell;
+    ///
+    /// assert_eq!(BodyCentredTetragonalCell::F2.to_string(), "F2");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Conventional => "conventional",
+            Self::F1 => "F1",
+            Self::F2 => "F2",
+            Self::Primitive => "primitive",
+        })
+    }
+}
+
+impl FromStr for BodyCentredTetragonalCell {
+    type Err = Error;
+
+    /// Reads the text as [`Display`](fmt::Display) writes it, in any case and with white
+    /// space around it, a subscript as print writes it as well (`F₁`).
+    ///
+    /// ```
+    /// use symcrys::lattices::BodyCentredTetragonalCell;
+    ///
+    /// assert_eq!("f1".parse::<BodyCentredTetragonalCell>()?, BodyCentredTetragonalCell::F1);
+    /// assert_eq!("F₂".parse::<BodyCentredTetragonalCell>()?, BodyCentredTetragonalCell::F2);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("BodyCentredTetragonalCell::from_str", || {
+            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of a tI lattice")
+        })
+    }
+}
+
 /// A cell of an `hP` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum HexagonalCell {
     /// The conventional cell P.
@@ -620,6 +708,55 @@ impl HexagonalCell {
         Self::D1,
         Self::D2,
     ];
+}
+
+impl fmt::Display for HexagonalCell {
+    /// Writes `conventional`, or the symbol that ITA 2016 Table 1.5.1.1 (pp. 78–79) gives the
+    /// cell, in ASCII: `C1` to `C3` (orthohexagonal), `H1` to `H3` (triple hexagonal), `D1` or
+    /// `D2` (triple rhombohedral).
+    ///
+    /// ```
+    /// use symcrys::lattices::HexagonalCell;
+    ///
+    /// assert_eq!(HexagonalCell::H3.to_string(), "H3");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Conventional => "conventional",
+            Self::C1 => "C1",
+            Self::C2 => "C2",
+            Self::C3 => "C3",
+            Self::H1 => "H1",
+            Self::H2 => "H2",
+            Self::H3 => "H3",
+            Self::D1 => "D1",
+            Self::D2 => "D2",
+        })
+    }
+}
+
+impl FromStr for HexagonalCell {
+    type Err = Error;
+
+    /// Reads the text as [`Display`](fmt::Display) writes it, in any case and with white
+    /// space around it, a subscript as print writes it as well (`H₁`).
+    ///
+    /// ```
+    /// use symcrys::lattices::HexagonalCell;
+    ///
+    /// assert_eq!("D₁".parse::<HexagonalCell>()?, HexagonalCell::D1);
+    /// assert_eq!(" c2 ".parse::<HexagonalCell>()?, HexagonalCell::C2);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("HexagonalCell::from_str", || {
+            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of an hP lattice")
+        })
+    }
 }
 
 /// The setting of the triple hexagonal cell of an `hR` lattice (ITA 2016 Fig. 1.5.1.6, p. 81).
@@ -673,8 +810,6 @@ impl FromStr for RhombohedralSetting {
 
 /// One of the three triple hexagonal cells R₁, R₂, R₃ of an `hR` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum TripleHexagonalCell {
     /// R₁, the standard.
@@ -698,11 +833,56 @@ impl TripleHexagonalCell {
     pub const ALL: [Self; 3] = [Self::R1, Self::R2, Self::R3];
 }
 
+impl fmt::Display for TripleHexagonalCell {
+    /// Writes the symbol that ITA 2016 Table 1.5.1.1 (p. 78) gives the cell, in ASCII: `R1`,
+    /// `R2` or `R3`.
+    ///
+    /// ```
+    /// use symcrys::lattices::TripleHexagonalCell;
+    ///
+    /// assert_eq!(TripleHexagonalCell::R2.to_string(), "R2");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::R1 => "R1",
+            Self::R2 => "R2",
+            Self::R3 => "R3",
+        })
+    }
+}
+
+impl FromStr for TripleHexagonalCell {
+    type Err = Error;
+
+    /// Reads the text as [`Display`](fmt::Display) writes it, in any case and with white
+    /// space around it, a subscript as print writes it as well (`R₁`).
+    ///
+    /// ```
+    /// use symcrys::lattices::TripleHexagonalCell;
+    ///
+    /// assert_eq!("r1".parse::<TripleHexagonalCell>()?, TripleHexagonalCell::R1);
+    /// assert_eq!("R₃".parse::<TripleHexagonalCell>()?, TripleHexagonalCell::R3);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("TripleHexagonalCell::from_str", || {
+            crate::catalogue::read_name(text, &Self::ALL, &[], "a triple hexagonal cell")
+        })
+    }
+}
+
 /// A cell of an `hR` lattice.
 ///
 /// The three monoclinic cells of one centring are named by an index, not a cell choice: they are
 /// centred alike, and their unique axes are the three twofold axes of the lattice, 120° apart
 /// (ITA 2016 Figs. 1.5.1.9 and 1.5.1.10, p. 82).
+///
+/// It has no text form: print gives no symbol for all of its cells, and the crate makes up
+/// none (ITA 2016 Table 1.5.1.1, pp. 78–80, names the primitive and the monoclinic ones in words).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -735,8 +915,6 @@ impl Default for RhombohedralCell {
 
 /// A cell of a `cI` or `cF` lattice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum CentredCubicCell {
     /// The conventional cell.
@@ -758,9 +936,52 @@ impl CentredCubicCell {
     pub const ALL: [Self; 2] = [Self::Conventional, Self::Primitive];
 }
 
+impl fmt::Display for CentredCubicCell {
+    /// Writes `conventional` or `primitive`, the cells of ITA 2016 Table 1.5.1.1 (p. 77, rows
+    /// I → P and F → P).
+    ///
+    /// ```
+    /// use symcrys::lattices::CentredCubicCell;
+    ///
+    /// assert_eq!(CentredCubicCell::Primitive.to_string(), "primitive");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Conventional => "conventional",
+            Self::Primitive => "primitive",
+        })
+    }
+}
+
+impl FromStr for CentredCubicCell {
+    type Err = Error;
+
+    /// Reads the text as [`Display`](fmt::Display) writes it, in any case and with white
+    /// space around it.
+    ///
+    /// ```
+    /// use symcrys::lattices::CentredCubicCell;
+    ///
+    /// assert_eq!("Primitive".parse::<CentredCubicCell>()?, CentredCubicCell::Primitive);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("CentredCubicCell::from_str", || {
+            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of a cI or cF lattice")
+        })
+    }
+}
+
 /// A cell of a Bravais lattice: the lattice and the cells it has (ITA 2016 Table 1.5.1.1,
 /// pp. 77–80). The default of each lattice is its conventional cell in the standard setting
 /// ([`BravaisLattice::conventional_cell`]).
+///
+/// It has no text form: print gives no symbol for all of its cells, and the crate makes up
+/// none (ITA 2016 Table 1.5.1.1, pp. 77–80, names many of them in words).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
@@ -1195,5 +1416,75 @@ mod tests {
             assert_eq!(setting.to_string(), name);
             assert_eq!(name.parse::<RhombohedralSetting>(), Ok(setting));
         }
+    }
+
+    /// Every member of `all` reads back from its text, in any case, with white space around it
+    /// and with its index as a subscript (`C₁`); `refused` is refused, the error naming `name`.
+    fn reads_back<T>(all: &[T], refused: &[&str], name: &str)
+    where
+        T: Copy + PartialEq + std::fmt::Debug + fmt::Display + FromStr<Err = Error>,
+    {
+        let subscript = |text: &str| -> String {
+            text.chars()
+                .map(|c| match c.to_digit(10) {
+                    Some(d) => char::from_u32(u32::from('₀') + d).unwrap(),
+                    None => c,
+                })
+                .collect()
+        };
+        for &cell in all {
+            let text = cell.to_string();
+            assert!(text.is_ascii(), "{cell:?}");
+            for read in [
+                text.clone(),
+                text.to_lowercase(),
+                text.to_uppercase(),
+                format!(" {}\t", subscript(&text)),
+            ] {
+                assert_eq!(read.parse::<T>(), Ok(cell), "{read:?}");
+            }
+        }
+        for &text in refused {
+            let error = text.parse::<T>().unwrap_err();
+            assert!(
+                matches!(&error, Error::Parse { operation, input, .. }
+                    if *operation == name && input == text),
+                "{text:?}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_cell_named_by_print_reads_back_from_its_text() {
+        reads_back(
+            &TripleHexagonalCell::ALL,
+            &["R4", "R", "R₁₁", "obverse"],
+            "TripleHexagonalCell::from_str",
+        );
+        reads_back(
+            &PrimitiveTetragonalCell::ALL,
+            &["C3", "F1", "P", ""],
+            "PrimitiveTetragonalCell::from_str",
+        );
+        reads_back(
+            &BodyCentredTetragonalCell::ALL,
+            &["C1", "F3", "I"],
+            "BodyCentredTetragonalCell::from_str",
+        );
+        reads_back(
+            &HexagonalCell::ALL,
+            &["C4", "D3", "R1", "c 1"],
+            "HexagonalCell::from_str",
+        );
+        reads_back(
+            &CentredCubicCell::ALL,
+            &["F1", "standard"],
+            "CentredCubicCell::from_str",
+        );
+        assert_eq!(HexagonalCell::D2.to_string(), "D2");
+        assert_eq!(
+            BodyCentredTetragonalCell::Conventional.to_string(),
+            "conventional"
+        );
     }
 }

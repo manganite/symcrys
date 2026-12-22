@@ -32,8 +32,8 @@ OperationKind	Inversion	inversion
 OperationKind	Rotation	rotation
 OperationKind	Rotoinversion	rotoinversion
 OperationKind	Reflection	reflection
-Sense	Plus	Plus
-Sense	Minus	Minus
+Sense	Plus	positive
+Sense	Minus	negative
 SymmetryElementKind	Mirror	mirror
 SymmetryElementKind	Glide	glide
 SymmetryElementKind	Rotation	rotation
@@ -158,10 +158,10 @@ frieze_groups::FriezeGroup	P2mm	p2mm
 frieze_groups::FriezeGroup	P2mg	p2mg
 lattices::AxialSystem	Hexagonal	hexagonal axes
 lattices::AxialSystem	Rhombohedral	rhombohedral axes
-lattices::BodyCentredTetragonalCell	Conventional	Conventional
+lattices::BodyCentredTetragonalCell	Conventional	conventional
 lattices::BodyCentredTetragonalCell	F1	F1
 lattices::BodyCentredTetragonalCell	F2	F2
-lattices::BodyCentredTetragonalCell	Primitive	Primitive
+lattices::BodyCentredTetragonalCell	Primitive	primitive
 lattices::BravaisLattice	AP	aP
 lattices::BravaisLattice	MP	mP
 lattices::BravaisLattice	MS	mS
@@ -188,9 +188,9 @@ lattices::CellParameter	C	c
 lattices::CellParameter	Alpha	α
 lattices::CellParameter	Beta	β
 lattices::CellParameter	Gamma	γ
-lattices::CentredCubicCell	Conventional	Conventional
-lattices::CentredCubicCell	Primitive	Primitive
-lattices::HexagonalCell	Conventional	Conventional
+lattices::CentredCubicCell	Conventional	conventional
+lattices::CentredCubicCell	Primitive	primitive
+lattices::HexagonalCell	Conventional	conventional
 lattices::HexagonalCell	C1	C1
 lattices::HexagonalCell	C2	C2
 lattices::HexagonalCell	C3	C3
@@ -221,7 +221,7 @@ lattices::PlaneLatticeSystem	Oblique	oblique
 lattices::PlaneLatticeSystem	Rectangular	rectangular
 lattices::PlaneLatticeSystem	Square	square
 lattices::PlaneLatticeSystem	Hexagonal	hexagonal
-lattices::PrimitiveTetragonalCell	Conventional	Conventional
+lattices::PrimitiveTetragonalCell	Conventional	conventional
 lattices::PrimitiveTetragonalCell	C1	C1
 lattices::PrimitiveTetragonalCell	C2	C2
 lattices::RhombohedralSetting	Obverse	obverse

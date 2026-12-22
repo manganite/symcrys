@@ -258,7 +258,7 @@ impl CartesianOp {
     ///
     /// >>> three = CartesianOp([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]).describe()
     /// >>> three.kind, three.n, three.sense
-    /// (<OperationKind.Rotation: 'rotation'>, 3, <Sense.Plus: 'Plus'>)
+    /// (<OperationKind.Rotation: 'rotation'>, 3, <Sense.Plus: 'positive'>)
     /// >>> CartesianOp([[0.0, -1.00001], [1.0, 0.0]]).describe(tolerance=1e-4).n
     /// 4
     #[pyo3(signature = (*, tolerance = Keyword::default()))]
@@ -390,7 +390,7 @@ impl CartesianOperationDescription {
     /// plane, a member of `Sense`; `None` otherwise.
     ///
     /// >>> CartesianOp([[0.0, 1.0], [-1.0, 0.0]]).describe().sense
-    /// <Sense.Minus: 'Minus'>
+    /// <Sense.Minus: 'negative'>
     #[getter]
     fn sense<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyDescription, |d| d

@@ -978,7 +978,7 @@ fn member_table() -> Vec<Listed> {
             shown(&symcrys::MagneticTensorProperty::ALL),
         ),
         listed("OperationKind", shown(&symcrys::OperationKind::ALL)),
-        listed("Sense", named(&symcrys::Sense::ALL)),
+        listed("Sense", shown(&symcrys::Sense::ALL)),
         listed(
             "SymmetryElementKind",
             shown(&symcrys::SymmetryElementKind::ALL),
@@ -1018,7 +1018,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::BodyCentredTetragonalCell",
-            named(&symcrys::lattices::BodyCentredTetragonalCell::ALL),
+            shown(&symcrys::lattices::BodyCentredTetragonalCell::ALL),
         ),
         listed(
             "lattices::BravaisLattice",
@@ -1038,11 +1038,11 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::CentredCubicCell",
-            named(&symcrys::lattices::CentredCubicCell::ALL),
+            shown(&symcrys::lattices::CentredCubicCell::ALL),
         ),
         listed(
             "lattices::HexagonalCell",
-            named(&symcrys::lattices::HexagonalCell::ALL),
+            shown(&symcrys::lattices::HexagonalCell::ALL),
         ),
         listed(
             "lattices::LatticeSystem",
@@ -1062,7 +1062,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::PrimitiveTetragonalCell",
-            named(&symcrys::lattices::PrimitiveTetragonalCell::ALL),
+            shown(&symcrys::lattices::PrimitiveTetragonalCell::ALL),
         ),
         listed(
             "lattices::RhombohedralSetting",
@@ -1070,7 +1070,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::TripleHexagonalCell",
-            named(&symcrys::lattices::TripleHexagonalCell::ALL),
+            shown(&symcrys::lattices::TripleHexagonalCell::ALL),
         ),
         listed(
             "lattices::UniqueAxis",

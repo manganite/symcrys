@@ -1,5 +1,6 @@
-//! The names that ITA 2016 prints for the types of symmetry operations and for the symmetry
-//! elements, as the transcriptions give them: the types of isometries of § 1.2.1 (pp. 12–13),
+//! The names that ITA 2016 prints for the types of symmetry operations, their senses of rotation and
+//! the symmetry elements, as the transcriptions give them: the types of isometries and the senses
+//! of rotation of § 1.2.1 (pp. 12–13),
 //! the symmetry elements of space of Table 1.2.3.1 (p. 20) and those of one, two and three
 //! dimensions of Table 2.1.2.1 (p. 145). One reader for every test.
 
@@ -21,6 +22,23 @@ fn table(path: &str) -> Table {
         .remove(0);
     assert!(!table.rows.is_empty(), "{path}: no rows");
     table
+}
+
+/// The senses of rotation of § 1.2.1, the table of the section "Sense of rotation": each with the
+/// sense of the rotation it names (`positive`, `counter-clockwise`).
+pub fn senses() -> Vec<(String, String)> {
+    let doc = Document::parse(&super::read(ISOMETRIES));
+    let t = doc
+        .section("Sense of rotation")
+        .unwrap()
+        .tables()
+        .unwrap()
+        .remove(0);
+    let (sense, rotation) = (t.column("Sense").unwrap(), t.column("Rotation").unwrap());
+    t.rows
+        .iter()
+        .map(|row| (row[sense].clone(), row[rotation].clone()))
+        .collect()
 }
 
 /// The types of isometries of § 1.2.1 in printed order, each the terms its item defines (item 7:
@@ -59,7 +77,7 @@ pub fn elements() -> Vec<PrintedElement> {
     let t = table(TABLE_2_1_2_1);
     let (symbol, element) = (
         t.column("Symbol").unwrap(),
-        t.column("Symmetry element").unwrap(),
+        t.column("Symmetry element and its orientation").unwrap(),
     );
     t.rows
         .iter()
@@ -103,7 +121,8 @@ pub fn defining_operation(symbol: &str) -> String {
     let t = table(TABLE_2_1_2_1);
     let (s, op) = (
         t.column("Symbol").unwrap(),
-        t.column("Defining symmetry operation").unwrap(),
+        t.column("Defining symmetry operation with glide or screw vector")
+            .unwrap(),
     );
     let rows: Vec<&Vec<String>> = t.rows.iter().filter(|row| row[s] == symbol).collect();
     assert_eq!(

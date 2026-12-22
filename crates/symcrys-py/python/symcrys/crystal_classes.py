@@ -200,7 +200,8 @@ class CrystalClass(_PlainPointGroupKey):
 class CrystalSystem(_Written, _Read, _Ordered):
     """A crystal system of space (ITA 2016 Table 2.1.1.1, p. 143), in the order of the table; the
     crystal system of a class is its `CrystalClass.crystal_system`. Its value is its name as the
-    table prints it, in lower case, which the class reads in any case.
+    table prints it, in lower case; the class reads it in any case, and the second name that
+    ITA 2016 Table 1.4.1.1 (p. 45) prints, ``anorthic`` for the triclinic system, as well.
 
     The crate's ``CrystalSystem``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalSystem.html>.
 

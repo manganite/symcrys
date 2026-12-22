@@ -18,6 +18,7 @@ import {
   PlaneGroup,
   PlanePointGroup,
   Rational,
+  Sense,
   SymcrysError,
   SymmetryElement,
   SymmetryElementKind,
@@ -172,10 +173,22 @@ test('the kinds of element and of operation are written and read by their printe
     assert.equal(AffineOperationKind.parse(` ${AffineOperationKind.format(x).toUpperCase()} `), x);
   }
   for (const x of OperationKind.ALL) assert.equal(OperationKind.parse(OperationKind.format(x)), x);
+  assert.equal(AffineOperationKind.parse('identity operation'), 'Identity');
+  assert.equal(OperationKind.parse('Reflection through a plane'), 'Reflection');
   throwsKind(() => OperationKind.parse('translation'), 'Parse');
   throwsKind(() => AffineOperationKind.parse('screw-rotation'), 'Parse');
-  throwsError(() => OperationKind.format('Turn'), TypeError);
-  throwsError(() => SymmetryElementKind.parse(1), TypeError);
+  // ITA 2016 § 1.2.1: the senses of rotation.
+  assert.deepEqual(Sense.ALL.map(Sense.format), ['positive', 'negative']);
+  assert.equal(Sense.parse(' NEGATIVE '), 'Minus');
+  throwsKind(() => Sense.parse('+'), 'Parse', {
+    operation: 'Sense.parse',
+    input: '+',
+    expected: 'a sense of rotation: positive or negative',
+  });
+  for (const functions of [SymmetryElementKind, OperationKind, AffineOperationKind, Sense]) {
+    throwsError(() => functions.format('NoMember'), TypeError);
+    throwsError(() => functions.parse(1), TypeError);
+  }
 });
 
 test('an element reads back from its JSON form and compares field by field', () => {

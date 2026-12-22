@@ -182,12 +182,14 @@ test('the lattice systems hold the Bravais lattices of ITA 2016 Table 1.3.4.1', 
 
 test('the text forms are those of the crate, for every member', async () => {
   const found = await members();
-  const withText = { CellAngle, CellParameter, BravaisLattice, PlaneBravaisLattice, CellChoice, UniqueAxis, AxialSystem, OrthorhombicSetting, RhombohedralSetting, LatticeSystem, PlaneLatticeSystem };
+  const withText = { CellAngle, CellParameter, BravaisLattice, PlaneBravaisLattice, CellChoice, UniqueAxis, AxialSystem, OrthorhombicSetting, RhombohedralSetting, LatticeSystem, PlaneLatticeSystem, TripleHexagonalCell, PrimitiveTetragonalCell, BodyCentredTetragonalCell, HexagonalCell, CentredCubicCell };
   for (const [type, functions] of Object.entries(withText)) {
     for (const { name, value } of found.get(type)) {
       assert.equal(functions.format(name), value, `${type} ${name}`);
       assert.equal(functions.parse(value), name, `${type} ${value}`);
     }
+    throwsError(() => functions.format('NoMember'), TypeError);
+    throwsError(() => functions.parse(1), TypeError);
   }
   assert.equal(CellAngle.parse(' gamma '), 'Gamma');
   assert.equal(CellParameter.parse('alpha'), 'Alpha');
@@ -220,6 +222,15 @@ test('the text forms are those of the crate, for every member', async () => {
   // The lattice systems by the names of ITA 2016 Tables 1.3.4.1 and 1.3.3.1, the second name too.
   assert.equal(LatticeSystem.parse(' Anorthic '), 'Triclinic');
   assert.equal(PlaneLatticeSystem.parse('SQUARE'), 'Square');
+  // The cells of ITA 2016 Table 1.5.1.1 by their symbols in ASCII, read with the subscripts.
+  assert.equal(HexagonalCell.parse('H₂'), 'H2');
+  assert.equal(PrimitiveTetragonalCell.parse('c1'), 'C1');
+  assert.equal(TripleHexagonalCell.parse(' R₃ '), 'R3');
+  throwsKind(() => BodyCentredTetragonalCell.parse('C1'), 'Parse', {
+    operation: 'BodyCentredTetragonalCell.parse',
+    input: 'C1',
+    expected: 'a cell of a tI lattice: conventional, F1, F2 or primitive',
+  });
   throwsKind(() => PlaneLatticeSystem.parse('tetragonal'), 'Parse', {
     operation: 'PlaneLatticeSystem.parse',
     input: 'tetragonal',

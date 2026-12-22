@@ -188,7 +188,8 @@ test('the crystal systems and families are written and read by their printed nam
   }
   assert.equal(CrystalFamily.parse('anorthic'), 'Triclinic');
   assert.equal(PlaneCrystalFamily.parse(' Orthorhombic '), 'Rectangular');
-  throwsKind(() => CrystalSystem.parse('anorthic'), 'Parse');
+  assert.equal(CrystalSystem.parse('Anorthic'), 'Triclinic');
+  throwsKind(() => CrystalSystem.parse('rhombohedral'), 'Parse');
   throwsKind(() => PlaneCrystalSystem.parse('monoclinic'), 'Parse');
   assert.throws(() => CrystalFamily.parse('trigonal'), (e) => {
     assert.ok(e instanceof SymcrysError, String(e));

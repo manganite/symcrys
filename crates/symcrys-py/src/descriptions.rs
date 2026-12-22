@@ -92,7 +92,7 @@ dimensional!(
 ///
 /// >>> description = OperationDescription("3+_111", dimension=3)
 /// >>> description.kind, description.n, description.axis, description.sense
-/// (<OperationKind.Rotation: 'rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'Plus'>)
+/// (<OperationKind.Rotation: 'rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'positive'>)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -162,7 +162,7 @@ impl OperationDescription {
     /// otherwise.
     ///
     /// >>> OperationDescription("4-_001", dimension=3).sense
-    /// <Sense.Minus: 'Minus'>
+    /// <Sense.Minus: 'negative'>
     #[getter]
     fn sense<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyDescription, |d| d

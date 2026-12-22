@@ -10,8 +10,10 @@ use serde::ser::{self, SerializeSeq, SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 
 use crate::basis::{
-    BravaisLattice, CellAngle, CellChoice, CellParameter, CoordinateChange, Coordinates, Hkl,
-    LatticeBasis, OrthorhombicSetting, PlaneBravaisLattice, RhombohedralSetting, UniqueAxis, Uvw,
+    BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellChoice, CellParameter,
+    CentredCubicCell, CoordinateChange, Coordinates, HexagonalCell, Hkl, LatticeBasis,
+    OrthorhombicSetting, PlaneBravaisLattice, PrimitiveTetragonalCell, RhombohedralSetting,
+    TripleHexagonalCell, UniqueAxis, Uvw,
 };
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
 use crate::catalogue::{
@@ -34,8 +36,8 @@ use crate::tensor::{
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
 use crate::{
-    AffineOperationKind, Hkil, OperationDescription, OperationKind, SymbolicIndex, SymbolicIndices,
-    SymmetryElementKind, Uvtw,
+    AffineOperationKind, Hkil, OperationDescription, OperationKind, Sense, SymbolicIndex,
+    SymbolicIndices, SymmetryElementKind, Uvtw,
 };
 use crate::{Operations, Tolerance, ToleranceKind};
 
@@ -119,6 +121,12 @@ text!(
     OperationKind,
     AffineOperationKind,
     SymmetryElementKind,
+    Sense,
+    TripleHexagonalCell,
+    PrimitiveTetragonalCell,
+    BodyCentredTetragonalCell,
+    HexagonalCell,
+    CentredCubicCell,
     Rational,
     TensorKind,
     TimeParity,

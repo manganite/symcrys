@@ -41,6 +41,8 @@ named!(OperationKind {
     Reflection
 });
 named!(Sense { Plus, Minus });
+format_function!(sense_format, Sense, "Sense.format");
+parse_function!(sense_parse, Sense, "Sense.parse");
 format_function!(operation_kind_format, OperationKind, "OperationKind.format");
 parse_function!(operation_kind_parse, OperationKind, "OperationKind.parse");
 

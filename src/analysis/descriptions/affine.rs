@@ -93,8 +93,9 @@ impl std::fmt::Display for AffineOperationKind {
 impl std::str::FromStr for AffineOperationKind {
     type Err = crate::error::Error;
 
-    /// Reads the name as [`Display`](std::fmt::Display) writes it, its words separated by any
-    /// white space and in any case.
+    /// Reads the name as [`Display`](std::fmt::Display) writes it, and every other name that
+    /// ITA 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection
+    /// through a plane`; its words separated by any white space and in any case.
     ///
     /// ```
     /// use symcrys::AffineOperationKind;
@@ -111,15 +112,15 @@ impl std::str::FromStr for AffineOperationKind {
     /// [`Error::Parse`](crate::Error::Parse) for any other text.
     fn from_str(text: &str) -> crate::error::Result<Self> {
         crate::error::named("AffineOperationKind::from_str", || {
-            /// The operation of the error, which `named` replaces by this method.
-            const OPERATION: &str = "reading of a kind of affine operation";
-            crate::catalogue::read_name(text, &Self::ALL, &[]).ok_or_else(|| {
-                crate::error::Error::Parse {
-                    operation: OPERATION,
-                    input: text.to_string(),
-                    expected: crate::error::one_of("a kind of operation", Self::ALL).into(),
-                }
-            })
+            crate::catalogue::read_name(
+                text,
+                &Self::ALL,
+                &[
+                    ("identity operation", Self::Identity),
+                    ("reflection through a plane", Self::Reflection),
+                ],
+                "a kind of operation",
+            )
         })
     }
 }

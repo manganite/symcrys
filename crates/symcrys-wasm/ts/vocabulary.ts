@@ -87,8 +87,9 @@ export const CrystalSystem: {
    */
   compare(a: CrystalSystem, b: CrystalSystem): -1 | 0 | 1;
   /**
-   * The text form, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `trigonal`, `hexagonal` or
-   * `cubic`, the name that ITA 2016 Table 2.1.1.1 (p. 143) prints, in lower case, which {@link CrystalSystem.parse} reads.
+   * The text form, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `trigonal`, `hexagonal`
+   * or `cubic`, the name that ITA 2016 Table 2.1.1.1 (p. 143) prints, in lower case, which {@link
+   * CrystalSystem.parse} reads.
    *
    * @throws TypeError where `x` is no `CrystalSystem`.
    * @example
@@ -100,7 +101,9 @@ export const CrystalSystem: {
    */
   format(x: CrystalSystem): string;
   /**
-   * The member whose text form {@link CrystalSystem.format} writes, read in any case, spaces around it allowed; the table prints no second name of a crystal system.
+   * The member whose text form {@link CrystalSystem.format} writes, read in any case, spaces around
+   * it allowed, and the second name that ITA 2016 Table 1.4.1.1 (p. 45) prints beside it,
+   * `anorthic` for the triclinic system.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -108,7 +111,7 @@ export const CrystalSystem: {
    * ```ts
    * import { CrystalSystem } from 'symcrys';
    *
-   * CrystalSystem.parse(' Cubic '); // => 'Cubic'
+   * CrystalSystem.parse('anorthic'); // => 'Triclinic'
    * ```
    */
   parse(text: string): CrystalSystem;
@@ -180,8 +183,9 @@ export const CrystalFamily: {
    */
   compare(a: CrystalFamily, b: CrystalFamily): -1 | 0 | 1;
   /**
-   * The text form, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal` or `cubic`, the
-   * first name that ITA 2016 Table 2.1.1.1 (p. 143) prints, in lower case, which {@link CrystalFamily.parse} reads.
+   * The text form, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal` or `cubic`,
+   * the first name that ITA 2016 Table 2.1.1.1 (p. 143) prints, in lower case, which {@link
+   * CrystalFamily.parse} reads.
    *
    * @throws TypeError where `x` is no `CrystalFamily`.
    * @example
@@ -193,8 +197,9 @@ export const CrystalFamily: {
    */
   format(x: CrystalFamily): string;
   /**
-   * The member whose text form {@link CrystalFamily.format} writes, read in any case, spaces around it allowed, and the second name that the table prints beside
-   * it, `anorthic` for the triclinic family.
+   * The member whose text form {@link CrystalFamily.format} writes, read in any case, spaces around
+   * it allowed, and the second name that the table prints beside it, `anorthic` for the triclinic
+   * family.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -285,8 +290,9 @@ export const PlaneCrystalSystem: {
    */
   latticeSystems(x: PlaneCrystalSystem): readonly PlaneLatticeSystem[];
   /**
-   * The text form, `oblique`, `rectangular`, `square` or `hexagonal`, the name that ITA 2016 Table 2.1.1.1
-   * (p. 143, block "Two dimensions") prints, in lower case, which {@link PlaneCrystalSystem.parse} reads.
+   * The text form, `oblique`, `rectangular`, `square` or `hexagonal`, the name that ITA 2016 Table
+   * 2.1.1.1 (p. 143, block "Two dimensions") prints, in lower case, which {@link
+   * PlaneCrystalSystem.parse} reads.
    *
    * @throws TypeError where `x` is no `PlaneCrystalSystem`.
    * @example
@@ -298,8 +304,8 @@ export const PlaneCrystalSystem: {
    */
   format(x: PlaneCrystalSystem): string;
   /**
-   * The member whose text form {@link PlaneCrystalSystem.format} writes, read in any case, spaces around it allowed; the table prints no second name of a crystal
-   * system of the plane.
+   * The member whose text form {@link PlaneCrystalSystem.format} writes, read in any case, spaces
+   * around it allowed; the table prints no second name of a crystal system of the plane.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -314,7 +320,8 @@ export const PlaneCrystalSystem: {
 } = Object.freeze({
   ALL: members.PlaneCrystalSystem,
   format: (x: PlaneCrystalSystem) => call(() => native.plane_crystal_system_format(x)),
-  parse: (text: string) => call(() => native.plane_crystal_system_parse(text)) as PlaneCrystalSystem,
+  parse: (text: string) =>
+    call(() => native.plane_crystal_system_parse(text)) as PlaneCrystalSystem,
   compare: (a: PlaneCrystalSystem, b: PlaneCrystalSystem) =>
     call(() => native.plane_crystal_system_compare(a, b)),
   crystalFamily: (x: PlaneCrystalSystem) =>
@@ -381,8 +388,9 @@ export const PlaneCrystalFamily: {
    */
   compare(a: PlaneCrystalFamily, b: PlaneCrystalFamily): -1 | 0 | 1;
   /**
-   * The text form, `oblique`, `rectangular`, `square` or `hexagonal`, the first name that ITA 2016 Table
-   * 2.1.1.1 (p. 143, block "Two dimensions") prints, in lower case, which {@link PlaneCrystalFamily.parse} reads.
+   * The text form, `oblique`, `rectangular`, `square` or `hexagonal`, the first name that ITA 2016
+   * Table 2.1.1.1 (p. 143, block "Two dimensions") prints, in lower case, which {@link
+   * PlaneCrystalFamily.parse} reads.
    *
    * @throws TypeError where `x` is no `PlaneCrystalFamily`.
    * @example
@@ -394,8 +402,9 @@ export const PlaneCrystalFamily: {
    */
   format(x: PlaneCrystalFamily): string;
   /**
-   * The member whose text form {@link PlaneCrystalFamily.format} writes, read in any case, spaces around it allowed, and the second name that the table prints beside
-   * it, that of the crystal family of space (`monoclinic`, `orthorhombic`, `tetragonal`).
+   * The member whose text form {@link PlaneCrystalFamily.format} writes, read in any case, spaces
+   * around it allowed, and the second name that the table prints beside it, that of the crystal
+   * family of space (`monoclinic`, `orthorhombic`, `tetragonal`).
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -410,7 +419,8 @@ export const PlaneCrystalFamily: {
 } = Object.freeze({
   ALL: members.PlaneCrystalFamily,
   format: (x: PlaneCrystalFamily) => call(() => native.plane_crystal_family_format(x)),
-  parse: (text: string) => call(() => native.plane_crystal_family_parse(text)) as PlaneCrystalFamily,
+  parse: (text: string) =>
+    call(() => native.plane_crystal_family_parse(text)) as PlaneCrystalFamily,
   symbol: (x: PlaneCrystalFamily) => call(() => native.plane_crystal_family_symbol(x)),
   compare: (a: PlaneCrystalFamily, b: PlaneCrystalFamily) =>
     call(() => native.plane_crystal_family_compare(a, b)),

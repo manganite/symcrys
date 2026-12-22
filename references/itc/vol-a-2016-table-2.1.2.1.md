@@ -17,8 +17,8 @@ overbar (`-1`, `-n`); a subscript is written after `_` (`n_p`, `2_1`); the quota
 dimensions carries its printed remark in brackets, "(one dimension)" or "(two dimensions)"; the
 other names are those of three dimensions.
 
-| Symbol | Symmetry element | Defining symmetry operation |
-|--------|------------------|-----------------------------|
+| Symbol | Symmetry element and its orientation | Defining symmetry operation with glide or screw vector |
+|--------|--------------------------------------|--------------------------------------------------------|
 | m | Reflection plane, mirror plane | Reflection through the plane |
 | m | Reflection line, mirror line (two dimensions) | Reflection through the line |
 | m | Reflection point, mirror point (one dimension) | Reflection through the point |

@@ -278,7 +278,46 @@ fn every_kind_of_operation_reads_back_from_its_name() {
             "{text}: {error}"
         );
     }
-    for text in ["screw-rotation", "", "glide plane"] {
+    for text in [
+        "screw-rotation",
+        "",
+        "glide plane",
+        "reflection through a line",
+    ] {
         assert!(text.parse::<AffineOperationKind>().is_err(), "{text}");
+    }
+    // The other terms of ITA 2016 § 1.2.1 for a type.
+    assert_eq!(
+        " Identity  Operation ".parse(),
+        Ok(AffineOperationKind::Identity)
+    );
+    assert_eq!(
+        "reflection through a plane".parse(),
+        Ok(OperationKind::Reflection)
+    );
+}
+
+#[test]
+fn every_sense_reads_back_from_its_name() {
+    use crate::error::Error;
+    assert_eq!(Sense::Plus.to_string(), "positive");
+    assert_eq!(Sense::Minus.to_string(), "negative");
+    for sense in Sense::ALL {
+        let name = sense.to_string();
+        assert_eq!(name.parse(), Ok(sense));
+        assert_eq!(format!(" {} ", name.to_uppercase()).parse(), Ok(sense));
+    }
+    for text in ["+", "-", "plus", "minus", "counter-clockwise", ""] {
+        let error = text.parse::<Sense>().unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                Error::Parse {
+                    operation: "Sense::from_str",
+                    ..
+                }
+            ),
+            "{text}: {error}"
+        );
     }
 }

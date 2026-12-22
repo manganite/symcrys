@@ -204,8 +204,8 @@ fn the_texts_of_the_vocabulary_of_cells_list_what_is_read() {
              oblique, rectangular, square or hexagonal",
         ),
         (
-            read::<CrystalSystem>("anorthic"),
-            "CrystalSystem::from_str: \"anorthic\" is not a crystal system: triclinic, \
+            read::<CrystalSystem>("rhombohedral"),
+            "CrystalSystem::from_str: \"rhombohedral\" is not a crystal system: triclinic, \
              monoclinic, orthorhombic, tetragonal, trigonal, hexagonal or cubic",
         ),
         (
@@ -912,9 +912,23 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
 }
 
 #[test]
-fn the_texts_of_the_kinds_of_operations_and_of_symmetry_elements_list_what_is_read() {
-    use symcrys::{AffineOperationKind, OperationKind, SymmetryElementKind};
+fn the_texts_of_the_kinds_of_operations_and_elements_of_the_senses_and_of_the_cells() {
+    use symcrys::lattices::{HexagonalCell, TripleHexagonalCell};
+    use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind};
     let cases = [
+        (
+            read::<Sense>("+"),
+            "Sense::from_str: \"+\" is not a sense of rotation: positive or negative",
+        ),
+        (
+            read::<TripleHexagonalCell>("R4"),
+            "TripleHexagonalCell::from_str: \"R4\" is not a triple hexagonal cell: R1, R2 or R3",
+        ),
+        (
+            read::<HexagonalCell>("R1"),
+            "HexagonalCell::from_str: \"R1\" is not a cell of an hP lattice: conventional, C1, \
+             C2, C3, H1, H2, H3, D1 or D2",
+        ),
         (
             read::<OperationKind>("translation"),
             "OperationKind::from_str: \"translation\" is not a kind of point operation: identity, \
