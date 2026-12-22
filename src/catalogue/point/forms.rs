@@ -6,8 +6,7 @@
 
 use super::{CoordinateSystem, CrystalClass, CrystalSystem};
 use crate::analysis::CrystalForm;
-use crate::analysis::forms::{BasisChange, FaceOrder, FormConventions, FormFamily, FormFrame};
-use crate::basis::{LatticeCell, RhombohedralCell};
+use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
 use crate::catalogue::point_group::Holohedries;
 use crate::catalogue::{Cache, CrystalFormType, HhlCondition, Setting};
 
@@ -71,14 +70,10 @@ impl FormFamily<3> for CrystalClass {
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
         let system = setting.key().crystal_system();
         let coordinate_system = setting.coordinate_system();
-        // Q, the obverse triple hexagonal cell of rhombohedral axes (ITA 2016 Table 1.5.1.1,
-        // p. 78): a face h of rhombohedral axes is h·Q of hexagonal ones.
-        let change = (coordinate_system == CoordinateSystem::Rhombohedral).then(|| {
-            let q = LatticeCell::HR(RhombohedralCell::Rhombohedral)
-                .change_to(LatticeCell::HR(RhombohedralCell::default()))
-                .expect("two cells of the lattice hR");
-            BasisChange::of(q.linear_part())
-        });
+        // With rhombohedral axes the basis of the holohedry, hexagonal axes, is that of the
+        // standard setting of the class.
+        let change = (coordinate_system == CoordinateSystem::Rhombohedral)
+            .then(|| *setting.change_from_standard());
         FormFrame {
             holohedry: holohedry(setting),
             change,

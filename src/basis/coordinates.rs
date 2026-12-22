@@ -4,8 +4,9 @@
 use std::fmt;
 use std::str::FromStr;
 
-use super::linear_forms::{FormLetters, POINT_LETTERS, read_forms, write_forms};
+use super::linear_forms::{FormLetters, POINT_LETTERS, listed, read_forms, write_forms};
 use crate::error::{Error, Result};
+use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Vector};
 
 /// The operation of an error made in this module, which the public method that the caller
@@ -53,17 +54,6 @@ pub struct Coordinates<const N: usize> {
     pub constant: Vector<Rational, N>,
 }
 
-/// Refuses, at compile time, a dimension without letters for its parameters: 0, or more than
-/// there are letters.
-const fn assert_letters<const N: usize>() {
-    const {
-        assert!(
-            N > 0 && N <= POINT_LETTERS.len(),
-            "coordinates are written in one, two and three dimensions"
-        );
-    };
-}
-
 /// The letter of the parameter of column `j`.
 fn letter(j: usize) -> char {
     char::from(POINT_LETTERS.as_bytes()[j])
@@ -72,7 +62,7 @@ fn letter(j: usize) -> char {
 impl<const N: usize> Coordinates<N> {
     /// The coordinates M·(x, y, z) without constant terms.
     pub fn from_linear(linear: Matrix<i64, N>) -> Self {
-        assert_letters::<N>();
+        assert_small::<N>();
         Self {
             linear,
             constant: Vector::new([Rational::default(); N]),
@@ -85,7 +75,7 @@ impl<const N: usize> fmt::Display for Coordinates<N> {
     /// than ±1 before its letter, then the constant term, `0` for a coordinate without terms:
     /// `-x+y,-x,z`, `x,2x,0`, `x+1/2,-x`, `1/4,y`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        assert_letters::<N>();
+        assert_small::<N>();
         write_forms(f, &self.linear, &self.constant, POINT_LETTERS)
     }
 }
@@ -113,16 +103,12 @@ impl<const N: usize> FromStr for Coordinates<N> {
     /// reported.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Coordinates::from_str", || {
-            assert_letters::<N>();
+            assert_small::<N>();
             let expected = || {
                 format!(
                     "one coordinate for each of the parameters {}, each a sum of terms in them \
                      and a constant, separated by commas where there are several, such as {}",
-                    (0..N)
-                        .map(letter)
-                        .map(String::from)
-                        .collect::<Vec<_>>()
-                        .join(", "),
+                    listed::<N>(POINT_LETTERS),
                     (0..N)
                         .map(|j| if j == 0 {
                             "-x+1/2".to_string()

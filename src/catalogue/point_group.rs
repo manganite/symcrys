@@ -103,15 +103,27 @@ impl<const N: usize> SettingData<N> {
     ///
     /// Where the basis is singular, a fault of the crate's data.
     pub(crate) fn change(self) -> CoordinateChange<N> {
-        self.basis.map_or_else(CoordinateChange::identity, |basis| {
-            CoordinateChange::from_linear(basis.to_rational().expect(SMALL))
-                .expect("the basis of a setting is invertible")
-        })
+        change_to_basis(self.basis.map(|basis| {
+            basis
+                .to_rational()
+                .expect("the basis of a setting has small entries")
+        }))
     }
 }
 
-/// The bases of the settings have small entries.
-const SMALL: &str = "the basis of a setting has small entries";
+/// The change of coordinates from a setting to its basis `basis`, the columns of P with
+/// (a′, b′, …) = (a, b, …)·P; the identity without one, for the setting itself.
+///
+/// # Panics
+///
+/// Where the basis is singular, a fault of the crate's data.
+pub(crate) fn change_to_basis<const N: usize>(
+    basis: Option<Matrix<Rational, N>>,
+) -> CoordinateChange<N> {
+    basis.map_or_else(CoordinateChange::identity, |basis| {
+        CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible")
+    })
+}
 
 /// The generators of a setting of a point group, the group they generate, and, computed on first
 /// use, the change of coordinates from the standard setting of the group to the setting.
@@ -192,8 +204,7 @@ pub(crate) fn carried<const N: usize, T: TimeReversal>(
     operations: &[PointOp<N, T>],
     basis: Matrix<Rational, N>,
 ) -> Vec<PointOp<N, T>> {
-    let change =
-        CoordinateChange::from_linear(basis).expect("the basis of a setting is invertible");
+    let change = change_to_basis(Some(basis));
     operations
         .iter()
         .map(|op| {

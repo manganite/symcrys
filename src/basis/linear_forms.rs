@@ -53,6 +53,15 @@ pub(crate) const MOMENT_LETTERS: &str = "uvw";
 /// eq. (1.5.1.8) (p. 83) writes a change of basis: those of a dimension N are the first N.
 pub(crate) const BASIS_LETTERS: &str = "abc";
 
+/// The first N letters of `alphabet`, those of a dimension N, as a text lists them: `x, y, z`.
+pub(crate) fn listed<const N: usize>(alphabet: &str) -> String {
+    alphabet[..N]
+        .chars()
+        .map(String::from)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The letters of the forms of a dimension N.
 #[derive(Clone, Copy)]
 pub(crate) struct FormLetters<const N: usize> {

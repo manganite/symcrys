@@ -10,7 +10,8 @@ use std::str::FromStr;
 use super::{SymOp, TimeReversal, TranslationPart, sealed};
 use crate::basis::Coordinates;
 use crate::basis::linear_forms::{
-    FormLetters, FormRefusal, MOMENT_LETTERS, POINT_LETTERS, Translation, read_forms, write_forms,
+    FormLetters, FormRefusal, MOMENT_LETTERS, POINT_LETTERS, Translation, listed, read_forms,
+    write_forms,
 };
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
@@ -78,11 +79,7 @@ fn example<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
 
 /// What the text of an operation of the kind of `SymOp<N, T, W>` is, with examples.
 fn expected<const N: usize, T: TimeReversal, W: TranslationPart<N>>() -> String {
-    let parameters = POINT_LETTERS[..N]
-        .chars()
-        .map(String::from)
-        .collect::<Vec<_>>()
-        .join(", ");
+    let parameters = listed::<N>(POINT_LETTERS);
     let plain = example::<N, T, W>(false);
     let coordinates = Coordinates {
         linear: plain.linear,
@@ -94,11 +91,7 @@ fn expected<const N: usize, T: TimeReversal, W: TranslationPart<N>>() -> String 
         "the coordinates, without constant terms, of the image of the point"
     };
     if <T as sealed::TimeReversalPart>::MAGNETIC {
-        let moments = MOMENT_LETTERS[..N]
-            .chars()
-            .map(String::from)
-            .collect::<Vec<_>>()
-            .join(", ");
+        let moments = listed::<N>(MOMENT_LETTERS);
         format!(
             "an operation of a magnetic group: {kind} {parameters}, separated by commas where \
              there are several, then in brackets the image of the magnetic moment {moments}, \

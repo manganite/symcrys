@@ -10,15 +10,13 @@
 //! directions and faces, crystal forms, descriptions of operations) and of groups with a lattice of
 //! translations (descriptions of affine operations, symmetry elements in a box, asymmetric units),
 //! a caller's group [`AffineGroup`] and the point group of a group as a map [`PointGroupMap`],
-//! Cartesian operations and groups given by a caller, tensors, tolerances and errors; and, of a
-//! fixed dimension until they are generic, the symmetry elements of the plane and the symmetry
-//! directions of the crystal systems of space. The lattices, the second building block of the
-//! groups with translations beside the point groups (ITA 2016 § 1.3.4.3, p. 36), have the module
-//! [`lattices`]: the basis of a lattice ([`LatticeBasis`](lattices::LatticeBasis)), cells and their
-//! parameters and restrictions, the Bravais lattices and lattice systems of every dimension, the
-//! cells of the Bravais lattices of space, and the axial systems. Each family of groups has a
-//! module with its key and what classifies its groups, with the same names wherever the notion is
-//! the same:
+//! Cartesian operations and groups given by a caller, tensors, tolerances and errors. The lattices,
+//! the second building block of the groups with translations beside the point groups (ITA 2016
+//! § 1.3.4.3, p. 36), have the module [`lattices`]: the basis of a lattice
+//! ([`LatticeBasis`](lattices::LatticeBasis)), cells and their parameters and restrictions, the
+//! Bravais lattices and lattice systems of every dimension, the cells of the Bravais lattices of
+//! space, and the axial systems. Each family of groups has a module with its key and what
+//! classifies its groups, with the same names wherever the notion is the same:
 //!
 //! - [`crystal_classes`]: the 32 crystal classes, the point groups of three dimensions, with
 //!   crystal systems, crystal families, the choices of a setting beyond its symbol, and the types
