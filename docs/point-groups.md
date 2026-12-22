@@ -1,15 +1,15 @@
 # Point groups
 
 A point group of the catalogue (a crystal class, a plane point group or a point group of the line)
-answers, in each of its settings, the questions of the morphology of a crystal: which directions
-and faces are equivalent, which operations map a face onto itself, which crystal forms the group
-has, and which points are equivalent. A point group is a group whose lattice of translations has
-rank 0 ([Families and keys, "Families"](families.md#families)): its operations are matrices W
-without translations. Directions, faces and crystal forms are questions of these matrices; points
-and their Wyckoff positions are questions of positions, which symcrys answers by the one rule it
-applies to every rank of lattice, the point groups included. The magnetic point groups answer these
-questions but that of the crystal forms, each operation with its time reversal; they are not shown
-here.
+answers, in each of its settings, the questions of the morphology of a crystal: which directions and
+faces are equivalent, which operations map a face onto itself, which crystal forms the group has,
+and which points are equivalent. A point group is a group whose lattice of translations has rank 0
+([Families and keys, "Families"](families.md#families)): its operations are matrices W without
+translations. Directions, faces and crystal forms are questions of these matrices; points and their
+Wyckoff positions are questions of positions, which symcrys answers by the one rule it applies to
+every rank of lattice, the point groups included. The magnetic point groups answer these questions
+but that of the crystal forms, each operation with its time reversal ([Magnetic point
+groups](magnetic-point-groups.md)).
 
 The examples follow low-temperature α-quartz, whose space groups P3₁21 and P3₂21 (ITA 2016, p. 33)
 have the point group 32, here in its standard setting `321` with hexagonal axes, which ITA prints
