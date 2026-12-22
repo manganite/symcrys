@@ -67,8 +67,8 @@ fn main() -> Result<(), symcrys::Error> {
   [`docs/`](docs/). They are the pages of a documentation site that is not published yet; the
   examples it shows in them are the files of [`docs/examples/`](docs/examples/). How the site is
   built: [Development](#development).
-- **Reference**: the rustdoc of the crate, which cites the print sources of the results and which
-  `cargo doc --open -p symcrys` builds.
+- **Reference**: the rustdoc of the crate, which says what each item gives and which `cargo doc
+  --open -p symcrys` builds.
 - **Conventions**: [the frames, settings, symbols and tolerances](docs/conventions.md)
   with their print sources.
 

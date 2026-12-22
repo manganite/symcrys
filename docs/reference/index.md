@@ -4,12 +4,14 @@ The reference of each language is made by the native tool of that language, from
 documentation that the crate and each package carry.
 
 - **Rust**: <a href="../rust/symcrys/index.html">the reference of the crate</a>, made by rustdoc
-  from this version of the crate. It is the authority for the mathematics of every result and
-  cites its print sources. The released versions of the crate have theirs on
-  [docs.rs](https://docs.rs/symcrys).
+  from this version of the crate. It is the authority for the mathematics of every result. The
+  released versions of the crate have theirs on [docs.rs](https://docs.rs/symcrys).
 - **Python**: [the reference of the package](python/index.md), made by autodoc.
 - **TypeScript**: <a href="../ts/index.html">the reference of the package</a>, made by TypeDoc
   from its declarations.
+
+The print sources are in the [conventions](../conventions.md); an item names one where a result is
+compared with a printed table or where the literature differs.
 
 ```{toctree}
 :hidden:
