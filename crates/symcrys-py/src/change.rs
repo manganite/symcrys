@@ -201,7 +201,10 @@ impl CoordinateChange {
     /// The change (P, p) read from floating point: each entry of P the fraction it is written to
     /// rounding (2/3 as 0.6666666667), else the simplest fraction within `tolerance`, whose
     /// denominator is at most tolerance^(−1/3); each component of p the fraction it is written to
-    /// rounding. `tolerance` is a tolerance of operations, `EPSILON` where it is not given.
+    /// rounding. A third or a sixth rounded to two or three decimals (0.333) may be that fraction
+    /// or the decimal: in P it is read as the third or sixth where that lies within `tolerance`,
+    /// and refused otherwise and in p. `tolerance` is a tolerance of operations, `EPSILON` where it
+    /// is not given.
     ///
     /// Raises `NotRationalError` for an entry of P that is no such fraction,
     /// `NotWrittenFractionError` for a component of p that is none, `NotFiniteError` for a
@@ -242,15 +245,17 @@ impl CoordinateChange {
     /// then after a semicolon the origin shift (``a-b,a+b,2c;0,0,1/2``), also as print writes it
     /// (``(a − b, a + b, 2c; 0, 0, 1/2)``, ``1/3(2a+b+c)``, ``(b+c)/2``, an overbar over a letter)
     /// and without the shift for the shift 0; of the dimension of the text: the first of the
-    /// dimensions 1, 2 and 3 in which the crate reads it.
+    /// dimensions 1, 2 and 3 in which the crate reads it. A component of the shift is also read
+    /// from a decimal (``a,b;0.25,0``), by the bounds of `read`, but decided on the digits and the
+    /// places written: ``0.330`` is 33/100 here, while the `float` 0.33 is refused there.
     ///
     /// Every number is read as the value it denotes: an integer written in a basis vector below
     /// 2²⁵⁶, above every number that `str()` writes, and a component of the shift as a fraction,
-    /// each part as written below 2¹²⁷.
+    /// each part as written below 2¹²⁷, or a zero of any length.
     ///
     /// Raises `ParseError` for a text of another form, `SingularError` where the basis vectors
     /// read are linearly dependent, `OverflowError` for a number written beyond these bounds,
-    /// whatever its value, and where a value does not fit (a coefficient of a basis vector, a
+    /// whatever its value but zero, and where a value does not fit (a coefficient of a basis vector, a
     /// component of the shift, an entry of Q = P⁻¹), and `TypeError` for a text that is no `str`.
     ///
     /// >>> CoordinateChange.parse("(a - b, a + b, 2c; 0, 0, 1/2)").linear_part()
@@ -259,6 +264,8 @@ impl CoordinateChange {
     ///        [Fraction(0, 1), Fraction(0, 1), Fraction(2, 1)]], dtype=object)
     /// >>> str(CoordinateChange.parse("(b+c)/2,a,b"))
     /// '1/2(b+c),a,b;0,0,0'
+    /// >>> str(CoordinateChange.parse("a,b;0.25,0.330"))
+    /// 'a,b;1/4,33/100'
     #[staticmethod]
     fn parse(text: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "CoordinateChange.parse";

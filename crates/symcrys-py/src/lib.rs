@@ -128,6 +128,14 @@ mod _native {
             "WRITTEN_FRACTION_EPSILON",
             tolerances::WRITTEN_FRACTION_EPSILON,
         )?;
+        module.add(
+            "WRITTEN_TRANSLATION_DENOMINATOR",
+            tolerances::WRITTEN_TRANSLATION_DENOMINATOR,
+        )?;
+        module.add(
+            "WRITTEN_TRANSLATION_PLACES",
+            tolerances::WRITTEN_TRANSLATION_PLACES,
+        )?;
         module.add("EXACT_GROUP_MATCH", tolerances::EXACT_GROUP_MATCH)?;
         module.add("FLAT_CELL_RATIO", tolerances::FLAT_CELL_RATIO)?;
         module.add("HALF_LEAST_DISTANCE", tolerances::HALF_LEAST_DISTANCE)?;

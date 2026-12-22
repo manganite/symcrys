@@ -253,9 +253,10 @@ class SymcrysError(ValueError):
 class OverflowError(SymcrysError, builtins.OverflowError):
     """An exact result, or a value on the way to it, that does not fit the integers of the crate
     (magnitude below 2⁶³); also an integer beyond −2⁶³ to 2⁶³ − 1, or a `Fraction` with a part
-    of magnitude 2⁶³ or more, that the package refuses as input. Also a subclass of Python's
-    own `OverflowError`; ``from symcrys import *`` does not import it, so that Python's own is
-    not hidden.
+    of magnitude 2⁶³ or more, or, where floating point is taken, an `int` that no `float` holds
+    (``2**53 + 1``), that the package refuses as input. Also a subclass of Python's own
+    `OverflowError`; ``from symcrys import *`` does not import it, so that Python's own is not
+    hidden.
 
     The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.Overflow>.
 
@@ -368,7 +369,8 @@ class NotUnimodularError(SymcrysError):
 
 class NotRationalError(SymcrysError):
     """An entry of a change of basis P that is no fraction with a denominator of at most
-    `largest_denominator` within the tolerance.
+    `largest_denominator` within the tolerance, or that is a third or a sixth rounded to two or
+    three decimals (0.333) and farther from it than the tolerance.
 
     The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotRational>.
 
@@ -439,7 +441,8 @@ class NotChangeOfBasisError(SymcrysError):
 
 class NotWrittenFractionError(SymcrysError):
     """A component `component` (0-based) of the origin shift of a change of coordinates given in
-    floating point that is no fraction written to rounding.
+    floating point that is no fraction written to rounding, or that is a third or a sixth rounded
+    to two or three decimals (0.333), which may be that fraction or the decimal.
 
     The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotWrittenFraction>.
 
@@ -448,6 +451,30 @@ class NotWrittenFractionError(SymcrysError):
     ... except NotWrittenFractionError as error:
     ...     print(error.component, error.value)
     0 0.123456
+    """
+
+    _fields = ("operation", "component", "value")
+    operation: str
+    component: int
+    value: float
+
+    def __init__(self, message: str, operation: str, component: int, value: float) -> None:
+        super().__init__(message, operation)
+        self.component = component
+        self.value = value
+
+
+class NotWrittenTranslationError(SymcrysError):
+    """A component `component` (0-based) of the translation part of an operation given in floating
+    point that is no multiple of 1/24, neither exactly nor rounded to three decimals or more.
+
+    The crate's variant: <https://docs.rs/symcrys/latest/symcrys/enum.Error.html#variant.NotWrittenTranslation>.
+
+    >>> try:
+    ...     SymOp.read([[1, 0], [0, 1]], [0.5, 0.1])
+    ... except NotWrittenTranslationError as error:
+    ...     print(error.component, error.value)
+    1 0.1
     """
 
     _fields = ("operation", "component", "value")

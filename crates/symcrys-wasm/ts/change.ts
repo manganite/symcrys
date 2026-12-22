@@ -139,8 +139,10 @@ export class CoordinateChange {
    * The change (P, p) read from floating point: an entry of P is the fraction it is written to
    * rounding (within `tolerances.WRITTEN_FRACTION_EPSILON`, 2/3 as 0.6666666667), else the simplest
    * fraction within the tolerance, of a denominator of at most tolerance^(−1/3); each component
-   * of p is the fraction it is written to rounding. The tolerance is that of operations, by
-   * default {@link EPSILON}.
+   * of p is the fraction it is written to rounding. A third or a sixth rounded to two or three
+   * decimals (0.333) may be that fraction or the decimal: in P it is read as the third or sixth
+   * where that lies within the tolerance, and refused otherwise and in p. The tolerance is that of
+   * operations, by default {@link EPSILON}.
    *
    * @throws TypeError where a part is no array, an entry no number or the options no object; a
    * `RangeError` for parts of different or no dimension 1, 2 or 3; a {@link SymcrysError} of the
@@ -189,14 +191,17 @@ export class CoordinateChange {
    * The change a text writes, as ITA writes (P, p): the new basis vectors in the old ones a, b, c,
    * then after a semicolon the origin shift (`a-b,a+b,2c;0,0,1/2`), also as print writes it
    * (`(a − b, a + b, 2c; 0, 0, 1/2)`, `1/3(2a+b+c)`, `(b+c)/2`, an overbar over a letter) and
-   * without the shift for the shift 0; the dimension is the number of basis vectors.
+   * without the shift for the shift 0; the dimension is the number of basis vectors. A component of
+   * the shift is also read from a decimal (`a,b;0.25,0`), by the bounds of
+   * {@link CoordinateChange.read}, but decided on the digits and the places written: `0.330` is
+   * 33/100 here, while the number 0.33 is refused there. The basis vectors have no decimals.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text of another form, `Singular` where the basis vectors read are linearly dependent,
-   * `Overflow` for a number written beyond the bounds of the text, whatever its value (an integer
-   * of a basis vector of 2²⁵⁶ or more, a part of a component of the shift of 2¹²⁷ or more, above
-   * every number that `toString()` writes), and where a value does not fit (a coefficient of a
-   * basis vector, a component of the shift, an entry of Q = P⁻¹).
+   * `Overflow` for a number written beyond the bounds of the text, whatever its value but zero (an
+   * integer of a basis vector of 2²⁵⁶ or more, a part of a component of the shift of 2¹²⁷ or more,
+   * above every number that `toString()` writes), and where a value does not fit (a coefficient of
+   * a basis vector, a component of the shift, an entry of Q = P⁻¹).
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';
@@ -204,6 +209,7 @@ export class CoordinateChange {
    * const change = CoordinateChange.parse('(a - b, a + b, 2c; 0, 0, 1/2)');
    * change.linearPart().map((row) => row.map(String)); // => [['1', '1', '0'], ['-1', '1', '0'], ['0', '0', '2']]
    * CoordinateChange.parse('(b+c)/2,a,b').toString(); // => '1/2(b+c),a,b;0,0,0'
+   * CoordinateChange.parse('a,b;0.25,0.330').toString(); // => 'a,b;1/4,33/100'
    * ```
    */
   static parse(text: string): CoordinateChange {

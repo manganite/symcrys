@@ -477,6 +477,10 @@ mod every_variant {
                 "CoordinateChange::read",
                 err(CoordinateChange::read(Matrix::new([[1.0]]), Vector::new([0.123_456])).err()),
             ),
+            (
+                "AffineOp::read",
+                err(AffineOp::read(Matrix::new([[1]]), Vector::new([0.1]), NonMagnetic).err()),
+            ),
             ("Tolerance::new", err(Tolerance::<Points>::new(0.0).err())),
             (
                 "Tolerance::try_from",
@@ -614,7 +618,7 @@ mod every_variant {
         }
         variants.extend(NOT_REACHED.map(String::from));
         let defined = variants_of_the_source();
-        assert_eq!(defined.len(), 29, "{defined:?}");
+        assert_eq!(defined.len(), 30, "{defined:?}");
         assert_eq!(variants, defined);
     }
 }

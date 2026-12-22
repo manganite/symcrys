@@ -38,7 +38,7 @@ def error_classes() -> list[type[symcrys.SymcrysError]]:
 
 def test_each_variant_has_a_subclass_of_symcrys_error() -> None:
     classes = error_classes()
-    assert len(classes) == 29
+    assert len(classes) == 30
     for cls in classes:
         assert issubclass(cls, symcrys.SymcrysError) and issubclass(cls, ValueError), cls
         assert cls.__name__.endswith("Error")

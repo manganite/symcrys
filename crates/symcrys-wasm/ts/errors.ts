@@ -213,7 +213,8 @@ export interface SymcrysErrorData {
   readonly InvalidInput: { readonly operation: string; readonly reason: string };
   /** A linear part in a lattice basis whose determinant, in decimal digits, is not 1 or -1. */
   readonly NotUnimodular: { readonly operation: string; readonly determinant: string };
-  /** An entry of a change of basis that is no fraction within the tolerance. */
+  /** An entry of a change of basis that is no fraction within the tolerance, or a third or a sixth
+   * rounded to two or three decimals (0.333), farther from it than the tolerance. */
   readonly NotRational: {
     readonly operation: string;
     readonly entry: number;
@@ -229,8 +230,16 @@ export interface SymcrysErrorData {
   };
   /** A change of coordinates with a shift of origin applied to a point operation. */
   readonly NotChangeOfBasis: { readonly operation: string };
-  /** A component of an origin shift that is no fraction written to rounding. */
+  /** A component of an origin shift that is no fraction written to rounding, or a third or a sixth
+   * rounded to two or three decimals (0.333), which may be that or the decimal. */
   readonly NotWrittenFraction: {
+    readonly operation: string;
+    readonly component: number;
+    readonly value: number;
+  };
+  /** A component of the translation part of an operation, in floating point, that is no multiple of
+   * 1/24, neither exactly nor rounded to three decimals or more. */
+  readonly NotWrittenTranslation: {
     readonly operation: string;
     readonly component: number;
     readonly value: number;

@@ -466,7 +466,8 @@ impl CellParameters {
     /// (an `int` as the `float` of its value), the angles in degrees.
     ///
     /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-    /// where a number is asked, and `OverflowError` for an `int` beyond the 64-bit integers.
+    /// where a number is asked, and `OverflowError` for an `int` that no `float` holds
+    /// (``2**53 + 1``) or beyond the 64-bit integers.
     ///
     /// >>> CellParameters(a=3, b=4, c=5, alpha=90, beta=100, gamma=90).beta
     /// 100.0
@@ -621,7 +622,8 @@ impl PlaneCellParameters {
     /// of its value), the angle in degrees.
     ///
     /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-    /// where a number is asked, and `OverflowError` for an `int` beyond the 64-bit integers.
+    /// where a number is asked, and `OverflowError` for an `int` that no `float` holds
+    /// (``2**53 + 1``) or beyond the 64-bit integers.
     ///
     /// >>> PlaneCellParameters(a=1, b=1, gamma=120).gamma
     /// 120.0
@@ -724,7 +726,8 @@ impl CellAngles {
     /// as the `float` of its value).
     ///
     /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-    /// where a number is asked, and `OverflowError` for an `int` beyond the 64-bit integers.
+    /// where a number is asked, and `OverflowError` for an `int` that no `float` holds
+    /// (``2**53 + 1``) or beyond the 64-bit integers.
     ///
     /// >>> CellAngles(alpha=60, beta=60, gamma=60).alpha
     /// 60.0

@@ -201,6 +201,57 @@ export class SymOp<
   }
 
   /**
+   * The affine operation (W, w) with its time reversal, the translation part w read from numbers in
+   * floating point, as other programs give the operations of a space group: each component is a
+   * multiple of 1/24, exactly (0.5) or rounded to three decimals or more (0.333 and
+   * 0.3333333333333333 are 1/3). Any other translation is given exactly, as a {@link Rational}, to
+   * the constructor. With the option `timeReversal` an operation of a magnetic group, as in the
+   * constructor.
+   *
+   * @throws TypeError where an entry of W is no integer, one of w no number or the time reversal no
+   * boolean; a `RangeError` for a matrix that is not square of 1, 2 or 3 rows or a translation part
+   * of another length; a {@link SymcrysError} of the kind `NotUnimodular` where W does not have
+   * determinant ±1, `NotWrittenTranslation` for a component of w that is no such multiple,
+   * `NotFinite` for one that is not finite, `Overflow` for one that does not fit.
+   * @example
+   * ```ts
+   * import { SymOp } from 'symcrys';
+   *
+   * SymOp.read([[0, -1, 0], [1, -1, 0], [0, 0, 1]], [0, 0, 0.333333]).toString(); // => '-y,x-y,z+1/3'
+   * SymOp.read([[-1]], [0.5], { timeReversal: true }).toString(); // => '-x+1/2 [-u]'
+   * ```
+   */
+  static read(
+    linear: readonly (readonly number[])[],
+    translation: readonly number[],
+    options: { readonly timeReversal: boolean },
+  ): AffineOp<boolean>;
+  static read(
+    linear: readonly (readonly number[])[],
+    translation: readonly number[],
+    options?: { readonly timeReversal?: undefined },
+  ): AffineOp;
+  static read(
+    linear: readonly (readonly number[])[],
+    translation: readonly number[],
+    options?: { readonly timeReversal?: boolean | undefined },
+  ): AffineOp<boolean | undefined>;
+  static read(
+    linear: readonly (readonly number[])[],
+    translation: readonly number[],
+    options?: { readonly timeReversal?: boolean | undefined },
+  ): AffineOp<boolean | undefined> {
+    const operation = 'SymOp.read';
+    const timeReversal = timeReversalOption(options, operation);
+    const op = Input.of(operation, (w) => {
+      w.rows(linear, 'the linear part of the operation', 'integers');
+      w.numbers(translation, 'the translation part of the operation');
+      w.option(timeReversal, (w, t) => w.boolean(t, 'the time reversal of the operation'));
+    });
+    return operationOf(call(() => native.sym_op_read(op))) as AffineOp<boolean | undefined>;
+  }
+
+  /**
    * The identity of the dimension given, of the kind the options state: a point operation, with
    * `affine` the affine identity, with `magnetic` the identity of a magnetic group, which
    * does not reverse time.
@@ -267,7 +318,8 @@ export class SymOp<
    * dimensions, which the text gives; with `affine` an affine operation, whose coordinates
    * may have constant terms; with `magnetic` an operation of a magnetic group, its coordinates
    * followed by the image of the moment, `-x,y,-z [u,-v,w]`, or by a last entry `+1` or `-1`. An
-   * overbar for a minus sign (`x̄,y,z̄`) and spaces are read. A text of another kind is refused,
+   * overbar for a minus sign (`x̄,y,z̄`) and spaces are read, and constant terms as decimals by the
+   * rule of {@link SymOp.read} (`z+0.333` is `z+1/3`). A text of another kind is refused,
    * as the crate refuses it: one with a moment or a last entry ±1 without `magnetic`, one without
    * them with `magnetic`, one with constant terms without `affine`.
    *
@@ -282,6 +334,7 @@ export class SymOp<
    * SymOp.parse('x̄, y, z̄ [u, v̄, w]', { magnetic: true }).timeReversal(); // => true
    * SymOp.parse('-x,y,-z,-1', { magnetic: true }).toString(); // => '-x,y,-z [u,-v,w]'
    * SymOp.parse('x+1/2,-y', { affine: true }).toString(); // => 'x+1/2,-y'
+   * SymOp.parse('x+0.5,-y', { affine: true }).toString(); // => 'x+1/2,-y'
    * SymOp.parse('-x,y+1/2', { affine: true }).describe().kind; // => 'GlideReflection'
    * ```
    */
