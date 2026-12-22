@@ -9,17 +9,22 @@ mod items_of_rust;
 use std::fmt::Debug;
 use std::str::FromStr;
 
-use symcrys::crystal_classes::{CrystalClass, CrystalFormType, Eigensymmetry, HhlCondition};
+use symcrys::crystal_classes::{
+    CrystalClass, CrystalFamily, CrystalFormType, CrystalSystem, Eigensymmetry, HhlCondition,
+};
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::lattices::{
     AxialSystem, BravaisLattice, CellAngle, CellChoice, CellParameter, CellParameters, LatticeCell,
-    OrthorhombicSetting, PlaneBravaisLattice, PlaneCellParameters, RhombohedralSetting, UniqueAxis,
+    LatticeSystem, OrthorhombicSetting, PlaneBravaisLattice, PlaneCellParameters,
+    PlaneLatticeSystem, RhombohedralSetting, UniqueAxis,
 };
 use symcrys::line_groups::LineGroup;
 use symcrys::line_point_groups::{LineCrystalFormType, LinePointGroup};
 use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
 use symcrys::plane_groups::PlaneGroup;
-use symcrys::plane_point_groups::{PlaneCrystalFormType, PlanePointGroup};
+use symcrys::plane_point_groups::{
+    PlaneCrystalFamily, PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup,
+};
 use symcrys::{
     AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IntrinsicSymmetry, Magnetic,
     MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
@@ -187,6 +192,36 @@ fn the_texts_of_the_vocabulary_of_cells_list_what_is_read() {
             read::<AxialSystem>("hexagonal"),
             "AxialSystem::from_str: \"hexagonal\" is not an axial system: hexagonal axes or \
              rhombohedral axes",
+        ),
+        (
+            read::<LatticeSystem>("trigonal"),
+            "LatticeSystem::from_str: \"trigonal\" is not a lattice system: triclinic, \
+             monoclinic, orthorhombic, tetragonal, hexagonal, rhombohedral or cubic",
+        ),
+        (
+            read::<PlaneLatticeSystem>("monoclinic"),
+            "PlaneLatticeSystem::from_str: \"monoclinic\" is not a lattice system of the plane: \
+             oblique, rectangular, square or hexagonal",
+        ),
+        (
+            read::<CrystalSystem>("anorthic"),
+            "CrystalSystem::from_str: \"anorthic\" is not a crystal system: triclinic, \
+             monoclinic, orthorhombic, tetragonal, trigonal, hexagonal or cubic",
+        ),
+        (
+            read::<PlaneCrystalSystem>("orthorhombic"),
+            "PlaneCrystalSystem::from_str: \"orthorhombic\" is not a crystal system of the \
+             plane: oblique, rectangular, square or hexagonal",
+        ),
+        (
+            read::<CrystalFamily>("trigonal"),
+            "CrystalFamily::from_str: \"trigonal\" is not a crystal family: triclinic, \
+             monoclinic, orthorhombic, tetragonal, hexagonal or cubic",
+        ),
+        (
+            read::<PlaneCrystalFamily>("cubic"),
+            "PlaneCrystalFamily::from_str: \"cubic\" is not a crystal family of the plane: \
+             oblique, rectangular, square or hexagonal",
         ),
         (
             read::<UniqueAxis>("d"),

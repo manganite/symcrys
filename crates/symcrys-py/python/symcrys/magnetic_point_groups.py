@@ -465,7 +465,7 @@ class MagneticPointGroup(_PointGroupKey):
         """The crystal system, that of its crystal class.
 
         >>> MagneticPointGroup("-3'm").crystal_system()
-        <CrystalSystem.Trigonal: 'Trigonal'>
+        <CrystalSystem.Trigonal: 'trigonal'>
         """
         return cast("CrystalSystem", self._call("key_crystal_system"))
 
@@ -473,7 +473,7 @@ class MagneticPointGroup(_PointGroupKey):
         """The lattice systems on whose lattices the group acts, those of its crystal class.
 
         >>> MagneticPointGroup("-3'm").lattice_systems()
-        [<LatticeSystem.Hexagonal: 'Hexagonal'>, <LatticeSystem.Rhombohedral: 'Rhombohedral'>]
+        [<LatticeSystem.Hexagonal: 'hexagonal'>, <LatticeSystem.Rhombohedral: 'rhombohedral'>]
         """
         return cast("list[LatticeSystem]", self._call("key_lattice_systems"))
 

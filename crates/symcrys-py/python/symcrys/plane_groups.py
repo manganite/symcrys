@@ -70,7 +70,7 @@ class PlaneGroup(_AffineGroupKey):
         with a reflection or glide reflection, oblique otherwise.
 
         >>> PlaneGroup.P2mg.crystal_system()
-        <PlaneCrystalSystem.Rectangular: 'Rectangular'>
+        <PlaneCrystalSystem.Rectangular: 'rectangular'>
         """
         return cast(
             "PlaneCrystalSystem",

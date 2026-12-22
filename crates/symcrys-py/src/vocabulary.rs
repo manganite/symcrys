@@ -224,12 +224,36 @@ macro_rules! by_read_type {
                 type $T = HhlCondition;
                 $body
             }
+            "CrystalSystem" => {
+                type $T = CrystalSystem;
+                $body
+            }
+            "CrystalFamily" => {
+                type $T = CrystalFamily;
+                $body
+            }
             "PlaneCrystalFormType" => {
                 type $T = PlaneCrystalFormType;
                 $body
             }
+            "PlaneCrystalSystem" => {
+                type $T = PlaneCrystalSystem;
+                $body
+            }
+            "PlaneCrystalFamily" => {
+                type $T = PlaneCrystalFamily;
+                $body
+            }
             "LineCrystalFormType" => {
                 type $T = LineCrystalFormType;
+                $body
+            }
+            "LatticeSystem" => {
+                type $T = LatticeSystem;
+                $body
+            }
+            "PlaneLatticeSystem" => {
+                type $T = PlaneLatticeSystem;
                 $body
             }
             "AxialSystem" => {

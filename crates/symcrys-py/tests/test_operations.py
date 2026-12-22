@@ -34,12 +34,18 @@ from symcrys import (
     SymOp,
     Uvw,
 )
-from symcrys.crystal_classes import CrystalClass, CrystalFormType, Eigensymmetry
-from symcrys.lattices import AxialSystem, UniqueAxis
+from symcrys.crystal_classes import (
+    CrystalClass,
+    CrystalFamily,
+    CrystalFormType,
+    CrystalSystem,
+    Eigensymmetry,
+)
+from symcrys.lattices import AxialSystem, LatticeSystem, PlaneLatticeSystem, UniqueAxis
 from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGroup
 from symcrys.plane_groups import PlaneGroup
 from symcrys.line_point_groups import LinePointGroup
-from symcrys.plane_point_groups import PlanePointGroup
+from symcrys.plane_point_groups import PlaneCrystalFamily, PlaneCrystalSystem, PlanePointGroup
 
 GENERAL_POSITIONS = "itc/vol-a-table-3.2.3.2-general-positions.md"
 GENERAL_FACES = "itc/vol-a-table-3.2.3.2-general-faces.md"
@@ -434,6 +440,27 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
     ):
         AxialSystem("rhombohedral")
     assert Eigensymmetry.parse("-62m") == Eigensymmetry.Class(CrystalClass.Bar6M2)
+    # The systems and families by the names print gives (ITA 2016 Tables 2.1.1.1, 1.3.4.1 and
+    # 1.3.3.1): the first in lower case, read in any case, and the second where print gives one.
+    assert str(CrystalSystem.Trigonal) == "trigonal" and str(LatticeSystem.Triclinic) == "triclinic"
+    assert CrystalFamily(" Anorthic ") is CrystalFamily.Triclinic
+    assert LatticeSystem("anorthic") is LatticeSystem.Triclinic
+    assert PlaneCrystalFamily("Monoclinic") is PlaneCrystalFamily.Oblique
+    assert PlaneLatticeSystem("SQUARE") is PlaneLatticeSystem.Square
+    with pytest.raises(
+        symcrys.ParseError,
+        match='^CrystalSystem: "anorthic" is not a crystal system: triclinic, monoclinic, '
+        "orthorhombic, tetragonal, trigonal, hexagonal or cubic$",
+    ):
+        CrystalSystem("anorthic")
+    with pytest.raises(
+        symcrys.ParseError,
+        match='^PlaneCrystalSystem: "monoclinic" is not a crystal system of the plane: oblique, '
+        "rectangular, square or hexagonal$",
+    ):
+        PlaneCrystalSystem("monoclinic")
+    with pytest.raises(symcrys.ParseError, match="^PlaneLatticeSystem: "):
+        PlaneLatticeSystem("tetragonal")
     assert hash(Eigensymmetry.Cone()) == hash(Eigensymmetry.Cone())
     assert pickle.loads(pickle.dumps(Eigensymmetry.Cylinder())) == Eigensymmetry.Cylinder()
     with pytest.raises(symcrys.ParseError):

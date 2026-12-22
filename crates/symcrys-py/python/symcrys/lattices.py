@@ -119,26 +119,31 @@ class UniqueAxis(_Written, _Read, _Default):
         return _native.unique_axis_letter(self.name)
 
 
-class LatticeSystem(_Ordered):
+class LatticeSystem(_Written, _Read, _Ordered):
     """A lattice system of space: the Bravais lattices of one holohedry, in the order of ITA 2016
-    Table 1.3.4.1 (p. 39).
+    Table 1.3.4.1 (p. 39). Its value is the first name the table prints, in lower case; the class
+    reads it in any case, and the second name, ``anorthic`` for the triclinic system, as well.
 
     The crate's ``LatticeSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeSystem.html>.
 
     >>> list(LatticeSystem)[-1]
-    <LatticeSystem.Cubic: 'Cubic'>
+    <LatticeSystem.Cubic: 'cubic'>
+    >>> str(LatticeSystem.Rhombohedral)
+    'rhombohedral'
+    >>> LatticeSystem("Anorthic")
+    <LatticeSystem.Triclinic: 'triclinic'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Triclinic = "Triclinic"
-    Monoclinic = "Monoclinic"
-    Orthorhombic = "Orthorhombic"
-    Tetragonal = "Tetragonal"
-    Hexagonal = "Hexagonal"
-    Rhombohedral = "Rhombohedral"
-    Cubic = "Cubic"
+    Triclinic = "triclinic"
+    Monoclinic = "monoclinic"
+    Orthorhombic = "orthorhombic"
+    Tetragonal = "tetragonal"
+    Hexagonal = "hexagonal"
+    Rhombohedral = "rhombohedral"
+    Cubic = "cubic"
 
     def bravais_lattices(self) -> list[BravaisLattice]:
         """The Bravais lattices of the system (ITA 2016 Table 1.3.4.1, p. 39), in the order of the
@@ -160,24 +165,29 @@ class LatticeSystem(_Ordered):
         return cast("CrystalClass", _native.lattice_system_holohedry(self.name))
 
 
-class PlaneLatticeSystem(_Ordered):
+class PlaneLatticeSystem(_Written, _Read, _Ordered):
     """A lattice system of the plane: the Bravais lattices of one holohedry, four in two
     dimensions (ITA 2016 § 1.3.4.4.2, p. 39), named as ITA 2016 Table 1.3.3.1 (p. 29) classifies
-    the lattices of the plane.
+    the lattices of the plane. Its value is that name, in lower case, which the class reads in any
+    case.
 
     The crate's ``PlaneLatticeSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PlaneLatticeSystem.html>.
 
     >>> PlaneLatticeSystem.Oblique < PlaneLatticeSystem.Hexagonal
     True
+    >>> str(PlaneLatticeSystem.Square)
+    'square'
+    >>> PlaneLatticeSystem("Rectangular")
+    <PlaneLatticeSystem.Rectangular: 'rectangular'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Oblique = "Oblique"
-    Rectangular = "Rectangular"
-    Square = "Square"
-    Hexagonal = "Hexagonal"
+    Oblique = "oblique"
+    Rectangular = "rectangular"
+    Square = "square"
+    Hexagonal = "hexagonal"
 
     def bravais_lattices(self) -> list[PlaneBravaisLattice]:
         """The Bravais lattices of the system (ITA 2016 Table 2.1.1.1, p. 143), in the order of

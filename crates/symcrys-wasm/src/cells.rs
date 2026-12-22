@@ -146,6 +146,18 @@ compare_function!(
     PlaneLatticeSystem,
     "PlaneLatticeSystem.compare"
 );
+format_function!(lattice_system_format, LatticeSystem, "LatticeSystem.format");
+parse_function!(lattice_system_parse, LatticeSystem, "LatticeSystem.parse");
+format_function!(
+    plane_lattice_system_format,
+    PlaneLatticeSystem,
+    "PlaneLatticeSystem.format"
+);
+parse_function!(
+    plane_lattice_system_parse,
+    PlaneLatticeSystem,
+    "PlaneLatticeSystem.parse"
+);
 format_function!(cell_choice_format, CellChoice, "CellChoice.format");
 parse_function!(cell_choice_parse, CellChoice, "CellChoice.parse");
 default_function!(cell_choice_default, CellChoice);

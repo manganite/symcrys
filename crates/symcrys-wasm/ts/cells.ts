@@ -560,8 +560,37 @@ export const LatticeSystem: {
    * ```
    */
   holohedry(x: LatticeSystem): CrystalClass;
+  /**
+   * The text form, `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal`, `rhombohedral` or
+   * `cubic`, the first name that ITA 2016 Table 1.3.4.1 (p. 39) prints, in lower case, which {@link LatticeSystem.parse} reads.
+   *
+   * @throws TypeError where `x` is no `LatticeSystem`.
+   * @example
+   * ```ts
+   * import { LatticeSystem } from 'symcrys';
+   *
+   * LatticeSystem.format('Rhombohedral'); // => 'rhombohedral'
+   * ```
+   */
+  format(x: LatticeSystem): string;
+  /**
+   * The member whose text form {@link LatticeSystem.format} writes, read in any case, spaces around it allowed, and the second name that the table prints beside
+   * it, `anorthic` for the triclinic system.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { LatticeSystem } from 'symcrys';
+   *
+   * LatticeSystem.parse('Anorthic'); // => 'Triclinic'
+   * ```
+   */
+  parse(text: string): LatticeSystem;
 } = Object.freeze({
   ALL: members.LatticeSystem,
+  format: (x: LatticeSystem) => call(() => native.lattice_system_format(x)),
+  parse: (text: string) => call(() => native.lattice_system_parse(text)) as LatticeSystem,
   bravaisLattices: (x: LatticeSystem) =>
     Object.freeze(call(() => native.lattice_system_bravais_lattices(x)) as BravaisLattice[]),
   compare: (a: LatticeSystem, b: LatticeSystem) => call(() => native.lattice_system_compare(a, b)),
@@ -639,8 +668,37 @@ export const PlaneLatticeSystem: {
    * ```
    */
   holohedry(x: PlaneLatticeSystem): PlanePointGroup;
+  /**
+   * The text form, `oblique`, `rectangular`, `square` or `hexagonal`, the name under which ITA 2016 Table
+   * 1.3.3.1 (p. 29) classifies the lattices of the plane, in lower case, which {@link PlaneLatticeSystem.parse} reads.
+   *
+   * @throws TypeError where `x` is no `PlaneLatticeSystem`.
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem } from 'symcrys';
+   *
+   * PlaneLatticeSystem.format('Square'); // => 'square'
+   * ```
+   */
+  format(x: PlaneLatticeSystem): string;
+  /**
+   * The member whose text form {@link PlaneLatticeSystem.format} writes, read in any case, spaces around it allowed; print gives no second name of a lattice system of
+   * the plane.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { PlaneLatticeSystem } from 'symcrys';
+   *
+   * PlaneLatticeSystem.parse('HEXAGONAL'); // => 'Hexagonal'
+   * ```
+   */
+  parse(text: string): PlaneLatticeSystem;
 } = Object.freeze({
   ALL: members.PlaneLatticeSystem,
+  format: (x: PlaneLatticeSystem) => call(() => native.plane_lattice_system_format(x)),
+  parse: (text: string) => call(() => native.plane_lattice_system_parse(text)) as PlaneLatticeSystem,
   bravaisLattices: (x: PlaneLatticeSystem) =>
     Object.freeze(
       call(() => native.plane_lattice_system_bravais_lattices(x)) as PlaneBravaisLattice[],

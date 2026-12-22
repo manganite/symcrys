@@ -14,7 +14,10 @@ use crate::basis::{
     LatticeBasis, OrthorhombicSetting, PlaneBravaisLattice, RhombohedralSetting, UniqueAxis, Uvw,
 };
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
-use crate::catalogue::{AxialSystem, HhlCondition};
+use crate::catalogue::{
+    AxialSystem, CrystalFamily, CrystalSystem, HhlCondition, LatticeSystem, PlaneCrystalFamily,
+    PlaneCrystalSystem, PlaneLatticeSystem,
+};
 use crate::catalogue::{
     BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup,
     LineCrystalFormType, LineGroup, LinePointGroup, MagneticPointGroup, PlaneCrystalFormType,
@@ -104,6 +107,12 @@ text!(
     RhombohedralSetting,
     UniqueAxis,
     AxialSystem,
+    CrystalSystem,
+    PlaneCrystalSystem,
+    CrystalFamily,
+    PlaneCrystalFamily,
+    LatticeSystem,
+    PlaneLatticeSystem,
     Rational,
     TensorKind,
     TimeParity,

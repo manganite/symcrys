@@ -122,6 +122,19 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   `AxialSystem.format` and `AxialSystem.parse`. With the feature `serde` an axial system is written
   in this text form and read as `FromStr` reads it (`"rhombohedral axes"`).
 
+- Text forms of the crystal systems, crystal families and lattice systems of space and of the
+  plane (`CrystalSystem`, `CrystalFamily`, `LatticeSystem`, `PlaneCrystalSystem`,
+  `PlaneCrystalFamily`, `PlaneLatticeSystem`: `Display` and `FromStr`). `Display` writes the first
+  name that print gives, in lower case: ITA 2016 Table 2.1.1.1 (p. 143) for the crystal systems
+  and families (`trigonal`, `triclinic`, `oblique`), Table 1.3.4.1 (p. 39) for the lattice systems
+  of space (`rhombohedral`) and Table 1.3.3.1 (p. 29) for those of the plane (`rectangular`).
+  `FromStr` reads it in any case and with white space around it, and the second name where print
+  gives one: `anorthic` for the triclinic crystal family and lattice system, and for the crystal
+  families of the plane the name of the family of space (`monoclinic` for the oblique one). In
+  Python the value of each member is its text, which `str()` writes and the class reads; in
+  TypeScript `format` and `parse` of each. With the feature `serde` they are written in this text
+  form and read as `FromStr` reads it; the texts written are those of before (`"trigonal"`).
+
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
   - Loading: in browsers, bundlers and from a CDN the module initialises itself before its import

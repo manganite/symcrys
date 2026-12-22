@@ -994,7 +994,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "crystal_classes::CrystalFamily",
-            named(&symcrys::crystal_classes::CrystalFamily::ALL),
+            shown(&symcrys::crystal_classes::CrystalFamily::ALL),
         ),
         listed(
             "crystal_classes::CrystalFormType",
@@ -1002,7 +1002,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "crystal_classes::CrystalSystem",
-            named(&symcrys::crystal_classes::CrystalSystem::ALL),
+            shown(&symcrys::crystal_classes::CrystalSystem::ALL),
         ),
         listed(
             "crystal_classes::HhlCondition",
@@ -1046,7 +1046,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::LatticeSystem",
-            named(&symcrys::lattices::LatticeSystem::ALL),
+            shown(&symcrys::lattices::LatticeSystem::ALL),
         ),
         listed(
             "lattices::OrthorhombicSetting",
@@ -1058,7 +1058,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "lattices::PlaneLatticeSystem",
-            named(&symcrys::lattices::PlaneLatticeSystem::ALL),
+            shown(&symcrys::lattices::PlaneLatticeSystem::ALL),
         ),
         listed(
             "lattices::PrimitiveTetragonalCell",
@@ -1099,7 +1099,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "plane_point_groups::PlaneCrystalFamily",
-            named(&symcrys::plane_point_groups::PlaneCrystalFamily::ALL),
+            shown(&symcrys::plane_point_groups::PlaneCrystalFamily::ALL),
         ),
         listed(
             "plane_point_groups::PlaneCrystalFormType",
@@ -1107,7 +1107,7 @@ fn member_table() -> Vec<Listed> {
         ),
         listed(
             "plane_point_groups::PlaneCrystalSystem",
-            named(&symcrys::plane_point_groups::PlaneCrystalSystem::ALL),
+            shown(&symcrys::plane_point_groups::PlaneCrystalSystem::ALL),
         ),
         listed(
             "plane_point_groups::PlanePointGroup",

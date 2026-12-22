@@ -490,6 +490,27 @@ fn writes(written: impl std::fmt::Display, text: &str) -> bool {
     std::fmt::write(&mut rest, format_args!("{written}")).is_ok() && rest.0.is_empty()
 }
 
+/// The member of `all` that `text` names, read as a qualifier of a setting is read (its words
+/// separated by any white space, in any case): the one whose `Display` writes the name, or the one
+/// of a name of `others`, the second name that print gives beside the first (`anorthic` beside
+/// `triclinic`), written in lower case. No string is made where the text is in its normal form.
+pub(crate) fn read_name<T: Copy + std::fmt::Display>(
+    text: &str,
+    all: &[T],
+    others: &[(&str, T)],
+) -> Option<T> {
+    let normal = normal(text);
+    all.iter()
+        .copied()
+        .find(|&member| writes(member, &normal))
+        .or_else(|| {
+            others
+                .iter()
+                .find(|&&(name, _)| name == normal)
+                .map(|&(_, member)| member)
+        })
+}
+
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
     /// The query without a symbol and choices, which selects the standard setting.
     pub fn new() -> Self {

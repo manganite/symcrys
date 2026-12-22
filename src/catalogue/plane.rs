@@ -21,13 +21,16 @@ mod forms;
 mod positions;
 mod symbols;
 
+use std::fmt;
+use std::str::FromStr;
+
 use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
 use crate::analysis::wyckoff::{Conventions, Letters, SetOrder, Symbol};
 use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::basis::PlaneBravaisLattice;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
 use crate::math::{Rational, Vector};
@@ -267,8 +270,6 @@ impl point_group::Holohedries for PlanePointGroup {
 /// classification of the plane point groups by the Bravais types of lattices on which they act, as
 /// [`CrystalSystem`](crate::crystal_classes::CrystalSystem) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum PlaneCrystalSystem {
     /// Oblique.
@@ -325,6 +326,56 @@ impl PlaneCrystalSystem {
     }
 }
 
+impl fmt::Display for PlaneCrystalSystem {
+    /// Writes the name that ITA 2016 Table 2.1.1.1 (p. 143, block "Two dimensions") prints for the
+    /// crystal system, in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
+    ///
+    /// assert_eq!(PlaneCrystalSystem::Rectangular.to_string(), "rectangular");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Oblique => "oblique",
+            Self::Rectangular => "rectangular",
+            Self::Square => "square",
+            Self::Hexagonal => "hexagonal",
+        })
+    }
+}
+
+impl FromStr for PlaneCrystalSystem {
+    type Err = Error;
+
+    /// Reads the name as [`Display`](fmt::Display) writes it, in any case and with white space
+    /// around it. The table prints no second name of a crystal system of the plane: `monoclinic`,
+    /// `orthorhombic` and `tetragonal` are those of the crystal families of the plane only.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalSystem;
+    ///
+    /// assert_eq!("square".parse::<PlaneCrystalSystem>()?, PlaneCrystalSystem::Square);
+    /// assert_eq!(" Oblique ".parse::<PlaneCrystalSystem>()?, PlaneCrystalSystem::Oblique);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("PlaneCrystalSystem::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a crystal system of the plane";
+            super::read_name(text, &Self::ALL, &[]).ok_or_else(|| Error::Parse {
+                operation: OPERATION,
+                input: text.to_string(),
+                expected: crate::error::one_of("a crystal system of the plane", Self::ALL).into(),
+            })
+        })
+    }
+}
+
 /// A kind of conventional coordinate system of the plane (ITA 2016 Table 2.1.1.1, p. 143, block
 /// "Two dimensions", and § 2.1.1.2, p. 144): one for each crystal family. It fixes the restrictions
 /// on the parameters of the conventional cell, the symmetry directions along which the symbols
@@ -360,8 +411,6 @@ impl PlaneCrystalFamily {
 /// system (ITA 2016 § 1.3.4.4.4, p. 40). The counterpart of
 /// [`CrystalFamily`](crate::crystal_classes::CrystalFamily) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum PlaneCrystalFamily {
     /// Oblique (monoclinic), m.
@@ -412,6 +461,66 @@ impl PlaneCrystalFamily {
     }
 }
 
+impl fmt::Display for PlaneCrystalFamily {
+    /// Writes the first name that ITA 2016 Table 2.1.1.1 (p. 143, block "Two dimensions") prints
+    /// for the crystal family, in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalFamily;
+    ///
+    /// assert_eq!(PlaneCrystalFamily::Oblique.to_string(), "oblique");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Oblique => "oblique",
+            Self::Rectangular => "rectangular",
+            Self::Square => "square",
+            Self::Hexagonal => "hexagonal",
+        })
+    }
+}
+
+impl FromStr for PlaneCrystalFamily {
+    type Err = Error;
+
+    /// Reads the name as [`Display`](fmt::Display) writes it, and the second name that ITA 2016
+    /// Table 2.1.1.1 (p. 143, block "Two dimensions") prints beside it, the name of the crystal
+    /// family of space (`monoclinic`, `orthorhombic`, `tetragonal`), in any case and with white
+    /// space around it.
+    ///
+    /// ```
+    /// use symcrys::plane_point_groups::PlaneCrystalFamily;
+    ///
+    /// assert_eq!("rectangular".parse::<PlaneCrystalFamily>()?, PlaneCrystalFamily::Rectangular);
+    /// assert_eq!("Monoclinic".parse::<PlaneCrystalFamily>()?, PlaneCrystalFamily::Oblique);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("PlaneCrystalFamily::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a crystal family of the plane";
+            super::read_name(
+                text,
+                &Self::ALL,
+                &[
+                    ("monoclinic", Self::Oblique),
+                    ("orthorhombic", Self::Rectangular),
+                    ("tetragonal", Self::Square),
+                ],
+            )
+            .ok_or_else(|| Error::Parse {
+                operation: OPERATION,
+                input: text.to_string(),
+                expected: crate::error::one_of("a crystal family of the plane", Self::ALL).into(),
+            })
+        })
+    }
+}
+
 /// A lattice system of the plane: the Bravais lattices of one holohedry, four in two dimensions
 /// (ITA 2016 § 1.3.4.4.2, p. 39), which ITA names in no table of their own; in the plane the
 /// crystal families coincide with the crystal systems (ITA 2016 § 1.3.4.4.4, p. 40). The names are
@@ -421,8 +530,6 @@ impl PlaneCrystalFamily {
 /// layer groups; ITA 2016 Table 3.1.1.1 (a) (p. 699) gives the crystal family of each holohedry.
 /// The counterpart of [`LatticeSystem`](crate::lattices::LatticeSystem) in space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum PlaneLatticeSystem {
     /// Oblique: mp.
@@ -488,6 +595,56 @@ impl PlaneLatticeSystem {
     }
 }
 
+impl fmt::Display for PlaneLatticeSystem {
+    /// Writes the name under which ITA 2016 Table 1.3.3.1 (p. 29) classifies the lattices of the
+    /// plane by their Bravais groups, as ITC Vol. E (2010) Table 1.2.1.1 (p. 6) the lattices of
+    /// the layer groups, in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
+    ///
+    /// ```
+    /// use symcrys::lattices::PlaneLatticeSystem;
+    ///
+    /// assert_eq!(PlaneLatticeSystem::Square.to_string(), "square");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Oblique => "oblique",
+            Self::Rectangular => "rectangular",
+            Self::Square => "square",
+            Self::Hexagonal => "hexagonal",
+        })
+    }
+}
+
+impl FromStr for PlaneLatticeSystem {
+    type Err = Error;
+
+    /// Reads the name as [`Display`](fmt::Display) writes it, in any case and with white space
+    /// around it. The two tables print no second name of a lattice system of the plane.
+    ///
+    /// ```
+    /// use symcrys::lattices::PlaneLatticeSystem;
+    ///
+    /// assert_eq!("hexagonal".parse::<PlaneLatticeSystem>()?, PlaneLatticeSystem::Hexagonal);
+    /// assert_eq!("RECTANGULAR".parse::<PlaneLatticeSystem>()?, PlaneLatticeSystem::Rectangular);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("PlaneLatticeSystem::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a lattice system of the plane";
+            super::read_name(text, &Self::ALL, &[]).ok_or_else(|| Error::Parse {
+                operation: OPERATION,
+                input: text.to_string(),
+                expected: crate::error::one_of("a lattice system of the plane", Self::ALL).into(),
+            })
+        })
+    }
+}
+
 /// What the catalogue derives for a plane group from its data, computed on first use.
 struct GroupEntry {
     settings: [Setting<PlaneGroup>; 1],
@@ -550,7 +707,7 @@ impl PlaneGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for any other number.
+    /// [`Error::UnknownSetting`] for any other number.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("PlaneGroup::setting", || select(self.settings(), number))
     }
@@ -560,7 +717,7 @@ impl PlaneGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    /// [`Error::Parse`] for a symbol that names no setting of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("PlaneGroup::setting_with", || {
             super::setting_with(self, query)
@@ -669,8 +826,7 @@ impl PlanePointGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting of
-    /// that number.
+    /// [`Error::UnknownSetting`] where the group has no setting of that number.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("PlanePointGroup::setting", || {
             select(self.settings(), number)
@@ -682,7 +838,7 @@ impl PlanePointGroup {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting of the group.
+    /// [`Error::Parse`] for a symbol that names no setting of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("PlanePointGroup::setting_with", || {
             super::setting_with(self, query)

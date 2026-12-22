@@ -65,7 +65,7 @@ class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
         """The crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
 
         >>> PlanePointGroup.ThreeM.crystal_system()
-        <PlaneCrystalSystem.Hexagonal: 'Hexagonal'>
+        <PlaneCrystalSystem.Hexagonal: 'hexagonal'>
         """
         return cast(
             "PlaneCrystalSystem",
@@ -77,7 +77,7 @@ class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
         system.
 
         >>> PlanePointGroup.TwoMm.lattice_systems()
-        [<PlaneLatticeSystem.Rectangular: 'Rectangular'>]
+        [<PlaneLatticeSystem.Rectangular: 'rectangular'>]
         """
         return cast(
             "list[PlaneLatticeSystem]",
@@ -85,23 +85,29 @@ class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
         )
 
 
-class PlaneCrystalFamily(_Ordered):
+class PlaneCrystalFamily(_Written, _Read, _Ordered):
     """A crystal family of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"):
-    one per crystal system of the plane (ITA 2016 § 1.3.4.4.4, p. 40).
+    one per crystal system of the plane (ITA 2016 § 1.3.4.4.4, p. 40). Its value is the first name
+    the table prints, in lower case; the class reads it in any case, and the second name, that of
+    the crystal family of space (``monoclinic``, ``orthorhombic``, ``tetragonal``), as well.
 
     The crate's ``PlaneCrystalFamily``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFamily.html>.
 
     >>> PlaneCrystalFamily.Oblique < PlaneCrystalFamily.Square
     True
+    >>> str(PlaneCrystalFamily.Oblique)
+    'oblique'
+    >>> PlaneCrystalFamily("monoclinic")
+    <PlaneCrystalFamily.Oblique: 'oblique'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Oblique = "Oblique"
-    Rectangular = "Rectangular"
-    Square = "Square"
-    Hexagonal = "Hexagonal"
+    Oblique = "oblique"
+    Rectangular = "rectangular"
+    Square = "square"
+    Hexagonal = "hexagonal"
 
     def symbol(self) -> str:
         """The symbol (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"): ``m``, ``o``,
@@ -115,30 +121,35 @@ class PlaneCrystalFamily(_Ordered):
         return _native.plane_crystal_family_symbol(self.name)
 
 
-class PlaneCrystalSystem(_Ordered):
+class PlaneCrystalSystem(_Written, _Read, _Ordered):
     """A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions");
-    the crystal system of a plane point group is its `PlanePointGroup.crystal_system`.
+    the crystal system of a plane point group is its `PlanePointGroup.crystal_system`. Its value
+    is its name as the table prints it, in lower case, which the class reads in any case.
 
     The crate's ``PlaneCrystalSystem``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalSystem.html>.
 
     >>> PlaneCrystalSystem.Square > PlaneCrystalSystem.Rectangular
     True
+    >>> str(PlaneCrystalSystem.Rectangular)
+    'rectangular'
+    >>> PlaneCrystalSystem(" Square ")
+    <PlaneCrystalSystem.Square: 'square'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    Oblique = "Oblique"
-    Rectangular = "Rectangular"
-    Square = "Square"
-    Hexagonal = "Hexagonal"
+    Oblique = "oblique"
+    Rectangular = "rectangular"
+    Square = "square"
+    Hexagonal = "hexagonal"
 
     def crystal_family(self) -> PlaneCrystalFamily:
         """The crystal family (ITA 2016 Table 2.1.1.1, p. 143): in the plane every crystal system
         forms the crystal family of its name (ITA 2016 § 1.3.4.4.4, p. 40).
 
         >>> PlaneCrystalSystem.Square.crystal_family()
-        <PlaneCrystalFamily.Square: 'Square'>
+        <PlaneCrystalFamily.Square: 'square'>
         """
         return cast(
             "PlaneCrystalFamily", _native.plane_crystal_system_crystal_family(self.name)
@@ -149,7 +160,7 @@ class PlaneCrystalSystem(_Ordered):
         § 1.3.4.4.2, p. 39): the lattice system of the name of the crystal system.
 
         >>> PlaneCrystalSystem.Hexagonal.lattice_systems()
-        [<PlaneLatticeSystem.Hexagonal: 'Hexagonal'>]
+        [<PlaneLatticeSystem.Hexagonal: 'hexagonal'>]
         """
         return cast(
             "list[PlaneLatticeSystem]", _native.plane_crystal_system_lattice_systems(self.name)

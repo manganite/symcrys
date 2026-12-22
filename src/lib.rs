@@ -39,14 +39,14 @@
 //!
 //! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`],
 //!   [`SymbolicIndices`], [`OperationDescription`], the names of lattices, settings, axial
-//!   systems, cell parameters, crystal form types, tensor kinds and properties are written in
-//!   their text form, as `Display` writes it, and read as `FromStr` reads it. A value whose text
-//!   form would be read back as another value (a description with public fields that no symbol
-//!   writes) is refused when it is written.
+//!   systems, crystal systems, crystal families, lattice systems, cell parameters, crystal form
+//!   types, tensor kinds and properties are written in their text form, as `Display` writes it,
+//!   and read as `FromStr` reads it. A value whose text form would be read back as another value
+//!   (a description with public fields that no symbol writes) is refused when it is written.
 //! - A [`Setting`] is `{"key": …, "setting": n}`, its number counted from 1; a tensor rank is its
 //!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
 //!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
-//!   written in kebab-case (`"triclinic"`); those of
+//!   written in kebab-case (`"glide-reflection"`); those of
 //!   [`LatticeCell`](lattices::LatticeCell) by their Bravais symbol (`"hR"`).
 //! - An operation ([`SymOp`], [`CartesianOp`]) has the fields `linear_part` (or `matrix`),
 //!   `translation_part` where it is affine and `time_reversal`, a flag, where it is magnetic; a

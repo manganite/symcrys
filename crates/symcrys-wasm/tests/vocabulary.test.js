@@ -175,6 +175,32 @@ test('an eigensymmetry is written, read and read back from JSON by the crate', (
   throwsError(() => Eigensymmetry.fromJSON({ kind: 'Class' }), TypeError);
 });
 
+test('the crystal systems and families are written and read by their printed names', () => {
+  // ITA 2016 Table 2.1.1.1: the first name in lower case, read in any case, and the second name.
+  const named = { CrystalSystem, CrystalFamily, PlaneCrystalSystem, PlaneCrystalFamily };
+  for (const [type, functions] of Object.entries(named)) {
+    for (const x of functions.ALL) {
+      assert.equal(functions.format(x), x.toLowerCase(), `${type} ${x}`);
+      assert.equal(functions.parse(x.toUpperCase()), x, `${type} ${x}`);
+    }
+    throwsError(() => functions.format('Rhombic'), TypeError);
+    throwsError(() => functions.parse(3), TypeError);
+  }
+  assert.equal(CrystalFamily.parse('anorthic'), 'Triclinic');
+  assert.equal(PlaneCrystalFamily.parse(' Orthorhombic '), 'Rectangular');
+  throwsKind(() => CrystalSystem.parse('anorthic'), 'Parse');
+  throwsKind(() => PlaneCrystalSystem.parse('monoclinic'), 'Parse');
+  assert.throws(() => CrystalFamily.parse('trigonal'), (e) => {
+    assert.ok(e instanceof SymcrysError, String(e));
+    assert.deepEqual({ ...e.data }, {
+      operation: 'CrystalFamily.parse',
+      input: 'trigonal',
+      expected: 'a crystal family: triclinic, monoclinic, orthorhombic, tetragonal, hexagonal or cubic',
+    });
+    return true;
+  });
+});
+
 test('the condition on (hhl) and the tensor properties are written and read by the crate', () => {
   assert.equal(HhlCondition.format('HLarger'), '|h|>|l|');
   assert.equal(HhlCondition.parse(' |h| < |l| '), 'HSmaller');

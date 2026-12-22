@@ -907,6 +907,47 @@ fn every_axial_system_is_written_in_its_text_form_and_read_back() {
 }
 
 #[test]
+fn every_crystal_system_family_and_lattice_system_is_written_in_its_text_form_and_read_back() {
+    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
+    use symcrys::lattices::{LatticeSystem, PlaneLatticeSystem};
+    use symcrys::plane_point_groups::PlaneCrystalFamily;
+    for x in CrystalSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in PlaneCrystalSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in CrystalFamily::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in PlaneCrystalFamily::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in LatticeSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in PlaneLatticeSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    assert_eq!(round_trip(&CrystalSystem::Trigonal), json!("trigonal"));
+    assert_eq!(
+        round_trip(&PlaneLatticeSystem::Rectangular),
+        json!("rectangular")
+    );
+    // Read as `FromStr` reads it: in any case, and by the second name that print gives.
+    let read: LatticeSystem = serde_json::from_value(json!("Anorthic")).expect("read");
+    assert_eq!(read, LatticeSystem::Triclinic);
+    refused::<CrystalSystem>(
+        "CrystalSystem::deserialize: \"anorthic\" is not a crystal system",
+        json!("anorthic"),
+    );
+    refused::<PlaneCrystalSystem>(
+        "PlaneCrystalSystem::deserialize: \"monoclinic\" is not a crystal system of the plane",
+        json!("monoclinic"),
+    );
+}
+
+#[test]
 fn options_read_from_what_is_given_and_default_the_rest() {
     let read: WyckoffDistanceOptions<2> = serde_json::from_value(json!({})).expect("defaults");
     assert_eq!(read, WyckoffDistanceOptions::default());
@@ -915,29 +956,11 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 #[test]
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
     use symcrys::SymmetryElementKind;
-    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
     use symcrys::lattices::{
         BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell, HexagonalCell,
-        LatticeSystem, PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
+        PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
     };
     use symcrys::{AffineOperationKind, OperationKind, Sense, VoigtFactor};
-    assert_eq!(
-        round_trip(&CrystalSystem::Orthorhombic),
-        json!("orthorhombic")
-    );
-    assert_eq!(round_trip(&CrystalFamily::Tetragonal), json!("tetragonal"));
-    assert_eq!(
-        round_trip(&LatticeSystem::Rhombohedral),
-        json!("rhombohedral")
-    );
-    assert_eq!(
-        round_trip(&PlaneCrystalSystem::Rectangular),
-        json!("rectangular")
-    );
-    assert_eq!(
-        round_trip(&symcrys::lattices::PlaneLatticeSystem::Square),
-        json!("square")
-    );
     assert_eq!(
         round_trip(&OperationKind::Rotoinversion),
         json!("rotoinversion")

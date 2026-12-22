@@ -182,7 +182,7 @@ test('the lattice systems hold the Bravais lattices of ITA 2016 Table 1.3.4.1', 
 
 test('the text forms are those of the crate, for every member', async () => {
   const found = await members();
-  const withText = { CellAngle, CellParameter, BravaisLattice, PlaneBravaisLattice, CellChoice, UniqueAxis, AxialSystem, OrthorhombicSetting, RhombohedralSetting };
+  const withText = { CellAngle, CellParameter, BravaisLattice, PlaneBravaisLattice, CellChoice, UniqueAxis, AxialSystem, OrthorhombicSetting, RhombohedralSetting, LatticeSystem, PlaneLatticeSystem };
   for (const [type, functions] of Object.entries(withText)) {
     for (const { name, value } of found.get(type)) {
       assert.equal(functions.format(name), value, `${type} ${name}`);
@@ -216,6 +216,14 @@ test('the text forms are those of the crate, for every member', async () => {
     operation: 'AxialSystem.parse',
     input: 'rhombohedral',
     expected: 'an axial system: hexagonal axes or rhombohedral axes',
+  });
+  // The lattice systems by the names of ITA 2016 Tables 1.3.4.1 and 1.3.3.1, the second name too.
+  assert.equal(LatticeSystem.parse(' Anorthic '), 'Triclinic');
+  assert.equal(PlaneLatticeSystem.parse('SQUARE'), 'Square');
+  throwsKind(() => PlaneLatticeSystem.parse('tetragonal'), 'Parse', {
+    operation: 'PlaneLatticeSystem.parse',
+    input: 'tetragonal',
+    expected: 'a lattice system of the plane: oblique, rectangular, square or hexagonal',
   });
 });
 

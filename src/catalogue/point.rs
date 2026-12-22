@@ -239,8 +239,6 @@ impl CoordinateSystems for CrystalClass {
 /// assert_eq!(CrystalClass::_6OverMmm.crystal_system(), CrystalSystem::Hexagonal);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum CrystalSystem {
     /// Triclinic.
@@ -319,6 +317,60 @@ impl CrystalSystem {
     }
 }
 
+impl fmt::Display for CrystalSystem {
+    /// Writes the name that ITA 2016 Table 2.1.1.1 (p. 143) and Table 1.3.4.2 (p. 39) print for
+    /// the crystal system, in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`,
+    /// `trigonal`, `hexagonal` or `cubic`.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalSystem;
+    ///
+    /// assert_eq!(CrystalSystem::Trigonal.to_string(), "trigonal");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Triclinic => "triclinic",
+            Self::Monoclinic => "monoclinic",
+            Self::Orthorhombic => "orthorhombic",
+            Self::Tetragonal => "tetragonal",
+            Self::Trigonal => "trigonal",
+            Self::Hexagonal => "hexagonal",
+            Self::Cubic => "cubic",
+        })
+    }
+}
+
+impl FromStr for CrystalSystem {
+    type Err = Error;
+
+    /// Reads the name as [`Display`](fmt::Display) writes it, in any case and with white space
+    /// around it. The two tables print no second name of a crystal system: `anorthic` is that of
+    /// the triclinic crystal family and lattice system only.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalSystem;
+    ///
+    /// assert_eq!("trigonal".parse::<CrystalSystem>()?, CrystalSystem::Trigonal);
+    /// assert_eq!(" Cubic ".parse::<CrystalSystem>()?, CrystalSystem::Cubic);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("CrystalSystem::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a crystal system";
+            super::read_name(text, &Self::ALL, &[]).ok_or_else(|| Error::Parse {
+                operation: OPERATION,
+                input: text.to_string(),
+                expected: crate::error::one_of("a crystal system", Self::ALL).into(),
+            })
+        })
+    }
+}
+
 /// A crystal family (ITA 2016 § 1.3.4.4.4, p. 40; Table 2.1.1.1, p. 143), with its symbol: the
 /// crystal systems linked by a lattice system their groups share, one crystal family per crystal
 /// system but the hexagonal one, which joins the trigonal and the hexagonal crystal system
@@ -336,8 +388,6 @@ impl CrystalSystem {
 /// assert_eq!(hexagonal.lattice_systems(), [LatticeSystem::Hexagonal]);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum CrystalFamily {
     /// Triclinic (anorthic), a.
@@ -397,6 +447,61 @@ impl CrystalFamily {
     }
 }
 
+impl fmt::Display for CrystalFamily {
+    /// Writes the first name that ITA 2016 Table 2.1.1.1 (p. 143) prints for the crystal family,
+    /// in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal` or
+    /// `cubic`.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalFamily;
+    ///
+    /// assert_eq!(CrystalFamily::Triclinic.to_string(), "triclinic");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Triclinic => "triclinic",
+            Self::Monoclinic => "monoclinic",
+            Self::Orthorhombic => "orthorhombic",
+            Self::Tetragonal => "tetragonal",
+            Self::Hexagonal => "hexagonal",
+            Self::Cubic => "cubic",
+        })
+    }
+}
+
+impl FromStr for CrystalFamily {
+    type Err = Error;
+
+    /// Reads the name as [`Display`](fmt::Display) writes it, and the second name that ITA 2016
+    /// Table 2.1.1.1 (p. 143) prints beside it, `anorthic` for the triclinic crystal family, in any
+    /// case and with white space around it.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalFamily;
+    ///
+    /// assert_eq!("hexagonal".parse::<CrystalFamily>()?, CrystalFamily::Hexagonal);
+    /// assert_eq!("Anorthic".parse::<CrystalFamily>()?, CrystalFamily::Triclinic);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("CrystalFamily::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a crystal family";
+            super::read_name(text, &Self::ALL, &[("anorthic", Self::Triclinic)]).ok_or_else(|| {
+                Error::Parse {
+                    operation: OPERATION,
+                    input: text.to_string(),
+                    expected: crate::error::one_of("a crystal family", Self::ALL).into(),
+                }
+            })
+        })
+    }
+}
+
 /// A lattice system (ITA 2016 Table 1.3.4.1, p. 39): the Bravais lattices of one holohedry, a
 /// property of a lattice, the same on whatever axes it is described (`docs/conventions.md`,
 /// "Classifications").
@@ -410,8 +515,6 @@ impl CrystalFamily {
 /// assert_eq!(LatticeCell::HR(RhombohedralCell::default()).lattice(), BravaisLattice::HR);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum LatticeSystem {
     /// Triclinic (anorthic): aP.
@@ -485,6 +588,62 @@ impl LatticeSystem {
     /// fault of the crate's data.
     pub fn holohedry(self) -> CrystalClass {
         point_group::holohedry(&[self])
+    }
+}
+
+impl fmt::Display for LatticeSystem {
+    /// Writes the first name that ITA 2016 Table 1.3.4.1 (p. 39) prints for the lattice system,
+    /// in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal`,
+    /// `rhombohedral` or `cubic`.
+    ///
+    /// ```
+    /// use symcrys::lattices::LatticeSystem;
+    ///
+    /// assert_eq!(LatticeSystem::Rhombohedral.to_string(), "rhombohedral");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Triclinic => "triclinic",
+            Self::Monoclinic => "monoclinic",
+            Self::Orthorhombic => "orthorhombic",
+            Self::Tetragonal => "tetragonal",
+            Self::Hexagonal => "hexagonal",
+            Self::Rhombohedral => "rhombohedral",
+            Self::Cubic => "cubic",
+        })
+    }
+}
+
+impl FromStr for LatticeSystem {
+    type Err = Error;
+
+    /// Reads the name as [`Display`](fmt::Display) writes it, and the second name that ITA 2016
+    /// Table 1.3.4.1 (p. 39) prints beside it, `anorthic` for the triclinic lattice system, in any
+    /// case and with white space around it.
+    ///
+    /// ```
+    /// use symcrys::lattices::LatticeSystem;
+    ///
+    /// assert_eq!("rhombohedral".parse::<LatticeSystem>()?, LatticeSystem::Rhombohedral);
+    /// assert_eq!("anorthic".parse::<LatticeSystem>()?, LatticeSystem::Triclinic);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("LatticeSystem::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a lattice system";
+            super::read_name(text, &Self::ALL, &[("anorthic", Self::Triclinic)]).ok_or_else(|| {
+                Error::Parse {
+                    operation: OPERATION,
+                    input: text.to_string(),
+                    expected: crate::error::one_of("a lattice system", Self::ALL).into(),
+                }
+            })
+        })
     }
 }
 
