@@ -19,13 +19,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from symcrys import _native
-from symcrys._keys import _Key, _PointGroupKey
+from symcrys._keys import _AxesQueryKey, _Key, _PointGroupKey
+from symcrys._methods import _own_methods
 
 if TYPE_CHECKING:
-    from symcrys._native import Setting
     from symcrys._vocabulary import MagneticTensorProperty
     from symcrys.crystal_classes import CrystalClass, CrystalSystem
-    from symcrys.lattices import AxialSystem, LatticeSystem, UniqueAxis
+    from symcrys.lattices import LatticeSystem
 
 __all__ = [
     "BlackWhitePointGroup",
@@ -80,12 +80,16 @@ MagneticPointGroupSymbol: TypeAlias = (
 )
 
 
+@_own_methods
 class BlackWhitePointGroup(_Key):
     """A black-and-white point group: one of the 58 magnetic point groups of type III, in which
     time reversal is combined with half of the operations. A member is named after the short
     Hermann–Mauguin symbol of the group, a prime written ``P``, and its value is that symbol; the
     class makes the member from any text that the crate reads as such a group, and ``str()``
     writes its symbol.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``BlackWhitePointGroup``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.BlackWhitePointGroup.html>.
 
@@ -168,12 +172,16 @@ class BlackWhitePointGroup(_Key):
         )
 
 
-class MagneticPointGroup(_PointGroupKey):
+@_own_methods
+class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
     """A magnetic point group: one of the 122 groups of type I, II or III (ITC Vol. D Table
     1.2.6.12, p. 66), in the order white, grey, black-and-white, each in the order of its key. A
     member is named after the short symbol of the group, a prime written ``P``, and its value is
     that symbol; the class makes the member from any text that the crate reads as a magnetic
     point group, and ``str()`` writes its symbol.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``MagneticPointGroup``: <https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.MagneticPointGroup.html>.
 
@@ -428,37 +436,6 @@ class MagneticPointGroup(_PointGroupKey):
         return cast(
             "list[MagneticTensorProperty]",
             _native.key_allowed_properties(type(self).__name__, self._position()),
-        )
-
-    def setting_with(
-        self,
-        *,
-        symbol: str | None = None,
-        axes: AxialSystem | None = None,
-        unique_axis: UniqueAxis | None = None,
-    ) -> Setting[MagneticPointGroup]:
-        """The setting that the criteria given select, each optional: the settings `symbol` names
-        (the key, the short or the full symbol of a setting, without a qualifier), and the `axes`
-        of a trigonal setting or the `unique_axis` of a monoclinic one; of the settings that meet
-        them the only one, or the standard setting where several do. Without criteria, the standard
-        setting.
-
-        Raises `InvalidInputError` for a criterion that does not apply to the group or that no
-        setting meets, `ParseError` for a symbol of no setting of the group, `AmbiguousError` for
-        one of several settings none of which is the standard setting, and `TypeError` for a
-        criterion of another type.
-
-        >>> from symcrys.lattices import AxialSystem, UniqueAxis
-        >>> MagneticPointGroup("32'").setting_with(axes=AxialSystem.Rhombohedral).axes()
-        <AxialSystem.Rhombohedral: 'rhombohedral axes'>
-        >>> MagneticPointGroup("2'/m").setting_with(unique_axis=UniqueAxis.C).full_symbol()
-        "1 1 2'/m"
-        """
-        return cast(
-            "Setting[MagneticPointGroup]",
-            _native.key_setting_with(
-                type(self).__name__, self._position(), symbol, axes, unique_axis
-            ),
         )
 
     def crystal_system(self) -> CrystalSystem:

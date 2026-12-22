@@ -1463,7 +1463,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     package exports and of every public member of its exported classes (in Python the methods,
     properties and the getters of native classes, which `doctest` does not find; in TypeScript the
     members of classes, namespaces and the constant objects of decisions 12 and 13), checks the
-    results, and requires an example on each.
+    results, and requires an example on each. In Python the docstring of a native class describes
+    its constructor, the arguments and what it raises included, as Python shows no docstring of a
+    native constructor.
     The README of each package, as the package holds it, is checked by the tests of the package, by
     the info strings of its fenced blocks: a block `pycon` (Python) or `ts` (TypeScript) is an
     example, run as those of the docstrings or of the declarations; a block `sh` is a command; any

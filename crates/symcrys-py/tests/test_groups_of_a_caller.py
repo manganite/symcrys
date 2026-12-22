@@ -360,6 +360,15 @@ def test_a_group_in_another_orientation_is_identified_without_a_setting() -> Non
     assert five.site_symmetry([0, 0, 1]).point_group() is None
     with pytest.raises(symcrys.NotCrystallographicError):
         five.describe_operations()
+    # Two twofold rotations about axes at 36° generate it: those given are described.
+    c, s = math.cos(t), math.sin(t)
+    twofold = [
+        CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, -1]]),
+        CartesianOp([[c, s, 0], [s, -c, 0], [0, 0, -1]]),
+    ]
+    generated = CartesianGroup(twofold)
+    assert len(generated.exact_operations()) == 10 and generated.point_group() is None
+    assert [d.n for d in generated.describe_operations()] == [2, 2]
 
 
 def seitz() -> list[tuple[str, str, str]]:
@@ -453,7 +462,9 @@ def test_the_time_reversal_of_a_cartesian_operation_is_its_own() -> None:
     plane = CartesianGroup([CartesianOp([[-1, 0], [0, -1]], time_reversal=True)])
     with pytest.raises(ValueError, match="CartesianGroup.point_group: a question of the groups"):
         plane.point_group()
-    with pytest.raises(ValueError, match="SiteSymmetry.point_group: a question of the groups"):
+    with pytest.raises(ValueError, match="^SiteSymmetry.point_group: a question of the groups with "
+                                         "time reversal of space, of dimension 3, where this one is "
+                                         "of dimension 2$"):
         plane.site_symmetry([1, 0]).point_group()
 
 

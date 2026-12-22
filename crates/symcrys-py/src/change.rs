@@ -6,57 +6,18 @@ use pyo3::types::PyType;
 use symcrys::{CoordinateChange as Change, Hkl as CrateHkl, Rational, Tolerance, Uvw as CrateUvw};
 
 use crate::boundary::{
-    GivenAs, Keyword, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput,
-    by_dimension, count, dimension, matrix_result, text, tolerance_of, type_name, vector_result,
+    GivenAs, Keyword, Kind, MatrixInput, Of, Place, Result, Takes, VectorInput, by_dimension,
+    count, dimension, instance, matrix_result, other_dimension, text, tolerance_of, vector_result,
 };
-use crate::dimensions::Pick;
+use crate::dimensions::{Pick, dimensional, with_dimension};
 use crate::indices::{AnyHkl, AnyUvw};
 use crate::vectors::{direct, reciprocal, with_coefficients};
 
-/// The crate's change of the dimension 1, 2 or 3.
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Any {
-    One(Change<1>),
-    Two(Change<2>),
-    Three(Change<3>),
-}
-
-/// A change of the crate of the dimension `N`, held as an [`Any`].
-pub(crate) trait OfDimension: Sized {
-    /// The change as an [`Any`].
-    fn into_any(self) -> Any;
-    /// The change of `any`, of the dimension of this type.
-    fn of(any: &Any) -> Option<&Self>;
-}
-
-/// [`OfDimension`] for the change of the dimension `$n`, the variant `$v` of [`Any`].
-macro_rules! of_dimension {
-    ($($n:literal => $v:ident),*) => {$(
-        impl OfDimension for Change<$n> {
-            fn into_any(self) -> Any {
-                Any::$v(self)
-            }
-            fn of(any: &Any) -> Option<&Self> {
-                match any {
-                    Any::$v(c) => Some(c),
-                    _ => None,
-                }
-            }
-        }
-    )*};
-}
-of_dimension!(1 => One, 2 => Two, 3 => Three);
-
-/// Calls `$f::<N>(&change, $args)` with the change of `$any` of its dimension `N`.
-macro_rules! with_change {
-    ($any:expr, $f:ident($($arg:expr),* $(,)?)) => {
-        match $any {
-            Any::One(c) => $f::<1>(c, $($arg),*),
-            Any::Two(c) => $f::<2>(c, $($arg),*),
-            Any::Three(c) => $f::<3>(c, $($arg),*),
-        }
-    };
-}
+dimensional!(
+    /// The crate's change of the dimension 1, 2 or 3.
+    #[derive(Clone, Copy, PartialEq)]
+    AnyChange(Change)
+);
 
 /// What a refusal of the length of an argument names as of the dimension of the change.
 const THE_CHANGE: &str = "the change of coordinates";
@@ -71,16 +32,16 @@ fn exact<const N: usize>(
     linear: MatrixInput<'_>,
     shift: Option<VectorInput<'_>>,
     operation: &'static str,
-) -> Result<Any>
+) -> Result<AnyChange>
 where
-    Change<N>: OfDimension,
+    Change<N>: Into<AnyChange>,
 {
     let p = linear.matrix::<Rational, N>(THE_CHANGE)?;
     let change = match shift {
         Some(shift) => Change::new(p, shift.vector::<Rational, N>(THE_CHANGE)?),
         None => Change::from_linear(p),
     };
-    Ok(change.of(operation)?.into_any())
+    Ok(change.of(operation)?.into())
 }
 
 /// The change (P, p) read from the floating-point `linear` and `shift` within `tolerance`.
@@ -89,9 +50,9 @@ fn read<const N: usize>(
     shift: VectorInput<'_>,
     tolerance: Option<f64>,
     operation: &'static str,
-) -> Result<Any>
+) -> Result<AnyChange>
 where
-    Change<N>: OfDimension,
+    Change<N>: Into<AnyChange>,
 {
     let p = linear.matrix::<f64, N>(THE_CHANGE)?;
     let p_shift = shift.vector::<f64, N>(THE_CHANGE)?;
@@ -101,23 +62,23 @@ where
             .of(operation)?,
         None => Change::read(p, p_shift).of(operation)?,
     };
-    Ok(change.into_any())
+    Ok(change.into())
 }
 
 /// The identity of the dimension `N`.
-fn identity<const N: usize>() -> Any
+fn identity<const N: usize>() -> AnyChange
 where
-    Change<N>: OfDimension,
+    Change<N>: Into<AnyChange>,
 {
-    Change::<N>::identity().into_any()
+    Change::<N>::identity().into()
 }
 
 /// The change of the dimension `N` that the crate reads from `text`.
-fn parsed<const N: usize>(text: &str) -> symcrys::Result<Any>
+fn parsed<const N: usize>(text: &str) -> symcrys::Result<AnyChange>
 where
-    Change<N>: OfDimension,
+    Change<N>: Into<AnyChange>,
 {
-    text.parse::<Change<N>>().map(OfDimension::into_any)
+    text.parse::<Change<N>>().map(Into::into)
 }
 
 /// The dimension in which the crate is asked for its refusal of a text that it reads in none:
@@ -139,12 +100,21 @@ fn written<const N: usize>(c: &Change<N>) -> String {
 
 /// A change of coordinates (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the columns of P
 /// being the new basis vectors in the old basis, and p is the new origin in the old coordinate
-/// system (ITA 2016 eq. (1.5.1.4), p. 76; § 1.5.1.3, p. 83). P, its inverse Q and p are exact:
-/// fractions, read from an array-like of `int` and `Fraction`, or with `read` from one of
-/// `float`. Its dimension, 1, 2 or 3, is that of P. ``str()`` writes the crate's text, the new
-/// basis vectors in the old ones, then after a semicolon the origin shift, as ITA writes (P, p)
-/// (``a-b,a+b,2c;0,0,1/2``), which `parse` reads. The crate's `CoordinateChange`, with its print
-/// sources: <https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html>.
+/// system (ITA 2016 eq. (1.5.1.4), p. 76; § 1.5.1.3, p. 83). P, its inverse Q and p are exact
+/// fractions; `read` takes P and p in floating point. Its dimension, 1, 2 or 3, is that of P.
+/// ``str()`` writes the crate's text, the new basis vectors in the old ones, then after a semicolon
+/// the origin shift, as ITA writes (P, p) (``a-b,a+b,2c;0,0,1/2``), which `parse` reads. The
+/// crate's ``CoordinateChange``, with its print sources:
+/// <https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html>.
+///
+/// The constructor gives the change (P, p) of the exact P `linear` and p `shift`: P a square matrix
+/// of the dimension 1, 2 or 3, p a vector of its dimension, each an array-like of `int` and
+/// `Fraction`.
+///
+/// Raises `SingularError` where det P = 0, `OverflowError` for an entry beyond those the crate
+/// holds or where an entry of Q = P⁻¹ does not fit, `ValueError` for a matrix that is not square or
+/// of another dimension or a shift of another length, and `TypeError` for an entry that is no `int`
+/// or `Fraction`.
 ///
 /// >>> from fractions import Fraction
 /// >>> change = CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
@@ -154,25 +124,19 @@ fn written<const N: usize>(c: &Change<N>) -> String {
 /// True
 /// >>> str(change)
 /// 'b,-a;1/2,0'
+/// >>> CoordinateChange([[1, 0], [0, 1]], [0, 0]) == CoordinateChange.identity(2)
+/// True
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
 #[derive(Clone, PartialEq)]
-pub(crate) struct CoordinateChange(pub(crate) Any);
+pub(crate) struct CoordinateChange(pub(crate) AnyChange);
 
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CoordinateChange {
-    /// The change (P, p) of the exact P `linear` and p `shift`: P a square matrix of the
-    /// dimension 1, 2 or 3, p a vector of its dimension, each an array-like of `int` and
-    /// `Fraction`.
-    ///
-    /// Raises `SingularError` where det P = 0 and `OverflowError` where an entry of Q = P⁻¹ does
-    /// not fit.
-    ///
-    /// >>> CoordinateChange([[1, 0], [0, 1]], [0, 0]) == CoordinateChange.identity(2)
-    /// True
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(linear: &Bound<'_, PyAny>, shift: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "CoordinateChange";
@@ -207,9 +171,10 @@ impl CoordinateChange {
     /// is not given.
     ///
     /// Raises `NotRationalError` for an entry of P that is no such fraction,
-    /// `NotWrittenFractionError` for a component of p that is none, `NotFiniteError` for a
-    /// number that is not finite, `SingularError` where det P = 0, `OverflowError` where an entry
-    /// does not fit, and `InvalidToleranceError` for a tolerance that cannot hold.
+    /// `NotWrittenFractionError` for a component of p that is none, `NotFiniteError` for a number
+    /// that is not finite, `SingularError` where det P = 0, `OverflowError` where an entry does not
+    /// fit, `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for a shape that
+    /// the constructor refuses, and `TypeError` for an entry that is no `float` or `int`.
     ///
     /// >>> CoordinateChange.read([[0.5, 0], [0, 1]], [0.25, 0]).linear_part()
     /// array([[Fraction(1, 2), Fraction(0, 1)],
@@ -232,6 +197,9 @@ impl CoordinateChange {
 
     /// The identity (I, 0) of the dimension `dimension`, 1, 2 or 3.
     ///
+    /// Raises `ValueError` for a dimension other than 1, 2 or 3 and `TypeError` for one that is no
+    /// `int`.
+    ///
     /// >>> CoordinateChange.identity(2) == CoordinateChange.from_linear([[1, 0], [0, 1]])
     /// True
     #[staticmethod]
@@ -250,7 +218,7 @@ impl CoordinateChange {
     /// places written: ``0.330`` is 33/100 here, while the `float` 0.33 is refused there.
     ///
     /// Every number is read as the value it denotes: an integer written in a basis vector below
-    /// 2²⁵⁶, above every number that `str()` writes, and a component of the shift as a fraction,
+    /// 2²⁵⁶, above every number that ``str()`` writes, and a component of the shift as a fraction,
     /// each part as written below 2¹²⁷, or a zero of any length.
     ///
     /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for a denominator or a
@@ -290,7 +258,7 @@ impl CoordinateChange {
         fn of<'py, const N: usize>(c: &Change<N>, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
             matrix_result(py, c.linear_part())
         }
-        with_change!(&self.0, of(py))
+        with_dimension!(&self.0, AnyChange, |c| of(c, py))
     }
 
     /// Q = P⁻¹, the old basis vectors in the new basis as columns.
@@ -302,7 +270,7 @@ impl CoordinateChange {
         fn of<'py, const N: usize>(c: &Change<N>, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
             matrix_result(py, c.inverse_linear_part())
         }
-        with_change!(&self.0, of(py))
+        with_dimension!(&self.0, AnyChange, |c| of(c, py))
     }
 
     /// p, the new origin in the old coordinate system.
@@ -314,7 +282,7 @@ impl CoordinateChange {
         fn of<'py, const N: usize>(c: &Change<N>, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
             vector_result(py, c.origin_shift())
         }
-        with_change!(&self.0, of(py))
+        with_dimension!(&self.0, AnyChange, |c| of(c, py))
     }
 
     /// The change back, (Q, q) = (P⁻¹, −P⁻¹p) (ITA 2016 § 1.5.1.3, p. 83).
@@ -325,20 +293,20 @@ impl CoordinateChange {
     /// >>> CoordinateChange([[2, 0], [0, 1]], [Fraction(1, 2), 0]).inverse().origin_shift()
     /// array([Fraction(-1, 4), Fraction(0, 1)], dtype=object)
     fn inverse(&self) -> Result<Self> {
-        fn of<const N: usize>(c: &Change<N>) -> Result<Any>
+        fn of<const N: usize>(c: &Change<N>) -> Result<AnyChange>
         where
-            Change<N>: OfDimension,
+            Change<N>: Into<AnyChange>,
         {
-            Ok(c.inverse().of("CoordinateChange.inverse")?.into_any())
+            Ok(c.inverse().of("CoordinateChange.inverse")?.into())
         }
-        with_change!(&self.0, of()).map(Self)
+        with_dimension!(&self.0, AnyChange, |c| of(c)).map(Self)
     }
 
     /// This change followed by `next`, given in the coordinates this one leads to:
     /// (P, p) then (P′, p′) is (P·P′, p + P·p′). Both are of one dimension.
     ///
-    /// Raises `OverflowError` where an entry does not fit, and `ValueError` for a change of
-    /// another dimension.
+    /// Raises `OverflowError` where an entry does not fit, `ValueError` for a change of another
+    /// dimension, and `TypeError` for a value that is no `CoordinateChange`.
     ///
     /// >>> double = CoordinateChange([[2, 0], [0, 1]], [0, 0])
     /// >>> double.then(double).linear_part()
@@ -346,33 +314,25 @@ impl CoordinateChange {
     ///        [Fraction(0, 1), Fraction(1, 1)]], dtype=object)
     fn then(&self, next: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "CoordinateChange.then";
-        fn of<const N: usize>(c: &Change<N>, next: &Any) -> Result<Any>
+        fn of<const N: usize>(c: &Change<N>, next: &Bound<'_, PyAny>) -> Result<AnyChange>
         where
-            Change<N>: OfDimension,
+            Change<N>: Into<AnyChange> + Pick<AnyChange>,
         {
-            let Some(next) = Change::<N>::of(next) else {
-                return Err(Refusal::Value(format!(
-                    "{OPERATION}: next is of dimension {}, where this change is of dimension {N}",
-                    dimension_of_any(next)
-                )));
-            };
-            Ok(c.then(next).of(OPERATION)?.into_any())
+            let place = Place::argument(OPERATION, "next");
+            let next = CoordinateChange::of_dimension::<N>(next, place, "this change")?;
+            Ok(c.then(&next).of(OPERATION)?.into())
         }
-        let next = next.cast::<Self>().map_err(|_| {
-            Refusal::Type(format!(
-                "{OPERATION}: next must be a CoordinateChange, not {}",
-                type_name(next)
-            ))
-        })?;
-        with_change!(&self.0, of(&next.get().0)).map(Self)
+        with_dimension!(&self.0, AnyChange, |c| of(c, next)).map(Self)
     }
 
     /// The coordinates x′ = Q(x − p) of the point `x` (ITA 2016 eq. (1.5.1.7), p. 83): exact
     /// for an array-like of `int` and `Fraction`, in floating point for one with a `float`.
     ///
     /// Raises `OverflowError` where an exact component does not fit, `NotFiniteError` for a
-    /// coordinate in floating point that is not finite, and `OutOfRangeError` where a component
-    /// in floating point exceeds the range of floating point or a non-zero one underflows to zero.
+    /// coordinate in floating point that is not finite, `OutOfRangeError` where a component in
+    /// floating point exceeds the range of floating point or a non-zero one underflows to zero,
+    /// `ValueError` for a point of another dimension, and `TypeError` for a value that is no
+    /// array-like of numbers.
     ///
     /// >>> from fractions import Fraction
     /// >>> change = CoordinateChange([[2, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -399,7 +359,7 @@ impl CoordinateChange {
             }
         }
         let x = VectorInput::read(x, Place::argument(OPERATION, "x"), Takes::Number)?;
-        with_change!(&self.0, of(py, x))
+        with_dimension!(&self.0, AnyChange, |c| of(c, py, x))
     }
 
     /// The coefficients [uvw]′ = Q[uvw] in the new basis of a vector of direct space `uvw`: a
@@ -432,7 +392,7 @@ impl CoordinateChange {
             let uvw = direct::<N>(uvw, Place::argument(OPERATION, "uvw"), THE_CHANGE)?;
             with_coefficients!(uvw, |v| vector_result(py, &c.direction(v).of(OPERATION)?))
         }
-        with_change!(&self.0, of(py, uvw))
+        with_dimension!(&self.0, AnyChange, |c| of(c, py, uvw))
     }
 
     /// The coefficients (hkl)′ = (hkl)P in the new reciprocal basis of a vector of reciprocal
@@ -458,15 +418,16 @@ impl CoordinateChange {
             let hkl = reciprocal::<N>(hkl, Place::argument(OPERATION, "hkl"), THE_CHANGE)?;
             with_coefficients!(hkl, |h| vector_result(py, &c.face(h).of(OPERATION)?))
         }
-        with_change!(&self.0, of(py, hkl))
+        with_dimension!(&self.0, AnyChange, |c| of(c, py, hkl))
     }
 
-    /// The metric tensor G′ = `PᵀGP` in the new basis of the metric tensor `g` in the old one, an
+    /// The metric tensor G′ = ``PᵀGP`` in the new basis of the metric tensor `g` in the old one, an
     /// array-like of `float` (ITA 2016 eq. (1.5.2.4), p. 84).
     ///
-    /// Raises `NotFiniteError` for an entry that is not finite and `OutOfRangeError` where an
-    /// entry of the result exceeds the range of floating point or a non-zero one underflows to
-    /// zero.
+    /// Raises `NotFiniteError` for an entry that is not finite, `OutOfRangeError` where an entry of
+    /// the result exceeds the range of floating point or a non-zero one underflows to zero,
+    /// `ValueError` for a matrix of another dimension, and `TypeError` for a value that is no
+    /// array-like of `float`.
     ///
     /// >>> CoordinateChange([[2, 0], [0, 1]], [0, 0]).metric([[1.0, 0.0], [0.0, 1.0]])
     /// array([[4., 0.],
@@ -482,11 +443,11 @@ impl CoordinateChange {
             matrix_result(py, &c.metric(&g).of(OPERATION)?)
         }
         let g = MatrixInput::read(g, Place::argument(OPERATION, "g"), Takes::Real)?;
-        with_change!(&self.0, of(py, g))
+        with_dimension!(&self.0, AnyChange, |c| of(c, py, g))
     }
 
     fn __str__(&self) -> String {
-        with_change!(&self.0, written())
+        with_dimension!(&self.0, AnyChange, |c| written(c))
     }
 
     /// The fields P and p, as the constructor takes them.
@@ -518,17 +479,25 @@ impl CoordinateChange {
         ))
     }
 
-    /// The object of a change of a result.
-    pub(crate) fn result<C: OfDimension>(py: Python<'_>, change: C) -> Result<Bound<'_, PyAny>> {
-        Ok(Bound::new(py, Self(change.into_any()))?.into_any())
+    /// The crate's change of the dimension `N` of an object of this class that a caller passes at
+    /// `place`: a `TypeError` for another class, a `ValueError` for another dimension, where
+    /// `what` is of the dimension `N`.
+    pub(crate) fn of_dimension<const N: usize>(
+        value: &Bound<'_, PyAny>,
+        place: Place<'_>,
+        what: &str,
+    ) -> Result<Change<N>>
+    where
+        Change<N>: Pick<AnyChange>,
+    {
+        let given = instance::<Self>(value, place, "CoordinateChange")?.get();
+        <Change<N>>::pick(&given.0)
+            .copied()
+            .ok_or_else(|| other_dimension(place, given.0.dimension(), what, N))
     }
-}
 
-/// The dimension of a change.
-pub(crate) fn dimension_of_any(any: &Any) -> usize {
-    match any {
-        Any::One(_) => 1,
-        Any::Two(_) => 2,
-        Any::Three(_) => 3,
+    /// The object of a change of a result.
+    pub(crate) fn result(py: Python<'_>, change: impl Into<AnyChange>) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(change.into()))?.into_any())
     }
 }

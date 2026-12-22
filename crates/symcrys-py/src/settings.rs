@@ -292,14 +292,23 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
     ))
 }
 
-/// A setting of a group of the catalogue: the group placed in a coordinate system, one of those
-/// ITC prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110), numbered
+/// A setting of a group of the catalogue: the group placed in a coordinate system, one of those ITC
+/// prints, or for a grey group one of its class (ITC Vol. D eq. (1.5.2.1), p. 110), numbered
 /// from 1, setting 1 the ITC standard setting. One class for every family, generic over its key: a
-/// `Setting[CrystalClass]` is a setting of a crystal class. Made of the class of the family and
-/// the crate's text of the setting, which ``str()`` writes; a method that the crate gives some
-/// families only is typed on its receiver and raises `TypeError` for another. The crate's
-/// ``Setting``, with its print sources:
+/// ``Setting[CrystalClass]`` is a setting of a crystal class. ``str()`` writes the crate's text of
+/// the setting. A method that the crate gives some families only is typed on its receiver and
+/// raises `TypeError` for another. The crate's ``Setting``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Setting.html>.
+///
+/// The constructor gives the setting of the family `family`, the class of its keys (`CrystalClass`,
+/// `PlaneGroup`, …), that the crate reads in the text `text`: the key, the short or the full symbol
+/// of a setting, followed after a comma by a qualifier where the symbol names several
+/// (``2, unique axis c``, ``-3m, rhombohedral axes``); a symbol that several settings share,
+/// without a qualifier, is the standard setting.
+///
+/// Raises `ParseError` for a text that is no setting of the family, followed by the families in
+/// which the crate reads it where it reads it in others, and `TypeError` for a family that is no
+/// class of a family with settings or a text that is no `str`.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> setting = Setting(CrystalClass, "-3 2/m 1")
@@ -307,6 +316,12 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 /// (<CrystalClass.Bar3M: '-3m'>, 1)
 /// >>> str(CrystalClass.Two.setting(2))
 /// '1 1 2'
+/// >>> from symcrys.plane_point_groups import PlanePointGroup
+/// >>> Setting(PlanePointGroup, "31m").number()
+/// 2
+/// >>> from symcrys.plane_groups import PlaneGroup
+/// >>> Setting(PlaneGroup, "p 2 m g").symbol()
+/// 'p2mg'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash, generic)]
@@ -319,23 +334,7 @@ pub(crate) struct Setting(pub(crate) AnySetting);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Setting {
-    /// The setting of the family `family`, the class of its keys (`CrystalClass`, `PlaneGroup`,
-    /// …), that the crate reads in the text `text`: the key, the short or the full symbol of a
-    /// setting, followed by a qualifier where the symbol names several (``2 (unique axis c)``,
-    /// ``-3m (rhombohedral axes)``); a symbol that several settings share, without a qualifier,
-    /// is the standard setting.
-    ///
-    /// Raises `ParseError` for a text that is no setting of the family, followed by the families
-    /// in which the crate reads it where it reads it in others, `AmbiguousError` for a text that
-    /// names several settings none of which is the standard setting, and `TypeError` for a family
-    /// that is no class of a family with settings or a text that is no `str`.
-    ///
-    /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> Setting(PlanePointGroup, "31m").number()
-    /// 2
-    /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> Setting(PlaneGroup, "p 2 m g").symbol()
-    /// 'p2mg'
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(family: &Bound<'_, PyAny>, text: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "Setting";
@@ -494,9 +493,11 @@ impl Setting {
     ///
     /// Raises `TypeError` for a site of another type, a direction asked of a setting of a group
     /// with translations or a tolerance with a site decided exactly, `ValueError` for one of
-    /// another dimension, `ZeroVectorError` for the zero vector, `NotFiniteError` for a
-    /// coordinate that is not finite, `InvalidToleranceError` for a tolerance that cannot hold,
-    /// and `OverflowError` for an index or a coordinate that the crate does not take.
+    /// another dimension, `ZeroVectorError` for the zero vector, `NotFiniteError` for a coordinate
+    /// that is not finite, `InvalidToleranceError` for a tolerance that cannot hold,
+    /// `OutOfRangeError` where a coordinate of the point set onto its symmetry element lies beyond
+    /// the range of floating point, and `OverflowError` for an index or a coordinate that the crate
+    /// does not take.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourMm.standard_setting().site_symmetry(Uvw(0, 0, 1))
@@ -640,9 +641,10 @@ impl Setting {
     /// Of a magnetic point group a `MagneticWyckoffPosition`, with the magnetic moments.
     ///
     /// Raises `TypeError` for a point that is no array-like or an exact point with a tolerance,
-    /// `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate that is
-    /// not finite, `InvalidToleranceError` for a tolerance that cannot hold, and `OverflowError`
-    /// for a coordinate that the crate does not take.
+    /// `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate that is not
+    /// finite, `InvalidToleranceError` for a tolerance that cannot hold, `OutOfRangeError` where a
+    /// coordinate of the point set onto its symmetry element lies beyond the range of floating
+    /// point, and `OverflowError` for a coordinate that the crate does not take.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.line_groups import LineGroup
@@ -887,8 +889,9 @@ impl Setting {
             .transpose())
     }
 
-    /// The axes of a trigonal setting, hexagonal or rhombohedral, a member of `AxialSystem`;
-    /// `None` for a setting of another system.
+    /// The axes of a setting of a trigonal or hexagonal group, a member of `AxialSystem`:
+    /// hexagonal, as in every setting of a hexagonal group, or rhombohedral; `None` for a setting
+    /// of another group.
     ///
     /// Raises `TypeError` for a setting of a family other than the crystal classes and the
     /// magnetic point groups.
@@ -896,6 +899,8 @@ impl Setting {
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.setting(3).axes()
     /// <AxialSystem.Rhombohedral: 'rhombohedral axes'>
+    /// >>> CrystalClass.SixOverMmm.standard_setting().axes()
+    /// <AxialSystem.Hexagonal: 'hexagonal axes'>
     fn axes<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         on_setting!(&self.0, "axes", axes_query, |s, K, N| s
             .axes()

@@ -11,9 +11,10 @@ use symcrys::{
 
 use crate::boundary::{
     GivenAs, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput, by_dimension,
-    count, dimension, flag, matrix_result, object, reduced, remedy, text, vector_result,
+    count, dimension, flag, matrix_result, object, other_dimension, reduced, remedy, text,
+    time_reversal_of, vector_result,
 };
-use crate::change::{Any as AnyChange, CoordinateChange, OfDimension};
+use crate::change::{AnyChange, CoordinateChange};
 use crate::descriptions::AffineOperationDescription;
 use crate::dimensions::Pick;
 use crate::indices::{AnyHkl, AnyUvw, Hkl, Uvw};
@@ -366,6 +367,15 @@ option_readers! {
 /// which `parse` reads. The crate's ``SymOp``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.SymOp.html>.
 ///
+/// The constructor gives the operation of the linear part `linear`, an integer square matrix of the
+/// dimension 1, 2 or 3 and of determinant ±1; with a `translation`, an array-like of `int` and
+/// `Fraction` of its dimension, an affine operation; with a `time_reversal`, ``True`` or ``False``,
+/// an operation of a magnetic group, which reverses time where it is ``True``.
+///
+/// Raises `NotUnimodularError` for a determinant other than ±1, `ValueError` for a shape of
+/// another dimension, `TypeError` for an entry of another type or a time reversal that is no
+/// `bool`, and `OverflowError` for an integer or a fraction beyond those the crate holds.
+///
 /// >>> from fractions import Fraction
 /// >>> op = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
 /// >>> str(op)
@@ -374,6 +384,10 @@ option_readers! {
 /// array([Fraction(1, 4), Fraction(1, 3)], dtype=object)
 /// >>> SymOp.parse("-x+1/2,y", affine=True) == op
 /// True
+/// >>> str(SymOp([[0, -1], [1, 0]]))
+/// '-y,x'
+/// >>> str(SymOp([[-1]], time_reversal=True))
+/// '-x [-u]'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash, generic)]
@@ -384,19 +398,7 @@ pub(crate) struct SymOp(pub(crate) AnyOp);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymOp {
-    /// The operation of the linear part `linear`, an integer square matrix of the dimension 1, 2
-    /// or 3 and of determinant ±1; with a `translation`, an array-like of `int` and `Fraction` of
-    /// its dimension, an affine operation; with a `time_reversal`, ``True`` or ``False``, an
-    /// operation of a magnetic group, which reverses time where it is ``True``.
-    ///
-    /// Raises `NotUnimodularError` for a determinant other than ±1, `ValueError` for a shape of
-    /// another dimension, `TypeError` for an entry of another type or a time reversal that is no
-    /// `bool`, and `OverflowError` for an integer or a fraction beyond those the crate holds.
-    ///
-    /// >>> str(SymOp([[0, -1], [1, 0]]))
-    /// '-y,x'
-    /// >>> str(SymOp([[-1]], time_reversal=True))
-    /// '-x [-u]'
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (linear, translation = None, *, time_reversal = None))]
     fn new(
@@ -412,10 +414,7 @@ impl SymOp {
             .filter(|t| !t.is_none())
             .map(|t| VectorInput::read(t, Place::argument(OPERATION, "translation"), Takes::Exact))
             .transpose()?;
-        let time_reversal = time_reversal
-            .filter(|t| !t.is_none())
-            .map(|t| flag(t, Place::argument(OPERATION, "time_reversal")))
-            .transpose()?;
+        let time_reversal = time_reversal_of(time_reversal, OPERATION)?;
         let (magnetic, affine) = (time_reversal.is_some(), translation.is_some());
         by_kind!(
             n,
@@ -454,10 +453,7 @@ impl SymOp {
         let n = dimension(linear.len(), place, GivenAs::Rows)?;
         let place = Place::argument(OPERATION, "translation");
         let translation = VectorInput::read(translation, place, Takes::Real)?;
-        let time_reversal = time_reversal
-            .filter(|t| !t.is_none())
-            .map(|t| flag(t, Place::argument(OPERATION, "time_reversal")))
-            .transpose()?;
+        let time_reversal = time_reversal_of(time_reversal, OPERATION)?;
         by_dimension!(n, read(linear, translation, time_reversal, OPERATION)).map(Self)
     }
 
@@ -632,10 +628,11 @@ impl SymOp {
     /// The image Wx + w of the point `x`, of the dimension of the operation: exact for an
     /// array-like of `int` and `Fraction`, in floating point for one with a `float`.
     ///
-    /// Raises `ValueError` for a point of another dimension, `NotFiniteError` for a coordinate in
-    /// floating point that is not finite, `OutOfRangeError` where a coordinate of the image exceeds
-    /// the range of floating point or a non-zero one underflows to zero, and `OverflowError` where
-    /// an exact coordinate does not fit.
+    /// Raises `ValueError` for a point of another dimension, `TypeError` for a value that is no
+    /// array-like of numbers, `NotFiniteError` for a coordinate in floating point that is not
+    /// finite, `OutOfRangeError` where a coordinate of the image exceeds the range of floating
+    /// point or a non-zero one underflows to zero, and `OverflowError` where an exact coordinate
+    /// does not fit.
     ///
     /// >>> op = SymOp.parse("-y,x")
     /// >>> op.point([1, 0])
@@ -766,25 +763,17 @@ impl SymOp {
         const OPERATION: &str = "SymOp.transformed";
         fn changed<const N: usize, T: Reversal, W: Translation<N> + Transformed<N, T>>(
             op: &Op<N, T, W>,
-            change: &AnyChange,
+            change: &Bound<'_, PyAny>,
         ) -> Result<AnyOp>
         where
-            symcrys::CoordinateChange<N>: OfDimension,
+            symcrys::CoordinateChange<N>: Pick<AnyChange>,
             Op<N, T, W>: Into<AnyOp>,
         {
-            let Some(change) = <symcrys::CoordinateChange<N>>::of(change) else {
-                return Err(Refusal::Value(format!(
-                    "{OPERATION}: change is of dimension {}, where the operation is of dimension \
-                     {N}",
-                    crate::change::dimension_of_any(change)
-                )));
-            };
-            Ok(W::transformed(op, change).of(OPERATION)?.into())
+            let place = Place::argument(OPERATION, "change");
+            let change = CoordinateChange::of_dimension::<N>(change, place, "the operation")?;
+            Ok(W::transformed(op, &change).of(OPERATION)?.into())
         }
-        let place = Place::argument(OPERATION, "change");
-        let change =
-            crate::boundary::instance::<CoordinateChange>(change, place, "CoordinateChange")?;
-        with_op!(&self.0, changed(&change.get().0)).map(Self)
+        with_op!(&self.0, changed(change)).map(Self)
     }
 
     fn __str__(&self) -> String {
@@ -862,10 +851,8 @@ impl SymOp {
 fn other_kind(this: &(usize, bool, bool), other: &AnyOp) -> Refusal {
     let (n, magnetic, affine) = other.kind();
     if (magnetic, affine) == (this.1, this.2) {
-        Refusal::Value(format!(
-            "SymOp.compose: other is of dimension {n}, where this operation is of dimension {}",
-            this.0
-        ))
+        let place = Place::argument("SymOp.compose", "other");
+        other_dimension(place, n, "this operation", this.0)
     } else {
         Refusal::Type(format!(
             "SymOp.compose: other is {}, where this one is {}",

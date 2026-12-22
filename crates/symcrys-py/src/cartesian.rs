@@ -20,12 +20,11 @@ use symcrys::{
 
 use crate::boundary::{
     GivenAs, Keyword, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput, dimension,
-    dimension_of_list, flag, instances, list, matrix_result, object, reduced, tolerance_of,
-    vector_result,
+    dimension_of_list, instances, list, matrix_result, not_asked_of, object, reduced,
+    time_reversal_of, tolerance_of, vector_result,
 };
 use crate::descriptions::optional_repr;
 use crate::dimensions::{Pick, dimensional, with_dimension};
-use crate::indices::not_of_space;
 use crate::keys::Key;
 use crate::operations::Reversal;
 use crate::settings::{AnySetting, Setting};
@@ -142,17 +141,6 @@ where
     Ok(Op::new(m, T::of_flag(time_reversal)).of(operation)?.into())
 }
 
-/// The option `time_reversal` of `CartesianOp`, `None` or a `bool`.
-fn time_reversal_of(
-    value: Option<&Bound<'_, PyAny>>,
-    operation: &'static str,
-) -> Result<Option<bool>> {
-    value
-        .filter(|t| !t.is_none())
-        .map(|t| flag(t, Place::argument(operation, "time_reversal")))
-        .transpose()
-}
-
 /// A point operation of a caller as an orthogonal matrix in a right-handed orthonormal frame,
 /// acting on column vectors, with its time reversal: as a caller gives the operations of a
 /// crystal, a distorted one too, with rounding errors. Whether the matrix is orthogonal is checked
@@ -160,11 +148,24 @@ fn time_reversal_of(
 /// time reversal `T`, `None` or `bool`. The crate's ``CartesianOp``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.CartesianOp.html>.
 ///
+/// The constructor gives the operation of the matrix `matrix`, a square array-like of `float`
+/// (`int` entries allowed) of the dimension 1, 2 or 3; with a `time_reversal`, ``True`` or
+/// ``False``, an operation of a magnetic group, which reverses time where it is ``True``.
+///
+/// Raises `NotFiniteError` for an entry that is not finite, `ValueError` for a shape of
+/// another dimension, and `TypeError` for an entry of another type or a time reversal that is
+/// no `bool`.
+///
 /// >>> op = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
 /// >>> op.describe().n, op.time_reversal()
 /// (4, None)
 /// >>> CartesianOp([[-1.0]], time_reversal=True).has_time_reversal()
 /// True
+/// >>> CartesianOp([[1, 0], [0, -1]]).matrix()
+/// array([[ 1.,  0.],
+///        [ 0., -1.]])
+/// >>> CartesianOp([[1.0]], time_reversal=False).time_reversal()
+/// False
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, generic)]
@@ -175,19 +176,7 @@ pub(crate) struct CartesianOp(pub(crate) AnyCartesianOp);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CartesianOp {
-    /// The operation of the matrix `matrix`, a square array-like of `float` (`int` entries
-    /// allowed) of the dimension 1, 2 or 3; with a `time_reversal`, ``True`` or ``False``, an
-    /// operation of a magnetic group, which reverses time where it is ``True``.
-    ///
-    /// Raises `NotFiniteError` for an entry that is not finite, `ValueError` for a shape of
-    /// another dimension, and `TypeError` for an entry of another type or a time reversal that is
-    /// no `bool`.
-    ///
-    /// >>> CartesianOp([[1, 0], [0, -1]]).matrix()
-    /// array([[ 1.,  0.],
-    ///        [ 0., -1.]])
-    /// >>> CartesianOp([[1.0]], time_reversal=False).time_reversal()
-    /// False
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (matrix, *, time_reversal = None))]
     fn new(matrix: &Bound<'_, PyAny>, time_reversal: Option<&Bound<'_, PyAny>>) -> Result<Self> {
@@ -562,6 +551,9 @@ macro_rules! identifies {
 }
 identifies!(NonMagnetic: 1, NonMagnetic: 2, NonMagnetic: 3, Magnetic: 3);
 
+/// The groups of which the crate identifies those of space only, as magnetic point groups.
+const WITH_TIME_REVERSAL: &str = "groups with time reversal";
+
 /// [`Identifies`] of the groups with time reversal in the dimension `$n`, of which the crate has
 /// no magnetic point groups: a `ValueError` (decision 17).
 macro_rules! not_identified {
@@ -572,7 +564,7 @@ macro_rules! not_identified {
                 _: Python<'py>,
                 operation: &'static str,
             ) -> Result<Option<Bound<'py, PyAny>>> {
-                Err(magnetic_refused($n, operation))
+                Err(not_asked_of(operation, WITH_TIME_REVERSAL, &[3], $n))
             }
 
             fn site_point_group<'py>(
@@ -580,22 +572,12 @@ macro_rules! not_identified {
                 _: Python<'py>,
                 operation: &'static str,
             ) -> Result<Option<Bound<'py, PyAny>>> {
-                Err(magnetic_refused($n, operation))
+                Err(not_asked_of(operation, WITH_TIME_REVERSAL, &[3], $n))
             }
         }
     )*};
 }
 not_identified!(1, 2);
-
-/// The refusal of the point group of operations with time reversal of the dimension `n`, other
-/// than 3, asked of `operation`: a `ValueError`, as the crate has magnetic point groups of space
-/// only (decision 17).
-fn magnetic_refused(n: usize, operation: &'static str) -> Refusal {
-    Refusal::Value(format!(
-        "{operation}: a question of the groups with time reversal of space, of dimension 3, the \
-         magnetic point groups, where this one is of dimension {n}"
-    ))
-}
 
 /// The tensors of the Cartesian groups of the dimension `N` with the time reversal of this type:
 /// of space, the property tensors of a group without time reversal and of a magnetic one; in
@@ -666,18 +648,18 @@ macro_rules! no_group_tensors {
                 _: Python<'py>,
                 _: &Bound<'_, PyAny>,
             ) -> Result<Bound<'py, PyAny>> {
-                Err(not_of_space(TENSOR_FORM, "groups", $n))
+                Err(not_asked_of(TENSOR_FORM, "groups", &[3], $n))
             }
 
             fn allows_property(_: &Group<$n, $t>, _: &Bound<'_, PyAny>) -> Result<bool> {
-                Err(not_of_space(ALLOWS_PROPERTY, "groups", $n))
+                Err(not_asked_of(ALLOWS_PROPERTY, "groups", &[3], $n))
             }
 
             fn allowed_properties<'py>(
                 _: &Group<$n, $t>,
                 _: Python<'py>,
             ) -> Result<Bound<'py, PyAny>> {
-                Err(not_of_space(ALLOWED_PROPERTIES, "groups", $n))
+                Err(not_asked_of(ALLOWED_PROPERTIES, "groups", &[3], $n))
             }
         }
     )*};
@@ -689,18 +671,38 @@ no_group_tensors!(
     Magnetic: 2
 );
 
-/// The Cartesian operations of a caller as a group, an immutable object: each checked to be
-/// orthogonal within `tolerance`, the list closed within it into a crystallographic point group or
-/// an icosahedral group and made exact once when the group is made, so that every question is
-/// asked of the group made exact; or the Cartesian group of a setting (`Setting.cartesian_group`).
-/// Generic over the time reversal `T` of its operations, `None` or `bool`: a group of operations
-/// with a time-reversal part is magnetic. No equality, as the crate gives none. The crate's
-/// ``CartesianGroup``, with its print sources:
+/// The Cartesian operations of a caller as a group, a crystallographic point group or an
+/// icosahedral group, an immutable object, closed and made exact once when it is made, so that
+/// every question is asked of the group made exact; or the Cartesian group of a setting
+/// (`Setting.cartesian_group`). Generic over the time reversal `T` of its operations, `None` or
+/// `bool`: a group of operations with a time-reversal part is magnetic. No equality, as the crate
+/// gives none. The crate's ``CartesianGroup``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.CartesianGroup.html>.
+///
+/// The constructor gives the group that the operations `operations`, a sequence of `CartesianOp` of
+/// one dimension, all without or all with time reversal, generate, two matrices equal where no
+/// entry differs by `tolerance` or more, a tolerance of operations, `EPSILON` where it is not
+/// given, made exact: the identity first, then the operations of the list that are new, then
+/// products in the order they are found; a list of the whole group, each operation once, keeps its
+/// order.
+///
+/// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
+/// `NotCrystallographicOrderError` for an operation of the list, or an element it generates,
+/// whose rotation part has an order other than 1, 2, 3, 4, 5 and 6 (the group is a
+/// crystallographic point group or an icosahedral group), `OrderExceededError` for a group
+/// beyond 240 elements, `NoGroupWithinError` where the closure does not settle into an exact
+/// group near the operations, `InvalidToleranceError` for a tolerance that cannot hold,
+/// `ValueError` for an empty list or operations of different dimensions, and `TypeError` for a
+/// value that is no sequence of `CartesianOp` or operations both without and with time
+/// reversal.
 ///
 /// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
 /// >>> len(group.exact_operations()), group.point_group().key()
 /// (4, <PlanePointGroup.Four: '4'>)
+/// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]])
+/// >>> four = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
+/// >>> CartesianGroup([four, mirror]).point_group().key()
+/// <PlanePointGroup.FourMm: '4mm'>
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -712,26 +714,7 @@ pub(crate) struct CartesianGroup {
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CartesianGroup {
-    /// The group that the operations `operations`, a sequence of `CartesianOp` of one dimension,
-    /// all without or all with time reversal, generate, two matrices equal where no entry differs
-    /// by `tolerance` or more, a tolerance of operations, `EPSILON` where it is not given, made
-    /// exact: the identity first, then the operations of the list that are new, then products in
-    /// the order they are found; a list of the whole group, each operation once, keeps its order.
-    ///
-    /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
-    /// `NotCrystallographicOrderError` for an operation of the list, or an element it generates,
-    /// whose rotation part has an order other than 1, 2, 3, 4, 5 and 6 (the group is a
-    /// crystallographic point group or an icosahedral group), `OrderExceededError` for a group
-    /// beyond 240 elements, `NoGroupWithinError` where the closure does not settle into an exact
-    /// group near the operations, `InvalidToleranceError` for a tolerance that cannot hold,
-    /// `ValueError` for an empty list or operations of different dimensions, and `TypeError` for a
-    /// value that is no sequence of `CartesianOp` or operations both without and with time
-    /// reversal.
-    ///
-    /// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]])
-    /// >>> four = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
-    /// >>> CartesianGroup([four, mirror]).point_group().key()
-    /// <PlanePointGroup.FourMm: '4mm'>
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (operations, *, tolerance = Keyword::default()))]
     fn new(operations: &Bound<'_, PyAny>, tolerance: Keyword<'_>) -> Result<Self> {
@@ -841,7 +824,7 @@ impl CartesianGroup {
 
     /// The tolerance the group was made within, a tolerance of operations: the one given to the
     /// constructor, `EPSILON` where none was given, and `EPSILON` for the Cartesian group of a
-    /// setting, whose operations are exact. Making the group again of `operations()` within it
+    /// setting, whose operations are exact. Making the group again of ``operations()`` within it
     /// gives the same group, as `pickle` does.
     ///
     /// >>> three = CartesianOp([[-0.5, -0.866, 0.0], [0.866, -0.5, 0.0], [0.0, 0.0, 1.0]])
@@ -859,8 +842,9 @@ impl CartesianGroup {
     /// The descriptions of the caller's operations, in their order, each that of its operation
     /// made exact, the axis named within the tolerance of the group.
     ///
-    /// Raises `NotCrystallographicError` for a group that is no crystallographic point group (a
-    /// fivefold rotation).
+    /// Raises `NotCrystallographicError` for an operation given that, made exact, is no
+    /// crystallographic point operation (a fivefold rotation), at every tolerance; operations that
+    /// only generate such a one are described.
     ///
     /// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
     /// >>> [(d.kind.name, d.n) for d in group.describe_operations()]

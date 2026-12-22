@@ -40,6 +40,9 @@ class AffineOperationKind(_Written, _Read):
     its name as ITA 2016 § 1.2.1 (pp. 12–13) names the type of isometry, in lower case and with
     its words separated by a space, which the class reads in any case.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``AffineOperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.AffineOperationKind.html>.
 
     >>> from symcrys.plane_groups import PlaneGroup
@@ -71,6 +74,9 @@ class SymmetryElementKind(_Written, _Read, _Ordered):
     1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print (``mirror plane``, ``mirror line``, ``rotation
     point``, …), without the adjective of a glide plane and the order of an axis.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``SymmetryElementKind``: <https://docs.rs/symcrys/latest/symcrys/enum.SymmetryElementKind.html>.
 
     >>> SymmetryElementKind.Mirror < SymmetryElementKind.Centre
@@ -98,6 +104,9 @@ class OperationKind(_Written, _Read):
     rotation 2. Its value is its name as ITA 2016 § 1.2.1 (pp. 12–13) names the type of
     isometry, in lower case, which the class reads in any case.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``OperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.OperationKind.html>.
 
     >>> from symcrys import OperationDescription
@@ -124,6 +133,9 @@ class Sense(_Written, _Read):
     value is its name, ``positive`` or ``negative``, as ITA 2016 § 1.2.1 (p. 12) names the senses
     of rotation, which the class reads in any case.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``Sense``: <https://docs.rs/symcrys/latest/symcrys/enum.Sense.html>.
 
     >>> from symcrys import OperationDescription
@@ -144,6 +156,9 @@ class TensorProperty(_Written, _Read):
     """A property of a crystal class that is the question whether a time-even tensor is allowed:
     pyroelectricity, ferroaxiality, gyrotropy (optical activity) and piezoelectricity; the classes
     that allow them: ITA 2016 Table 3.2.2.1, p. 738. Its value is the crate's text.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``TensorProperty``: <https://docs.rs/symcrys/latest/symcrys/enum.TensorProperty.html>.
 
@@ -176,6 +191,9 @@ class MagneticTensorProperty(_Written, _Read):
     linear magnetoelectric effect and piezomagnetism (ITC Vol. D § 1.5, pp. 105–149). Its value is
     the crate's text; the class makes the member from it and from a member of `TensorProperty`,
     the same property.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is neither a `str` nor a member of `TensorProperty`.
 
     The crate's ``MagneticTensorProperty``: <https://docs.rs/symcrys/latest/symcrys/enum.MagneticTensorProperty.html>.
 
@@ -233,6 +251,9 @@ class MagneticTensorProperty(_Written, _Read):
 class TensorKind(_Written, _Read):
     """The kind of a property tensor: polar, or axial, which changes sign under an improper
     operation (ITC Vol. D § 1.1.4.5.3.3, p. 14). Its value is the crate's text.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``TensorKind``: <https://docs.rs/symcrys/latest/symcrys/enum.TensorKind.html>.
 
@@ -292,6 +313,9 @@ class IntrinsicSymmetry(_Written, _Read):
     antisymmetric, both pairs symmetric, and both pairs symmetric and exchangeable. Its value is
     the crate's text.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``IntrinsicSymmetry``: <https://docs.rs/symcrys/latest/symcrys/enum.IntrinsicSymmetry.html>.
 
     >>> IntrinsicSymmetry("symmetric-pairs-exchangeable")
@@ -326,6 +350,9 @@ class IntrinsicSymmetry(_Written, _Read):
 class TimeParity(_Written, _Read):
     """The time parity of a property tensor of a magnetic point group: even, or odd, which changes
     sign under time reversal. Its value is the crate's text.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``TimeParity``: <https://docs.rs/symcrys/latest/symcrys/enum.TimeParity.html>.
 

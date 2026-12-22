@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from symcrys import _native
 from symcrys._keys import _AffineGroupKey
+from symcrys._methods import _own_methods
 
 if TYPE_CHECKING:
     from symcrys._arrays import FractionArray
@@ -29,11 +30,15 @@ PlaneGroupSymbol: TypeAlias = (
 )
 
 
+@_own_methods
 class PlaneGroup(_AffineGroupKey):
     """A plane group: one of the 17 two-dimensional space groups, in ITA's order (ITA 2016
     Chapter 2.2, pp. 176–192). A member is named after the short Hermann–Mauguin symbol of the
     group, its lattice letter upper case, and its value is that symbol; the class makes the member
     from any text that the crate reads as a plane group, and ``str()`` writes its symbol.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``PlaneGroup``: <https://docs.rs/symcrys/latest/symcrys/plane_groups/enum.PlaneGroup.html>.
 

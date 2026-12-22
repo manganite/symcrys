@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from symcrys import _native
 from symcrys._keys import _AffineGroupKey
+from symcrys._methods import _own_methods
 
 if TYPE_CHECKING:
     from symcrys.plane_point_groups import PlaneCrystalSystem
@@ -26,11 +27,15 @@ FriezeGroupSymbol: TypeAlias = (
 )
 
 
+@_own_methods
 class FriezeGroup(_AffineGroupKey):
     """A frieze group: one of the 7, in the order and with the numbers of ITC Vol. E (2nd ed.,
     2010), Part 2. A member is named after the symbol of the group in the setting (ab), and its
     value is that symbol; the class makes the member from any text that the crate reads as a
     frieze group (``p2``, in common use for ``p211``, as well), and ``str()`` writes its symbol.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``FriezeGroup``: <https://docs.rs/symcrys/latest/symcrys/frieze_groups/enum.FriezeGroup.html>.
 

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
 from symcrys._keys import _PlainPointGroupKey, _SymbolQueryKey
+from symcrys._methods import _own_methods
 
 if TYPE_CHECKING:
     from symcrys.lattices import PlaneLatticeSystem
@@ -33,11 +34,15 @@ PlanePointGroupSymbol: TypeAlias = (
 )
 
 
+@_own_methods
 class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     """A plane point group: one of the 10 two-dimensional crystallographic point groups, in the
     order of ITA 2016 Table 3.2.1.1 (p. 720). A member is named after the symbol of the group,
     and its value is that symbol; the class makes the member from any text that the crate reads
     as a plane point group, and ``str()`` writes its symbol.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``PlanePointGroup``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlanePointGroup.html>.
 
@@ -91,6 +96,9 @@ class PlaneCrystalFamily(_Written, _Read, _Ordered):
     the table prints, in lower case; the class reads it in any case, and the second name, that of
     the crystal family of space (``monoclinic``, ``orthorhombic``, ``tetragonal``), as well.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``PlaneCrystalFamily``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFamily.html>.
 
     >>> PlaneCrystalFamily.Oblique < PlaneCrystalFamily.Square
@@ -125,6 +133,9 @@ class PlaneCrystalSystem(_Written, _Read, _Ordered):
     """A crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions");
     the crystal system of a plane point group is its `PlanePointGroup.crystal_system`. Its value
     is its name as the table prints it, in lower case, which the class reads in any case.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``PlaneCrystalSystem``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalSystem.html>.
 
@@ -172,6 +183,9 @@ class PlaneCrystalFormType(_Written, _Read, _Ordered):
     in the order in which they first occur among the plane point groups. A type follows from its
     number of edges and its eigensymmetry; its value is its name with the words joined by ``-``,
     and the class makes the member from its printed name as well.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``PlaneCrystalFormType``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFormType.html>.
 

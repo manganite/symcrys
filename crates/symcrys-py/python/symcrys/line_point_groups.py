@@ -14,17 +14,22 @@ from typing import Literal, TypeAlias, cast
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
 from symcrys._keys import _PlainPointGroupKey, _SymbolQueryKey
+from symcrys._methods import _own_methods
 
 __all__ = ["LineCrystalFormType", "LinePointGroup", "LinePointGroupSymbol"]
 
 LinePointGroupSymbol: TypeAlias = Literal["1"] | Literal["m"]
 
 
+@_own_methods
 class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     """A one-dimensional point group: ``1`` or ``m`` ≡ ``-1`` (ITA 2016 § 2.1.3.16, p. 172), in
     that order. A member is named after the symbol of the group, and its value is that symbol;
     the class makes the member from any text that the crate reads as such a group, and ``str()``
     writes its symbol.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``LinePointGroup``: <https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LinePointGroup.html>.
 
@@ -45,6 +50,9 @@ class LineCrystalFormType(_Written, _Read, _Ordered):
     """A type of crystal form of the line: one face or two, as ITA defines the pedion
     (monohedron) and the pinacoid (parallelohedron) by the number of their faces and their
     parallelism (ITA 2016 Table 3.2.1.3, pp. 724–726). Its value is its name.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``LineCrystalFormType``: <https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LineCrystalFormType.html>.
 
