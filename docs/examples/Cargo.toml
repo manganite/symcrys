@@ -160,3 +160,9 @@ name = "frieze_point_groups"
 path = "frieze_point_groups.rs"
 test = false
 doctest = false
+
+[[bin]]
+name = "point_group_elements"
+path = "point_group_elements.rs"
+test = false
+doctest = false

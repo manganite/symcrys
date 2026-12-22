@@ -10,9 +10,9 @@ positions are questions of positions, which symcrys answers by the one rule it a
 rank of lattice, the point groups included. The magnetic point groups answer the same questions,
 each operation with its time reversal; they are not shown here.
 
-The examples follow low quartz, whose space groups P3₁21 and P3₂21 (ITA 2016, p. 33) have the
-point group 32, here in its standard setting `321` with hexagonal axes, which ITA prints in Table
-3.2.3.2 (p. 754).
+The examples follow low-temperature α-quartz, whose space groups P3₁21 and P3₂21 (ITA 2016, p. 33)
+have the point group 32, here in its standard setting `321` with hexagonal axes, which ITA prints
+in Table 3.2.3.2 (p. 754).
 
 ## Operations
 
@@ -110,9 +110,8 @@ equivalent to it, its multiplicity, is the order of the group divided by the ord
 symmetry; a face is general where the identity alone maps it onto itself. The operations of a site
 symmetry form a point group of their own, which symcrys identifies as a group of the catalogue of
 the same dimension: its key, the setting whose operations they are where there is one, and a change
-of basis that carries the standard setting of that group onto them. The example prints the basis
-vectors of that standard setting in the basis of `321`. The change and how it is chosen where no
-setting has the operations are stated at
+of basis that carries the standard setting of that group onto them, written in its text form. The
+change and how it is chosen where no setting has the operations are stated at
 <a href="rust/symcrys/struct.Identified.html#method.change_from_standard">the change of an
 identified group</a> and in the conventions,
 [`docs/conventions.md`, "Groups of a list of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#groups-of-a-list-of-operations).
@@ -120,8 +119,10 @@ identified group</a> and in the conventions,
 In `321`, the face (0001) is kept by the threefold axis: its face symmetry is `3`, in the setting
 `3`, and two faces, (0001) and (000-1), are equivalent. The face (11-20) is kept by the twofold axis
 along [110], with the face symmetry `2` that ITA writes `.2.` and the multiplicity 3 (Table
-3.2.3.2, p. 754); no setting of `2` has its twofold axis along that direction, and the axis b of
-its standard setting lies along [110]. The face (10-10) is general: the hexagonal prism of 32 is a
+3.2.3.2, p. 754); no setting of `2` has its twofold axis along that direction. The change
+`1/2(b-c),1/2(b+c),a` gives the basis of `321` in the basis of the standard setting of `2`, so that
+b of that setting, the twofold axis, is a + b of `321`, the direction [110]. The face (10-10) is
+general: the hexagonal prism of 32 is a
 form of the general position.
 
 ```{example} face_site_symmetry
@@ -137,9 +138,9 @@ form of the general position.
 `SiteSymmetry<X, PointOp<N>>`, whose fields are `site`, `operations` (the indices into
 `operations()` of the setting, counted from 0), `group` (those operations), `multiplicity` and
 `is_general`. Its `point_group()` gives an `Identified`, whose methods are `key()`, `setting()`, an
-`Option`, `change_from_standard()` and `correspondence()`, for each operation of `group` the index
-of the operation of the standard setting carried onto it. A zero vector is refused with
-`Error::ZeroVector`.
+`Option`, `change_from_standard()`, a `CoordinateChange<N>` written by `Display`, and
+`correspondence()`, for each operation of `group` the index of the operation of the standard setting
+carried onto it. A zero vector is refused with `Error::ZeroVector`.
 ````
 
 ````{tab-item} Python
@@ -149,9 +150,10 @@ of the operation of the standard setting carried onto it. A zero vector is refus
 {py:class}`~symcrys.SiteSymmetry`, whose attributes are `site`, `operations` (the indices into
 `operations()` of the setting, counted from 0), `group` (those operations), `multiplicity` and
 `is_general`. Its `point_group()` gives an {py:class}`~symcrys.Identified`, whose methods are
-`key()`, `setting()`, `None` where no setting has the operations, `change_from_standard()` and
-`correspondence()`, for each operation of `group` the index of the operation of the standard
-setting carried onto it. A zero vector raises `ZeroVectorError`.
+`key()`, `setting()`, `None` where no setting has the operations, `change_from_standard()`, a
+{py:class}`~symcrys.CoordinateChange` written by `str()`, and `correspondence()`, for each operation
+of `group` the index of the operation of the standard setting carried onto it. A zero vector raises
+`ZeroVectorError`.
 ````
 
 ````{tab-item} TypeScript
@@ -161,9 +163,9 @@ setting carried onto it. A zero vector raises `ZeroVectorError`.
 `SiteSymmetry`, whose properties are `site`, `operations` (the indices into `operations()` of the
 setting, counted from 0), `group` (those operations), `multiplicity` and `isGeneral`. Its
 `pointGroup()` gives an `Identified`, whose methods are `key()`, `setting()`, `undefined` where no
-setting has the operations, `changeFromStandard()` and `correspondence()`, for each operation of
-`group` the index of the operation of the standard setting carried onto it. A zero vector throws a
-`SymcrysError` of the kind `'ZeroVector'`.
+setting has the operations, `changeFromStandard()`, a `CoordinateChange` written by `toString()`,
+and `correspondence()`, for each operation of `group` the index of the operation of the standard
+setting carried onto it. A zero vector throws a `SymcrysError` of the kind `'ZeroVector'`.
 ````
 `````
 
@@ -340,10 +342,10 @@ a lattice basis. A setting of a point group has a lattice basis of its own
 (<a href="rust/symcrys/struct.Setting.html#method.lattice_basis">the lattice basis of a
 setting</a>), for `321` the hexagonal basis, with 120° between a and b. The angles that the
 symmetry fixes, between two faces of the hexagonal prism or between a face of the prism and the
-pinacoid, are those of every crystal of the class; the others, such as the angles between the faces of a rhombohedron, depend on the ratio
-c/a of the crystal and are asked of the lattice basis of its own cell
-(<a href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the lattice basis
-of a cell</a>). Angles are in degrees.
+pinacoid, are those of every crystal of the class; the others, such as the angles between the faces
+of a rhombohedron, depend on the ratio c/a of the crystal and are asked of the lattice basis of its
+own cell (<a href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the
+lattice basis of a cell</a>). Angles are in degrees.
 
 ```{example} angles_of_faces
 ```
@@ -374,6 +376,57 @@ vectors of coefficients and give an `f64`.
 `latticeBasis()` of a setting of a point group gives a `LatticeBasis`, whose
 `angleBetweenFaces(h1, h2)` and `angleBetweenDirections(u, v)` take indices (`Hkl`, `Uvw`) or
 arrays of coefficients and give a `number`.
+````
+`````
+
+## Symmetry elements
+
+The symmetry elements of a point group all pass through the origin, which every operation fixes
+(ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): a rotation axis (in the plane a rotation point), a
+rotoinversion axis with its inversion point, a mirror, and an inversion centre. Each element has
+its kind, written by its text form, its n, the axis of its defining operation (of a mirror its
+normal), and its location. The elements of a point group of the catalogue are those of the
+operations that ITA prints for the symmorphic space group with a primitive lattice; how they are
+taken and listed is stated in the conventions,
+[`docs/conventions.md`, "Symmetry elements"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symmetry-elements).
+The elements of a group with translations, their locations off the origin, glide and screw
+components and their translates, are the subject of the chapter on groups with translations.
+
+The example shows `-3m1`, the Laue class of 32, whose elements are of four kinds. They are those of
+the operations of P3̄m1 (ITA 2006, p. 540): the centre at `0,0,0`, the threefold rotation axis and
+the rotoinversion axis 3̄ along `0,0,z` with its inversion point 0,0,0, the twofold axes `x,x,0`,
+`x,0,0` and `0,y,0`, and the mirrors `x,-x,z`, `x,2x,z` and `2x,x,z`.
+
+```{example} point_group_elements
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`symmetry_elements()` of a setting gives a slice of `SymmetryElement<N>`, whose fields are `kind`, a
+`SymmetryElementKind` written by `Display`, `n`, `axis`, an `Option<Uvw<N>>`, `location`, a
+`Coordinates<N>`, and `inversion_point`, `Some` for a rotoinversion axis.
+````
+
+````{tab-item} Python
+:sync: python
+
+`symmetry_elements()` of a setting gives a list of {py:class}`~symcrys.SymmetryElement`, whose
+attributes are `kind`, a `SymmetryElementKind` written by `str()`, `n`, `axis`, a `Uvw` or `None`,
+`location`, a {py:class}`~symcrys.Coordinates`, and `inversion_point`, an array of `Fraction` for a
+rotoinversion axis and `None` otherwise.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`symmetryElements()` of a setting gives an array of `SymmetryElement`, whose properties are `kind`,
+a `SymmetryElementKind` written by `SymmetryElementKind.format(kind)`, `n`, `axis`, a `Uvw` or
+`undefined`, `location`, a `Coordinates`, and `inversionPoint`, an array of `Rational` for a
+rotoinversion axis and `undefined` otherwise.
 ````
 `````
 
@@ -477,4 +530,5 @@ The results in the reference of each language:
 | Identified group  | <a href="rust/symcrys/struct.Identified.html">`Identified`</a>           | {py:class}`~symcrys.Identified`      | <a href="ts/classes/Identified.html">`Identified`</a>           |
 | Entry of an orbit | <a href="rust/symcrys/struct.OrbitEntry.html">`OrbitEntry`</a>           | {py:class}`~symcrys.OrbitEntry`      | <a href="ts/classes/OrbitEntry.html">`OrbitEntry`</a>           |
 | Crystal form      | <a href="rust/symcrys/struct.CrystalForm.html">`CrystalForm`</a>         | {py:class}`~symcrys.CrystalForm`     | <a href="ts/classes/CrystalForm.html">`CrystalForm`</a>         |
+| Symmetry element  | <a href="rust/symcrys/struct.SymmetryElement.html">`SymmetryElement`</a> | {py:class}`~symcrys.SymmetryElement` | <a href="ts/classes/SymmetryElement.html">`SymmetryElement`</a> |
 | Wyckoff position  | <a href="rust/symcrys/struct.WyckoffPosition.html">`WyckoffPosition`</a> | {py:class}`~symcrys.WyckoffPosition` | <a href="ts/classes/WyckoffPosition.html">`WyckoffPosition`</a> |

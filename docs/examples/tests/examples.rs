@@ -58,6 +58,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         "frieze_point_groups",
         env!("CARGO_BIN_EXE_frieze_point_groups"),
     ),
+    (
+        "point_group_elements",
+        env!("CARGO_BIN_EXE_point_group_elements"),
+    ),
 ];
 
 #[test]
