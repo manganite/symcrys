@@ -8,8 +8,11 @@ use crate::error::{Error, Result, one_of};
 use crate::math::Matrix;
 use crate::notation::names::{find_name, not_read};
 
-/// A parameter of a cell: an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
-/// (p. 143). Its text form is ITA's symbol: `a`, `b`, `c`, `α`, `β`, `γ`.
+/// A parameter of a unit cell: the length of an edge, a, b or c, or an angle between two edges, α
+/// between b and c, β between a and c, γ between a and b.
+///
+/// Made from its symbol or, for an angle, its name, `"α".parse()` or `"alpha".parse()`, or from a
+/// [`CellAngle`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum CellParameter {
@@ -27,8 +30,10 @@ pub enum CellParameter {
     Gamma,
 }
 
-/// An angle of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143). Its text form is ITA's
-/// symbol: `α`, `β`, `γ`.
+/// An angle between two edges of a unit cell: α between b and c, β between a and c, γ between a and
+/// b.
+///
+/// Made from its symbol or its name, `"γ".parse()` or `"gamma".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum CellAngle {
@@ -46,32 +51,36 @@ impl From<CellAngle> for CellParameter {
     }
 }
 
-/// The restrictions on the parameters of the conventional cell of a point group in a setting, as
-/// ITA 2016 Table 2.1.1.1 (p. 143) gives them for the conventional coordinate system of the
-/// setting (hexagonal or rhombohedral axes for a trigonal class): the parameters to be
-/// determined, the parameters that are equal, the angles the group fixes, and the angles
-/// conventionally taken non-acute. Each list is in the order of [`CellParameter`] and
-/// [`CellAngle`].
+/// What a point group in a setting fixes of the parameters of its conventional cell, and what is
+/// left to be determined.
+///
+/// For a tetragonal crystal, a and c are to be determined, a = b, and the three angles are 90°. The
+/// cell is that of the axes of the setting, for a trigonal group hexagonal or rhombohedral ones.
+/// Each list is in the order a, b, c, α, β, γ. Given by
+/// [`Setting::cell_restrictions`](crate::Setting::cell_restrictions).
+///
+/// # Printed source
+///
+/// ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct CellRestrictions {
-    /// The parameters to be determined: those of the cell that the others do not give (`a` for
-    /// the square system, where b = a and γ = 90°).
+    /// The parameters left to be determined, such as a and c of a tetragonal cell.
     pub parameters: Vec<CellParameter>,
-    /// The sets of parameters that are equal (`[[A, B]]` for the square system).
+    /// The sets of parameters that are equal, such as a and b of a tetragonal cell.
     pub equal_parameters: Vec<Vec<CellParameter>>,
-    /// The angles the group fixes, with their values in degrees (`[(Gamma, 120.0)]` for the
-    /// hexagonal system of the plane).
+    /// The angles that are fixed, each with its value in degrees, such as γ = 120° of a hexagonal
+    /// cell.
     pub fixed_angles: Vec<(CellAngle, f64)>,
-    /// The angles to be determined that are conventionally taken non-acute, at least 90° (`γ` of
-    /// the oblique system of the plane).
+    /// The angles that by convention are chosen to be at least 90°, such as β of a monoclinic cell
+    /// with unique axis b.
     pub non_acute_angles: Vec<CellAngle>,
 }
 
 impl CellParameter {
-    /// The six parameters, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which `Ord` follows.
+    /// The six parameters: a, b, c, α, β, γ. `Ord` compares them in this order.
     ///
     /// ```
     /// use symcrys::lattices::CellParameter;
@@ -88,7 +97,7 @@ impl CellParameter {
         Self::Gamma,
     ];
 
-    /// ITA's symbol: `a`, `b`, `c`, `α`, `β`, `γ`.
+    /// The symbol: `a`, `b`, `c`, `α`, `β` or `γ`.
     #[must_use]
     pub const fn symbol(self) -> &'static str {
         match self {
@@ -112,7 +121,7 @@ impl CellParameter {
 }
 
 impl CellAngle {
-    /// The three angles, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which `Ord` follows.
+    /// The three angles: α, β, γ. `Ord` compares them in this order.
     ///
     /// ```
     /// use symcrys::lattices::CellAngle;
@@ -122,7 +131,7 @@ impl CellAngle {
     /// ```
     pub const ALL: [Self; 3] = [Self::Alpha, Self::Beta, Self::Gamma];
 
-    /// ITA's symbol: `α`, `β`, `γ`.
+    /// The symbol: `α`, `β` or `γ`.
     #[must_use]
     pub const fn symbol(self) -> &'static str {
         CellParameter::from_angle(self).symbol()
@@ -153,9 +162,8 @@ impl fmt::Display for CellAngle {
 impl FromStr for CellParameter {
     type Err = Error;
 
-    /// Reads the symbol as [`Display`](fmt::Display) writes it, `a`, `b`, `c`, `α`, `β` or `γ`, and
-    /// an angle also by the name of its letter, `alpha`, `beta` or `gamma`, in any case and with any
-    /// white space around it.
+    /// Reads the symbol, `a`, `b`, `c`, `α`, `β` or `γ`, or the name of an angle, `alpha`, `beta`
+    /// or `gamma`, in any case and with white space around it.
     ///
     /// ```
     /// use symcrys::lattices::CellParameter;
@@ -184,8 +192,8 @@ impl FromStr for CellParameter {
 impl FromStr for CellAngle {
     type Err = Error;
 
-    /// Reads the symbol as [`Display`](fmt::Display) writes it, `α`, `β` or `γ`, and the name of its
-    /// letter, `alpha`, `beta` or `gamma`, in any case and with any white space around it.
+    /// Reads the symbol, `α`, `β` or `γ`, or the name, `alpha`, `beta` or `gamma`, in any case and
+    /// with white space around it.
     ///
     /// ```
     /// use symcrys::lattices::CellAngle;

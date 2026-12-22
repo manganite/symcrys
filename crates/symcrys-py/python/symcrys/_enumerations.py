@@ -76,7 +76,7 @@ class _Default(enum.Enum):
 
     @classmethod
     def default(cls: type[_D]) -> _D:
-        """The default member, the one the crate takes where none is given.
+        """The standard member, the one taken where none is given.
 
         >>> from symcrys.lattices import UniqueAxis
         >>> UniqueAxis.default()

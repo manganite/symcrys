@@ -35,14 +35,11 @@ mod sealed {
     }
 }
 
-/// A vector of direct space by its coefficients in the basis a, b, c of a lattice (in the plane a,
-/// b; on the line a): a lattice direction [`Uvw`], or a vector, exact ([`Vector<Rational, N>`]) or
-/// in floating point ([`Vector<f64, N>`]). The argument of
-/// [`LatticeBasis::direction`](crate::lattices::LatticeBasis::direction),
-/// [`LatticeBasis::angle_between_directions`](crate::lattices::LatticeBasis::angle_between_directions)
-/// and [`CoordinateChange::direction`](super::CoordinateChange::direction).
+/// A direction in a lattice: a [`Uvw`], or a vector by its coefficients in the basis a, b, c, in
+/// the plane a, b, on the line a.
 ///
-/// The trait is sealed: the kinds are those of the crate.
+/// The vector is exact, a [`Vector<Rational, N>`], or in floating point, a [`Vector<f64, N>`]. The
+/// trait is sealed: these types alone have it.
 pub trait DirectVector<const N: usize>:
     sealed::Coefficients<N, Coefficient = <Self as DirectVector<N>>::Number>
 {
@@ -52,14 +49,11 @@ pub trait DirectVector<const N: usize>:
     type Number: Real;
 }
 
-/// A vector of reciprocal space by its coefficients in the reciprocal basis a*, b*, c* of a
-/// lattice (in the plane a*, b*; on the line a*): the Miller indices of a face [`Hkl`], or a
-/// vector, exact ([`Vector<Rational, N>`]) or in floating point ([`Vector<f64, N>`]). The argument
-/// of [`LatticeBasis::face_normal`](crate::lattices::LatticeBasis::face_normal),
-/// [`LatticeBasis::angle_between_faces`](crate::lattices::LatticeBasis::angle_between_faces) and
-/// [`CoordinateChange::face`](super::CoordinateChange::face).
+/// A face, or its normal: an [`Hkl`], or a vector by its coefficients in the reciprocal basis a*,
+/// b*, c*, in the plane a*, b*, on the line a*.
 ///
-/// The trait is sealed: the kinds are those of the crate.
+/// The vector is exact, a [`Vector<Rational, N>`], or in floating point, a [`Vector<f64, N>`]. The
+/// trait is sealed: these types alone have it.
 pub trait ReciprocalVector<const N: usize>:
     sealed::Coefficients<N, Coefficient = <Self as ReciprocalVector<N>>::Number>
 {

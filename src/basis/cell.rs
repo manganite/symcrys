@@ -17,38 +17,49 @@ use crate::tolerances::{FLAT_CELL_RADICAND, FLAT_CELL_RATIO, angle_rounding_boun
 /// called names after itself.
 const OPERATION: &str = "lattice basis";
 
-/// A basis of a lattice: `N` edge vectors, the columns of a Cartesian matrix, of finite entries and
-/// not degenerate (the ratio of the determinant to the product of the edge lengths, V/(abc), above
-/// [`FLAT_CELL_RATIO`], as for a cell given by its parameters). A lattice of two or three
-/// dimensions has infinitely many bases (ITA 2016 § 1.3.2.1, p. 22); the value holds one of them,
-/// and its questions (the metric, directions, faces, the Bravais group) are asked in that basis.
-/// `N` is 1, 2 or 3; another `N` is refused when the program is built:
+/// A basis of a lattice in Cartesian coordinates: its edge vectors a, b, c as the columns of a
+/// matrix, in the plane a, b, on the line a.
+///
+/// It gives the metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the
+/// normals of faces, the angles between them, the parameters of the cell, and which operations are
+/// symmetries of the lattice. The lattice is the one the basis spans; the basis of a centred cell
+/// spans the lattice of its corners alone. Lengths are in the unit of the caller. Made from its
+/// matrix ([`new`](Self::new)), from the parameters of a cell ([`CellParameters::lattice_basis`])
+/// or for a setting ([`Setting::lattice_basis`](crate::Setting::lattice_basis)).
+///
+/// `N` is 1, 2 or 3; another `N` does not compile:
 ///
 /// ```compile_fail
 /// use symcrys::Matrix;
 /// use symcrys::lattices::LatticeBasis;
 /// let _ = LatticeBasis::new(Matrix::<f64, 4>::identity());
 /// ```
+// One basis of the infinitely many of a lattice of two or three dimensions (ITA 2016 § 1.3.2.1,
+// p. 22).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LatticeBasis<const N: usize> {
     basis: Matrix<f64, N>,
 }
 
-/// The angles of a cell in degrees.
+/// The angles of a unit cell in degrees: α between b and c, β between a and c, γ between a and b.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[allow(clippy::struct_field_names)]
 pub struct CellAngles {
-    /// The angle between b and c.
+    /// The angle α between b and c, in degrees.
     pub alpha: f64,
-    /// The angle between a and c.
+    /// The angle β between a and c, in degrees.
     pub beta: f64,
-    /// The angle between a and b.
+    /// The angle γ between a and b, in degrees.
     pub gamma: f64,
 }
 
-/// The parameters of a cell: edge lengths and angles in degrees.
+/// The parameters of a unit cell of space: the lengths of its edges a, b, c, in one unit, and its
+/// angles α, β, γ in degrees.
+///
+/// Any numbers are accepted; whether they form a cell, [`lattice_basis`](Self::lattice_basis)
+/// checks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -59,15 +70,19 @@ pub struct CellParameters {
     pub b: f64,
     /// The length of c.
     pub c: f64,
-    /// The angle between b and c.
+    /// The angle α between b and c, in degrees.
     pub alpha: f64,
-    /// The angle between a and c.
+    /// The angle β between a and c, in degrees.
     pub beta: f64,
-    /// The angle between a and b.
+    /// The angle γ between a and b, in degrees.
     pub gamma: f64,
 }
 
-/// The parameters of a cell of the plane: edge lengths and the angle in degrees.
+/// The parameters of a unit cell of the plane: the lengths of its edges a and b, in one unit, and
+/// the angle γ between them in degrees.
+///
+/// Any numbers are accepted; whether they form a cell, [`lattice_basis`](Self::lattice_basis)
+/// checks.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -76,24 +91,23 @@ pub struct PlaneCellParameters {
     pub a: f64,
     /// The length of b.
     pub b: f64,
-    /// The angle between a and b.
+    /// The angle γ between a and b, in degrees.
     pub gamma: f64,
 }
 
 impl PlaneCellParameters {
-    /// The lattice basis of the cell of the plane: a along x, b at the angle γ from it with y > 0;
-    /// a = (a, 0), b = (b cos γ, b sin γ): the section z = 0 of the frame of a cell of space
-    /// with α = β = 90° ([`CellParameters::lattice_basis`]).
+    /// The basis of the cell in Cartesian coordinates: a along x, b at the angle γ from it with
+    /// y > 0.
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or a γ outside (0°, 180°) or with sin γ at most
-    /// [`FLAT_CELL_RATIO`]; [`Error::OutOfRange`] for an entry or an edge length of the basis
-    /// beyond the range of `f64`; [`Error::Singular`] for a basis that [`LatticeBasis::new`] refuses as
-    /// degenerate, which a γ can give near the bound, or farther inside it where an entry of the
-    /// basis is subnormal, wherever the rounding of the entries makes the basis flatter than the
-    /// angle.
+    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an edge
+    /// length that is not positive or an angle that gives no cell; [`Error::Singular`] for a cell
+    /// so flat that rounding makes its basis degenerate; [`Error::OutOfRange`] for a basis beyond
+    /// the range of `f64`.
+    // The angle gives no cell where sin γ is at most FLAT_CELL_RATIO. Near that bound, or farther
+    // inside it where an entry of the basis is subnormal, the rounding of the entries can make the
+    // basis flatter than the angle, so that `LatticeBasis::new` refuses it.
     pub fn lattice_basis(&self) -> Result<LatticeBasis<2>> {
         crate::error::named("PlaneCellParameters::lattice_basis", || {
             LatticeBasis::<2>::from_plane_parameters(self)
@@ -124,15 +138,18 @@ impl CellAngles {
         1.0 - ca * ca - cb * cb - cg * cg + 2.0 * ca * cb * cg
     }
 
-    /// Whether the angles belong to a cell: each between 0° and 180°, and the axes not in one plane
-    /// (V/(abc) above [`FLAT_CELL_RATIO`]). The angles alone decide it: a cell whose angles lie
-    /// near the bound, or farther inside it where an entry of the basis is subnormal, can still be
-    /// refused by [`CellParameters::lattice_basis`], where the rounding of the entries of the basis
-    /// computed from them makes it flatter than the angles and [`LatticeBasis::new`] refuses it.
+    /// Whether a cell with these angles exists: whether three edges can meet at them without lying
+    /// in one plane.
+    ///
+    /// Each angle must lie between 0° and 180°, and 120°, 120°, 120° give no cell. The edges count
+    /// as lying in one plane where V/(abc) is at most [`FLAT_CELL_RATIO`];
+    /// [`CellParameters::lattice_basis`] can still refuse a cell just above it.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for an angle that is not finite.
+    // It can where the rounding of the entries of the basis makes the basis flatter than the
+    // angles, near the bound or, where an entry is subnormal, farther inside it.
     pub fn is_cell(&self) -> Result<bool> {
         crate::error::named("CellAngles::is_cell", || {
             let operation = OPERATION;
@@ -154,31 +171,22 @@ impl CellAngles {
 }
 
 impl CellParameters {
-    /// The lattice basis of the cell: a along x, b in the xy plane (y > 0), c towards +z, so that
-    /// z ∥ c*; a = (a, 0, 0), b = (b cos γ, b sin γ, 0), c = c (cos β, q, √(sin²β − q²)) with
-    /// q = (cos α − cos β cos γ)/sin γ, whose z component is c·V/(abc)/sin γ. Where α = γ = 90°,
-    /// c is c (cos β, 0, sin β) with the sine and cosine of β, and where α = β = 90° it is
-    /// (0, 0, c), exactly.
-    ///
-    /// This is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, eqs.
-    /// (1.1.5.12)–(1.1.5.14), p. 8, with the vector a of the direct lattice along e₁ and the
-    /// vector c* of the reciprocal lattice along e₂: x = e₁, y = −e₃, z = e₂.
+    /// The basis of the cell in Cartesian coordinates: a along x, b in the xy plane with y > 0, c
+    /// on the side of +z, so that z is along c* (`docs/conventions.md`, "Cartesian frame").
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an
-    /// edge length that is not positive or angles that give no cell ([`CellAngles::is_cell`]);
-    /// [`Error::OutOfRange`] for an entry or an edge length of the basis beyond the range of
-    /// `f64`; [`Error::Singular`] for a basis that [`LatticeBasis::new`] refuses as degenerate, which
-    /// angles can give near the bound, or farther inside it where an entry of the basis is
-    /// subnormal, wherever the rounding of the entries makes the basis flatter than the angles.
+    /// [`Error::NotFinite`] for a parameter that is not finite; [`Error::InvalidInput`] for an edge
+    /// length that is not positive or angles that give no cell ([`CellAngles::is_cell`]);
+    /// [`Error::Singular`] for a cell so flat that rounding makes its basis degenerate;
+    /// [`Error::OutOfRange`] for a basis beyond the range of `f64`.
     pub fn lattice_basis(&self) -> Result<LatticeBasis<3>> {
         crate::error::named("CellParameters::lattice_basis", || {
             LatticeBasis::<3>::from_parameters(self)
         })
     }
 
-    /// The angles.
+    /// The three angles of the cell.
     #[must_use]
     pub const fn angles(&self) -> CellAngles {
         CellAngles {
@@ -209,13 +217,13 @@ fn check_edges(edges: &[f64], operation: &'static str) -> Result<()> {
 }
 
 impl<const N: usize> LatticeBasis<N> {
-    /// The lattice basis whose columns are the edge vectors.
+    /// The basis whose edge vectors are the columns of the matrix `basis`.
     ///
     /// # Errors
     ///
-    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] for an edge
-    /// longer than `f64::MAX`; [`Error::Singular`] for a degenerate basis, whose ratio of the
-    /// determinant to the product of the edge lengths is at most [`FLAT_CELL_RATIO`].
+    /// [`Error::Singular`] for edge vectors that lie in one plane or on one line, or so nearly that
+    /// V/(abc) is at most [`FLAT_CELL_RATIO`]; [`Error::NotFinite`] for an entry that is not
+    /// finite; [`Error::OutOfRange`] for an edge longer than `f64::MAX`.
     pub fn new(basis: impl Into<Matrix<f64, N>>) -> Result<Self> {
         crate::error::named("LatticeBasis::new", || {
             Self::checked(basis.into(), OPERATION)
@@ -248,7 +256,7 @@ impl<const N: usize> LatticeBasis<N> {
         Ok(Self { basis })
     }
 
-    /// The basis, the edge vectors as columns.
+    /// The edge vectors, the columns of a Cartesian matrix.
     #[must_use]
     pub const fn basis(&self) -> &Matrix<f64, N> {
         &self.basis
@@ -258,12 +266,12 @@ impl<const N: usize> LatticeBasis<N> {
         self.basis.rows().map(|row| row.map(Ext::new))
     }
 
-    /// The metric tensor `G = AᵀA`, `g_ij = a_i · a_j`.
+    /// The metric tensor G: the scalar products of the edge vectors, gᵢⱼ = aᵢ · aⱼ.
     ///
     /// # Errors
     ///
-    /// [`Error::OutOfRange`] for an entry beyond `f64::MAX`, or the square of an edge length below
-    /// the smallest subnormal number.
+    /// [`Error::OutOfRange`] for an entry beyond `f64::MAX`, or the square of an edge length that
+    /// `f64` rounds to zero.
     pub fn metric(&self) -> Result<Matrix<f64, N>> {
         crate::error::named("LatticeBasis::metric", || {
             let operation = OPERATION;
@@ -279,7 +287,8 @@ impl<const N: usize> LatticeBasis<N> {
         })
     }
 
-    /// The reciprocal basis `A⁻ᵀ`, its edge vectors `a*_j` as columns with `a_i · a*_j = δ_ij`.
+    /// The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with
+    /// aᵢ · a*ⱼ = 1 for i = j and 0 otherwise, without the factor 2π.
     ///
     /// # Errors
     ///
@@ -298,15 +307,17 @@ impl<const N: usize> LatticeBasis<N> {
         })
     }
 
-    /// The Cartesian unit vector of the direction `uvw`, A·uvw normalised: of a lattice direction
-    /// [`Uvw`](crate::Uvw), or of a vector by its coefficients in the basis, exact or in floating
-    /// point ([`DirectVector`]). The coefficients are taken as `f64`, an index or a fraction
-    /// correctly rounded (an index exactly below 2⁵³ in magnitude).
+    /// The Cartesian unit vector along a direction `[uvw]`.
+    ///
+    /// The direction is a [`Uvw`](crate::Uvw) or a vector by its coefficients in the basis, exact
+    /// or in floating point ([`DirectVector`]).
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
     /// [`Error::ZeroVector`] for the zero vector.
+    // The coefficients are taken as `f64`, an index or a fraction correctly rounded (an index
+    // exactly below 2⁵³ in magnitude).
     pub fn direction<U: DirectVector<N>>(&self, uvw: U) -> Result<Vector<f64, N>> {
         crate::error::named("LatticeBasis::direction", || {
             unit_ext(self.direction_image(uvw)?.0, OPERATION)
@@ -321,16 +332,16 @@ impl<const N: usize> LatticeBasis<N> {
         Ok((std::array::from_fn(|i| dot_ext(&a[i], &u)), u))
     }
 
-    /// The Cartesian unit normal of the face `hkl`, A⁻ᵀ·hkl normalised: of the Miller indices of a
-    /// face [`Hkl`](crate::Hkl), or of a vector by its coefficients in the reciprocal basis, exact
-    /// or in floating point ([`ReciprocalVector`]), taken as `f64` as by
-    /// [`direction`](Self::direction). Its direction is the cofactor matrix of A applied to `hkl`,
-    /// whatever the scale of the basis.
+    /// The Cartesian unit vector normal to a face `(hkl)`, along h a* + k b* + l c*.
+    ///
+    /// The face is an [`Hkl`](crate::Hkl) or a vector by its coefficients in the reciprocal basis,
+    /// exact or in floating point ([`ReciprocalVector`]).
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
     /// [`Error::ZeroVector`] for the zero vector.
+    // The normal is the cofactor matrix of A applied to `hkl`, whatever the scale of the basis.
     pub fn face_normal<H: ReciprocalVector<N>>(&self, hkl: H) -> Result<Vector<f64, N>> {
         crate::error::named("LatticeBasis::face_normal", || {
             unit_ext(self.face_image(hkl)?.0, OPERATION)
@@ -354,17 +365,12 @@ impl<const N: usize> LatticeBasis<N> {
         Ok((normal, h))
     }
 
-    /// The angle in degrees between the directions `u` and `v`, each a lattice direction or a
-    /// vector by its coefficients in the basis ([`DirectVector`]), as
-    /// [`direction`](Self::direction) takes them.
+    /// The angle between two directions in degrees, from 0° to 180°.
     ///
-    /// The angle is computed in floating point; where it lies within a bound on its rounding error
-    /// from a multiple of 30° or 45° (0° and 180° included), it is that multiple, exactly. The
-    /// bound grows with the condition of each vector, the sum of the lengths of its parts
-    /// |uⱼ|·|aⱼ| over its length, large where the parts nearly cancel, and moves no angle by more
-    /// than 3.7·10⁻⁶°; an angle closer than it to a multiple is not told apart from it. In a cell
-    /// whose edges lie nearly on one line or nearly in one plane, or with edges below about
-    /// 10⁻³⁰⁹, an angle may stay as computed next to the multiple.
+    /// Each is given as for [`direction`](Self::direction). An angle within the rounding error of a
+    /// multiple of 30° or 45°, at most 3.7·10⁻⁶°, is that multiple exactly: 90, not
+    /// 89.99999999999999. In a cell that is nearly flat, or with edges below about 10⁻³⁰⁹, it may
+    /// stay as computed.
     ///
     /// ```
     /// use symcrys::Uvw;
@@ -382,6 +388,9 @@ impl<const N: usize> LatticeBasis<N> {
     ///
     /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
     /// [`Error::ZeroVector`] for a zero vector.
+    // The bound on the rounding error grows with the condition of each vector, the sum of the
+    // lengths of its parts |uⱼ|·|aⱼ| over its length, large where the parts nearly cancel
+    // (`docs/conventions.md`, "Bounds").
     pub fn angle_between_directions<U: DirectVector<N>, V: DirectVector<N>>(
         &self,
         u: U,
@@ -393,14 +402,11 @@ impl<const N: usize> LatticeBasis<N> {
         })
     }
 
-    /// The angle in degrees between the normals of the faces `h1` and `h2`, each the Miller
-    /// indices of a face or a vector by its coefficients in the reciprocal basis
-    /// ([`ReciprocalVector`]), as [`face_normal`](Self::face_normal) takes them: 180° minus the
-    /// interior dihedral angle of two faces. An angle within a bound on its rounding error from a
-    /// multiple of 30° or 45° is that multiple, exactly, as for
-    /// [`angle_between_directions`](Self::angle_between_directions); the condition of a face is
-    /// the sum of |hⱼ| times the product of the lengths of the other edges over the length of
-    /// its normal cof(A)·hkl.
+    /// The angle between the normals of two faces in degrees, from 0° to 180°: 180° minus the
+    /// interior angle between the faces.
+    ///
+    /// Each face is given as for [`face_normal`](Self::face_normal). Multiples of 30° and 45° are
+    /// exact, as for [`angle_between_directions`](Self::angle_between_directions).
     ///
     /// ```
     /// use symcrys::Hkl;
@@ -418,6 +424,8 @@ impl<const N: usize> LatticeBasis<N> {
     ///
     /// [`Error::NotFinite`] for a coefficient in floating point that is not finite;
     /// [`Error::ZeroVector`] for a zero vector.
+    // The condition of a face is the sum of |hⱼ| times the product of the lengths of the other
+    // edges over the length of its normal cof(A)·hkl.
     pub fn angle_between_faces<H1: ReciprocalVector<N>, H2: ReciprocalVector<N>>(
         &self,
         h1: H1,
@@ -554,7 +562,14 @@ fn angle<const N: usize>(u: &Vector<f64, N>, v: &Vector<f64, N>) -> f64 {
 }
 
 impl LatticeBasis<3> {
-    /// The lattice basis of a cell, as [`CellParameters::lattice_basis`] gives it.
+    /// The lattice basis of a cell, as [`CellParameters::lattice_basis`] gives it: a = (a, 0, 0),
+    /// b = (b cos γ, b sin γ, 0), c = c (cos β, q, √(sin²β − q²)) with q = (cos α − cos β cos
+    /// γ)/sin γ, whose z component is c·V/(abc)/sin γ. Where α = γ = 90°, c is c (cos β, 0, sin β)
+    /// with the sine and cosine of β, and where α = β = 90° it is (0, 0, c), exactly.
+    ///
+    /// This is the Cartesian system of ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, eqs.
+    /// (1.1.5.12)–(1.1.5.14), p. 8, with the vector a of the direct lattice along e₁ and the vector
+    /// c* of the reciprocal lattice along e₂: x = e₁, y = −e₃, z = e₂.
     ///
     /// # Errors
     ///
@@ -592,9 +607,10 @@ impl LatticeBasis<3> {
         Self::of_entries(&entries, operation)
     }
 
-    /// The parameters of the cell: edge lengths and angles in degrees, independent of the
-    /// orientation and the handedness of the basis. An angle within a bound on its rounding error
-    /// from a multiple of 30° or 45° is that multiple, exactly, as for
+    /// The parameters of the cell of the basis, edge lengths and angles in degrees, whatever its
+    /// orientation and handedness.
+    ///
+    /// Multiples of 30° and 45° are exact, as for
     /// [`angle_between_directions`](Self::angle_between_directions).
     #[must_use]
     pub fn parameters(&self) -> CellParameters {
@@ -640,8 +656,10 @@ impl LatticeBasis<2> {
         Self::of_entries(&entries, operation)
     }
 
-    /// The parameters of the cell: edge lengths and the angle in degrees. An angle within a bound
-    /// on its rounding error from a multiple of 30° or 45° is that multiple, exactly, as for
+    /// The parameters of the cell of the basis, edge lengths and the angle in degrees, whatever its
+    /// orientation and handedness.
+    ///
+    /// Multiples of 30° and 45° are exact, as for
     /// [`angle_between_directions`](Self::angle_between_directions).
     #[must_use]
     pub fn parameters(&self) -> PlaneCellParameters {

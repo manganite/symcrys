@@ -1,14 +1,24 @@
-"""The lattices, the second building block beside the point groups: what describes a basis, a
-cell or a lattice, for every dimension. The basis of a lattice (`LatticeBasis`) with its metric,
-reciprocal basis, directions, face normals, angles and Bravais group; the parameters of a cell
-(`CellParameters`, `PlaneCellParameters`, `CellAngles`), its single parameters and angles
-(`CellParameter`, `CellAngle`) and the restrictions a setting puts on them (`CellRestrictions`);
-the Bravais lattices (`BravaisLattice`, `PlaneBravaisLattice`) and the lattice systems with their
-holohedries; the cells of the Bravais lattices of space and the changes between them
-(`LatticeCell`, ITA 2016 Table 1.5.1.1, pp. 77–80), with the choices that name them; and the axial
-systems of the trigonal and hexagonal settings (`AxialSystem`).
+"""Lattices in one, two and three dimensions: the parameters of a cell, the basis of a lattice in
+Cartesian coordinates, the Bravais lattices with their cells, and the lattice systems.
 
-The crate's module ``lattices``: <https://docs.rs/symcrys/latest/symcrys/lattices/index.html>.
+- `CellParameters`, `PlaneCellParameters` and `CellAngles` hold the parameters of a cell;
+  `CellRestrictions` says which of them a point group in a setting fixes, each named by a
+  `CellParameter` or a `CellAngle`.
+- `LatticeBasis` answers the metric tensor, the reciprocal basis, the vectors and angles of
+  directions and faces, and which operations are symmetries of the lattice.
+- `BravaisLattice` and `PlaneBravaisLattice` are the Bravais lattices, `LatticeSystem` and
+  `PlaneLatticeSystem` their systems by point symmetry.
+- `LatticeCell` is a cell of a Bravais lattice of space, with the change of coordinates to another
+  cell of it; `MonoclinicCell`, `CentredOrthorhombicCell`, `PrimitiveTetragonalCell`,
+  `BodyCentredTetragonalCell`, `HexagonalCell`, `RhombohedralCell` and `CentredCubicCell` are the
+  cells of each kind of lattice, `UniqueAxis`, `CellChoice`, `OrthorhombicSetting`,
+  `RhombohedralSetting` and `TripleHexagonalCell` the choices that name them.
+- `AxialSystem` names the axes of a setting of a trigonal or hexagonal group.
+
+The crystal systems and crystal families, which classify point groups, are in
+`symcrys.crystal_classes` and `symcrys.plane_point_groups`. The conventions of the lattices, each
+with its source, are stated in
+<https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>.
 
 >>> from symcrys.lattices import CellParameters, LatticeSystem
 >>> CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0).lattice_basis().metric()[0, 1]
@@ -71,17 +81,15 @@ __all__ = [
 
 
 class AxialSystem(_Written, _Read):
-    """The axes of a setting of a trigonal or hexagonal group, a crystal class or a magnetic point
-    group: hexagonal, where c is the threefold or sixfold axis, as in every setting of a hexagonal
-    group, or rhombohedral, of a trigonal group only (ITA 2016 § 3.2.1.2.1, p. 721; Table 3.2.3.2,
-    pp. 752–764); a criterion of `setting_with`. Its value is its text, ``hexagonal axes`` or
-    ``rhombohedral axes``, the qualifier of the text of a setting; the class reads it in any case
-    and with any spaces or a ``-`` between its words.
+    """The axes on which a setting describes a trigonal or hexagonal group: hexagonal or
+    rhombohedral ones.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Hexagonal axes have c along the threefold or sixfold axis and a and b, of equal length, normal
+    to it at 120°; rhombohedral axes are three edges of equal length around the threefold axis. Only
+    trigonal groups have settings on rhombohedral axes. It selects a setting,
+    ``setting_with(axes=...)``. Made from its text, ``AxialSystem("rhombohedral axes")``.
 
-    The crate's ``AxialSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.AxialSystem.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> from symcrys.crystal_classes import CrystalClass
     >>> CrystalClass.Three.setting(2).axes() is AxialSystem.Rhombohedral
@@ -103,14 +111,13 @@ class AxialSystem(_Written, _Read):
 
 @_own_methods
 class UniqueAxis(_Written, _Read, _Default):
-    """The unique axis of a monoclinic cell, ``b`` the standard (ITA 2016 Table 3.2.3.2,
-    pp. 745–747), a criterion of `setting_with`. Its value is its letter, which the class reads in
-    any case.
+    """The unique axis of a monoclinic cell, the one along the twofold axis or normal to the mirror
+    plane: a, b (the standard) or c.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    It selects a setting of a monoclinic group, ``setting_with(unique_axis=...)``, and a cell of a
+    monoclinic lattice, `MonoclinicCell`. Made from its letter, ``UniqueAxis("c")``.
 
-    The crate's ``UniqueAxis``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.UniqueAxis.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> UniqueAxis("c")
     <UniqueAxis.C: 'c'>
@@ -124,7 +131,7 @@ class UniqueAxis(_Written, _Read, _Default):
     C = "c"
 
     def letter(self) -> str:
-        """The letter, ``a``, ``b`` or ``c``.
+        """The letter: ``a``, ``b`` or ``c``.
 
         >>> UniqueAxis.C.letter()
         'c'
@@ -133,14 +140,16 @@ class UniqueAxis(_Written, _Read, _Default):
 
 
 class LatticeSystem(_Written, _Read, _Ordered):
-    """A lattice system of space: the Bravais lattices of one holohedry, in the order of ITA 2016
-    Table 1.3.4.1 (p. 39). Its value is the first name the table prints, in lower case; the class
-    reads it in any case, and the second name, ``anorthic`` for the triclinic system, as well.
+    """A lattice system of space: the Bravais lattices that have the same point symmetry, the
+    holohedry.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    It belongs to a lattice, not to the axes on which it is described: a lattice ``hR`` is
+    rhombohedral on hexagonal axes too. A crystal is classified by its own symmetry, in a
+    `CrystalSystem`; a trigonal crystal has a hexagonal or a rhombohedral lattice
+    (`CrystalClass.lattice_systems`). Made from its name, ``LatticeSystem("rhombohedral")``, the
+    triclinic one also from ``anorthic``.
 
-    The crate's ``LatticeSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeSystem.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> list(LatticeSystem)[-1]
     <LatticeSystem.Cubic: 'cubic'>
@@ -162,8 +171,7 @@ class LatticeSystem(_Written, _Read, _Ordered):
     Cubic = "cubic"
 
     def bravais_lattices(self) -> list[BravaisLattice]:
-        """The Bravais lattices of the system (ITA 2016 Table 1.3.4.1, p. 39), in the order of the
-        members of `BravaisLattice`.
+        """The Bravais lattices of the system, such as ``cP``, ``cI`` and ``cF`` of the cubic one.
 
         >>> LatticeSystem.Cubic.bravais_lattices()
         [<BravaisLattice.CP: 'cP'>, <BravaisLattice.CI: 'cI'>, <BravaisLattice.CF: 'cF'>]
@@ -171,9 +179,8 @@ class LatticeSystem(_Written, _Read, _Ordered):
         return cast("list[BravaisLattice]", _native.lattice_system_bravais_lattices(self.name))
 
     def holohedry(self) -> CrystalClass:
-        """The holohedry, the point symmetry of the lattices of the system (ITA 2016 § 1.3.4.4.2
-        and Table 1.3.4.1, p. 39): of the classes that act on its lattices, the one of the highest
-        order.
+        """The holohedry, the point symmetry of the lattices of the system: ``-1``, ``2/m``,
+        ``mmm``, ``4/mmm``, ``6/mmm``, ``-3m`` (rhombohedral) or ``m-3m``.
 
         >>> LatticeSystem.Hexagonal.holohedry()
         <CrystalClass.SixOverMmm: '6/mmm'>
@@ -182,15 +189,14 @@ class LatticeSystem(_Written, _Read, _Ordered):
 
 
 class PlaneLatticeSystem(_Written, _Read, _Ordered):
-    """A lattice system of the plane: the Bravais lattices of one holohedry, four in two
-    dimensions (ITA 2016 § 1.3.4.4.2, p. 39), named as ITA 2016 Table 1.3.3.1 (p. 29) classifies
-    the lattices of the plane. Its value is that name, in lower case, which the class reads in any
-    case.
+    """A lattice system of the plane: the Bravais lattices that have the same point symmetry, the
+    holohedry.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    A crystal of the plane is classified by its own symmetry, in a `PlaneCrystalSystem`; it has a
+    lattice of the lattice system of the same name. Made from its name,
+    ``PlaneLatticeSystem("rectangular")``.
 
-    The crate's ``PlaneLatticeSystem``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PlaneLatticeSystem.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> PlaneLatticeSystem.Oblique < PlaneLatticeSystem.Hexagonal
     True
@@ -209,8 +215,7 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
     Hexagonal = "hexagonal"
 
     def bravais_lattices(self) -> list[PlaneBravaisLattice]:
-        """The Bravais lattices of the system (ITA 2016 Table 2.1.1.1, p. 143), in the order of
-        the members of `PlaneBravaisLattice`.
+        """The Bravais lattices of the system, such as ``op`` and ``oc`` of the rectangular one.
 
         >>> PlaneLatticeSystem.Rectangular.bravais_lattices()
         [<PlaneBravaisLattice.Op: 'op'>, <PlaneBravaisLattice.Oc: 'oc'>]
@@ -220,8 +225,8 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
         )
 
     def holohedry(self) -> PlanePointGroup:
-        """The holohedry, the point symmetry of the lattices of the system: of the plane point
-        groups that act on its lattices, the one of the highest order.
+        """The holohedry, the point symmetry of the lattices of the system: ``2``, ``2mm``, ``4mm``
+        or ``6mm``.
 
         >>> PlaneLatticeSystem.Square.holohedry()
         <PlanePointGroup.FourMm: '4mm'>
@@ -230,15 +235,14 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
 
 
 class PlaneBravaisLattice(_Written, _Read):
-    """A Bravais lattice of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143): ``mp``,
-    ``op``, ``oc``, ``tp`` and ``hp``. Its value is its symbol, and the class makes the member from
-    it, in its case (``mP`` is a lattice of space); the Bravais lattice of a plane group is its
+    """One of the 5 Bravais lattices of the plane, by its symbol: ``mp`` oblique, ``op``
+    rectangular, ``oc`` rectangular and centred, ``tp`` square, ``hp`` hexagonal.
+
+    Made from its symbol, ``PlaneBravaisLattice("oc")``, whose case counts: ``mp`` is a lattice of
+    the plane, ``mP`` one of space. The lattice of a plane group is its
     `PlaneGroup.bravais_lattice`.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
-
-    The crate's ``PlaneBravaisLattice``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PlaneBravaisLattice.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> PlaneBravaisLattice("oc")
     <PlaneBravaisLattice.Oc: 'oc'>
@@ -262,9 +266,8 @@ class PlaneBravaisLattice(_Written, _Read):
         return _native.plane_bravais_lattice_symbol(self.name)
 
     def is_centred(self) -> bool:
-        """Whether the lattice is centred: its conventional cell holds the centring (1/2, 1/2),
-        the centring type ``c`` of the second letter of its symbol (ITA 2016 Table 2.1.1.2,
-        p. 144).
+        """Whether the conventional cell holds a lattice point at its centre: `True` for ``oc``
+        alone.
 
         >>> PlaneBravaisLattice.Oc.is_centred()
         True
@@ -275,14 +278,16 @@ class PlaneBravaisLattice(_Written, _Read):
 
 
 class BravaisLattice(_Written, _Read):
-    """A Bravais lattice of space, one of the 14, in the order of ITA 2016 Table 1.3.4.1 (p. 39).
-    Its value is its symbol, such as ``mS``, and the class makes the member from it, in its
-    case: ``mP`` is a lattice of space, ``mp`` one of the plane.
+    """One of the 14 Bravais lattices of space, by its symbol, such as ``hR`` or ``cF``: a letter
+    for the crystal family and a letter for the centring.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    The first letter is ``a`` triclinic, ``m`` monoclinic, ``o`` orthorhombic, ``t`` tetragonal,
+    ``h`` hexagonal or ``c`` cubic; the second ``P`` primitive, ``S`` centred on one pair of faces,
+    ``I`` body centred, ``F`` centred on all faces or ``R`` rhombohedral. Made from its symbol,
+    ``BravaisLattice("hR")``, whose case counts: ``mP`` is a lattice of space, ``mp`` one of the
+    plane.
 
-    The crate's ``BravaisLattice``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.BravaisLattice.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> BravaisLattice("hR")
     <BravaisLattice.HR: 'hR'>
@@ -315,12 +320,11 @@ class BravaisLattice(_Written, _Read):
         return _native.bravais_lattice_symbol(self.name)
 
     def is_centred(self) -> bool:
-        """Whether the lattice is centred: its conventional cell in the standard setting
-        (`conventional_cell`) holds lattice points besides its corners, those of the centring type
-        of the second letter of its symbol (ITA 2016 Table 2.1.1.2, p. 144): ``I``, ``F``, ``S``,
-        which stands for C, A, B or I (Table 2.1.1.1, p. 143, footnote ¶), and ``R``. ITA gives
-        ``hR`` two descriptions (Table 2.1.1.1); its conventional cell here is the triple obverse
-        cell of hexagonal axes, rhombohedrally centred (Table 2.1.1.2, p. 144).
+        """Whether the conventional cell holds lattice points besides its corners: `False` for
+        ``aP``, ``mP``, ``oP``, ``tP``, ``hP`` and ``cP``, `True` for the others.
+
+        The conventional cell of ``hR`` is the triple cell on hexagonal axes, so that ``hR`` is
+        centred.
 
         >>> BravaisLattice.OI.is_centred()
         True
@@ -332,7 +336,8 @@ class BravaisLattice(_Written, _Read):
         return _native.bravais_lattice_is_centred(self.name)
 
     def conventional_cell(self) -> LatticeCell:
-        """The conventional cell of the lattice in the standard setting, a `LatticeCell`.
+        """The conventional cell of the lattice in its standard setting: for a monoclinic lattice
+        with unique axis b and cell choice 1, for ``hR`` the triple obverse cell on hexagonal axes.
 
         >>> BravaisLattice.OI.conventional_cell()
         LatticeCell.OI(centred_orthorhombic_cell=CentredOrthorhombicCell.Conventional(orthorhombic_setting=<OrthorhombicSetting.Abc: 'abc'>))
@@ -341,15 +346,14 @@ class BravaisLattice(_Written, _Read):
 
 
 class CellParameter(_Written, _Read, _Ordered):
-    """A parameter of a cell: an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
-    (p. 143). Its value is ITA's symbol, ``a``, ``b``, ``c``, ``α``, ``β``, ``γ``; the class makes
-    the member from it and from the name of an angle (``alpha``), in any case, and from a member
-    of `CellAngle`, the parameter of that angle.
+    """A parameter of a unit cell: the length of an edge, a, b or c, or an angle between two edges,
+    α between b and c, β between a and c, γ between a and b.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is neither a `str` nor a member of `CellAngle`.
+    Made from its symbol or, for an angle, its name, ``CellParameter("α")`` or
+    ``CellParameter("alpha")``, or from a `CellAngle`.
 
-    The crate's ``CellParameter``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CellParameter.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is neither a `str` nor a
+    `CellAngle`.
 
     >>> CellParameter("alpha")
     <CellParameter.Alpha: 'α'>
@@ -374,7 +378,7 @@ class CellParameter(_Written, _Read, _Ordered):
         return cls[_native.cell_parameter_read(value)]
 
     def symbol(self) -> str:
-        """ITA's symbol, such as ``α``.
+        """The symbol: ``a``, ``b``, ``c``, ``α``, ``β`` or ``γ``.
 
         >>> CellParameter.Beta.symbol()
         'β'
@@ -383,14 +387,12 @@ class CellParameter(_Written, _Read, _Ordered):
 
 
 class CellAngle(_Written, _Read, _Ordered):
-    """An angle of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143): α between b and c, β
-    between a and c, γ between a and b. Its value is ITA's symbol, and the class makes the member
-    from it and from its name (``gamma``), in any case.
+    """An angle between two edges of a unit cell: α between b and c, β between a and c, γ between a
+    and b.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Made from its symbol or its name, ``CellAngle("γ")`` or ``CellAngle("gamma")``.
 
-    The crate's ``CellAngle``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CellAngle.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> CellAngle("gamma")
     <CellAngle.Gamma: 'γ'>
@@ -404,7 +406,7 @@ class CellAngle(_Written, _Read, _Ordered):
     Gamma = "γ"
 
     def symbol(self) -> str:
-        """ITA's symbol, such as ``γ``.
+        """The symbol: ``α``, ``β`` or ``γ``.
 
         >>> CellAngle.Alpha.symbol()
         'α'
@@ -414,18 +416,15 @@ class CellAngle(_Written, _Read, _Ordered):
 
 @_own_methods
 class CellChoice(_Written, _Read, _Default):
-    """A monoclinic cell choice (ITA 2016 § 1.5.4.3 and Table 1.5.1.1, p. 77): of unique axis b
-    the cells of a centred lattice are C, A and I centred, of c A, B and I, of a B, C and I. Its
-    value is its number as a text; the class makes the member from it and from its number, an
-    `int`.
+    """One of the three choices of the edges normal to the unique axis of a monoclinic cell,
+    numbered 1 (the standard), 2 and 3.
 
-    Raises `ValueError` for a number of no cell choice, with a text that names the cell choices,
-    numbered 1, 2 and 3: the crate's `InvalidInputError` where the crate reads the number, and
-    otherwise a `ValueError` of the package; `ParseError` for a text of no cell choice,
-    `TypeError` for a value that is neither a `str` nor an `int`, and `OverflowError` for an `int`
-    beyond the 64-bit integers.
+    They give the centred lattice ``mS`` a cell of another centring each: C, A and I with unique
+    axis b; A, B and I with unique axis c; B, C and I with unique axis a. Made from its number,
+    ``CellChoice(2)`` or ``CellChoice("2")``.
 
-    The crate's ``CellChoice``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CellChoice.html>.
+    Raises `ValueError` for any other number, `ParseError` for any other text and `TypeError` for a
+    value that is neither a `str` nor an `int`.
 
     >>> CellChoice(2)
     <CellChoice.Two: '2'>
@@ -447,7 +446,7 @@ class CellChoice(_Written, _Read, _Default):
         return cls[_native.cell_choice_read(value)]
 
     def number(self) -> int:
-        """The number, 1, 2 or 3.
+        """The number: 1, 2 or 3.
 
         >>> CellChoice.Two.number()
         2
@@ -457,15 +456,13 @@ class CellChoice(_Written, _Read, _Default):
 
 @_own_methods
 class OrthorhombicSetting(_Written, _Read, _Default):
-    """One of the six settings of an orthorhombic cell, by the basis of the cell in the standard
-    one (ITA 2016 Table 1.5.4.4, p. 98, in its column order): ``abc``, the standard, ``ba-c``
-    (a′ = b, b′ = a, c′ = −c), ``cab``, ``-cba``, ``bca`` and ``a-cb``. Its value is its symbol,
-    which the class reads in any case; its ``-`` is a sign, for which no space stands.
+    """One of the six ways to name the axes of an orthorhombic cell.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with
+    ``-``: ``cab`` is a′ = c, b′ = a, c′ = b, and ``ba-c`` is a′ = b, b′ = a, c′ = −c. Made from its
+    symbol, ``OrthorhombicSetting("ba-c")``.
 
-    The crate's ``OrthorhombicSetting``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.OrthorhombicSetting.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> OrthorhombicSetting("ba-c")
     <OrthorhombicSetting.BaMinusC: 'ba-c'>
@@ -482,8 +479,8 @@ class OrthorhombicSetting(_Written, _Read, _Default):
     AMinusCb = "a-cb"
 
     def basis(self) -> IntArray:
-        """The basis of the setting in the standard one: the integer matrix P whose columns are
-        a′, b′, c′ in a, b, c (ITA 2016 eq. (1.5.1.4), p. 76).
+        """The matrix whose columns are the axes a′, b′, c′ of the setting in the standard axes a,
+        b, c.
 
         >>> OrthorhombicSetting.Cab.basis()
         array([[0, 1, 0],
@@ -493,8 +490,7 @@ class OrthorhombicSetting(_Written, _Read, _Default):
         return cast("IntArray", _native.orthorhombic_setting_basis(self.name))
 
     def symbol(self) -> str:
-        """The symbol, such as ``ba-c``: a′, b′, c′ as the letters of the standard vectors, with
-        their signs.
+        """The symbol, such as ``ba-c``.
 
         >>> OrthorhombicSetting.MinusCba.symbol()
         '-cba'
@@ -504,15 +500,14 @@ class OrthorhombicSetting(_Written, _Read, _Default):
 
 @_own_methods
 class RhombohedralSetting(_Written, _Read, _Default):
-    """The setting of the triple hexagonal cell of an ``hR`` lattice (ITA 2016 Fig. 1.5.1.6,
-    p. 81): obverse, the standard, with the lattice points 0, 0, 0; 2/3, 1/3, 1/3; 1/3, 2/3, 2/3,
-    or reverse, with 0, 0, 0; 1/3, 2/3, 1/3; 2/3, 1/3, 2/3. Its value is its name in the crate's
-    text, which the class reads in any case.
+    """How the triple hexagonal cell of a rhombohedral lattice ``hR`` is centred: obverse (the
+    standard) or reverse.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Obverse has lattice points at 0, 0, 0; 2/3, 1/3, 1/3 and 1/3, 2/3, 2/3, reverse at 0, 0, 0; 1/3,
+    2/3, 1/3 and 2/3, 1/3, 2/3; the two cells differ by a rotation by 180° about c. Made from its
+    name, ``RhombohedralSetting("reverse")``.
 
-    The crate's ``RhombohedralSetting``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.RhombohedralSetting.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> RhombohedralSetting("reverse")
     <RhombohedralSetting.Reverse: 'reverse'>
@@ -527,15 +522,13 @@ class RhombohedralSetting(_Written, _Read, _Default):
 
 @_own_methods
 class TripleHexagonalCell(_Written, _Read, _Default):
-    """One of the three triple hexagonal cells R₁, R₂, R₃ of an ``hR`` lattice (ITA 2016 Table
-    1.5.1.1, p. 78): R₁ the standard, R₂ and R₃ R₁ turned once and twice by the threefold rotation
-    about c. Its value is the symbol of the table in ASCII (``R1``), which the class reads in any
-    case and with the subscripts of print (``R₁``).
+    """One of the three triple hexagonal cells R₁, R₂, R₃ of a rhombohedral lattice ``hR``, each the
+    one before it turned by 120° about c.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    R₁ is the standard. Made from its name, ``TripleHexagonalCell("R1")``; whether it is obverse or
+    reverse, a `RhombohedralSetting` says.
 
-    The crate's ``TripleHexagonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.TripleHexagonalCell.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> TripleHexagonalCell.default()
     <TripleHexagonalCell.R1: 'R1'>
@@ -553,15 +546,13 @@ class TripleHexagonalCell(_Written, _Read, _Default):
 
 @_own_methods
 class PrimitiveTetragonalCell(_Written, _Read, _Default):
-    """A cell of a ``tP`` lattice (ITA 2016 Table 1.5.1.1, p. 78): the conventional cell P, the
-    standard, or the C-centred cell C₁ (a′ = a − b, b′ = a + b) or C₂, C₁ turned by the fourfold
-    rotation about c. Its value is its text, ``conventional`` or the symbol of the table in ASCII
-    (``C1``), which the class reads in any case and with the subscripts of print (``C₁``).
+    """A cell of a primitive tetragonal lattice ``tP``: the conventional cell, or a C-centred cell
+    of twice its volume, turned by 45° about c.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    C₁ has the axes a′ = a − b, b′ = a + b, c′ = c; C₂ is C₁ turned by 90° about c. Made from its
+    name, ``PrimitiveTetragonalCell("conventional")`` or ``PrimitiveTetragonalCell("C1")``.
 
-    The crate's ``PrimitiveTetragonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.PrimitiveTetragonalCell.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> PrimitiveTetragonalCell.default()
     <PrimitiveTetragonalCell.Conventional: 'conventional'>
@@ -579,16 +570,15 @@ class PrimitiveTetragonalCell(_Written, _Read, _Default):
 
 @_own_methods
 class BodyCentredTetragonalCell(_Written, _Read, _Default):
-    """A cell of a ``tI`` lattice (ITA 2016 Table 1.5.1.1, pp. 77–78): the conventional cell I,
-    the standard, the F-centred cell F₁ (a′ = a − b, b′ = a + b) or F₂, F₁ turned by the fourfold
-    rotation about c, or the primitive cell t − a, t − b, t − c with t = (a + b + c)/2. Its value is
-    its text, ``conventional``, ``primitive`` or the symbol of the table in ASCII (``F1``), which the
-    class reads in any case and with the subscripts of print (``F₁``).
+    """A cell of a body-centred tetragonal lattice ``tI``: the conventional cell, an F-centred cell
+    of twice its volume, turned by 45° about c, or a primitive cell.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    F₁ has the axes a′ = a − b, b′ = a + b, c′ = c, F₂ is F₁ turned by 90° about c, and the
+    primitive cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2. Made from its
+    name, ``BodyCentredTetragonalCell("conventional")``, ``BodyCentredTetragonalCell("F1")`` or
+    ``BodyCentredTetragonalCell("primitive")``.
 
-    The crate's ``BodyCentredTetragonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.BodyCentredTetragonalCell.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> BodyCentredTetragonalCell.default()
     <BodyCentredTetragonalCell.Conventional: 'conventional'>
@@ -607,17 +597,16 @@ class BodyCentredTetragonalCell(_Written, _Read, _Default):
 
 @_own_methods
 class HexagonalCell(_Written, _Read, _Default):
-    """A cell of an ``hP`` lattice (ITA 2016 Table 1.5.1.1, pp. 78–79): the conventional cell P,
-    the standard; the orthohexagonal C-centred cells C₁, C₂, C₃; the triple hexagonal cells H₁,
-    H₂, H₃; the triple rhombohedral cells D₁, D₂. The second and third of each kind are the first
-    turned by the sixfold rotation about c, D₂ by the twofold. Its value is its text,
-    ``conventional`` or the symbol of the table in ASCII (``C1``), which the class reads in any
-    case and with the subscripts of print (``C₁``).
+    """A cell of a hexagonal lattice ``hP``: the conventional cell, or one of the larger cells C₁ to
+    C₃, H₁ to H₃, D₁ and D₂.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    C₁ to C₃ are orthohexagonal, C-centred with right angles, H₁ to H₃ triple hexagonal, turned by
+    30° about c, and D₁ and D₂ triple rhombohedral. C₁ has the axes a′ = a, b′ = a + 2b, c′ = c, H₁
+    a′ = a − b, b′ = a + 2b, c′ = c, and D₁ a′ = a + c, b′ = b + c, c′ = −a − b + c. The second and
+    third cell of a kind are the first turned by 60° and 120° about c, D₂ is D₁ turned by 180°. Made
+    from its name, ``HexagonalCell("conventional")`` or ``HexagonalCell("H1")``.
 
-    The crate's ``HexagonalCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.HexagonalCell.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> HexagonalCell.default()
     <HexagonalCell.Conventional: 'conventional'>
@@ -641,14 +630,14 @@ class HexagonalCell(_Written, _Read, _Default):
 
 @_own_methods
 class CentredCubicCell(_Written, _Read, _Default):
-    """A cell of a ``cI`` or ``cF`` lattice (ITA 2016 Table 1.5.1.1, p. 77): the conventional cell,
-    the standard, or the primitive cell that ITA gives for it. Its value is its text,
-    ``conventional`` or ``primitive``, which the class reads in any case.
+    """A cell of a centred cubic lattice, ``cI`` or ``cF``: the conventional cell or a primitive
+    cell.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    The primitive cell has for ``cI`` the axes a′ = (−a + b + c)/2, b′ = (a − b + c)/2,
+    c′ = (a + b − c)/2, for ``cF`` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2. Made from its
+    name, ``CentredCubicCell("conventional")`` or ``CentredCubicCell("primitive")``.
 
-    The crate's ``CentredCubicCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CentredCubicCell.html>.
+    Raises `ParseError` for any other text and `TypeError` for a value that is no `str`.
 
     >>> CentredCubicCell.default()
     <CentredCubicCell.Conventional: 'conventional'>
@@ -664,13 +653,11 @@ class CentredCubicCell(_Written, _Read, _Default):
 
 
 class CentredOrthorhombicCell(_HashedVariant):
-    """A cell of an ``oI`` or ``oF`` lattice (ITA 2016 Table 1.5.1.1, p. 77): the conventional
-    cell in a setting, a member of `OrthorhombicSetting`, or the primitive cell of the standard
-    setting. One class per variant, nested in this one; ``CentredOrthorhombicCell.default()`` is
-    the conventional cell of the standard setting. It has no text form: print gives no symbol for
-    all of its cells, and the crate makes up none.
+    """A cell of a centred orthorhombic lattice, ``oI`` or ``oF``: the conventional cell in one of
+    the six settings, or a primitive cell.
 
-    The crate's ``CentredOrthorhombicCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.CentredOrthorhombicCell.html>.
+    Made as one of its variants, ``CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Cab)``
+    or ``CentredOrthorhombicCell.Primitive()``.
 
     >>> cell = CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Cab)
     >>> match cell:
@@ -691,7 +678,7 @@ class CentredOrthorhombicCell(_HashedVariant):
 
     @staticmethod
     def default() -> CentredOrthorhombicCell:
-        """The conventional cell of the standard setting (the crate's default).
+        """The standard cell, the conventional one in the setting ``abc``.
 
         >>> CentredOrthorhombicCell.default()
         CentredOrthorhombicCell.Conventional(orthorhombic_setting=<OrthorhombicSetting.Abc: 'abc'>)
@@ -702,8 +689,7 @@ class CentredOrthorhombicCell(_HashedVariant):
 @final
 @dataclass(frozen=True, eq=False)
 class _CentredOrthorhombicCellConventional(CentredOrthorhombicCell):
-    """The conventional cell in the setting `orthorhombic_setting`, a member of
-    `OrthorhombicSetting`.
+    """The conventional cell in the setting `orthorhombic_setting`.
 
     >>> CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Bca).orthorhombic_setting
     <OrthorhombicSetting.Bca: 'bca'>
@@ -715,7 +701,9 @@ class _CentredOrthorhombicCellConventional(CentredOrthorhombicCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _CentredOrthorhombicCellPrimitive(CentredOrthorhombicCell):
-    """The primitive cell of the standard setting.
+    """The primitive cell of the setting ``abc``: for ``oI`` a′ = (−a + b + c)/2,
+    b′ = (a − b + c)/2, c′ = (a + b − c)/2, for ``oF`` a′ = (b + c)/2, b′ = (a + c)/2,
+    c′ = (a + b)/2.
 
     >>> CentredOrthorhombicCell.Primitive() == CentredOrthorhombicCell.Primitive()
     True
@@ -727,15 +715,14 @@ _nest(CentredOrthorhombicCell, _CentredOrthorhombicCellPrimitive, "Primitive")
 
 
 class RhombohedralCell(_HashedVariant):
-    """A cell of an ``hR`` lattice (ITA 2016 Table 1.5.1.1, pp. 78–80): the primitive cell of
-    rhombohedral axes; a triple hexagonal cell, a member of `TripleHexagonalCell`, in the obverse
-    or reverse setting, a member of `RhombohedralSetting`; or one of the C-centred monoclinic
-    cells C₁, C₂, C₃ and the A-centred ones A₁, A₂, A₃, named by an index, not a cell choice
-    (ITA 2016 Figs. 1.5.1.9 and 1.5.1.10, p. 82). One class per variant, nested in this one;
-    ``RhombohedralCell.default()`` is R₁ in the obverse setting. It has no text form: print gives
-    no symbol for all of its cells, and the crate makes up none.
+    """A cell of a rhombohedral lattice ``hR``: the primitive cell of rhombohedral axes, a triple
+    hexagonal cell, or a centred monoclinic cell.
 
-    The crate's ``RhombohedralCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.RhombohedralCell.html>.
+    The unique axes of the three monoclinic cells of one centring are the three twofold axes of the
+    lattice; the A-centred cells are the C-centred ones with unique axis c instead of b. Made as one
+    of its variants, ``RhombohedralCell.Rhombohedral()``,
+    ``RhombohedralCell.Hexagonal(TripleHexagonalCell.R2, RhombohedralSetting.Reverse)`` or,
+    monoclinic, ``RhombohedralCell.C1()``.
 
     >>> cell = RhombohedralCell.Hexagonal(TripleHexagonalCell.R2, RhombohedralSetting.Reverse)
     >>> match cell:
@@ -760,7 +747,7 @@ class RhombohedralCell(_HashedVariant):
 
     @staticmethod
     def default() -> RhombohedralCell:
-        """The triple hexagonal cell R₁ in the obverse setting (the crate's default).
+        """The standard cell, the triple hexagonal cell R₁, obverse.
 
         >>> RhombohedralCell.default()
         RhombohedralCell.Hexagonal(triple_hexagonal_cell=<TripleHexagonalCell.R1: 'R1'>, rhombohedral_setting=<RhombohedralSetting.Obverse: 'obverse'>)
@@ -781,7 +768,8 @@ class _RhombohedralCellRhombohedral(RhombohedralCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellHexagonal(RhombohedralCell):
-    """The triple hexagonal cell `triple_hexagonal_cell` in the setting `rhombohedral_setting`.
+    """The triple hexagonal cell `triple_hexagonal_cell`, obverse or reverse as
+    `rhombohedral_setting` says.
 
     >>> RhombohedralCell.default().rhombohedral_setting
     <RhombohedralSetting.Obverse: 'obverse'>
@@ -794,7 +782,7 @@ class _RhombohedralCellHexagonal(RhombohedralCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellC1(RhombohedralCell):
-    """The C-centred monoclinic cell C₁, its unique axis b₁ along a twofold axis of the lattice.
+    """The C-centred monoclinic cell C₁, unique axis b along a twofold axis of the lattice.
 
     >>> RhombohedralCell.C1() == RhombohedralCell.C2()
     False
@@ -804,7 +792,7 @@ class _RhombohedralCellC1(RhombohedralCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellC2(RhombohedralCell):
-    """The C-centred monoclinic cell C₂, C₁ turned by the threefold rotation about c.
+    """The C-centred monoclinic cell C₂: C₁ turned by 120° about c of the hexagonal cell.
 
     >>> RhombohedralCell.C2()
     RhombohedralCell.C2()
@@ -814,7 +802,7 @@ class _RhombohedralCellC2(RhombohedralCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellC3(RhombohedralCell):
-    """The C-centred monoclinic cell C₃, C₁ turned twice by the threefold rotation.
+    """The C-centred monoclinic cell C₃: C₁ turned by 240° about c of the hexagonal cell.
 
     >>> RhombohedralCell.C3()
     RhombohedralCell.C3()
@@ -824,7 +812,7 @@ class _RhombohedralCellC3(RhombohedralCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellA1(RhombohedralCell):
-    """The A-centred monoclinic cell A₁, C₁ with unique axis c.
+    """The A-centred monoclinic cell A₁: C₁ with unique axis c.
 
     >>> RhombohedralCell.A1()
     RhombohedralCell.A1()
@@ -834,7 +822,7 @@ class _RhombohedralCellA1(RhombohedralCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellA2(RhombohedralCell):
-    """The A-centred monoclinic cell A₂, C₂ with unique axis c.
+    """The A-centred monoclinic cell A₂: C₂ with unique axis c.
 
     >>> RhombohedralCell.A2()
     RhombohedralCell.A2()
@@ -844,7 +832,7 @@ class _RhombohedralCellA2(RhombohedralCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellA3(RhombohedralCell):
-    """The A-centred monoclinic cell A₃, C₃ with unique axis c.
+    """The A-centred monoclinic cell A₃: C₃ with unique axis c.
 
     >>> RhombohedralCell.A3()
     RhombohedralCell.A3()
@@ -862,14 +850,12 @@ _nest(RhombohedralCell, _RhombohedralCellA3, "A3")
 
 
 class LatticeCell(_HashedVariant):
-    """A cell of a Bravais lattice of space: the lattice, one variant per symbol, and the cell it
-    has, as ITA 2016 Table 1.5.1.1 (pp. 77–80) defines it, in the conventional cell of the
-    standard setting; the changes between two cells of one lattice are those of the table. One
-    class per variant, nested in this one, its field the cell of the lattice; the conventional
-    cell of each lattice is `BravaisLattice.conventional_cell`. It has no text form: print gives
-    no symbol for all of its cells, and the crate makes up none.
+    """A cell of a Bravais lattice of space: it names the lattice and one of its usual cells.
 
-    The crate's ``LatticeCell``: <https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeCell.html>.
+    One lattice is described in many cells, the conventional one, primitive ones and larger ones;
+    `change_to` gives the change of coordinates from one to another. Made as the variant of the
+    lattice with its cell, ``LatticeCell.CF(CentredCubicCell.Primitive)``;
+    `BravaisLattice.conventional_cell` gives the conventional cell of a lattice.
 
     >>> conventional = LatticeCell.CF(CentredCubicCell.Conventional)
     >>> primitive = LatticeCell.CF(CentredCubicCell.Primitive)
@@ -912,8 +898,8 @@ class LatticeCell(_HashedVariant):
         return cast("BravaisLattice", _native.lattice_cell_lattice(self))
 
     def basis(self) -> FractionArray:
-        """The basis of the cell in the conventional cell of the standard setting: the matrix
-        whose columns are its basis vectors in a, b, c.
+        """The basis vectors of the cell, the columns of the matrix, in the axes a, b, c of the
+        conventional cell of the lattice in its standard setting.
 
         >>> LatticeCell.CI(CentredCubicCell.Primitive).basis()
         array([[Fraction(-1, 2), Fraction(1, 2), Fraction(1, 2)],
@@ -923,11 +909,17 @@ class LatticeCell(_HashedVariant):
         return cast("FractionArray", _native.lattice_cell_basis(self))
 
     def change_to(self, to: LatticeCell) -> CoordinateChange:
-        """The change of coordinates from this cell to the cell `to` of the same lattice, P = B⁻¹·B′
-        of their bases, the origin kept (ITA 2016 Table 1.5.1.1, pp. 77–80).
+        """The change of coordinates from this cell to the cell `to` of the same lattice, exact and
+        with the same origin.
 
-        Raises `InvalidInputError` for a cell of another Bravais lattice and `TypeError` for a
-        value that is no `LatticeCell`.
+        Its linear part P gives the axes of `to` in those of this cell, (a′, b′, c′) = (a, b, c)·P;
+        the change back is ``to.change_to(cell)``.
+
+        Raises `InvalidInputError` for a cell of another lattice and `TypeError` for a value that is
+        no `LatticeCell`.
+
+        Printed source: the reference of the Rust crate,
+        <https://docs.rs/symcrys/latest/symcrys/lattices/enum.LatticeCell.html#method.change_to>.
 
         >>> LatticeCell.OP(OrthorhombicSetting.BaMinusC).change_to(LatticeCell.OP(OrthorhombicSetting.Abc)).linear_part()
         array([[Fraction(0, 1), Fraction(1, 1), Fraction(0, 1)],
@@ -940,7 +932,7 @@ class LatticeCell(_HashedVariant):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellAP(LatticeCell):
-    """A cell of ``aP``: the conventional cell only.
+    """The conventional cell of the lattice ``aP``.
 
     >>> LatticeCell.AP().lattice()
     <BravaisLattice.AP: 'aP'>
@@ -950,7 +942,7 @@ class _LatticeCellAP(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellMP(LatticeCell):
-    """A cell of ``mP``, the monoclinic cell `monoclinic_cell`, a `MonoclinicCell`.
+    """A cell of the lattice ``mP``: the monoclinic cell `monoclinic_cell`.
 
     >>> LatticeCell.MP(MonoclinicCell.default()).monoclinic_cell.cell_choice
     <CellChoice.One: '1'>
@@ -962,7 +954,7 @@ class _LatticeCellMP(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellMS(LatticeCell):
-    """A cell of ``mS``, the monoclinic cell `monoclinic_cell`, a `MonoclinicCell`.
+    """A cell of the lattice ``mS``: the monoclinic cell `monoclinic_cell`.
 
     >>> LatticeCell.MS(MonoclinicCell.default()).lattice()
     <BravaisLattice.MS: 'mS'>
@@ -974,8 +966,7 @@ class _LatticeCellMS(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellOP(LatticeCell):
-    """A cell of ``oP``, the cell of the setting `orthorhombic_setting`, a member of
-    `OrthorhombicSetting`.
+    """A cell of the lattice ``oP``: the conventional cell in the setting `orthorhombic_setting`.
 
     >>> LatticeCell.OP(OrthorhombicSetting.Cab).orthorhombic_setting
     <OrthorhombicSetting.Cab: 'cab'>
@@ -987,8 +978,7 @@ class _LatticeCellOP(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellOS(LatticeCell):
-    """A cell of ``oS``, the cell of the setting `orthorhombic_setting`, a member of
-    `OrthorhombicSetting`.
+    """A cell of the lattice ``oS``: the conventional cell in the setting `orthorhombic_setting`.
 
     >>> LatticeCell.OS(OrthorhombicSetting.Abc).lattice()
     <BravaisLattice.OS: 'oS'>
@@ -1000,7 +990,7 @@ class _LatticeCellOS(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellOI(LatticeCell):
-    """A cell of ``oI``, the cell `centred_orthorhombic_cell`, a `CentredOrthorhombicCell`.
+    """A cell of the lattice ``oI``: `centred_orthorhombic_cell`.
 
     >>> LatticeCell.OI(CentredOrthorhombicCell.Primitive()).lattice()
     <BravaisLattice.OI: 'oI'>
@@ -1012,7 +1002,7 @@ class _LatticeCellOI(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellOF(LatticeCell):
-    """A cell of ``oF``, the cell `centred_orthorhombic_cell`, a `CentredOrthorhombicCell`.
+    """A cell of the lattice ``oF``: `centred_orthorhombic_cell`.
 
     >>> LatticeCell.OF(CentredOrthorhombicCell.default()).lattice()
     <BravaisLattice.OF: 'oF'>
@@ -1024,8 +1014,7 @@ class _LatticeCellOF(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellTP(LatticeCell):
-    """A cell of ``tP``, the cell `primitive_tetragonal_cell`, a member of
-    `PrimitiveTetragonalCell`.
+    """A cell of the lattice ``tP``: `primitive_tetragonal_cell`.
 
     >>> LatticeCell.TP(PrimitiveTetragonalCell.C1).lattice()
     <BravaisLattice.TP: 'tP'>
@@ -1037,8 +1026,7 @@ class _LatticeCellTP(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellTI(LatticeCell):
-    """A cell of ``tI``, the cell `body_centred_tetragonal_cell`, a member of
-    `BodyCentredTetragonalCell`.
+    """A cell of the lattice ``tI``: `body_centred_tetragonal_cell`.
 
     >>> LatticeCell.TI(BodyCentredTetragonalCell.F1).lattice()
     <BravaisLattice.TI: 'tI'>
@@ -1050,7 +1038,7 @@ class _LatticeCellTI(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellHP(LatticeCell):
-    """A cell of ``hP``, the cell `hexagonal_cell`, a member of `HexagonalCell`.
+    """A cell of the lattice ``hP``: `hexagonal_cell`.
 
     >>> LatticeCell.HP(HexagonalCell.H1).lattice()
     <BravaisLattice.HP: 'hP'>
@@ -1062,7 +1050,7 @@ class _LatticeCellHP(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellHR(LatticeCell):
-    """A cell of ``hR``, the cell `rhombohedral_cell`, a `RhombohedralCell`.
+    """A cell of the lattice ``hR``: `rhombohedral_cell`.
 
     >>> LatticeCell.HR(RhombohedralCell.Rhombohedral()).lattice()
     <BravaisLattice.HR: 'hR'>
@@ -1074,7 +1062,7 @@ class _LatticeCellHR(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellCP(LatticeCell):
-    """A cell of ``cP``: the conventional cell only.
+    """The conventional cell of the lattice ``cP``.
 
     >>> LatticeCell.CP().lattice()
     <BravaisLattice.CP: 'cP'>
@@ -1084,7 +1072,7 @@ class _LatticeCellCP(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellCI(LatticeCell):
-    """A cell of ``cI``, the cell `centred_cubic_cell`, a member of `CentredCubicCell`.
+    """A cell of the lattice ``cI``: `centred_cubic_cell`.
 
     >>> LatticeCell.CI(CentredCubicCell.Conventional).lattice()
     <BravaisLattice.CI: 'cI'>
@@ -1096,7 +1084,7 @@ class _LatticeCellCI(LatticeCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _LatticeCellCF(LatticeCell):
-    """A cell of ``cF``, the cell `centred_cubic_cell`, a member of `CentredCubicCell`.
+    """A cell of the lattice ``cF``: `centred_cubic_cell`.
 
     >>> LatticeCell.CF(CentredCubicCell.Primitive).lattice()
     <BravaisLattice.CF: 'cF'>
