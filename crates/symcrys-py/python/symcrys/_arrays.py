@@ -1,5 +1,5 @@
-"""The types of the arrays of the package (``crates/MAPPING.md``, rule N), which the package
-re-exports for the annotations of a caller.
+"""The types of the arrays of the package, which the package re-exports for the annotations of a
+caller.
 
 A matrix or a vector of a result is a NumPy array that is not writeable: of ``int64`` for
 integers (`IntArray`), of ``float64`` for floating point (`FloatArray`) and of ``object`` holding
@@ -15,6 +15,8 @@ sequences of an input are one `Sequence` of entries or rows, so that a type chec
 literal list of an `int` and a `Fraction` as the input it is (a union of a vector and a matrix
 would not tell it which).
 """
+
+# The rule of these types: `crates/MAPPING.md`, rule N.
 
 from __future__ import annotations
 

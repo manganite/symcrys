@@ -1,8 +1,8 @@
 // The texts of the package speak the terms of TypeScript (GUIDE.md §5, "Documentation"): the doc
 // comments of its declarations and the texts the package writes itself, in the layer and in the
 // native module (its refusals and the sentences after a message of the crate), name no item,
-// type or spelling of Rust. The texts of the crate are held by the crate's own test
-// (`src/error/tests/items_of_rust.rs`).
+// type or spelling of Rust, and the doc comments no document for the development of the bindings.
+// The texts of the crate are held by the crate's own test (`src/error/tests/items_of_rust.rs`).
 
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -35,6 +35,9 @@ const RUST = [
   [/\b[a-z]{2,}_[a-z]{2,}\w*\b/, 'a name in snake case'],
 ];
 
+/** What names a document for the development of the bindings, or a rule or a decision of one. */
+const DEVELOPMENT = /\b(?:MAPPING|GUIDE|CLAUDE)\.md\b|\brules? [A-Z]\b|\bdecisions? \d/g;
+
 /** The spellings of Rust in `text`, each as what it is and the line where it stands. */
 function spellingsOfRust(text) {
   const found = [];
@@ -52,14 +55,27 @@ async function files(suffix) {
   return (await readdir(declarations)).filter((n) => n.endsWith(suffix)).sort();
 }
 
-test('the doc comments of the declarations name no item of Rust', async () => {
+/** The doc comments of the declarations, each with the name of its file. */
+async function docComments() {
   const found = [];
   for (const name of await files('.d.ts')) {
     const text = await readFile(new URL(name, declarations), 'utf8');
-    for (const comment of text.match(/\/\*\*[\s\S]*?\*\//g) ?? []) {
-      found.push(...spellingsOfRust(comment).map((s) => `${name}: ${s}`));
-    }
+    for (const comment of text.match(/\/\*\*[\s\S]*?\*\//g) ?? []) found.push([name, comment]);
   }
+  return found;
+}
+
+test('the doc comments of the declarations name no item of Rust', async () => {
+  const found = (await docComments()).flatMap(([name, comment]) =>
+    spellingsOfRust(comment).map((s) => `${name}: ${s}`),
+  );
+  assert.deepEqual(found, []);
+});
+
+test('the doc comments of the declarations name no document for the development', async () => {
+  const found = (await docComments()).flatMap(([name, comment]) =>
+    (comment.replace(/\s*\n\s*\*\s*/g, ' ').match(DEVELOPMENT) ?? []).map((s) => `${name}: ${s}`),
+  );
   assert.deepEqual(found, []);
 });
 

@@ -14,8 +14,10 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Physics",
   "Typing :: Typed",
 ]
-# The version of the crate (`[workspace.package]` of `Cargo.toml`), read by maturin.
-dynamic = ["version"]
+# Read by maturin from `Cargo.toml`: the version of the crate (`[workspace.package]`), and the README
+# of this package, which PyPI shows. A `readme` named here would be another file in the source
+# distribution, whose `pyproject.toml` lies at its root beside the README of the crate.
+dynamic = ["version", "readme"]
 # NumPy arrays of matrices and vectors (`crates/MAPPING.md`, rule N).
 dependencies = ["numpy>=2.2.6"]
 

@@ -16,8 +16,9 @@ import type { Rational } from './rational.js';
 import { GIVEN, describe, given, instance, jsonObject, optional } from './values.js';
 import { imageOf, pointInput, vectorInput } from './vectors.js';
 
-/** Any operation: of any kind of time reversal and translation part. The layer's own name: a
- * published declaration writes the type out (`crates/MAPPING.md`, decision 24). */
+// The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
+// decision 24).
+/** Any operation: of any kind of time reversal and translation part. */
 type AnyOp = SymOp<boolean | undefined, readonly Rational[] | undefined>;
 
 // The functions that make the values of the parts the crate gave take them as `unknown`, so that
@@ -131,8 +132,11 @@ export class SymOp<
   // `boolean` of a value `true` or `false`. The constructor's signatures: a time reversal given
   // makes `T` its type (`boolean`, or `boolean | undefined` of a value of that type); none, or
   // `undefined`, makes `undefined`; an options value whose time reversal is optional makes
-  // `boolean | undefined` (the union with `{}`, so that TypeScript infers `T` from the property
-  // with its `undefined`). A type other than a boolean is refused by the last part of each.
+  // `boolean | undefined` (the union of the property required and optional: TypeScript infers `T`
+  // with its `undefined` from the required one, and takes the options value as the optional one),
+  // but `boolean` for a caller with `exactOptionalPropertyTypes` whose property is declared
+  // without `undefined` (`timeReversal?: boolean`), whose type has none to infer. A type other
+  // than a boolean is refused by the last part of each.
   T = undefined,
   W extends readonly Rational[] | undefined = undefined,
 > {
@@ -173,7 +177,7 @@ export class SymOp<
   constructor(
     linear: readonly (readonly number[])[],
     translation: W | undefined,
-    options?: ({ readonly timeReversal: T } | {}) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
+    options?: ({ readonly timeReversal: T } | { readonly timeReversal?: T | undefined }) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
   );
   constructor(...args: unknown[]) {
     const [linear, translation, timeReversal] =

@@ -42,7 +42,8 @@ document disagrees on process, this file wins.
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | The binding rules of the crate                                               | `GUIDE.md`                                                       |
 | Way of working, process                                                      | this file                                                        |
-| Purpose, adding the crate, build commands, release procedure                 | `README.md`                                                      |
+| Purpose of the crate, adding it, an example, build commands, releases        | `README.md`                                                      |
+| The same for the packages: purpose, installation, one example               | `README.md` of each package, in `crates/`                        |
 | Changes per version                                                          | `CHANGELOG.md` (Keep a Changelog)                                |
 | Supported versions, how to report a vulnerability                            | `SECURITY.md`                                                    |
 | Open work, ideas, questions; reasons and history of decisions                | GitHub issues and pull requests                                  |
