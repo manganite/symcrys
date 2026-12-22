@@ -484,8 +484,8 @@ B is not the cell of a crystal: its edges have length 1, for rhombohedral axes t
 hexagonal cell, and for a monoclinic or triclinic setting a, b and c lie along x, y and z. The
 matrices R of the settings do not depend on the lengths of the edges that the class admits, nor, for
 a monoclinic or triclinic class, on its angles, as the conventions show. The basis of a crystal's
-own cell is made from its cell parameters, which the chapter on lattices treats; the reference of
-the crate states its frame at
+own cell is made from its cell parameters, as
+[Lattices and the classifications](lattices.md) shows; the reference of the crate states its frame at
 <a href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the lattice basis of a
 cell</a>.
 

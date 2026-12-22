@@ -18,6 +18,7 @@ getting-started
 families
 settings
 operations
+lattices
 point-groups
 groups-with-translations
 reference/index
