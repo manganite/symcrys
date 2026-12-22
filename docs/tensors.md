@@ -19,25 +19,26 @@ A form is a question of a point group of three dimensions: of a crystal class, o
 group ([Magnetic point groups](magnetic-point-groups.md)), or of a group of Cartesian operations
 that the caller gives. A form depends on the orientation of the group and is asked of a setting;
 whether the group allows a property at all does not, and is asked of the key. The tensors of a space
-group are those of its point group, since a translation changes no component of a tensor
-([Groups with translations](groups-with-translations.md), "The point group as a map").
+group are those of its point group, since a translation changes no component of a tensor ([Groups
+with translations, "The point group as a
+map"](groups-with-translations.md#the-point-group-as-a-map)).
 
 Which group it is depends on the magnetic order of the crystal:
 
 - A crystal without magnetic order is asked with its crystal class or, among the magnetic point
   groups, with the grey group of the class: `32` or `321'` for quartz.
-- A crystal with magnetic order is asked with the magnetic point group of its magnetic space group.
-  A translation combined with time reversal reverses every time-odd tensor, so that a crystal with
-  such translations has a grey group as well. How the group is found, and that its key does not tell
-  its orientation in the crystal, is shown in
-  [Magnetic point groups](magnetic-point-groups.md), "The magnetic point group of a crystal".
+- A crystal with magnetic order is asked with the magnetic point group of its magnetic space
+  group. A translation combined with time reversal reverses every time-odd tensor, so that a crystal
+  with such translations has a grey group as well. How the group is found, and that its key does not
+  tell its orientation in the crystal, is shown in [Magnetic point groups, "The magnetic point group
+  of a crystal"](magnetic-point-groups.md#the-magnetic-point-group-of-a-crystal).
 
 The components of a form refer to the Cartesian frame of the setting: in `321` x is along a, a
-twofold axis, and z along c, the threefold axis. The frame is shown in
-[Operations and changes of coordinates](operations.md), "The Cartesian frame of a setting", and
-stated for every setting in the conventions,
-[`docs/conventions.md`, "Cartesian frame"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#cartesian-frame).
-A group of Cartesian operations has the frame of its matrices.
+twofold axis, and z along c, the threefold axis. The frame is shown in [Operations and changes of
+coordinates, "The Cartesian frame of a setting"](operations.md#the-cartesian-frame-of-a-setting),
+and stated for every setting in the conventions, ["Cartesian
+frame"](conventions.md#cartesian-frame). A group of Cartesian operations has the frame of its
+matrices.
 
 ## The kind of a tensor
 
@@ -48,7 +49,7 @@ crystal; and, for a magnetic point group, by its time parity: a time-odd tensor 
 under an operation with time reversal, a time-even one does not. A crystal class takes time-even
 tensors only. The names of the intrinsic symmetries, with their Jahn symbols, and the order of kinds
 are stated in the conventions,
-[`docs/conventions.md`, "Tensors"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#tensors).
+["Tensors"](conventions.md#tensors).
 
 Some properties have a name, which gives the kind of their tensor: the piezoelectric tensor d_ijk,
 in P_i = d_ijk T_jk with the polarization P and the stress T, is polar, of rank 3 and symmetric in
@@ -113,7 +114,7 @@ the components of an allowed tensor is zero.
 
 Which components are taken as the independent ones is a choice: symcrys takes the first ones in this
 order, and a printed table at times others of the same form
-([`docs/conventions.md`, "Tensors"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#tensors)).
+(the conventions, ["Tensors"](conventions.md#tensors)).
 
 Under `321`, the point group of quartz with its twofold axis along x, the piezoelectric tensor has
 two independent components, d_xxx and d_xyz, and 25 relations between its 27 components. The example
@@ -365,8 +366,9 @@ Cartesian operations, the matrices of the linear parts in it, as above.
 ## Tensors with values
 
 A tensor with values is made of its kind and its 3ⁿ components, in the order of a row of a form. It
-is checked for the intrinsic symmetry of its kind, not for the symmetry of a crystal: a tensor with
-the symmetry of a group is made from the form, as the sum of its rows times the values of the
+is checked for the intrinsic symmetry of its kind within a tolerance ([Numbers, tolerances and
+errors, "Tolerances"](numbers.md#tolerances)), not for the symmetry of a crystal: a tensor with the
+symmetry of a group is made from the form, as the sum of its rows times the values of the
 independent components.
 
 The kind is given without its time parity, that of a magnetoelectric or a piezomagnetic tensor as

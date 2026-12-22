@@ -16,12 +16,12 @@ Antiferromagnetic Cr₂O₃ has the group `-3'm'` (Table 1.5.8.2, p. 141).
 
 ## The magnetic groups of a crystal class
 
-The white, the grey and the black-and-white groups of a crystal class are defined in
-[Families and keys](families.md), "Families". A black-and-white group is given by the subgroup of
-index 2 whose operations are not combined with time reversal, and two subgroups that a change of
-basis carries onto each other give the same group. The class -3m has three subgroups of index 2,
-`-3`, `32` and `3m`, none of them equivalent to another, and so five magnetic groups; the class mm2
-has three as well, `2` and the two equivalent groups `m`, and four magnetic groups (ITC Vol. D
+The white, the grey and the black-and-white groups of a crystal class are defined in [Families and
+keys, "Families"](families.md#families). A black-and-white group is given by the subgroup of index 2
+whose operations are not combined with time reversal, and two subgroups that a change of basis
+carries onto each other give the same group. The class -3m has three subgroups of index 2, `-3`,
+`32` and `3m`, none of them equivalent to another, and so five magnetic groups; the class mm2 has
+three as well, `2` and the two equivalent groups `m`, and four magnetic groups (ITC Vol. D
 Table 1.5.2.3, p. 111, with the grey group). The black-and-white groups alone are also the keys of a
 type of their own, which converts into the magnetic point group and back.
 
@@ -73,7 +73,7 @@ of a grey group two operations have the same image, g and g combined with time r
 only the operations without time reversal gives the unitary subgroup D: F itself for a white or a
 grey group, a subgroup of index 2 for a black-and-white group, the one that the Schoenflies symbol
 names. symcrys identifies D as a crystal class with the change of basis from its standard setting,
-as it identifies a site symmetry ([Point groups](point-groups.md), "Site symmetry").
+as it identifies a site symmetry ([Point groups, "Site symmetry"](point-groups.md#site-symmetry)).
 
 ```{example} family_and_unitary_subgroup
 ```
@@ -120,12 +120,10 @@ The text form of an operation of a magnetic group therefore has two parts, as IT
 positions of the magnetic space groups (ITA 2016 Table 3.6.3.2, p. 862): the image of the point
 x, y, z, and in brackets the image of the magnetic moment [u, v, w], its components along the basis
 vectors. Time reversal shows in the second part only, in its signs. Operations without time
-reversal, their products and what they describe are the subject of
-[Operations and changes of coordinates](operations.md). The rule and the spellings that are read are
-stated in the conventions,
-[`docs/conventions.md`, "Text form of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#text-form-of-operations).
-The Seitz symbols beside the operations carry a prime where the operation is combined with time
-reversal.
+reversal, their products and what they describe are the subject of [Operations and changes of
+coordinates](operations.md). The rule and the spellings that are read are stated in the conventions,
+["Text form of operations"](conventions.md#text-form-of-operations). The Seitz symbols beside the
+operations carry a prime where the operation is combined with time reversal.
 
 The operations of `-3'm'` in its standard setting are the identity, the two threefold rotations and
 the three twofold rotations without time reversal, and the inversion, the two threefold
@@ -141,7 +139,7 @@ example are those numbered (4), (3) and (7) in ITA's table: a screw rotation and
 time reversal and a reflection without it; the product of the last two is the inversion combined
 with time reversal, the operation (5). A text without a moment does not state whether the operation
 reverses time, and is refused. How the magnetic point group of such a space group is found is shown
-in the last section.
+in ["The magnetic point group of a crystal"](#the-magnetic-point-group-of-a-crystal).
 
 ```{example} magnetic_operation_text
 ```
@@ -186,7 +184,7 @@ group `4'/mmm'` a second, `4'/mm'm`, in the basis turned by 45° about c, where 
 a and b carry the time reversal. The group `-3'm'` has the three settings of its class: the
 orientations −3′m′1 and −3′1m′ of ITC Vol. D (§ 1.5.8.1, p. 140), here with their full symbols, and
 the setting with rhombohedral axes. The list is stated in the conventions,
-[`docs/conventions.md`, "Settings"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#settings).
+["Settings"](conventions.md#settings).
 
 ```{example} black_white_settings
 ```
@@ -239,7 +237,7 @@ at the further coordinates their images. A moment is given by a matrix M of inte
 M·(u, v, w), its components along the basis vectors, with u, v, w free, so that a column of M that
 is not zero is a direction along which the moment may lie, and a zero matrix means that there is no
 moment. How the parameters are named and how the symbols are written is stated in the conventions,
-[`docs/conventions.md`, "Magnetic groups"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#magnetic-groups).
+["Magnetic groups"](conventions.md#magnetic-groups).
 
 The example writes these directions, for u, v and w in turn, at each coordinate of the positions of
 `-3'm'`. Litvin (2007) prints the same moments, `0,0,z [0,0,w]` and `0,0,-z [0,0,-w]` for one, at
