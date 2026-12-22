@@ -2,9 +2,10 @@
 
 ## Installation
 
-The crate and the two packages are not yet published on crates.io, PyPI and npm; until their first
-release, each is built from a clone of the repository, which needs Rust. What else a build needs
-is listed in the section "Development" of the
+The crate and the two packages are not yet published on crates.io, PyPI and npm. Until their first
+release, Cargo takes the crate from the repository, and each package is built from a clone of the
+repository; both need Rust 1.88 or later. What else a build needs is listed in the section
+"Development" of the
 [README of the repository](https://github.com/manganite/symcrys_rust#development). The packages
 named `symcrys` that PyPI and npm hold, up to version 0.17, are the predecessor of these and have a
 different API.
@@ -26,7 +27,8 @@ symcrys = { git = "https://github.com/manganite/symcrys_rust" }
 ````{tab-item} Python
 :sync: python
 
-The package needs Python 3.10 or later and NumPy, which pip installs with it. In the clone:
+The package needs Python 3.10 or later and NumPy 2.2.6 or later, which pip installs with it. In the
+clone:
 
 ```bash
 python -m pip install ./crates/symcrys-py

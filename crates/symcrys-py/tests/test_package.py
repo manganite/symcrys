@@ -119,8 +119,11 @@ def test_the_examples_of_the_readme_run() -> None:
     # The README as the package holds it: the description of its metadata, which PyPI shows.
     readme = metadata.metadata("symcrys")["Description"]
     assert readme.strip() == README.read_text(encoding="utf-8").strip()
-    blocks = re.findall(r"^```([^\n]*)\n(.*?)^```$", readme, re.M | re.S)
-    assert readme.count("```") == 2 * len(blocks), "every fence opens or closes a block"
+    # A fence is of backticks or of tildes; an indented or longer one is refused as unmatched.
+    found = re.findall(r"^(```|~~~)([^\n]*)\n(.*?)^\1$", readme, re.M | re.S)
+    blocks = [(info, text) for _, info, text in found]
+    fences = re.findall(r"^\s*(?:```|~~~)", readme, re.M)
+    assert len(fences) == 2 * len(blocks), "every fence opens or closes a block"
     # A session (`pycon`) runs, a command (`sh`) does not; a block fenced otherwise is refused, so
     # that no example is left unchecked.
     assert {info for info, _ in blocks} == {"pycon", "sh"}

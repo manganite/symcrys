@@ -91,11 +91,11 @@ function readmeBlock({ info, code }) {
 /** What a fenced block of the chapter of the guide is: `ts` an example, `{code-block} ts` or
  * `{code-block} tsx` whose first line is `:caption: <path>` a file of an application at that path;
  * any other block in TypeScript or JavaScript is refused, so that none is left unchecked. A block
- * in another language or of another directive (the tabs, the example in three languages) is not
- * checked here. */
+ * in another language or of another directive (the tabs, the example in three languages) is none
+ * of them; `chapterFences` reads the blocks within a directive. */
 function chapterBlock({ info, code }) {
   if (info === 'ts') return { kind: 'example', code };
-  if (!/^(\{[\w-]+\}\s*)?([cm]?[jt]s|[jt]sx|javascript|typescript)\b/i.test(info)) {
+  if (!/^(\{(code|code-block|sourcecode)\}\s*)?([cm]?[jt]s|[jt]sx|javascript|typescript)\b/i.test(info)) {
     return { kind: 'other', code };
   }
   const language = /^\{code-block\} (tsx?)$/.exec(info)?.[1];
@@ -109,6 +109,15 @@ function chapterBlock({ info, code }) {
   );
 }
 
+/** The fenced blocks of a text of the guide, each with what it is, those within a directive (a tab)
+ * in the place of the directive. */
+function chapterFences(text) {
+  return fences(text).flatMap((block) => {
+    const read = chapterBlock(block);
+    return read.kind === 'other' && block.info.startsWith('{') ? chapterFences(block.code) : [read];
+  });
+}
+
 /** The fenced blocks of the README of the package, as it is published, each with what it is. */
 async function readmeBlocks() {
   return fences(await readFile(new URL('README.md', packageDirectory), 'utf8')).map(readmeBlock);
@@ -116,7 +125,7 @@ async function readmeBlocks() {
 
 /** The fenced blocks of the chapter of the guide, each with what it is. */
 async function chapterBlocks() {
-  return fences(await readFile(chapter, 'utf8')).map(chapterBlock);
+  return chapterFences(await readFile(chapter, 'utf8'));
 }
 
 /** The examples of the README and of the chapter, as `examples` gives those of the
@@ -334,9 +343,14 @@ test('a block in TypeScript of the chapter is an example or a file of an applica
   for (const info of ['js', 'typescript', 'TS', 'ts a.ts', 'tsx', 'mjs', '{code-block} js', '{code} ts']) {
     assert.throws(() => chapterBlock({ info, code }), refused, info);
   }
-  for (const info of ['', 'bash', 'toml', '{tab-set}', '{example} getting_started']) {
+  for (const info of ['', 'bash', 'toml', '{tab-set}', '{tab-item} TypeScript', '{example} x']) {
     assert.deepEqual(chapterBlock({ info, code }), { kind: 'other', code }, info);
   }
+  const tabs = (info) =>
+    `\`\`\`\`\`{tab-set}\n\`\`\`\`{tab-item} TypeScript\n:sync: t\n\n\`\`\`${info}\n${code}\`\`\`\n\`\`\`\`\n\`\`\`\`\`\n`;
+  assert.deepEqual(chapterFences(tabs('ts')), [{ kind: 'example', code }]);
+  assert.deepEqual(chapterFences(tabs('bash')), [{ kind: 'other', code }]);
+  assert.throws(() => chapterFences(tabs('typescript')), refused);
 });
 
 test('the files of an application in the guide compile under strict', async () => {

@@ -1,26 +1,30 @@
 # symcrys
 
-Crystallographic symmetry in Python, following the _International Tables for Crystallography_
-(ITC). A group is read from its Hermann–Mauguin symbol and has its settings, operations and
-symbols; from these the package computes Wyckoff positions, site symmetry and orbits, symmetry
-elements, crystal forms, changes of coordinates and the forms of property tensors. Matrices and
-vectors are NumPy arrays, exact rational numbers `fractions.Fraction`, and the package ships its
-type annotations.
+Crystallographic symmetry in Python, following the _International Tables for Crystallography_ (ITC).
+A group read from its Hermann–Mauguin symbol has its settings, operations and symbols; from these
+the package computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms,
+changes of coordinates and the forms of property tensors. Matrices and vectors are NumPy arrays,
+exact rational numbers `fractions.Fraction`, and the package ships its type annotations.
 
-It covers these families of groups:
+The families of groups that symcrys reads from their symbols:
 
 - in space, the 32 crystal classes and the 122 magnetic point groups;
 - in the plane, the 10 plane point groups, the 17 plane groups and the 7 frieze groups;
 - in one dimension, the 2 point groups and the 2 space groups.
 
-The rod and layer groups and the 230 space groups are not covered, nor are the magnetic
-groups with translations.
+A group can also be given by its operations: a line, plane or space group as an `AffineGroup`, which
+gives its point group and the site symmetry and orbits of points, and a point group of space in any
+orientation as a `CartesianGroup`, which gives the forms of its tensors and the site symmetry and
+orbits of directions. The space, rod and layer groups and the magnetic groups with translations have
+no symbols, settings or Wyckoff positions here, and a space group given by its operations is not
+identified as one of the 230 types.
 
 ## Installation
 
-The package needs Python 3.10 or later and NumPy. It is not yet published: it is built from a clone
-of the repository, which needs [Rust](https://www.rust-lang.org/tools/install), and pip fetches
-the other tools of the build.
+The package needs Python 3.10 or later and NumPy 2.2.6 or later. It is not yet published: it is
+built from a clone of the repository, which needs
+[Rust](https://www.rust-lang.org/tools/install) 1.88 or later, and pip fetches the other tools of the
+build.
 
 ```sh
 git clone https://github.com/manganite/symcrys_rust

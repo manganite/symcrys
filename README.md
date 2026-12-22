@@ -1,26 +1,30 @@
 # symcrys
 
-Crystallographic symmetry in Rust, following the _International Tables for Crystallography_ (ITC).
-A group is read from its Hermann–Mauguin symbol and has its settings, operations and symbols; from
-these the crate computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal
-forms, changes of coordinates and the forms of property tensors. Operations in a lattice basis are
-exact: integer matrices with rational translations.
+Crystallographic symmetry in Rust, following the _International Tables for Crystallography_ (ITC). A
+group read from its Hermann–Mauguin symbol has its settings, operations and symbols; from these the
+crate computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms,
+changes of coordinates and the forms of property tensors. Operations in a lattice basis are exact:
+integer matrices with rational translations.
 
-It covers these families of groups:
+The families of groups that symcrys reads from their symbols:
 
 - in space, the 32 crystal classes and the 122 magnetic point groups;
 - in the plane, the 10 plane point groups, the 17 plane groups and the 7 frieze groups;
 - in one dimension, the 2 point groups and the 2 space groups.
 
-The rod and layer groups and the 230 space groups are not covered, nor are the magnetic
-groups with translations.
+A group can also be given by its operations: a line, plane or space group as an `AffineGroup`, which
+gives its point group and the site symmetry and orbits of points, and a point group of space in any
+orientation as a `CartesianGroup`, which gives the forms of its tensors and the site symmetry and
+orbits of directions. The space, rod and layer groups and the magnetic groups with translations have
+no symbols, settings or Wyckoff positions here, and a space group given by its operations is not
+identified as one of the 230 types.
 
 The library also exists for [Python](crates/symcrys-py/README.md) and
 [TypeScript](crates/symcrys-wasm/README.md), with an API in the idiom of each language.
 
 ## Installation
 
-The crate is not yet on crates.io; add it from the repository:
+The crate needs Rust 1.88 or later. It is not yet on crates.io; add it from the repository:
 
 ```toml
 [dependencies]
