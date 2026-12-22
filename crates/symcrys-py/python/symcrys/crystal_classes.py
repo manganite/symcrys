@@ -131,6 +131,8 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
         piezoelectricity: whether its symmetry leaves a component of the tensor of the property
         different from zero. It is the same in every setting.
 
+        Raises `TypeError` for a value that is no `TensorProperty`.
+
         >>> from symcrys import TensorProperty
         >>> CrystalClass.FourMm.allows_property(TensorProperty.Pyroelectric)
         True

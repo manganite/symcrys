@@ -373,6 +373,8 @@ impl LinePointGroup {
 
     /// The Laue class, the group with the reflection added, which is the inversion of the line:
     /// `m`.
+    // ITA 2016 § 3.2.1.1, p. 720; m ≡ 1̄, § 2.1.3.16, p. 172. It panics where the
+    // catalogue lacks the group, a fault of its data.
     pub fn laue_class(self) -> Self {
         *LAUE_CLASSES.get(self, point_group::laue_class)
     }

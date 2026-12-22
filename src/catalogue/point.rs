@@ -270,6 +270,7 @@ impl CrystalSystem {
     /// assert_eq!(CrystalSystem::ALL.len(), 7);
     /// assert_eq!(CrystalSystem::ALL[0], CrystalSystem::Triclinic);
     /// ```
+    // The order of ITA 2016 Table 3.2.2.1 (p. 738).
     pub const ALL: [Self; 7] = [
         Self::Triclinic,
         Self::Monoclinic,

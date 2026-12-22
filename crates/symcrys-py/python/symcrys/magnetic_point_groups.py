@@ -344,6 +344,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         """The white group of the crystal class `crystal_class`: its operations, none combined with
         time reversal.
 
+        Raises `TypeError` for a value that is no `CrystalClass`.
+
         >>> from symcrys.crystal_classes import CrystalClass
         >>> MagneticPointGroup.white(CrystalClass.Mmm)
         <MagneticPointGroup.Mmm: 'mmm'>
@@ -355,6 +357,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         """The grey group of the crystal class `crystal_class`: every operation of the class with
         and without time reversal, the symmetry of a crystal without magnetic order.
 
+        Raises `TypeError` for a value that is no `CrystalClass`.
+
         >>> from symcrys.crystal_classes import CrystalClass
         >>> MagneticPointGroup.grey(CrystalClass.Four22)
         <MagneticPointGroup.Four221P: "4221'">
@@ -364,6 +368,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
     @staticmethod
     def black_white(group: BlackWhitePointGroup) -> MagneticPointGroup:
         """The magnetic point group of the black-and-white point group `group`.
+
+        Raises `TypeError` for a value that is no `BlackWhitePointGroup`.
 
         >>> MagneticPointGroup.black_white(BlackWhitePointGroup.TwoP)
         <MagneticPointGroup.TwoP: "2'">
@@ -422,6 +428,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         """Whether a crystal of the group can have the property `property`, time-even or time-odd,
         such as ferromagnetism: whether its symmetry leaves a component of the tensor of the
         property different from zero. It is the same in every setting.
+
+        Raises `TypeError` for a value that is no `MagneticTensorProperty`.
 
         >>> from symcrys import MagneticTensorProperty
         >>> MagneticPointGroup("4/mm'm'").allows_property(MagneticTensorProperty.Ferromagnetic)

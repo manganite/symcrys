@@ -848,6 +848,8 @@ impl PlanePointGroup {
 
     /// The Laue class, the group with the twofold rotation added, which is the inversion of the
     /// plane: `2`, `2mm`, `4`, `4mm`, `6` or `6mm`.
+    // ITA 2016 § 3.2.1.1, p. 720; the Laue classes of the plane, Table 2.1.1.1, p. 143. It
+    // panics where the catalogue lacks the group, a fault of its data.
     pub fn laue_class(self) -> Self {
         *LAUE_CLASSES.get(self, point_group::laue_class)
     }
