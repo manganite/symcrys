@@ -10,8 +10,8 @@ values: it writes it in Voigt's notation, reads it back and turns it into anothe
 Symmetry says which components vanish and which depend on each other, and no more. A component that
 the symmetry forbids is exactly zero as long as the crystal has the symmetry. A component that it
 allows can have any size and either sign, and can even pass through zero: the component α_zz of the
-magnetoelectric tensor of Cr₂O₃ does so below 100 K (ITC Vol. D Fig. 1.5.8.1, p. 141). A property
-can also be more symmetric than the crystal (§ 1.1.4.2, p. 11).
+magnetoelectric tensor of Cr₂O₃ does so near 80 K (ITC Vol. D Fig. 1.5.8.1, p. 141). A property can
+also be more symmetric than the crystal (§ 1.1.4.2, p. 11).
 
 ## What a tensor is asked of
 
@@ -28,7 +28,8 @@ Which group it is depends on the magnetic order of the crystal:
   groups, with the grey group of the class: `32` or `321'` for quartz.
 - A crystal with magnetic order is asked with the magnetic point group of its magnetic space group.
   A translation combined with time reversal reverses every time-odd tensor, so that a crystal with
-  such translations has a grey group as well; how the group is found is shown in
+  such translations has a grey group as well. How the group is found, and that its key does not tell
+  its orientation in the crystal, is shown in
   [Magnetic point groups](magnetic-point-groups.md), "The magnetic point group of a crystal".
 
 The components of a form refer to the Cartesian frame of the setting: in `321` x is along a, a
@@ -99,16 +100,6 @@ time parity. The types of the parts are the unions of strings `TensorRank`, `Ten
 `IntrinsicSymmetry` and `TimeParity`.
 ````
 `````
-
-### What the kinds do not cover
-
-Conductivities, the Hall effect and thermoelectric effects describe a steady flow, not a
-thermodynamic equilibrium (ITC Vol. D § 1.1.1.5, p. 5). In place of a time parity they have
-Onsager's relations, which exchange indices: with the magnetic field H and the moments M of the
-crystal, a conductivity has s_ij(M, H) = s_ji(−M, −H) (S. Haussühl, _Physical Properties of
-Crystals_ (2007), p. 307). Such a tensor is neither even nor odd, and symcrys gives no form for it
-under a magnetic point group. Without magnetic order and field the relation is the symmetry s_ij
-= s_ji, and the form is that of a polar symmetric tensor of rank 2 under the crystal class.
 
 ## The form of a tensor
 
@@ -207,11 +198,11 @@ the independent components.
 
 ## Tensors of magnetic point groups
 
-A time-even tensor has under a magnetic point group the form that it has under its crystal class,
-since time reversal does not change it. A time-odd tensor tells the magnetic groups of a class
-apart. Under a grey group it vanishes, since time reversal itself is an operation of the group;
-under a white group, which has no operation with time reversal, it has the form of a time-even
-tensor that is otherwise of the same kind.
+A time-even tensor has under a magnetic point group the form that it has under the crystal class of
+the group, since time reversal does not change it. A time-odd tensor tells the magnetic groups of a
+class apart. Under a grey group it vanishes, since time reversal itself is an operation of the
+group; under a white group, which has no operation with time reversal, it has the form of a
+time-even tensor that is otherwise of the same kind.
 
 The magnetoelectric tensor vanishes under the grey group of the class -3m, and under `-3m` and
 `-3m'`, which hold the inversion without time reversal. Under `-3'm'`, the group of
@@ -230,21 +221,52 @@ polar, of rank 3 and symmetric in its last two indices, the kind of the piezoele
 has the form of that tensor. Only Voigt's notation differs: its factor is 1, not 2 (ITC Vol. D
 § 1.7.2.2.1.3, p. 185). Magnetic order can add a time-odd susceptibility. R. R. Birss, _Symmetry and
 Magnetism_ (1966), calls a time-even tensor an i-tensor and a time-odd one a c-tensor (Table 7,
-pp. 103–108); the names are in use for second-harmonic generation as well (M. Fiebig _et al._,
-_Phys. Rev. Lett._ **73**, 2127 (1994)). The time-odd susceptibility has no name among the
-properties of symcrys; its kind is made from its parts.
+pp. 103–108); the names are in use for second-harmonic generation as well (M. Fiebig, V. V. Pavlov
+and R. V. Pisarev, _J. Opt. Soc. Am. B_ **22**, 96 (2005), p. 97). The time-odd susceptibility has
+no name among the properties of symcrys; its kind is made from its parts.
 
-The example lists the independent components for Cr₂O₃. Above the Néel temperature, under `-3m1'`,
-both polar susceptibilities vanish. Below it, under `-3'm'`, the time-even one still vanishes, since
-the crystal class has a centre of symmetry, and the time-odd one has the components xxx and xyz, the
-form that a time-even one has under `32` (Birss, Table 7). The axial time-even susceptibility, of
-the magnetization that the light induces, M_i = χ_ijk E_j E_k, is allowed in both states. These are
-the contributions that Fiebig _et al._ distinguish in this crystal; the components they give refer
-to axes of their own. The source terms of a light wave and the geometry of an experiment are no part
-of symcrys.
+For such an optical process, even and odd mean that the susceptibility stays the same or is reversed
+when all magnetic moments are reversed, as from one antiferromagnetic domain to the opposite one.
+They do not mean the reversal of the process itself, which would exchange the waves that enter with
+the one that leaves and which absorption excludes (Fiebig, Pavlov and Pisarev, pp. 97–98; S. V.
+Gallego _et al._, _Acta Cryst._ A**75**, 438 (2019), p. 444). The even and the odd part together
+have the form that the susceptibility has under the operations without time reversal alone, under
+the unitary subgroup.
+
+The example lists the independent components for Cr₂O₃ above the Néel temperature, under `-3m1'`,
+and below it, under `-3'm'`: of the polar susceptibilities of the electric-dipole contribution, the
+polarization P; under the unitary subgroup, which gives both of them together; and of the axial
+susceptibility of the magnetic-dipole contribution, the magnetization M_i = χ_ijk E_j E_k. The
+time-odd polar susceptibility appears with the magnetic order, and the axial one is allowed in both
+states, as Fiebig, Pavlov and Pisarev state (pp. 98, 100). The other components follow as for
+quartz, χ_xyy = χ_yxy = χ_yyx = −χ_xxx and χ_yxz = χ_yzx = −χ_xyz. In print y is along the twofold
+axis, where the frame of `321` has x, and χ_yyy stands in place of χ_xxx (Birss, Table 4e,
+pp. 60–61, row L; Fiebig, Pavlov and Pisarev, p. 100). The source terms of a light wave and the
+geometry of an experiment are no part of symcrys.
 
 ```{example} second_harmonic_tensors
 ```
+
+### Conductivities and thermoelectric effects
+
+Conductivities and thermoelectric effects describe a steady flow, not a thermodynamic equilibrium
+(ITC Vol. D § 1.1.1.5, p. 5). Time reversal relates their components by Onsager's relations, which
+exchange the indices: with the moments M of the crystal and the magnetic field H, a conductivity has
+s_ij(M, H) = s_ji(−M, −H) (S. Haussühl, _Physical Properties of Crystals_ (2007), p. 307). Without a
+field the relation divides the conductivity of a magnetic crystal into two tensors of the kinds
+above: its symmetric part is time-even, and its antisymmetric part, the spontaneous Hall effect, is
+time-odd (Gallego _et al._, p. 441). symcrys gives the form of each, that of a polar tensor of rank
+2 with the intrinsic symmetry `symmetric-first-pair`, even, and with `antisymmetric`, odd; the
+second is allowed under the 31 groups that allow ferromagnetism, since it has the components of an
+axial time-odd vector. The dielectric permittivity at optical frequencies follows the same relation,
+its antisymmetric part the spontaneous Faraday effect (Gallego _et al._, pp. 442–443). The
+dependence on a magnetic field, the ordinary Hall effect and the magnetoresistance, is not treated
+here.
+
+For the thermoelectric effects the relation connects two tensors, that of the Seebeck and that of
+the Peltier effect. An operation with time reversal then says nothing about one of them alone
+(Gallego _et al._, p. 441): its form is that of a polar tensor of rank 2 without intrinsic symmetry,
+`general`, under the unitary subgroup.
 
 ## The properties that a group allows
 
@@ -261,12 +283,10 @@ a magnetic point group it is `321'`, which allows the same properties. The key `
 magnetic point group is another group, the white one of a crystal with magnetic order, and allows
 the linear magnetoelectric effect and piezomagnetism, which quartz does not have.
 
-Of the class -3m, the magnetic groups differ in what they allow: `-3m'` a spontaneous magnetization
-(ITC Vol. D Table 1.5.2.4, p. 113), `-3'm'` and `-3'm` the linear magnetoelectric effect
-(Table 1.5.8.1, p. 139), `-3m` and `-3m'` piezomagnetism (Table 1.5.7.1, p. 135), and `-3m1'` none
-of these. The numbers of the magnetic point groups at the end are those that ITC Vol. D prints: 31
-allow ferromagnetism (p. 113), 58 the magnetoelectric effect (p. 140), 31 of these a spontaneous
-toroidal moment (footnote 3, p. 140), and 66 piezomagnetism (p. 134).
+The magnetic groups that allow a spontaneous magnetization are listed in ITC Vol. D Table 1.5.2.4
+(p. 113), those with the linear magnetoelectric effect in Table 1.5.8.1 (p. 139), 31 of which allow
+a spontaneous toroidal moment (footnote 3, p. 140), and those with piezomagnetism in Table 1.5.7.1
+(p. 135).
 
 ```{example} allowed_properties
 ```

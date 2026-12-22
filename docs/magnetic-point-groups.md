@@ -198,10 +198,8 @@ group as well: the operations that keep it, with and without time reversal, whic
 turns no lattice direction. The multiplicity, a quotient of two orders, is therefore that of the
 family group; the orbit, too, is that of the family group.
 
-Under `-3'm'` the direction [001] is kept by the threefold axis and the three mirrors m′ through it,
-the group `3m'`; the direction [100] by the twofold axis along it, `2`; and the direction [120],
-normal to that axis, by the mirror m′ that contains it. Under the grey group `-3m1'` each of these
-groups is grey.
+The direction [120] of the example is normal to the twofold axis along [100] and lies in a mirror
+m′. Under a grey group each site symmetry is grey.
 
 ```{example} magnetic_site_symmetry
 ```
@@ -240,19 +238,13 @@ has the magnetic moments allowed there: those that every operation of the site s
 at the further coordinates their images. A moment is given by a matrix M of integers: the moment is
 M·(u, v, w), its components along the basis vectors, with u, v, w free, so that a column of M that
 is not zero is a direction along which the moment may lie, and a zero matrix means that there is no
-moment. The matrix says which moments the symmetry allows, not which moment a point has: a component
-that it excludes is exactly zero, and one that it allows has the size and the sign that the crystal
-gives it, zero included. How the parameters are named and how the symbols are written is stated in
-the conventions,
+moment. How the parameters are named and how the symbols are written is stated in the conventions,
 [`docs/conventions.md`, "Magnetic groups"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#magnetic-groups).
 
 The example writes these directions, for u, v and w in turn, at each coordinate of the positions of
-`-3'm'`. At `x,0,0` the twofold axis leaves a moment along it, [u, 0, 0]; at `x,-x,z` the mirror m′
-leaves every moment in its plane, [u, −u, w]; at `0,0,z` the group `3m'` leaves a moment along the
-threefold axis, [0, 0, w], and at `0,0,-z` the moment is the opposite one; at the origin the
-inversion combined with time reversal allows none. Litvin (2007) prints the same moments at the
-positions `g`, `i`, `c` and `a` of P3̄′m′1 (No. 164.4.1318), whose coordinates through the origin
-are those of the point group.
+`-3'm'`. Litvin (2007) prints the same moments, `0,0,z [0,0,w]` and `0,0,-z [0,0,-w]` for one, at
+the positions `g`, `i`, `c` and `a` of P3̄′m′1 (No. 164.4.1318), whose coordinates through the
+origin are those of the point group.
 
 ```{example} magnetic_positions
 ```
@@ -317,16 +309,29 @@ Translations count here where they are combined with time reversal, as in an ant
 moments are reversed from one unit cell to the next. Such an anti-translation becomes time reversal
 itself, so that the magnetic point group is grey, as without magnetic order, and every time-odd
 property vanishes: no magnetization (ITC Vol. D § 1.5.2.1, p. 113), no piezomagnetism (§ 1.5.7.1,
-p. 134) and no linear magnetoelectric effect (§ 1.5.8.1, p. 140; § 1.5.8.2, p. 142).
+p. 134) and no linear magnetoelectric effect (§ 1.5.8.1, p. 140; § 1.5.8.2, p. 142). The class of a
+grey group can still be lower than that of the crystal without magnetic order, and time-even
+properties can appear with the order: in magnetically induced ferroelectrics such as TbMnO₃
+(§ 1.5.8.3, pp. 144–145), a polarization along c takes the class mmm to mm2 or lower, `mmm1'` to
+`mm21'`.
 
 symcrys has no magnetic space groups as keys. For a group that is given by its operations, their
 linear parts with their time reversal make a group of Cartesian operations, which symcrys
 identifies. The example takes the magnetic space group P₂bmma′ of ITA (Tables 3.6.3.1 and 3.6.3.2,
 pp. 861–862), the eight operations of its first set and the anti-translation (0, 1, 0)′. Its
-magnetic point group is `mmm1'`, as Litvin prints it (No. 51.14.400). Without the anti-translation
-the eight operations give `mmm'` and with it a magnetoelectric effect that the crystal does not
-have. The axes of this group are orthogonal, so that the matrices W are Cartesian as they stand; in
-another basis the Cartesian matrix is B·W·B⁻¹, the columns of B the basis vectors.
+magnetic point group is `mmm1'`, as Litvin prints it (No. 51.14.400). If the anti-translation is
+left out, the other eight operations give `mmm'`, a group that allows a magnetoelectric effect which
+the crystal does not have. The symbol P₂bmma′ is that of Opechowski and Guccione, which ITA uses; in
+the notation of Belov, Neronova and Smirnova (BNS), the other one in use (ITA 2016 § 3.6.4), the
+group is Pₐmmn (Litvin 2007, Table 1.4). The axes of this group are orthogonal, so that the matrices
+W are Cartesian as they stand; in another basis the Cartesian matrix is B·W·B⁻¹, the columns of B
+the basis vectors.
+
+The key names the group and not its orientation in the crystal. A crystal whose magnetic point group
+is m′mm along its own axes has the key `mmm'`, and its magnetoelectric tensor has the components yz
+and zy, not the xy and yx of the standard setting. The properties that the group allows are those of
+the key; the form of a tensor in the frame of the crystal is asked of the group of matrices itself,
+or of the setting that symcrys identifies with it, here `m'mm`, where there is one.
 
 ```{example} magnetic_point_group_of_a_crystal
 ```
