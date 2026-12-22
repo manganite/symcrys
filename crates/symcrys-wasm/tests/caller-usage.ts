@@ -59,6 +59,16 @@ export const fromOptional: CartesianOp<boolean | undefined> = new CartesianOp([[
 declare const wrong: { timeReversal?: number };
 // @ts-expect-error: a time reversal is a boolean, also in an options value.
 new CartesianOp([[1]], wrong);
+// @ts-expect-error: the time reversal is an option of the options object, no argument of its own.
+new CartesianOp([[1]], true);
+// @ts-expect-error: a number is no options object.
+new CartesianOp([[1]], 5);
+// @ts-expect-error: nor is a string.
+new CartesianOp([[1]], 'true');
+// @ts-expect-error: nor is an array.
+new CartesianOp([[1]], [true]);
+// @ts-expect-error: the options have no option of another name.
+new CartesianOp([[1]], { magnetic: true });
 // An operation of either kind is compared with any other.
 export const compared: boolean = op.equals(magnetic);
 export const description: CartesianOperationDescription = op.describe({ tolerance: 1e-6 });

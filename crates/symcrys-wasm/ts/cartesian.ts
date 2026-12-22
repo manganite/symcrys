@@ -113,8 +113,9 @@ export class CartesianOp<
   // `boolean` of a value `true` or `false`. The constructor's signatures: a time reversal given
   // makes `T` its type (`boolean`, or `boolean | undefined` of a value of that type); none, or
   // `undefined`, makes `undefined`; an options value whose time reversal is optional makes
-  // `boolean | undefined` (the union with `{}`, so that TypeScript infers `T` from the property
-  // with its `undefined`). A type other than a boolean is refused by the last part of each.
+  // `boolean | undefined` (the union of the property required and optional: TypeScript infers `T`
+  // with its `undefined` from the required one, and takes the options value as the optional one).
+  // A type other than a boolean is refused by the last part of each.
   T = undefined,
 > {
   readonly #matrix: readonly (readonly number[])[];
@@ -142,7 +143,7 @@ export class CartesianOp<
   constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: undefined });
   constructor(
     matrix: readonly (readonly number[])[],
-    options?: ({ readonly timeReversal: T } | {}) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
+    options?: ({ readonly timeReversal: T } | { readonly timeReversal?: T | undefined }) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
   );
   constructor(...args: unknown[]) {
     const [matrix, timeReversal] =

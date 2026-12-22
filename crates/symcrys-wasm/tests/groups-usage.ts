@@ -180,6 +180,16 @@ SymOp.parse('-x,y').describe();
 SymOp.parse('-x,y+1/2', { affine: true, magnetic: chosen }).describe();
 // @ts-expect-error: a time reversal is a boolean.
 new SymOp([[1]], undefined, { timeReversal: 'yes' });
+// @ts-expect-error: the time reversal is an option of the options object, no argument of its own.
+new SymOp([[1]], undefined, true);
+// @ts-expect-error: a number is no options object.
+new SymOp([[1]], undefined, 5);
+// @ts-expect-error: nor is a string.
+new SymOp([[1]], undefined, 'true');
+// @ts-expect-error: nor is an array.
+new SymOp([[1]], undefined, [true]);
+// @ts-expect-error: the options have no option of another name.
+new SymOp([[1]], undefined, { magnetic: true });
 // @ts-expect-error: without the option the operation is no operation of a magnetic group.
 export const notMagnetic: PointOp<boolean> = SymOp.parse('-x,y');
 // @ts-expect-error: without the option the identity is no operation of a magnetic group.
