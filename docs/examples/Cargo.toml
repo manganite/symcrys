@@ -95,6 +95,91 @@ path = "symbol_positions.rs"
 test = false
 doctest = false
 
+# The chapter "Operations and changes of coordinates".
+[[bin]]
+name = "operation_parts"
+path = "operation_parts.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operation_text"
+path = "operation_text.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operations_of_a_setting"
+path = "operations_of_a_setting.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operation_products"
+path = "operation_products.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operation_images"
+path = "operation_images.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "point_operation_descriptions"
+path = "point_operation_descriptions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "affine_operation_descriptions"
+path = "affine_operation_descriptions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_text"
+path = "change_text.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_composition"
+path = "change_composition.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "changed_quantities"
+path = "changed_quantities.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "changed_operations"
+path = "changed_operations.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_refusals"
+path = "change_refusals.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_from_floating_point"
+path = "change_from_floating_point.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "cartesian_frame"
+path = "cartesian_frame.rs"
+test = false
+doctest = false
+
 # The chapter "Point groups".
 [[bin]]
 name = "point_group_operations"

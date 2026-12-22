@@ -387,8 +387,8 @@ of the tetragonal, hexagonal and rhombohedral lattices, among them the C-centred
 cells C₁–C₃ and the triple hexagonal cells H₁–H₃ of hP, and the triple hexagonal cells R₁–R₃ of hR
 in the obverse and the reverse setting. The basis of a cell is given in the conventional cell of
 the standard setting, and the change from one cell of a lattice to another is computed exactly, as
-a change of coordinates (P, 0) written by its basis vectors and origin. How the cells are named
-and written is stated in the conventions,
+a [change of coordinates](operations.md) (P, 0) written by its basis vectors and origin. How the
+cells are named and written is stated in the conventions,
 [`docs/conventions.md`, "Changes of coordinates"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#changes-of-coordinates),
 and the text of a change in
 [`docs/conventions.md`, "Text form of changes of coordinates"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#text-form-of-changes-of-coordinates).
