@@ -208,10 +208,11 @@ identity, the second gives the least tolerance that the group takes for a direct
 ```{example} tolerance_of_operations
 ```
 
-The group fixes which edges of its cell are equal and which angles are 90° or 120°, and those of a
-measured cell are so only within their error. In the example two edges of a square cell are measured
-as 4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes the metric by
-10⁻³, and a tolerance above that takes the cell. The Wyckoff distances are then those in the cell as
+A group restricts the parameters of its cell, to equal edges or to angles of 90° or 120°
+([Lattices and the classifications](lattices.md)), and those of a measured cell meet the
+restrictions only within their error. In the example two edges of a square cell are measured as
+4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes the metric by 10⁻³,
+and a tolerance above that takes the cell. The Wyckoff distances are then those in the cell as
 measured.
 
 ```{example} tolerance_of_a_cell
