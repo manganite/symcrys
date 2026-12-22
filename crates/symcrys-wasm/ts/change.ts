@@ -54,7 +54,9 @@ export function readChange(r: Flat): CoordinateChange {
  * A change of the coordinate system (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the
  * columns of P the new basis vectors in the old basis, and p the new origin in the old
  * coordinate system (ITA 2016 eq. (1.5.1.4), p. 76, § 1.5.1.3, p. 83). P, its inverse Q and p are
- * exact, P not singular. Immutable; the dimension is the number of rows of P.
+ * exact, P not singular. Immutable; the dimension is the number of rows of P. `toString()` writes
+ * the crate's text, the new basis vectors in the old ones, then after a semicolon the origin shift
+ * (`a-b,a+b,2c;0,0,1/2`), which {@link CoordinateChange.parse} reads.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html |
  * CoordinateChange} of the crate.
@@ -181,6 +183,28 @@ export class CoordinateChange {
    */
   static identity(dimension: number): CoordinateChange {
     return changeOf(call(() => native.coordinate_change_identity(dimension)));
+  }
+
+  /**
+   * The change a text writes, as ITA writes (P, p): the new basis vectors in the old ones a, b, c,
+   * then after a semicolon the origin shift (`a-b,a+b,2c;0,0,1/2`), also as print writes it
+   * (`(a − b, a + b, 2c; 0, 0, 1/2)`, `1/3(2a+b+c)`, `(b+c)/2`, an overbar over a letter) and
+   * without the shift for the shift 0; the dimension is the number of basis vectors.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
+   * text of another form, `Singular` where the basis vectors read are linearly dependent,
+   * `Overflow` where an entry does not fit.
+   * @example
+   * ```ts
+   * import { CoordinateChange } from 'symcrys';
+   *
+   * const change = CoordinateChange.parse('(a - b, a + b, 2c; 0, 0, 1/2)');
+   * change.linearPart().map((row) => row.map(String)); // => [['1', '1', '0'], ['-1', '1', '0'], ['0', '0', '2']]
+   * CoordinateChange.parse('(b+c)/2,a,b').toString(); // => '1/2(b+c),a,b;0,0,0'
+   * ```
+   */
+  static parse(text: string): CoordinateChange {
+    return changeOf(call(() => native.coordinate_change_parse(text)));
   }
 
   /**
@@ -411,6 +435,25 @@ export class CoordinateChange {
    */
   toJSON(): { linear: readonly (readonly Rational[])[]; shift: readonly Rational[] } {
     return { linear: this.#linear, shift: this.#shift };
+  }
+
+  /**
+   * The text form, as ITA writes (P, p): the new basis vectors in the old ones, then after a
+   * semicolon the origin shift, always written; a basis vector with fractions with one fraction
+   * before it, as Vol. A1 writes it. {@link CoordinateChange.parse} reads it.
+   *
+   * @example
+   * ```ts
+   * import { CoordinateChange, Rational } from 'symcrys';
+   *
+   * const [o, h] = [Rational.ZERO, new Rational(1, 2)];
+   * CoordinateChange.fromLinear([[o, h, h], [h, o, h], [h, h, o]]).toString(); // => '1/2(b+c),1/2(a+c),1/2(a+b);0,0,0'
+   * CoordinateChange.identity(2).toString(); // => 'a,b;0,0'
+   * ```
+   */
+  toString(): string {
+    const operation = 'CoordinateChange.toString';
+    return call(() => native.coordinate_change_to_string(changeInput(this, operation)));
   }
 
   /**

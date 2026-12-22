@@ -45,6 +45,67 @@ pub(crate) fn is_overbar_after(c: char) -> bool {
     matches!(c, '\u{304}' | '\u{305}' | '\u{af}')
 }
 
+/// Linear forms in letters in the spelling of the crate, read from the spellings of print and
+/// typesetting (`docs/conventions.md`, "Text form of operations", "Text form of changes of
+/// coordinates"): white space dropped, a minus sign or hyphen as `-`, an overbar over one of the
+/// letters of `letters` (`x̄`, `c̄`, a mark after the letter, or a letter with a macron, `ā`, `ȳ`
+/// and `ū`) as a minus sign before its term. `None` where white space stands between a digit and a
+/// digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), or before an
+/// overbar, which would mark the character before the space; and where an overbar stands where it
+/// negates no term.
+pub(crate) fn normalised(text: &str, letters: &[&str]) -> Option<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    for (i, &c) in chars.iter().enumerate() {
+        if c.is_whitespace() {
+            let before = out.chars().last();
+            let after = chars[i + 1..].iter().find(|c| !c.is_whitespace());
+            let joins = before.is_some_and(|b| b.is_ascii_digit())
+                && after.is_some_and(char::is_ascii_alphanumeric);
+            if joins || after.is_some_and(|&a| is_overbar_after(a)) {
+                return None;
+            }
+        } else if is_minus(c) {
+            out.push('-');
+        } else if is_overbar_after(c) {
+            negate_last_term(&mut out, letters)?;
+        } else if let Some(letter) = match c {
+            // The letters with a macron, canonically equivalent to the letter followed by the
+            // combining macron U+0304.
+            '\u{101}' => Some('a'),
+            '\u{233}' => Some('y'),
+            '\u{16b}' => Some('u'),
+            _ => None,
+        } {
+            out.push(letter);
+            negate_last_term(&mut out, letters)?;
+        } else {
+            out.push(c);
+        }
+    }
+    Some(out)
+}
+
+/// An overbar over the term that ends `out`, a letter of `letters` with its coefficient: the term
+/// negated, `-` put before it where it has no sign, a `+` before it turned into `-`. `None` where
+/// the overbar stands over no such term or over a term with a minus sign.
+fn negate_last_term(out: &mut String, letters: &[&str]) -> Option<()> {
+    let letter = out
+        .chars()
+        .last()
+        .filter(|&c| letters.iter().any(|l| l.contains(c)))?;
+    let coefficient = &out[..out.len() - letter.len_utf8()];
+    let start = coefficient
+        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '/')
+        .len();
+    match out[..start].chars().last() {
+        None | Some(',' | '[' | '(') => out.insert(start, '-'),
+        Some('+') => out.replace_range(start - 1..start, "-"),
+        Some(_) => return None,
+    }
+    Some(())
+}
+
 /// Where [`spell`] writes an overbar.
 #[derive(Clone, Copy)]
 enum Overbar {

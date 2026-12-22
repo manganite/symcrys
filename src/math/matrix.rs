@@ -1143,6 +1143,49 @@ impl<const N: usize> Vector<Rational, N> {
     pub fn fract(&self) -> Self {
         self.map(Rational::fract)
     }
+
+    /// The vector as its content times a vector of coprime integers, exact for every vector;
+    /// `None` for the zero vector. The content is the greatest common divisor g of the numerators
+    /// over the least common multiple l of the denominators, a fraction in lowest terms, since a
+    /// prime that divides every numerator divides no denominator. For `N <= 3`, g is below 2⁶³,
+    /// l below 2¹⁸⁹, and each integer, (n / g) · (l / d), below 2¹⁸⁹.
+    pub(crate) fn content(&self) -> Option<Content<N>> {
+        assert_small::<N>();
+        let g = self
+            .0
+            .iter()
+            .fold(0, |g, x| gcd_u128(g, u128::from(x.numer().unsigned_abs())));
+        if g == 0 {
+            return None;
+        }
+        let numerator = i64::try_from(g).expect("a divisor of a numerator is below 2⁶³");
+        let denominator = self
+            .0
+            .iter()
+            .fold(Wide256::from_i64(1), |l, x| l.lcm_i64(x.denom()));
+        let primitive = self.0.map(|x| {
+            denominator
+                .div_exact(Wide256::from_i64(x.denom()))
+                .mul_i64(x.numer() / numerator)
+        });
+        Some(Content {
+            numerator,
+            denominator,
+            primitive,
+        })
+    }
+}
+
+/// A vector of rationals as its content times a vector of coprime integers
+/// ([`Vector::content`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Content<const N: usize> {
+    /// The numerator of the content, positive.
+    pub(crate) numerator: i64,
+    /// The denominator of the content, positive.
+    pub(crate) denominator: Wide256,
+    /// The integers, coprime, whose product with the content is the vector.
+    pub(crate) primitive: [Wide256; N],
 }
 
 impl<const N: usize> Neg for Matrix<Rational, N> {
@@ -1313,5 +1356,46 @@ mod tests {
         assert_eq!(inv.checked_mul(&m), Ok(Matrix::identity()));
         let v = Vector::new([r(-7, 2), r(5, 4), Rational::ONE]);
         assert_eq!(v.fract(), Vector::new([r(1, 2), r(1, 4), Rational::ZERO]));
+    }
+
+    #[test]
+    fn a_rational_vector_is_its_content_times_coprime_integers() {
+        let r = |n, d| Rational::new(n, d).unwrap();
+        let w = Wide256::from_i64;
+        let content = |v: [Rational; 3]| {
+            let c = Vector::new(v).content().unwrap();
+            (c.numerator, c.denominator, c.primitive)
+        };
+        assert_eq!(Vector::<Rational, 3>::zero().content(), None);
+        assert_eq!(
+            content([r(2, 3), r(-1, 3), r(-1, 3)]),
+            (1, w(3), [w(2), w(-1), w(-1)])
+        );
+        assert_eq!(
+            content([r(2, 3), r(4, 3), Rational::ZERO]),
+            (2, w(3), [w(1), w(2), w(0)])
+        );
+        assert_eq!(
+            content([r(-3, 4), r(1, 6), r(5, 2)]),
+            (1, w(12), [w(-9), w(2), w(30)])
+        );
+        assert_eq!(
+            content([r(4, 1), r(-6, 1), Rational::ZERO]),
+            (2, w(1), [w(2), w(-3), w(0)])
+        );
+        // Coprime denominators near 2⁶³: their product, about 2¹⁸⁹, is the denominator of the
+        // content, and the integers are the products of the other two.
+        let (d1, d2, d3) = (i64::MAX, i64::MAX - 1, i64::MAX - 2);
+        let (numerator, denominator, primitive) = content([r(1, d1), r(-1, d2), r(1, d3)]);
+        assert_eq!(numerator, 1);
+        assert_eq!(denominator, Wide256::product(&[d1, d2, d3]));
+        assert_eq!(
+            primitive,
+            [
+                Wide256::product(&[d2, d3]),
+                Wide256::product(&[d1, d3]).neg(),
+                Wide256::product(&[d1, d2])
+            ]
+        );
     }
 }

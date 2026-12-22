@@ -122,6 +122,16 @@ impl<const L: usize> Wide<L> {
         self.magnitude.iter().all(|&x| x == 0)
     }
 
+    /// Whether the value is below zero.
+    pub(crate) fn is_negative(self) -> bool {
+        self.negative
+    }
+
+    /// The magnitude.
+    pub(crate) fn abs(self) -> Self {
+        Self::from_magnitude(false, self.magnitude)
+    }
+
     /// The magnitude as a `u128`, if it fits.
     fn magnitude_u128(&self) -> Option<u128> {
         if self.magnitude.iter().skip(2).any(|&x| x != 0) {
@@ -748,6 +758,30 @@ impl BigInt {
         Self(Repr::Small(v))
     }
 
+    /// The value of the decimal digits `digits`, ASCII digits only and leading zeros allowed, 0
+    /// for none: read from the left in groups of at most 18 digits, each below 10¹⁸.
+    pub(crate) fn from_decimal(digits: &str) -> Self {
+        // The digits of a group, so that its value is below 10¹⁸ and fits an i64.
+        const GROUP: usize = 18;
+        debug_assert!(digits.bytes().all(|b| b.is_ascii_digit()));
+        let mut value = Self::from_i64(0);
+        // The first group takes the digits beyond a multiple of 18, so that the others are full.
+        let mut end = match digits.len() % GROUP {
+            0 => GROUP.min(digits.len()),
+            r => r,
+        };
+        let mut start = 0;
+        while start < digits.len() {
+            let group = &digits[start..end];
+            let v: i64 = group.parse().expect("at most 18 decimal digits");
+            let scale = 10_i64.pow(u32::try_from(group.len()).expect("at most 18"));
+            value = value.mul(&Self::from_i64(scale)).add(&Self::from_i64(v));
+            start = end;
+            end += GROUP;
+        }
+        value
+    }
+
     /// ⌊√self⌋ for a value that is not negative, by Newton's iteration from above.
     ///
     /// # Panics
@@ -995,6 +1029,47 @@ mod tests {
         let ten_36 = Wide256::from_i128(10_i128.pow(36));
         assert_eq!(ten_36.to_decimal(), format!("1{}", "0".repeat(36)));
         assert_eq!(ten_36.neg().to_decimal(), format!("-1{}", "0".repeat(36)));
+        // The sign and the magnitude.
+        assert!(Wide256::from_i64(-3).is_negative() && !Wide256::from_i64(0).is_negative());
+        assert_eq!(two_191.neg().abs(), two_191);
+        assert_eq!(
+            Wide256::from_i64(i64::MIN).abs().to_decimal(),
+            "9223372036854775808"
+        );
+    }
+
+    #[test]
+    fn an_integer_of_any_length_is_read_from_decimal_digits() {
+        assert_eq!(BigInt::from_decimal(""), BigInt::from_i64(0));
+        assert_eq!(BigInt::from_decimal("000"), BigInt::from_i64(0));
+        assert_eq!(BigInt::from_decimal("7"), BigInt::from_i64(7));
+        // A group of 18 digits and the groups around it: 10¹⁸ − 1, 10¹⁸, 10¹⁸ + 1.
+        for v in [
+            999_999_999_999_999_999_i128,
+            1_000_000_000_000_000_000,
+            1_000_000_000_000_000_001,
+            i128::MAX,
+        ] {
+            assert_eq!(
+                BigInt::from_decimal(&v.to_string()),
+                BigInt::from_i128(v),
+                "{v}"
+            );
+            assert_eq!(
+                BigInt::from_decimal(&format!("000{v}")),
+                BigInt::from_i128(v),
+                "{v}"
+            );
+        }
+        // 2¹⁹¹ and 10³⁶, the digits that the wide integers write.
+        let two_191 = Wide256::from_i64(1).shl(191).to_decimal();
+        assert_eq!(BigInt::from_decimal(&two_191), BigInt::from_i64(1).shl(191));
+        let ten_54 = format!("1{}", "0".repeat(54));
+        let thousand = BigInt::from_i64(1_000_000_000_000_000_000);
+        assert_eq!(
+            BigInt::from_decimal(&ten_54),
+            thousand.mul(&thousand).mul(&thousand)
+        );
     }
 
     #[test]
