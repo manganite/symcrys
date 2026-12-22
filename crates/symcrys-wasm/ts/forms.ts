@@ -205,11 +205,13 @@ export class CrystalForm<F> {
   }
 
   /**
-   * Whether the form is the basic form of its position; otherwise it is a limiting form, a special
+   * Whether the form is a basic form of its position; otherwise it is a limiting form, a special
    * shape that the basic form takes at certain indices.
    *
-   * A limiting form has the number of faces and the face symmetry of the basic form, but another
-   * type: the ditetragonal prism (hk0) of `4mm` beside the ditetragonal pyramid (hkl).
+   * A position has one basic form, but two for the faces (hhl) of `-43m` and `m-3m`, for
+   * `|h| < |l|` and `|h| > |l|`. A limiting form has the number of faces and the face symmetry of
+   * the basic form, but another type: the ditetragonal prism (hk0) of `4mm` beside the ditetragonal
+   * pyramid (hkl).
    *
    * @example
    * ```ts
@@ -241,7 +243,8 @@ export class CrystalForm<F> {
    * The Miller indices of one face of the form, from which the group makes the others: letters
    * where an index is free, as in `h,h,l`, otherwise numbers, as in `1,0,0`.
    *
-   * On hexagonal axes there are four, h, k, i, l with i = −(h + k), as in `h,0,-h,l`.
+   * On hexagonal axes the index i = −(h + k) is added: h, k, i, l in space, as in `h,0,-h,l`, and
+   * h, k, i in the plane.
    *
    * @example
    * ```ts

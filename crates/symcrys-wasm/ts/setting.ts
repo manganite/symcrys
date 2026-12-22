@@ -121,7 +121,9 @@ function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(da
  *
  * Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
  * Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
- * frieze groups. They number the operations of a setting in the order given here, from 1.
+ * frieze groups. They give the operations in the order used here, the tables of the plane and
+ * frieze groups with numbers from 1. The settings with unique axis a, `2mm` and `m2m` of `mm2` and
+ * `11m` of the plane point group `m` stand in no table.
  *
  * @example
  * ```ts
@@ -323,9 +325,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * Operations that generate the group: the others are products of them.
    *
    * Each extends the group that those before it generate, and the list of the operations is built
-   * in this order. The identity and the lattice translations are left out; a centring translation
-   * comes first. A magnetic point group has the generators of its family group, each with or
-   * without time reversal, and a grey one time reversal itself, 1′, as the last.
+   * in this order, but for the centring translation of a centred group: it is the first generator
+   * and is applied last. The identity and the lattice translations are left out. A magnetic point
+   * group has the generators of its family group, each with or without time reversal, and a grey
+   * one time reversal itself, 1′, as the last.
    *
    * @example
    * ```ts
@@ -1043,12 +1046,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * rotate, invert or reflect.
    *
    * In a group with translations each stands once for all its translates by the lattice and the
-   * centring; {@link Setting.symmetryElementsIn} gives every one that meets a box. In a point group
-   * all pass through the origin. A magnetic point group has the elements of its family group, each
-   * with or without time reversal; a grey one has each twice, first without and then with it.
+   * centring, given as the one with its constants in [0, 1) along the lattice;
+   * {@link Setting.symmetryElementsIn} gives every one that meets a box. In a point group all pass
+   * through the origin. A magnetic point group has the elements of its family group, each with or
+   * without time reversal; a grey one has each twice, first without and then with it.
    *
    * Points come before lines and lines before planes, and among those of one dimension the axes and
-   * points of higher order first; the order of the others is fixed.
+   * points of higher order first.
    *
    * @example
    * ```ts
@@ -1165,10 +1169,11 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * with its type and its face symmetry; in the plane of edges, on the line of points.
    *
    * They follow the letters of the Wyckoff positions, from the general one on. For each position
-   * comes its basic form, for faces with general indices, then its limiting forms, the special
+   * come its basic form, for faces with general indices, then its limiting forms, the special
    * shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
-   * ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for `|h| < |l|`
-   * and one for `|h| > |l|`.
+   * ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for `|h| < |l|`,
+   * then one for `|h| > |l|`: both are basic forms in `-43m` and `m-3m`, limiting forms in the
+   * other classes.
    *
    * @throws TypeError for a setting of a magnetic point group or of a group with translations.
    * @example

@@ -87,8 +87,8 @@ site!(Uvw<N>, Hkl<N>, Vector<Rational, N>, Vector<f64, N>);
 /// A lattice direction or a face, [`Uvw`] or [`Hkl`]; in the plane a direction `[uv]` or an edge
 /// (hk).
 ///
-/// It is kept as given: `[220]` stays `[220]`, and so do its images. The trait is sealed: these
-/// types alone have it.
+/// Its indices are not reduced, nor are those of its images: `[220]` is not `[110]`. The trait is
+/// sealed: these types alone have it.
 pub trait Direction<const N: usize>:
     sealed::Direction<N>
     + Site<Translation = Vector<i64, N>>
@@ -656,9 +656,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// rather than a mirror line through it, and of equally special positions the nearest. The
     /// tolerance bounds the difference of each coordinate in the basis of the setting; coordinates
     /// along lattice translations are compared modulo 1. It is the distance to the position that
-    /// counts, not that to an image: a point 0.012 from the mirror point of `pm` lies on it at the
-    /// tolerance 0.02, although its image is 0.024 away. A coordinate rounded to four places,
-    /// 0.3333 for 1/3, needs a tolerance of 10⁻⁴. A Cartesian direction is asked of
+    /// counts, not that to an image: a point 0.012 from the mirror point 0 of the line group `pm`
+    /// lies on it at the tolerance 0.02, although its image is 0.024 away. A coordinate rounded to
+    /// four places, 0.3333 for 1/3, needs a tolerance of 10⁻⁴. A Cartesian direction is asked of
     /// [`cartesian_group`](Self::cartesian_group).
     ///
     /// ```

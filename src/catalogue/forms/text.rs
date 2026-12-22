@@ -20,9 +20,8 @@ impl fmt::Display for CrystalFormType {
 impl FromStr for CrystalFormType {
     type Err = Error;
 
-    /// Reads any of its [`names`](CrystalFormType::names), or `pentagon-icositetrahedron` for the
-    /// pentagon-trioctahedron, in any case and with white space around it, its words also joined by
-    /// `-`. , in any case, with white space or a `-` between its words and white space around it.
+    /// Reads any of its [`names`](CrystalFormType::names), in any case and with white space around
+    /// it, its words also joined by `-`.
     ///
     /// `pentagon-icositetrahedron` is read as the pentagon-trioctahedron as well.
     ///
@@ -69,8 +68,7 @@ impl fmt::Display for PlaneCrystalFormType {
 impl FromStr for PlaneCrystalFormType {
     type Err = Error;
 
-    /// Reads the name, in any case and with white space around it, its words also joined by `-`. ,
-    /// in any case, with white space or a `-` between its words and white space around it.
+    /// Reads the name, in any case and with white space around it, its words also joined by `-`.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalFormType;

@@ -24,9 +24,10 @@ dimensional!(
 /// A symmetry element of a group: a point, a line or a plane about which operations of the group
 /// rotate, invert or reflect.
 ///
-/// One element stands for all operations about it, a fourfold axis for the rotations by 90°, 180°
-/// and 270°, and is named after the one of highest order. Given by `Setting.symmetry_elements` and
-/// `Setting.symmetry_elements_in`.
+/// One element stands for all rotations about it, a fourfold axis for those by 90°, 180° and 270°,
+/// and is named after the one of highest order. A rotoinversion axis is an element of its own
+/// beside the rotation axis on the same line: ``-4`` has 4̄ and 2 along 0,0,z. Given by
+/// `Setting.symmetry_elements` and `Setting.symmetry_elements_in`.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> [str(e.location) for e in PlaneGroup.Cm.standard_setting().symmetry_elements()]
@@ -51,8 +52,8 @@ impl SymmetryElement {
         with_dimension!(&self.0, AnyElement, |e| e.kind.object(py))
     }
 
-    /// The order of an axis or a rotation point, 4 for a fourfold one and for 4̄; 2 for a mirror or
-    /// a glide, 1 for an inversion centre.
+    /// The order of an axis or a rotation point, 4 for a fourfold one and for 4̄, 3 for 3̄; 2 for a
+    /// mirror or a glide, 1 for an inversion centre.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> [e.n for e in PlaneGroup.P4.standard_setting().symmetry_elements()]
@@ -90,8 +91,9 @@ impl SymmetryElement {
     /// The glide vector of a glide, or the screw vector of a screw axis for the rotation by +360°/n
     /// about its direction; `None` for the other kinds.
     ///
-    /// Adding a lattice translation along the element gives the vectors of the other operations
-    /// about it; the one given is reduced into the first period of these translations.
+    /// Adding a lattice translation along the element gives the vectors of the other glides in it,
+    /// or of the other screw rotations by the same angle; the one given is reduced into the first
+    /// period of these translations.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.Pg.standard_setting().symmetry_elements()[0].intrinsic_translation

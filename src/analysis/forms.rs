@@ -108,11 +108,13 @@ where
         &self.face_symmetry_operations
     }
 
-    /// Whether the form is the basic form of its position; otherwise it is a limiting form, a
-    /// special shape that the basic form takes at certain indices.
+    /// Whether the form is a basic form of its position; otherwise it is a limiting form, a special
+    /// shape that the basic form takes at certain indices.
     ///
-    /// A limiting form has the number of faces and the face symmetry of the basic form, but another
-    /// type: the ditetragonal prism (hk0) of `4mm` beside the ditetragonal pyramid (hkl).
+    /// A position has one basic form, but two for the faces (hhl) of `-43m` and `m-3m`, for
+    /// `|h| < |l|` and `|h| > |l|`. A limiting form has the number of faces and the face symmetry
+    /// of the basic form, but another type: the ditetragonal prism (hk0) of `4mm` beside the
+    /// ditetragonal pyramid (hkl).
     // The faces of a limiting form lie on a symmetry element of the holohedry (ITA 2016
     // § 3.2.1.2.2, p. 723).
     #[must_use]
@@ -128,7 +130,8 @@ where
     /// The Miller indices of one face of the form, from which the group makes the others: letters
     /// where an index is free, as in `h,h,l`, otherwise numbers, as in `1,0,0`.
     ///
-    /// On hexagonal axes there are four, h, k, i, l with i = −(h + k), as in `h,0,-h,l`.
+    /// On hexagonal axes the index i = −(h + k) is added: h, k, i, l in space, as in `h,0,-h,l`,
+    /// and h, k, i in the plane.
     #[must_use]
     pub fn miller_indices(&self) -> &SymbolicIndices<N> {
         &self.miller_indices
@@ -421,10 +424,11 @@ impl<K: PointGroupKey> Setting<K> {
     /// it, with its type and its face symmetry; in the plane of edges, on the line of points.
     ///
     /// They follow the letters of the Wyckoff positions, from the general one on. For each position
-    /// comes its basic form, for faces with general indices, then its limiting forms, the special
+    /// come its basic form, for faces with general indices, then its limiting forms, the special
     /// shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
     /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for
-    /// `|h| < |l|` and one for `|h| > |l|`.
+    /// `|h| < |l|`, then one for `|h| > |l|`: both are basic forms in `-43m` and `m-3m`, limiting
+    /// forms in the other classes.
     ///
     /// ```
     /// use symcrys::crystal_classes::{CrystalClass, CrystalFormType};

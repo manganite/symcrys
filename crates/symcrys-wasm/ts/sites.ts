@@ -69,7 +69,7 @@ export type Point = readonly Rational[] | readonly number[];
  * A lattice direction or a face, {@link Uvw} or {@link Hkl}; in the plane a direction `[uv]` or an
  * edge (hk).
  *
- * It is kept as given: `[220]` stays `[220]`, and so do its images.
+ * Its indices are not reduced, nor are those of its images: `[220]` is not `[110]`.
  *
  * @example
  * ```ts

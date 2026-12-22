@@ -223,7 +223,8 @@ dimensional!(
 ///
 /// Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
 /// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
-/// frieze groups.
+/// frieze groups. The settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of
+/// the plane point group ``m`` stand in no table.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> c = PlaneGroup.P4gm.standard_setting().wyckoff_positions()[1]
@@ -280,8 +281,8 @@ impl WyckoffPosition {
     /// The coordinates of the points, such as ``x,x+1/2`` and ``-x,-x+1/2``: those of the first
     /// point, then its images under the operations, in their order.
     ///
-    /// In a centred group they are given without the centring: with the centring translation added
-    /// to each they are all the points of the multiplicity.
+    /// In a centred group they are given without the centring: together with their translates by
+    /// the centring they are all the points.
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> b = FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1]

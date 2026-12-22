@@ -543,7 +543,7 @@ impl CrystalFormType {
         }
     }
 
-    /// The English names of the type, in lower case, first the one that its text has.
+    /// The English names of the type, in lower case; the first is the one that `Display` writes.
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         self.entry().names

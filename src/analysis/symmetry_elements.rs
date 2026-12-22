@@ -159,9 +159,10 @@ impl std::str::FromStr for SymmetryElementKind {
 /// A symmetry element of a group: a point, a line or a plane about which operations of the group
 /// rotate, invert or reflect.
 ///
-/// One element stands for all operations about it, a fourfold axis for the rotations by 90°, 180°
-/// and 270°, and is named after the one of highest order. Given by [`Setting::symmetry_elements`]
-/// and [`Setting::symmetry_elements_in`].
+/// One element stands for all rotations about it, a fourfold axis for those by 90°, 180° and 270°,
+/// and is named after the one of highest order. A rotoinversion axis is an element of its own
+/// beside the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. Given by
+/// [`Setting::symmetry_elements`] and [`Setting::symmetry_elements_in`].
 // ITA 2016 § 1.2.3, Table 1.2.3.1 (pp. 20–21): the geometric element with its element set, named
 // after its defining operation (`docs/conventions.md`, "Symmetry elements").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -171,8 +172,8 @@ impl std::str::FromStr for SymmetryElementKind {
 pub struct SymmetryElement<const N: usize> {
     /// What the element is: a mirror, a rotation axis and so on.
     pub kind: SymmetryElementKind,
-    /// The order of an axis or a rotation point, 4 for a fourfold one and for 4̄; 2 for a mirror or
-    /// a glide, 1 for an inversion centre.
+    /// The order of an axis or a rotation point, 4 for a fourfold one and for 4̄, 3 for 3̄; 2 for a
+    /// mirror or a glide, 1 for an inversion centre.
     pub n: u8,
     /// Where the element lies: the coordinates of its points, such as `0,0` for a point, `1/4,y`
     /// for a line and `x,y,0` for a plane.
@@ -184,8 +185,9 @@ pub struct SymmetryElement<const N: usize> {
     /// The glide vector of a glide, or the screw vector of a screw axis for the rotation by +360°/n
     /// about its direction; `None` for the other kinds.
     ///
-    /// Adding a lattice translation along the element gives the vectors of the other operations
-    /// about it; the one given is reduced into the first period of these translations.
+    /// Adding a lattice translation along the element gives the vectors of the other glides in it,
+    /// or of the other screw rotations by the same angle; the one given is reduced into the first
+    /// period of these translations.
     // Of the vectors of the element set the one whose coefficients in the Hermite basis of the
     // translations along the element lie in [0, 1). Along an axis that basis is the shortest
     // translation along it, in the sense of the direction of the location, so that a screw vector
@@ -1005,13 +1007,14 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// rotate, invert or reflect.
     ///
     /// In a group with translations each stands once for all its translates by the lattice and the
-    /// centring; [`symmetry_elements_in`](Self::symmetry_elements_in) gives every one that meets a
-    /// box. In a point group all pass through the origin. A magnetic point group has the elements
-    /// of its family group, each with or without time reversal; a grey one has each twice, first
-    /// without and then with it.
+    /// centring, given as the one with its constants in [0, 1) along the lattice;
+    /// [`symmetry_elements_in`](Self::symmetry_elements_in) gives every one that meets a box. In a
+    /// point group all pass through the origin. A magnetic point group has the elements of its
+    /// family group, each with or without time reversal; a grey one has each twice, first without
+    /// and then with it.
     ///
     /// Points come before lines and lines before planes, and among those of one dimension the axes
-    /// and points of higher order first; the order of the others is fixed.
+    /// and points of higher order first.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;

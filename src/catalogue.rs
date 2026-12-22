@@ -187,7 +187,9 @@ pub(crate) mod sealed {
 /// [`PlaneGroup`], [`FriezeGroup`], [`LinePointGroup`], [`LineGroup`] and [`BlackWhitePointGroup`].
 /// The trait is sealed: these types alone have it.
 pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
-    /// Every group of the family, in the order of its key type.
+    /// Every key of the family, in the order in which `Ord` compares them: the point groups from
+    /// triclinic to cubic, in the plane from oblique to hexagonal, on the line `1` before `m`; the
+    /// magnetic ones white, grey, black-and-white; the groups with translations by their number.
     // A slice, where the `ALL` of an enumeration of its own is an array `[Self; N]`: a constant of
     // a trait has one type for every implementor, and the number of keys differs by family.
     const ALL: &'static [Self];
@@ -215,7 +217,9 @@ pub trait CatalogueKey: sealed::Key + Copy + Eq + Hash + Debug + 'static {
 ///
 /// ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
 /// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
-/// frieze groups. They number the operations of a setting in the order given here, from 1.
+/// frieze groups. They give the operations in the order used here, the tables of the plane and
+/// frieze groups with numbers from 1. The settings with unique axis a, `2mm` and `m2m` of `mm2` and
+/// `11m` of the plane point group `m` stand in no table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct Setting<K> {
@@ -272,9 +276,10 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
     /// Operations that generate the group: the others are products of them.
     ///
     /// Each extends the group that those before it generate, and the list of the operations is
-    /// built in this order. The identity and the lattice translations are left out; a centring
-    /// translation comes first. A magnetic point group has the generators of its family group, each
-    /// with or without time reversal, and a grey one time reversal itself, 1′, as the last.
+    /// built in this order, but for the centring translation of a centred group: it is the first
+    /// generator and is applied last. The identity and the lattice translations are left out. A
+    /// magnetic point group has the generators of its family group, each with or without time
+    /// reversal, and a grey one time reversal itself, 1′, as the last.
     #[must_use]
     pub fn generators(self) -> &'static [K::Operation] {
         K::generators_of(self)
