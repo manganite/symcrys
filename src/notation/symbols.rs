@@ -125,8 +125,11 @@ impl<K: family::HermannMauguin> Setting<K> {
     /// The short Hermann–Mauguin symbol of the setting, such as `-3m1`, `-31m` or `pm`.
     ///
     /// It tells the orientation of `-3m1` and `-31m`, but not the unique axis of a monoclinic
-    /// setting, `2` in all three; the full symbol does ([`full_symbol`](Self::full_symbol)), and the
-    /// text of a setting (`Display`) tells every setting of a group apart.
+    /// setting, `2` in all three, nor whether the axes are hexagonal or rhombohedral where both
+    /// settings are written alike: `3`, `-3` and the grey and black-and-white groups of the
+    /// trigonal classes in their standard setting, such as `32'`. The full symbol tells the unique
+    /// axis ([`full_symbol`](Self::full_symbol)), and the text of a setting (`Display`) tells every
+    /// setting of a group apart.
     ///
     /// - **A crystal class** keeps the `1` that fixes the orientation (`321`, `31m`, `-3m1`); a
     ///   trigonal class on rhombohedral axes has none (`32`).

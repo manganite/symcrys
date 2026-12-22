@@ -260,10 +260,10 @@ class OverflowError(SymcrysError, builtins.OverflowError):
     """An exact result, or a value on the way to it, does not fit: an integer, or the numerator or
     denominator of a fraction, of 2⁶³ or more in magnitude.
 
-    Also raised for such a value in the input, and, where floating point is taken, for an `int` that
-    no `float` holds exactly, such as ``2**53 + 1``. It is a subclass of Python's own
-    `OverflowError` as well; ``from symcrys import *`` does not import it, so that it does not hide
-    Python's.
+    Also raised for the input: an `int` below −2⁶³ or above 2⁶³ − 1, a `Fraction` with a numerator
+    or denominator of 2⁶³ or more in magnitude, and, where floating point is taken, an `int` that no
+    `float` holds exactly, such as ``2**53 + 1``. It is a subclass of Python's own `OverflowError`
+    as well; ``from symcrys import *`` does not import it, so that it does not hide Python's.
 
     >>> import symcrys
     >>> try:
@@ -516,8 +516,7 @@ class InvalidToleranceError(SymcrysError):
 class DivisionByZeroError(SymcrysError):
     """A fraction has the denominator 0, in a text that is read, such as ``x+1/0,y``.
 
-    Python's own `Fraction` raises `ZeroDivisionError`; one of a subclass whose denominator reads 0
-    raises this.
+    Python's own `Fraction` raises `ZeroDivisionError`.
 
     >>> try:
     ...     SymOp.parse("x+1/0,-y", affine=True)
@@ -691,14 +690,14 @@ class NotOrthogonalError(SymcrysError):
 
 
 class NotCrystallographicError(SymcrysError):
-    """A Cartesian matrix is no crystallographic point operation within the tolerance: no rotation
-    by 360°/n with n = 1, 2, 3, 4 or 6, nor such a rotation combined with an inversion or a
-    reflection.
+    """A Cartesian matrix is no crystallographic point operation within three times the tolerance in
+    space and twice in the plane: no rotation by 360°/n with n = 1, 2, 3, 4 or 6, nor such a
+    rotation combined with an inversion or a reflection.
 
     An operation of a `CartesianGroup` is examined in the exact group, so that a fivefold rotation
     is refused at every tolerance. `index` is the position of the operation in the list, counted
-    from 0, `deviation` how far the matrix lies from such an operation: its trace from an integer,
-    or the largest difference of an entry.
+    from 0, and 0 for a single matrix, `deviation` how far the matrix lies from such an operation:
+    its trace from an integer, or the largest difference of an entry.
 
     >>> issubclass(NotCrystallographicError, SymcrysError)
     True
@@ -850,10 +849,12 @@ class FormUnresolvedError(SymcrysError):
 
 class NotIntrinsicallySymmetricError(SymcrysError):
     """The components of a tensor lack the intrinsic symmetry of its specification: two that it
-    makes equal, up to the sign, differ by the tolerance or more.
+    makes equal, up to the sign, differ by the tolerance or more, or one that it forbids is half the
+    tolerance or more.
 
     `component` and `partner` are their places in the list of components, counted from 0,
-    `deviation` their difference, relative to the largest component.
+    `deviation` their difference, relative to the largest component. A component that the symmetry
+    forbids is its own `partner`, and `deviation` twice its value.
 
     >>> issubclass(NotIntrinsicallySymmetricError, SymcrysError)
     True

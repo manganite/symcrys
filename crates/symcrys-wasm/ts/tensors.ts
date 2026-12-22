@@ -21,8 +21,8 @@ import { GIVEN, counted, describe, given, instance, jsonObject, optional, sameNu
  * under the inversion, a reflection or a rotoinversion.
  *
  * An operation turns a polar tensor by its matrix R; an axial one takes the factor det(R) as well,
- * −1 for these operations. Under a rotation the two behave alike. A polar vector is an electric
- * polarization, an axial one a magnetization. A string, `'Polar'` or `'Axial'`;
+ * −1 for these operations. Under a rotation the two behave alike. The electric polarization is a
+ * polar vector, the magnetization an axial one. A string, `'Polar'` or `'Axial'`;
  * {@link TensorKind.parse} makes it from its name, `axial`.
  *
  * @example
@@ -161,16 +161,18 @@ export const TensorRank: {
  *
  * - `'General'`: none, `Vⁿ`, at every rank;
  * - `'SymmetricFirstPair'`: the first two indices can be exchanged, `[V²]Vⁿ⁻²`, at rank 2 a
- *   symmetric tensor, such as the strain; rank 2 or more;
+ *   symmetric tensor, such as the strain, at rank 3 `e_ijk = e_jik`; rank 2 or more;
  * - `'SymmetricLastPair'`: the last two indices can be exchanged, `Vⁿ⁻²[V²]`, `d_ijk = d_ikj` at
  *   rank 3, as of the piezoelectric tensor and the susceptibility of second-harmonic generation;
  *   rank 2 or more, at rank 2 the same as the first pair;
- * - `'TotallySymmetric'`: all indices can be exchanged, `[Vⁿ]`; rank 2 or more;
- * - `'Antisymmetric'`: the exchange of the two indices changes the sign, `{V²}`; rank 2;
+ * - `'TotallySymmetric'`: all indices can be exchanged, `[Vⁿ]`, as of the susceptibility of
+ *   second-harmonic generation under Kleinman's condition; rank 2 or more;
+ * - `'Antisymmetric'`: the exchange of the two indices changes the sign, `{V²}`, `t_ij = −t_ji`;
+ *   rank 2;
  * - `'SymmetricPairs'`: the indices of the first pair can be exchanged and those of the last, but
  *   not the pairs, `[V²][V²]`, as of the photoelastic tensor; rank 4;
- * - `'SymmetricPairsExchangeable'`: the pairs can be exchanged as well, `[[V²][V²]]`, as of the
- *   elastic stiffnesses, `c_ijkl = c_jikl = c_klij`; rank 4.
+ * - `'SymmetricPairsExchangeable'`: the indices of each pair can be exchanged and the pairs as
+ *   well, `[[V²][V²]]`, as of the elastic stiffnesses, `c_ijkl = c_jikl = c_klij`; rank 4.
  *
  * @example
  * ```ts
@@ -1070,17 +1072,19 @@ export class Tensor {
    *
    * The number of components gives the dimension, except at rank 0, where `dimension` is needed.
    * The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, bounds the difference of two
-   * components that the symmetry makes equal, relative to the largest component: 5.1 and 5.3 beside
-   * a largest component of 52 are accepted within 0.004. The components are kept as given, their
-   * differences within the tolerance included.
+   * components that the symmetry makes equal, up to the sign, relative to the largest component:
+   * 5.1 and 5.3 beside a largest component of 52 are accepted within 0.004; of a component that it
+   * forbids it bounds twice the value. The components are kept as given, their differences within
+   * the tolerance included.
    *
    * @throws TypeError where `spec` is no `TensorSpec`, a component no number or an option of the
    * wrong type; a `RangeError` for a number of components that fits no dimension, for rank 0
    * without `dimension` and for a dimension other than 1, 2 and 3; a {@link SymcrysError} of the
-   * kind `NotIntrinsicallySymmetric` where two components that the symmetry makes equal differ by
-   * the tolerance or more, `NotFinite` for a component that is not finite, `InvalidInput` for a
-   * number of components that does not fit `dimension`, `InvalidTolerance` for a tolerance that
-   * cannot hold.
+   * kind `NotIntrinsicallySymmetric` where two components that the symmetry makes equal, up to the
+   * sign, differ by the tolerance or more, or one that it forbids is half the tolerance or more,
+   * `NotFinite` for a component that is not finite, `InvalidInput` for a number of components that
+   * does not fit `dimension`, `InvalidTolerance` for a tolerance that is not above 0 or not below
+   * its bound.
    * @example
    * ```ts
    * import { Tensor, TensorSpec } from 'symcrys';
@@ -1155,12 +1159,12 @@ export class Tensor {
    * The tensor of space that an array in Voigt's notation stands for, checked within a tolerance:
    * the reverse of {@link Tensor.toVoigt}.
    *
-   * The array has 6 numbers at rank 2, 3 × 6 at rank 3 for a tensor symmetric in its last pair and
-   * 6 × 3 for one symmetric in its first, and 6 × 6 at rank 4. A component whose pair is 4, 5 or 6
-   * is divided by the factor of the pair in `factors` ({@link VoigtFactor}), one factor at rank 2
-   * and 3, two at rank 4. The components must have the intrinsic symmetry of `spec` within the
-   * `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, as for the constructor: a matrix of
-   * elastic stiffnesses must be symmetric.
+   * The array has 6 numbers at rank 2, 3 × 6 at rank 3 for a tensor symmetric in its last pair or
+   * totally and 6 × 3 for one symmetric in its first alone, and 6 × 6 at rank 4. A component whose
+   * pair is 4, 5 or 6 is divided by the factor of the pair in `factors` ({@link VoigtFactor}), one
+   * factor at rank 2 and 3, two at rank 4. The components must have the intrinsic symmetry of
+   * `spec` within the `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, as for the constructor:
+   * a matrix of elastic stiffnesses must be symmetric.
    *
    * @throws TypeError where `spec` is no `TensorSpec`, an entry no number, `factors` no array or a
    * factor no `VoigtFactor`; a `RangeError` for an array of none of these shapes; a
@@ -1168,7 +1172,7 @@ export class Tensor {
    * not write, another number of factors or an array of another shape than the specification gives,
    * `NotFinite` for an entry that is not finite, `OutOfRange` for a component that is not zero and
    * is rounded to zero, `NotIntrinsicallySymmetric` for an array that lacks the intrinsic symmetry,
-   * `InvalidTolerance` for a tolerance that cannot hold.
+   * `InvalidTolerance` for a tolerance that is not above 0 or not below its bound.
    * @example
    * ```ts
    * import { Tensor, TensorProperty } from 'symcrys';
@@ -1234,8 +1238,9 @@ export class Tensor {
    *
    * The components are `t′_ijk = Σ R_ia R_jb R_kc t_abc`, for an axial tensor times det R, which is
    * −1 for an improper matrix. The result has the intrinsic symmetry exactly: components that it
-   * makes equal are set to their mean, those that it forbids to zero. A tensor that had the
-   * symmetry within a tolerance only is so replaced by its symmetric part.
+   * makes equal, up to the sign, are set to their mean, each with its sign, those that it forbids
+   * to zero. A tensor that had the symmetry within a tolerance only is so replaced by its symmetric
+   * part.
    *
    * @throws TypeError where `matrix` is no `OrthogonalMatrix`; a `RangeError` for a matrix of
    * another dimension; a {@link SymcrysError} of the kind `OutOfRange` for a component beyond the
@@ -1259,11 +1264,11 @@ export class Tensor {
    * 22 as 2, 33 as 3, 23 as 4, 31 as 5, 12 as 6.
    *
    * It writes a symmetric tensor of rank 2 as 6 numbers, one of rank 3 as the rows of a 3 × 6
-   * matrix where it is symmetric in its last pair and of a 6 × 3 matrix where in its first, and one
-   * of rank 4 symmetric in both pairs as those of a 6 × 6 matrix. Where a pair is 4, 5 or 6, the
-   * component is multiplied by the factor of the pair in `factors` ({@link VoigtFactor}), one
-   * factor at rank 2 and 3, two at rank 4. Of two components that differ within the tolerance of
-   * the tensor, the one with the pair as written here is taken: 23, 31, 12.
+   * matrix where it is symmetric in its last pair or totally and of a 6 × 3 matrix where in its
+   * first alone, and one of rank 4 symmetric in both pairs as those of a 6 × 6 matrix. Where a pair
+   * is 4, 5 or 6, the component is multiplied by the factor of the pair in `factors`
+   * ({@link VoigtFactor}), one factor at rank 2 and 3, two at rank 4. Of two components that differ
+   * within the tolerance of the tensor, the one with the pair as written here is taken: 23, 31, 12.
    *
    * @throws TypeError where a factor is no `VoigtFactor`; a `RangeError` for a tensor of the plane
    * or of the line; a {@link SymcrysError} of the kind `InvalidInput` for a specification that has

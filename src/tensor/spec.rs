@@ -245,7 +245,7 @@ impl TensorSpec {
         self.kind
     }
 
-    /// The symmetry under permutations of its own indices.
+    /// The symmetry under exchange of its own indices.
     pub const fn intrinsic_symmetry(self) -> IntrinsicSymmetry {
         self.intrinsic_symmetry
     }

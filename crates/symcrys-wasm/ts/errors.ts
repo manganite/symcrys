@@ -187,7 +187,7 @@ export const ConventionalDefect: {
 });
 
 /**
- * The data of each kind of {@link SymcrysError}: what the kind says, and its fields.
+ * The data of each kind of {@link SymcrysError}: when it is raised, and its fields.
  *
  * Every kind has `operation`, the function that was called, `CrystalClass.setting`, or the class
  * for a constructor.
@@ -208,8 +208,8 @@ export const ConventionalDefect: {
  */
 export interface SymcrysErrorData {
   /** An exact result, or a value on the way to it, does not fit: an integer, or the numerator or
-   * denominator of a fraction, beyond ±(2⁵³ − 1), the integers that a `number` holds exactly;
-   * also raised for such an integer in the input. */
+   * denominator of a fraction, beyond ±(2⁵³ − 1), up to which a `number` tells every integer
+   * from the next (`Number.MAX_SAFE_INTEGER`); also raised for such an integer in the input. */
   readonly Overflow: { readonly operation: string };
   /** A matrix has no inverse where one is needed, its determinant being zero, or the basis of a
    * cell is degenerate: its edge vectors lie on one line or in one plane, or so nearly that
@@ -335,11 +335,12 @@ export interface SymcrysErrorData {
     readonly index: number;
     readonly deviation: number;
   };
-  /** A Cartesian matrix is no crystallographic point operation within the tolerance: no rotation
-   * by 360°/n with n = 1, 2, 3, 4 or 6, nor such a rotation combined with an inversion or a
-   * reflection. An operation of a {@link CartesianGroup} is examined in the exact group, so
-   * that a fivefold rotation is refused at every tolerance. `index` is the position of the
-   * operation in the list, counted from 0, `deviation` how far the matrix lies from such an
+  /** A Cartesian matrix is no crystallographic point operation within three times the tolerance
+   * in space and twice in the plane: no rotation by 360°/n with n = 1, 2, 3, 4 or 6, nor such a
+   * rotation combined with an inversion or a reflection. An operation of a
+   * {@link CartesianGroup} is examined in the exact group, so that a fivefold rotation is
+   * refused at every tolerance. `index` is the position of the operation in the list, counted
+   * from 0, and 0 for a single matrix, `deviation` how far the matrix lies from such an
    * operation: its trace from an integer, or the largest difference of an entry. */
   readonly NotCrystallographic: {
     readonly operation: string;
@@ -396,9 +397,11 @@ export interface SymcrysErrorData {
     readonly pivots: number;
   };
   /** The components of a tensor lack the intrinsic symmetry of its specification: two that it
-   * makes equal, up to the sign, differ by the tolerance or more. `component` and `partner` are
-   * their places in the list of components, counted from 0, `deviation` their difference,
-   * relative to the largest component. */
+   * makes equal, up to the sign, differ by the tolerance or more, or one that it forbids is
+   * half the tolerance or more. `component` and `partner` are their places in the list of
+   * components, counted from 0, `deviation` their difference, relative to the largest
+   * component. A component that the symmetry forbids is its own `partner`, and `deviation`
+   * twice its value. */
   readonly NotIntrinsicallySymmetric: {
     readonly operation: string;
     readonly component: number;

@@ -136,9 +136,9 @@ impl Scalar for f64 {
 /// The numbers in which the coordinates of a point or the coefficients of a vector are given:
 /// [`Rational`], computed exactly, or `f64`, computed in floating point.
 ///
-/// The image of a point or a vector under an exact operation or change of coordinates is given in the
-/// numbers of the point. In floating point it can differ from the exact one, correctly rounded, in the
-/// last digits. No other type can implement it.
+/// The image of a point or a vector under an exact operation or change of coordinates is given in
+/// the numbers of the point. In floating point it can differ from the correctly rounded value in
+/// the last digits. No other type can implement it.
 // In floating point the entries of the matrix and of the vector it adds are converted by
 // `Rational::to_f64`, and each component is the products and sums in a fixed order, each rounded to
 // the 53 bits of an `f64` with an exponent of 32 bits, so that a result within the range of `f64`

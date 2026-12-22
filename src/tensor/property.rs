@@ -22,8 +22,8 @@ use super::voigt::VoigtFactor;
 pub enum TensorProperty {
     /// A spontaneous electric polarization, which changes with the temperature: a polar vector.
     Pyroelectric,
-    /// A net rotation of structural units about an axis, also called the axial toroidal moment: an
-    /// axial vector.
+    /// Ferroaxial order, a net rotation of structural units about an axis: an axial vector, the
+    /// axial toroidal moment.
     Ferroaxial,
     /// Optical activity, the rotation of the plane of polarized light: the gyration tensor `g_ij`,
     /// axial, of rank 2 and symmetric.
@@ -85,8 +85,7 @@ impl TensorProperty {
 pub enum MagneticTensorProperty {
     /// A spontaneous electric polarization, as [`TensorProperty::Pyroelectric`]; time-even.
     Pyroelectric,
-    /// A net rotation of structural units about an axis, as [`TensorProperty::Ferroaxial`];
-    /// time-even.
+    /// Ferroaxial order, as [`TensorProperty::Ferroaxial`]; time-even.
     Ferroaxial,
     /// Optical activity, as [`TensorProperty::Gyrotropic`]; time-even.
     Gyrotropic,

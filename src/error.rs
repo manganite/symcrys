@@ -73,8 +73,8 @@ pub enum Error {
     },
     /// An entry of the matrix P of a change of coordinates, given in floating point, cannot be read
     /// as a fraction: none with a denominator of at most `largest_denominator` lies within the
-    /// tolerance. Or it is a third or a sixth rounded to two or three places (0.333), which may be
-    /// that fraction or the decimal, and lies farther from the fraction than the tolerance.
+    /// tolerance. Or it is a third or a sixth rounded to two or three decimals (0.333), which may
+    /// be that fraction or the decimal, and lies farther from the fraction than the tolerance.
     NotRational {
         /// The method the caller called, as its path (`CoordinateChange::read`).
         operation: &'static str,
@@ -105,8 +105,8 @@ pub enum Error {
     },
     /// A component of the origin shift of a change of coordinates, given in floating point, cannot
     /// be read as a fraction: it is not within 10⁻⁹ of one with a denominator of at most 1000. Or
-    /// it is a third or a sixth rounded to two or three places (0.333), which may be that fraction
-    /// or the decimal.
+    /// it is a third or a sixth rounded to two or three decimals (0.333), which may be that
+    /// fraction or the decimal.
     ///
     /// A shift that is no fraction, such as one computed from a structure, is subtracted from the
     /// points instead.
@@ -119,7 +119,7 @@ pub enum Error {
         value: f64,
     },
     /// A component of the translation part of an operation, given in floating point, is no multiple
-    /// of 1/24, neither exactly nor rounded to three places or more (0.333 for 1/3). Any other
+    /// of 1/24, neither exactly nor rounded to three decimals or more (0.333 for 1/3). Any other
     /// translation is given as a fraction.
     NotWrittenTranslation {
         /// The method the caller called, as its path (`AffineOp::read`).
@@ -220,9 +220,9 @@ pub enum Error {
         /// The largest entry of `|MᵀM − 1|` for the matrix M.
         deviation: f64,
     },
-    /// A Cartesian matrix is no crystallographic point operation within the tolerance: no rotation
-    /// by 360°/n with n = 1, 2, 3, 4 or 6, nor such a rotation combined with an inversion or a
-    /// reflection.
+    /// A Cartesian matrix is no crystallographic point operation within three times the tolerance
+    /// in space and twice in the plane: no rotation by 360°/n with n = 1, 2, 3, 4 or 6, nor such a
+    /// rotation combined with an inversion or a reflection.
     ///
     /// An operation of a [`CartesianGroup`](crate::CartesianGroup) is examined in the exact group,
     /// so that a fivefold rotation is refused at every tolerance.
@@ -231,7 +231,7 @@ pub enum Error {
     NotCrystallographic {
         /// The method the caller called, as its path (`CartesianGroup::describe_operations`).
         operation: &'static str,
-        /// The position of the operation in the list, counted from 0.
+        /// The position of the operation in the list, counted from 0; 0 for a single matrix.
         index: usize,
         /// How far the matrix lies from such an operation: its trace from an integer, or the
         /// largest difference of an entry.
@@ -308,16 +308,19 @@ pub enum Error {
         pivots: usize,
     },
     /// The components of a tensor lack the intrinsic symmetry of its specification: two that it
-    /// makes equal, up to the sign, differ by the tolerance or more. A component is numbered by its
-    /// place in the list of components, counted from 0.
+    /// makes equal, up to the sign, differ by the tolerance or more, or one that it forbids is half
+    /// the tolerance or more. A component is numbered by its place in the list of components,
+    /// counted from 0.
     NotIntrinsicallySymmetric {
         /// The method the caller called, as its path (`Tensor::new`).
         operation: &'static str,
         /// A component.
         component: usize,
-        /// The component that it should equal, up to the sign.
+        /// The component that it should equal, up to the sign; for a component that the symmetry
+        /// forbids, the component itself.
         partner: usize,
-        /// Their difference, relative to the largest component.
+        /// Their difference, relative to the largest component; twice the value of a component that
+        /// the symmetry forbids.
         deviation: f64,
     },
 }

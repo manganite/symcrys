@@ -110,16 +110,17 @@ impl<const N: usize> Tensor<N> {
     /// The tensor of a specification with the given components, which must have its intrinsic
     /// symmetry within a tolerance.
     ///
-    /// The tolerance bounds the difference of two components that the symmetry makes equal,
-    /// relative to the largest component: 5.1 and 5.3 beside a largest component of 52 are accepted
-    /// within 0.004. The components are kept as given, their differences within the tolerance
-    /// included.
+    /// The tolerance bounds the difference of two components that the symmetry makes equal, up to
+    /// the sign, relative to the largest component: 5.1 and 5.3 beside a largest component of 52
+    /// are accepted within 0.004; of a component that it forbids it bounds twice the value. The
+    /// components are kept as given, their differences within the tolerance included.
     ///
     /// # Errors
     ///
     /// [`Error::InvalidInput`] for a number of components other than Nⁿ; [`Error::NotFinite`] for a
     /// component that is not finite; [`Error::NotIntrinsicallySymmetric`] where two components that
-    /// the symmetry makes equal differ by the tolerance or more.
+    /// the symmetry makes equal, up to the sign, differ by the tolerance or more, or one that it
+    /// forbids is half the tolerance or more.
     pub fn new_with(
         spec: TensorSpec,
         components: impl Into<Box<[f64]>>,
@@ -170,8 +171,9 @@ impl<const N: usize> Tensor<N> {
     ///
     /// The components are `t′_ijk = Σ R_ia R_jb R_kc t_abc`, for an axial tensor times det R, which
     /// is −1 for an improper matrix. The result has the intrinsic symmetry exactly: components that
-    /// it makes equal are set to their mean, those that it forbids to zero. A tensor that had the
-    /// symmetry within a tolerance only is so replaced by its symmetric part.
+    /// it makes equal, up to the sign, are set to their mean, each with its sign, those that it
+    /// forbids to zero. A tensor that had the symmetry within a tolerance only is so replaced by
+    /// its symmetric part.
     ///
     /// # Errors
     ///

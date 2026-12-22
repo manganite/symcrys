@@ -440,17 +440,19 @@ dimensional!(
 /// Made from `spec`, a `TensorSpec`, and `components`, a list of numbers. Their number gives the
 /// dimension, except at rank 0, where `dimension` is needed. The components must have the intrinsic
 /// symmetry of the specification within `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not
-/// given. It bounds the difference of two components that the symmetry makes equal, relative to the
-/// largest component: 5.1 and 5.3 beside a largest component of 52 are accepted within 0.004. The
-/// components are kept as given, their differences within the tolerance included.
+/// given. It bounds the difference of two components that the symmetry makes equal, up to the sign,
+/// relative to the largest component: 5.1 and 5.3 beside a largest component of 52 are accepted
+/// within 0.004; of a component that it forbids it bounds twice the value. The components are kept
+/// as given, their differences within the tolerance included.
 ///
-/// Raises `NotIntrinsicallySymmetricError` where two components that the symmetry makes equal
-/// differ by the tolerance or more, `NotFiniteError` for a component that is not finite,
-/// `InvalidInputError` for a number of components that does not fit `dimension`,
-/// `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for a number of
-/// components that fits no dimension, for rank 0 without `dimension` and for a dimension other than
-/// 1, 2 and 3, `OverflowError` for an `int` that no `float` holds exactly, such as ``2**53 + 1``,
-/// and `TypeError` for a value of another type.
+/// Raises `NotIntrinsicallySymmetricError` where two components that the symmetry makes equal, up
+/// to the sign, differ by the tolerance or more, or one that it forbids is half the tolerance or
+/// more, `NotFiniteError` for a component that is not finite, `InvalidInputError` for a number of
+/// components that does not fit `dimension`, `InvalidToleranceError` for a tolerance that is not
+/// above 0 or not below its bound, `ValueError` for a number of components that fits no dimension,
+/// for rank 0 without `dimension` and for a dimension other than 1, 2 and 3, `OverflowError` for an
+/// `int` that no `float` holds exactly, such as ``2**53 + 1``, and `TypeError` for a value of
+/// another type.
 ///
 /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
 /// >>> tensor = Tensor(spec, [1.0, 2.0, 2.0, 3.0])
@@ -623,9 +625,9 @@ impl Tensor {
     /// tolerance: the reverse of `to_voigt`.
     ///
     /// The array `voigt` has 6 numbers at rank 2, 3 × 6 at rank 3 for a tensor symmetric in its
-    /// last pair and 6 × 3 for one symmetric in its first, and 6 × 6 at rank 4. A component whose
-    /// pair is 4, 5 or 6 is divided by the factor of the pair in `factors`, a list of
-    /// `VoigtFactor`, one at rank 2 and 3, two at rank 4. The components must have the intrinsic
+    /// last pair or totally and 6 × 3 for one symmetric in its first alone, and 6 × 6 at rank 4. A
+    /// component whose pair is 4, 5 or 6 is divided by the factor of the pair in `factors`, a list
+    /// of `VoigtFactor`, one at rank 2 and 3, two at rank 4. The components must have the intrinsic
     /// symmetry of `spec` within `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given, as
     /// for the class `Tensor`: a matrix of elastic stiffnesses must be symmetric.
     ///
@@ -633,9 +635,9 @@ impl Tensor {
     /// number of factors, or an array of another shape than the specification gives,
     /// `NotFiniteError` for an entry that is not finite, `OutOfRangeError` for a component that is
     /// not zero and is rounded to zero, `NotIntrinsicallySymmetricError` for an array that lacks
-    /// the intrinsic symmetry, `InvalidToleranceError` for a tolerance that cannot hold,
-    /// `ValueError` for an array of none of these shapes, `OverflowError` for an `int` that no
-    /// `float` holds exactly, and `TypeError` for a value of another type.
+    /// the intrinsic symmetry, `InvalidToleranceError` for a tolerance that is not above 0 or not
+    /// below its bound, `ValueError` for an array of none of these shapes, `OverflowError` for an
+    /// `int` that no `float` holds exactly, and `TypeError` for a value of another type.
     ///
     /// >>> d = Tensor.read_voigt(TensorProperty.Piezoelectric.spec(), [[0, 0, 0, 1, 0, 0], [0] * 6, [0] * 6], [VoigtFactor.Two])
     /// >>> d.components()[5]
@@ -685,8 +687,9 @@ impl Tensor {
     ///
     /// The components are ``t′_ijk = Σ R_ia R_jb R_kc t_abc``, for an axial tensor times det R,
     /// which is −1 for an improper matrix. The result has the intrinsic symmetry exactly:
-    /// components that it makes equal are set to their mean, those that it forbids to zero. A
-    /// tensor that had the symmetry within a tolerance only is so replaced by its symmetric part.
+    /// components that it makes equal, up to the sign, are set to their mean, each with its sign,
+    /// those that it forbids to zero. A tensor that had the symmetry within a tolerance only is so
+    /// replaced by its symmetric part.
     ///
     /// Raises `OutOfRangeError` for a component beyond the range of a `float`, `ValueError` for a
     /// matrix of another dimension, and `TypeError` for a value that is no `OrthogonalMatrix`.
@@ -722,11 +725,11 @@ impl Tensor {
     /// 1, 22 as 2, 33 as 3, 23 as 4, 31 as 5, 12 as 6.
     ///
     /// It writes a symmetric tensor of rank 2 as 6 numbers, one of rank 3 as an array of 3 × 6
-    /// where it is symmetric in its last pair and of 6 × 3 where in its first, and one of rank 4
-    /// symmetric in both pairs as one of 6 × 6. Where a pair is 4, 5 or 6, the component is
-    /// multiplied by the factor of the pair in `factors`, a list of `VoigtFactor`, one at rank 2
-    /// and 3, two at rank 4. Of two components that differ within the tolerance of the tensor, the
-    /// one with the pair as written here is taken: 23, 31, 12.
+    /// where it is symmetric in its last pair or totally and of 6 × 3 where in its first alone, and
+    /// one of rank 4 symmetric in both pairs as one of 6 × 6. Where a pair is 4, 5 or 6, the
+    /// component is multiplied by the factor of the pair in `factors`, a list of `VoigtFactor`, one
+    /// at rank 2 and 3, two at rank 4. Of two components that differ within the tolerance of the
+    /// tensor, the one with the pair as written here is taken: 23, 31, 12.
     ///
     /// Raises `InvalidInputError` for a specification that has no such pair, or another number of
     /// factors, `OutOfRangeError` for a component that its factors take beyond the largest `float`,
@@ -815,9 +818,9 @@ impl Tensor {
 ///
 /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
 /// `NotFiniteError` for an entry that is not finite, `InvalidToleranceError` for a tolerance that
-/// cannot hold, `ValueError` for a matrix that is not square of 1, 2 or 3 rows, `OverflowError` for
-/// an `int` that no `float` holds exactly, such as ``2**53 + 1``, and `TypeError` for an entry that
-/// is no number.
+/// is not above 0 or not below its bound, `ValueError` for a matrix that is not square of 1, 2 or 3
+/// rows, `OverflowError` for an `int` that no `float` holds exactly, such as ``2**53 + 1``, and
+/// `TypeError` for an entry that is no number.
 ///
 /// >>> OrthogonalMatrix([[0.0, 1.0], [1.0, 0.0]]).is_proper()
 /// False

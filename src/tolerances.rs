@@ -34,10 +34,10 @@ pub const WRITTEN_FRACTION_EPSILON: f64 = 1e-9;
 /// The largest denominator of a fraction written to rounding ([`WRITTEN_FRACTION_EPSILON`]): 0.375
 /// is 3/8.
 ///
-/// A convention of the crate (`docs/conventions.md`, "Fractions written to rounding"): every
-/// decimal fraction of three places has such a denominator, and a number that is no such fraction
-/// lies within [`WRITTEN_FRACTION_EPSILON`] of one with a chance of about 6·10⁻⁴, as about
-/// 3·1000²/π² of them lie in an interval of length 1, each with a window of 2·10⁻⁹.
+/// A convention of the crate (`docs/conventions.md`, "Fractions written to rounding"): every number
+/// of three decimals has such a denominator, and a number that is no such fraction lies within
+/// [`WRITTEN_FRACTION_EPSILON`] of one with a chance of about 6·10⁻⁴, as about 3·1000²/π² of them
+/// lie in an interval of length 1, each with a window of 2·10⁻⁹.
 pub const WRITTEN_FRACTION_DENOMINATOR: i64 = 1000;
 
 /// The numbers of places at which a decimal that is the rounding of a third or a sixth is refused
@@ -61,8 +61,8 @@ pub const WRITTEN_TRANSLATION_DENOMINATOR: i64 = 24;
 /// 1/3, 0.33 is refused.
 ///
 /// A convention of the crate (`docs/conventions.md`, "Translations written as decimals"): from
-/// three places on every multiple of 1/24 has one rounding (1/8 = 0.125 has two at two places, 0.12
-/// and 0.13), and 24 of the 1000 decimals of a unit interval are read.
+/// three decimals on every multiple of 1/24 has one rounding (1/8 = 0.125 has two at two decimals,
+/// 0.12 and 0.13), and 24 of the 1000 numbers of three decimals in a unit interval are read.
 pub const WRITTEN_TRANSLATION_PLACES: i64 = 3;
 
 /// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a

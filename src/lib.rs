@@ -41,8 +41,8 @@
 //!   [`PointGroupMap`];
 //! - operations: [`SymOp`], as [`PointOp`] without and as [`AffineOp`] with a translation, and
 //!   [`CartesianOp`];
-//! - directions and faces: [`Uvw`] and [`Hkl`], with four indices [`Uvtw`] and [`Hkil`]; the faces
-//!   equivalent to one: [`CrystalForm`];
+//! - directions and faces: [`Uvw`] and [`Hkl`], with four indices [`Uvtw`] and [`Hkil`]; the
+//!   crystal form of a face, all faces equivalent to it: [`CrystalForm`];
 //! - positions: [`WyckoffPosition`], [`SiteSymmetry`], [`OrbitEntry`], [`WyckoffDistance`],
 //!   [`SymmetryElement`], [`AsymmetricUnit`];
 //! - changes of coordinates: [`CoordinateChange`];
@@ -55,9 +55,8 @@
 //! The space, rod and layer groups have no symbols and settings here; a space group can be given by
 //! its operations.
 //!
-//! The conventions (settings, symbols, axes, tolerances) are stated in `docs/conventions.md`, each
-//! with its printed source. An item names a source only where its result can be compared with a
-//! printed table, or where the literature differs.
+//! The conventions of the crate (settings, symbols, axes, tolerances), with their print sources:
+//! <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>.
 //!
 //! # The feature `serde`
 //!
@@ -86,8 +85,8 @@
 //!   being: a setting the group has, a rational in range, a tolerance below its bound, a lattice of
 //!   a basis, a change of coordinates of an invertible P, an operation with a matrix of determinant
 //!   1 or −1, a group within its bound, an [`OrthogonalMatrix`] at the largest tolerance of its
-//!   kind. A [`Tensor`] is read by its specification and its Nⁿ finite components; whether they
-//!   have its intrinsic symmetry is not checked, as [`Tensor::new`] does.
+//!   kind. A [`Tensor`] is read by its specification and its Nⁿ finite components; their
+//!   intrinsic symmetry, which [`Tensor::new`] checks, is not checked.
 //! - A type whose fields are public is read as it is written. Results that only the crate makes
 //!   (Wyckoff positions, crystal forms, asymmetric units, identifications, tensor forms) and those
 //!   that refer to a setting ([`WyckoffDistance`], [`SymbolPosition`]) are written only; [`Error`]

@@ -645,7 +645,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// [`cartesian_operations`](Self::cartesian_operations). A crystal class takes a
     /// [`TensorSpec`], a magnetic point group a [`MagneticTensorSpec`], which tells whether the
     /// tensor is time-even or time-odd: a time-odd tensor changes sign under an operation with time
-    /// reversal. The form is computed once.
+    /// reversal.
     ///
     /// # Panics
     ///
@@ -722,7 +722,7 @@ impl CartesianGroup<3, NonMagnetic> {
     ///
     /// A group without time reversal takes a [`TensorSpec`], for a time-even tensor. A component
     /// counts as independent only where it is so by more than the errors of the matrices given
-    /// ([`max_deviation`](Self::max_deviation)). The form is computed once.
+    /// ([`max_deviation`](Self::max_deviation)).
     ///
     /// # Errors
     ///
@@ -757,7 +757,7 @@ impl CartesianGroup<3, Magnetic> {
     /// A group with time reversal takes a [`MagneticTensorSpec`], whose time-odd tensor changes
     /// sign under an operation combined with time reversal. A component counts as independent only
     /// where it is so by more than the errors of the matrices given
-    /// ([`max_deviation`](Self::max_deviation)). The form is computed once.
+    /// ([`max_deviation`](Self::max_deviation)).
     ///
     /// # Errors
     ///

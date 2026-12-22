@@ -28,7 +28,7 @@ initialise();
  *   {@link PointGroupMap}.
  * - Operations: {@link SymOp}, without or with a translation, and {@link CartesianOp}.
  * - Directions and faces: {@link Uvw} and {@link Hkl}, with four indices {@link Uvtw} and
- *   {@link Hkil}; the faces equivalent to one: {@link CrystalForm}.
+ *   {@link Hkil}; the crystal form of a face, all faces equivalent to it: {@link CrystalForm}.
  * - Positions: {@link WyckoffPosition}, {@link SiteSymmetry}, {@link OrbitEntry},
  *   {@link WyckoffDistance}, {@link SymmetryElement}, {@link AsymmetricUnit}.
  * - Changes of coordinates: {@link CoordinateChange}.
@@ -50,6 +50,15 @@ initialise();
  * https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md | the conventions of the
  * package}; those of the lattices and cells in its sections "Classifications", "Changes of
  * coordinates", "Cartesian frame" and "Metric of a cell".
+ *
+ * @example
+ * ```ts
+ * import { CrystalClass, Uvw } from 'symcrys';
+ *
+ * const group = CrystalClass.of('m-3m');
+ * group.order(); // => 48
+ * group.standardSetting().siteSymmetry(new Uvw(1, 1, 0)).multiplicity; // => 12
+ * ```
  *
  * @packageDocumentation
  */

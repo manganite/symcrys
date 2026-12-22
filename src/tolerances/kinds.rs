@@ -84,8 +84,9 @@ kinds! {
     MetricTensors = 1.0, "metric tensors",
         "a diagonal entry is |R·eᵢ|² − 1 for a Cartesian unit vector eᵢ, above −1, so that a \
          tolerance of 1 or more would take every shortening along an axis for a kept metric";
-    /// Tolerance of the components of a tensor that its intrinsic symmetry makes equal: their
-    /// difference relative to the largest component.
+    /// Tolerance of the intrinsic symmetry of a tensor: the difference of two components that it
+    /// makes equal, up to the sign, relative to the largest component, and twice the value of one
+    /// that it forbids.
     ///
     /// The bound is 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
     Components = 1.0, "components of tensors",

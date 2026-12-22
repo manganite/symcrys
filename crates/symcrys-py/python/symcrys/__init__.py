@@ -24,8 +24,8 @@ all families share stands here:
 - groups given by their operations: `AffineGroup` in the basis of a lattice, `CartesianGroup` as
   Cartesian matrices; the point group of a group with translations is a `PointGroupMap`;
 - operations: `SymOp`, without or with a translation, and `CartesianOp`;
-- directions and faces: `Uvw` and `Hkl`, with four indices `Uvtw` and `Hkil`; the faces equivalent
-  to one: `CrystalForm`;
+- directions and faces: `Uvw` and `Hkl`, with four indices `Uvtw` and `Hkil`; the crystal form of a
+  face, all faces equivalent to it: `CrystalForm`;
 - positions: `WyckoffPosition`, `SiteSymmetry`, `OrbitEntry`, `WyckoffDistance`, `SymmetryElement`,
   `AsymmetricUnit`;
 - changes of coordinates: `CoordinateChange`;
@@ -41,6 +41,14 @@ that symcrys refuses raises a `SymcrysError`, one subclass per reason.
 
 The conventions of the package, with their print sources:
 <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>.
+
+>>> from symcrys import Uvw
+>>> from symcrys.crystal_classes import CrystalClass
+>>> group = CrystalClass("m-3m")
+>>> group.order()
+48
+>>> group.standard_setting().site_symmetry(Uvw(1, 1, 0)).multiplicity
+12
 
 >>> import symcrys
 >>> from fractions import Fraction

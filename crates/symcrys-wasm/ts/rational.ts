@@ -30,10 +30,11 @@ function argument(value: unknown, name: string, operation: string): Rational {
 /**
  * An exact rational number n/d in lowest terms, the denominator positive.
  *
- * Numerator and denominator are integers within ±(2⁵³ − 1), those that a `number` holds exactly. It
- * is a value without arithmetic: exact results come as `Rational`s, and exact input is passed as
- * them. Made from its parts, from its text ({@link Rational.parse}) or from a `number`
- * ({@link Rational.fromNumber}). Written `1/2`, or `2` for an integer. Immutable.
+ * Numerator and denominator are integers within ±(2⁵³ − 1), up to which a `number` tells every
+ * integer from the next (`Number.MAX_SAFE_INTEGER`). It is a value without arithmetic: exact
+ * results come as `Rational`s, and exact input is passed as them. Made from its parts, from its
+ * text ({@link Rational.parse}) or from a `number` ({@link Rational.fromNumber}). Written `1/2`, or
+ * `2` for an integer. Immutable.
  *
  * @example
  * ```ts

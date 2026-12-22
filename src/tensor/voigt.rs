@@ -67,9 +67,11 @@ impl VoigtFactor {
 pub enum Voigt {
     /// A symmetric tensor of rank 2, such as the strain: `v[α]`.
     Vector([f64; 6]),
-    /// A tensor of rank 3 symmetric in its last pair, such as the piezoelectric `d_iα`: `v[i][α]`.
+    /// A tensor of rank 3 symmetric in its last pair, such as the piezoelectric `d_iα`, or totally:
+    /// `v[i][α]`.
     ThreeBySix([[f64; 6]; 3]),
-    /// A tensor of rank 3 symmetric in its first pair, such as the piezoelectric `e_αk`: `v[α][k]`.
+    /// A tensor of rank 3 symmetric in its first pair alone, such as the piezoelectric `e_αk`:
+    /// `v[α][k]`.
     SixByThree([[f64; 3]; 6]),
     /// A tensor of rank 4 symmetric in both pairs, such as the elastic stiffnesses `c_αβ`:
     /// `v[α][β]`.

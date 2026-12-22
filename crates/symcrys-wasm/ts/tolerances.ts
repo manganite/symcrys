@@ -126,8 +126,8 @@ export const tolerances: {
    */
   readonly HALF_LEAST_DISTANCE: number;
   /**
-   * The largest count that an error gives, 2⁵³ − 1, the largest integer that a `number` holds
-   * exactly; it stands for a larger one as well.
+   * The largest count that an error gives, 2⁵³ − 1, up to which a `number` tells every integer from
+   * the next (`Number.MAX_SAFE_INTEGER`); it stands for a larger one as well.
    *
    * @example
    * ```ts
@@ -294,8 +294,9 @@ export const tolerances: {
    */
   readonly METRIC_TENSORS_TOLERANCE_BOUND: number;
   /**
-   * The bound of a tolerance of the components of a tensor that its intrinsic symmetry makes equal,
-   * 1, which measures their difference relative to the largest component.
+   * The bound of a tolerance of the intrinsic symmetry of a tensor, 1, which measures the
+   * difference of two components that it makes equal, up to the sign, relative to the largest
+   * component, and twice the value of one that it forbids.
    *
    * @example
    * ```ts
