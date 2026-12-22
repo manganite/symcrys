@@ -561,14 +561,14 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
             K::Choice::read(qualifier).ok_or_else(|| Error::Parse {
                 operation: OPERATION,
                 input: text.to_string(),
-                expected: match K::Choice::QUALIFIERS {
-                    Some(qualifiers) => format!(
-                        "a symbol, and after a comma a qualifier of the family: {qualifiers}"
+                expected: if K::Choice::qualified().next().is_some() {
+                    crate::error::one_of(
+                        "a symbol, and after a comma a qualifier of the family",
+                        K::Choice::qualified().filter_map(Choice::qualifier),
                     )
-                    .into(),
-                    None => {
-                        "the symbol of a setting without a qualifier: the family has none".into()
-                    }
+                    .into()
+                } else {
+                    "the symbol of a setting without a qualifier: the family has none".into()
                 },
             })?,
         ),
@@ -606,7 +606,7 @@ fn read_setting<K: ReadingFamily>(text: &str) -> Result<Setting<K>> {
 /// where the full symbol alone names another setting.
 fn setting_text<K: ReadingFamily>(setting: Setting<K>) -> String {
     let full = setting.full_symbol();
-    match K::Choice::of(setting).text() {
+    match K::Choice::of(setting).qualifier() {
         Some(qualifier) if read_setting::<K>(full) != Ok(setting) => format!("{full}, {qualifier}"),
         _ => full.to_string(),
     }

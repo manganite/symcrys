@@ -293,7 +293,7 @@ impl UniqueAxis {
 
 impl fmt::Display for UniqueAxis {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.letter())
+        fmt::Write::write_char(f, self.letter())
     }
 }
 
@@ -309,7 +309,7 @@ impl FromStr for UniqueAxis {
             _ => Err(Error::Parse {
                 operation: OPERATION,
                 input: s.to_string(),
-                expected: "a unique axis: a, b or c".into(),
+                expected: crate::error::one_of("a unique axis", Self::ALL).into(),
             }),
         })
     }

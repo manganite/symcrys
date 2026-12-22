@@ -450,7 +450,7 @@ class MagneticPointGroup(_PointGroupKey):
 
         >>> from symcrys.lattices import AxialSystem, UniqueAxis
         >>> MagneticPointGroup("32'").setting_with(axes=AxialSystem.Rhombohedral).axes()
-        <AxialSystem.Rhombohedral: 'Rhombohedral'>
+        <AxialSystem.Rhombohedral: 'rhombohedral axes'>
         >>> MagneticPointGroup("2'/m").setting_with(unique_axis=UniqueAxis.C).full_symbol()
         "1 1 2'/m"
         """

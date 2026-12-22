@@ -184,6 +184,11 @@ fn the_texts_of_the_vocabulary_of_cells_list_what_is_read() {
              oc, tp or hp",
         ),
         (
+            read::<AxialSystem>("hexagonal"),
+            "AxialSystem::from_str: \"hexagonal\" is not an axial system: hexagonal axes or \
+             rhombohedral axes",
+        ),
+        (
             read::<UniqueAxis>("d"),
             "UniqueAxis::from_str: \"d\" is not a unique axis: a, b or c",
         ),
