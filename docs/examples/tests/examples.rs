@@ -25,6 +25,39 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_settings_of_a_group"),
     ),
     ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
+    // The chapter "Groups with translations".
+    (
+        "group_with_translations",
+        env!("CARGO_BIN_EXE_group_with_translations"),
+    ),
+    ("point_group_map", env!("CARGO_BIN_EXE_point_group_map")),
+    (
+        "directions_of_a_group",
+        env!("CARGO_BIN_EXE_directions_of_a_group"),
+    ),
+    (
+        "positions_of_a_group",
+        env!("CARGO_BIN_EXE_positions_of_a_group"),
+    ),
+    (
+        "site_symmetry_of_a_point",
+        env!("CARGO_BIN_EXE_site_symmetry_of_a_point"),
+    ),
+    ("orbit_of_a_point", env!("CARGO_BIN_EXE_orbit_of_a_point")),
+    (
+        "point_in_floating_point",
+        env!("CARGO_BIN_EXE_point_in_floating_point"),
+    ),
+    ("wyckoff_distances", env!("CARGO_BIN_EXE_wyckoff_distances")),
+    ("asymmetric_units", env!("CARGO_BIN_EXE_asymmetric_units")),
+    (
+        "symmetry_elements_of_a_group",
+        env!("CARGO_BIN_EXE_symmetry_elements_of_a_group"),
+    ),
+    (
+        "patterson_symmetry",
+        env!("CARGO_BIN_EXE_patterson_symmetry"),
+    ),
 ];
 
 #[test]
