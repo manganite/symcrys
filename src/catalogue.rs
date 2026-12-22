@@ -381,12 +381,12 @@ pub(crate) fn select<K: CatalogueKey>(
         })
 }
 
-/// What selects one of the settings of a group: a symbol, the axes, the unique axis, each optional.
+/// The criteria that select a setting of a group, each optional: a symbol, the axes of a trigonal
+/// or hexagonal group, the unique axis of a monoclinic one.
 ///
-/// Of the settings that meet every criterion given, it selects the only one, or the standard
-/// setting where several do; without a criterion, the standard setting. The axes and the unique
-/// axis are criteria of the crystal classes and the magnetic point groups; the other families are
-/// selected by the symbol. Taken by `setting_with` of each key, such as
+/// Where several settings meet them, it is the standard setting, as it is without criteria. The
+/// axes and the unique axis are criteria of the crystal classes and the magnetic point groups; the
+/// other families have the symbol alone. Taken by `setting_with` of each key, such as
 /// [`CrystalClass::setting_with`].
 ///
 /// A criterion that the family does not have does not compile:
@@ -431,17 +431,16 @@ impl<K: sealed::Choices> Default for SettingQuery<'_, K> {
 }
 
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
-    /// The query without a criterion, which selects the standard setting.
+    /// The query without criteria, which selects the standard setting.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The query for the settings that `symbol` names: a short or full Hermann–Mauguin symbol,
-    /// `31m` or `3 1 m`.
+    /// Asks for a setting with the symbol `symbol`, that of the group or of one of its settings,
+    /// short or full.
     ///
-    /// It is read as [`Setting`] reads it, but without a qualifier such as `, rhombohedral axes`:
-    /// that is a criterion of its own here, and the text of a setting with its qualifier is read by
-    /// [`str::parse`].
+    /// It is given without a qualifier such as `, rhombohedral axes`: the axes are a criterion of
+    /// their own here, and the text of a setting with its qualifier is read by [`str::parse`].
     pub fn symbol(self, symbol: &'a str) -> Self {
         Self {
             symbol: Some(symbol),

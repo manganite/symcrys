@@ -158,10 +158,11 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   /**
    * The setting that a text names, in the family `type`.
    *
-   * The text is a short or full Hermann–Mauguin symbol, with or without spaces, and after a comma,
-   * where the symbol alone does not tell the setting, `unique axis c` or `rhombohedral axes`. A
-   * symbol that several settings share is read as the standard setting. The text that
-   * {@link Setting.toString} writes is read back as the same setting.
+   * The text is a short or full Hermann–Mauguin symbol, `312` or `3 1 2`, followed after a comma,
+   * where the symbol alone does not tell the setting, by its axes or its unique axis, as in
+   * `3 2, rhombohedral axes` and `2, unique axis c`. A symbol that several settings share is read
+   * as the standard setting. The text that {@link Setting.toString} writes is read back as the same
+   * setting.
    *
    * @throws TypeError where `type` is no class of keys with settings or `text` no string; a
    * {@link SymcrysError} of the kind `Parse` for a text that names no setting of the family.
@@ -388,7 +389,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * in the plane of x and y. For rhombohedral axes they are (2a+b+c)/3, (−a+b+c)/3 and (−a−2b+c)/3
    * of these hexagonal vectors. With its matrix B an operation W is R = B·W·B⁻¹ in Cartesian
    * coordinates. The basis of the cell of a crystal is given by
-   * {@link CellParameters.latticeBasis}.
+   * {@link CellParameters.latticeBasis}; on rhombohedral axes that basis lies otherwise in x, y, z,
+   * with a along x.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -546,10 +548,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The axes of a setting of a trigonal or hexagonal group, hexagonal or rhombohedral ones;
-   * `undefined` for a setting of another crystal system.
-   *
-   * A hexagonal group has settings on hexagonal axes only.
+   * The axes of a setting of a trigonal or hexagonal group, hexagonal or rhombohedral; `undefined`
+   * for every other group.
    *
    * @throws TypeError for a setting of a group of another family than the crystal classes and the
    * magnetic point groups.
@@ -570,8 +570,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The unique axis of a monoclinic setting, the one along the twofold axis or normal to the mirror
-   * plane; `undefined` for a setting of another crystal system.
+   * The unique axis of a setting of a monoclinic group, the one along the twofold axis or normal to
+   * the mirror plane; `undefined` for every other group.
    *
    * @throws TypeError for a setting of a group of another family than the crystal classes and the
    * magnetic point groups.
@@ -1167,8 +1167,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * They follow the letters of the Wyckoff positions, from the general one on. For each position
    * comes its basic form, for faces with general indices, then its limiting forms, the special
    * shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
-   * ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for |h| < |l|
-   * and one for |h| > |l|.
+   * ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for `|h| < |l|`
+   * and one for `|h| > |l|`.
    *
    * @throws TypeError for a setting of a magnetic point group or of a group with translations.
    * @example
@@ -1239,8 +1239,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The family group of a magnetic point group, with the map of its operations onto it: the crystal
-   * class that is left when time reversal is dropped from every operation.
+   * The family group F of the magnetic group, time reversal dropped from its operations, and which
+   * of its operations each operation of the magnetic group becomes.
    *
    * @throws TypeError for a setting of a group without time reversal.
    * @example
@@ -1260,11 +1260,11 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
-   * The unitary subgroup of a magnetic point group, its operations without time reversal,
-   * identified as a crystal class.
+   * The subgroup of the operations without time reversal, identified: its group, and the change of
+   * basis from the standard setting of that group to the axes of this setting.
    *
-   * Of a white or a grey group it is the family group; of a black-and-white group it holds half of
-   * the operations.
+   * Of a white or a grey group it is the crystal class, of a black-and-white group a subgroup with
+   * half of the operations, on axes that need not be those of one of its settings.
    *
    * @throws TypeError for a setting of a group without time reversal.
    * @example
@@ -1388,11 +1388,11 @@ function familyGroupMapOf(data: Float64Array): FamilyGroupMap<Exclude<CatalogueK
 }
 
 /**
- * The family group of a magnetic group, and which of its operations each operation of the magnetic
- * group becomes when time reversal is dropped.
+ * The family group F of a magnetic group, time reversal dropped from its operations, and for each
+ * operation of the magnetic group the operation of F that it becomes.
  *
- * The family group F of a magnetic point group is a crystal class: `4/mmm` of `4'/mmm'`, `4` of the
- * grey group `41'`. Given by {@link Setting.familyGroupMap}.
+ * That of a magnetic point group is its crystal class: `4/mmm` of `4'/mmm'`, `4` of the grey group
+ * `41'`. Given by {@link Setting.familyGroupMap}.
  *
  * @example
  * ```ts
@@ -1454,7 +1454,7 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
   }
 
   /**
-   * The family group, in the setting with the axes of the magnetic group.
+   * The setting of the family group on the axes of the magnetic group.
    *
    * @example
    * ```ts
@@ -1468,12 +1468,12 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
   }
 
   /**
-   * For each operation of the magnetic group, in its order, the index of the operation of
-   * {@link FamilyGroupMap.setting} that it becomes, counted from 0.
+   * For each operation of the magnetic group, in its order, the 0-based index of the operation of
+   * {@link FamilyGroupMap.setting} that it becomes.
    *
-   * In a white or black-and-white group operation k becomes operation k. A grey group lists the
-   * operations of its family group without time reversal, then with it, so that two of its
-   * operations become each.
+   * In a white or black-and-white group, operation k becomes operation k. A grey group lists the
+   * operations without time reversal first and then the same ones with it, so that two of its
+   * operations become one.
    *
    * @example
    * ```ts

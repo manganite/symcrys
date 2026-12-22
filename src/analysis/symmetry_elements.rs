@@ -44,12 +44,13 @@ use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 /// The kind of a symmetry element: a mirror, a glide plane or line, a rotation axis or point, a
 /// screw axis, a rotoinversion axis or an inversion centre.
 ///
-/// Made from its text, `"mirror".parse()`, or a name such as `mirror plane`.
+/// A mirror is a plane in space, a line in the plane and a point on the line. Given by
+/// [`SymmetryElement::kind`]; made from its name, `"mirror".parse()`, or a fuller one
+/// (`mirror plane`, `rotation axis`, `centre of symmetry`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum SymmetryElementKind {
-    /// A mirror plane of space, a mirror line of the plane or a mirror point of the line: a
-    /// reflection maps every point of it onto itself.
+    /// A mirror plane, in the plane a mirror line, on the line a mirror point.
     Mirror,
     /// A glide plane or a glide line, in which no reflection of the group lies.
     Glide,
@@ -108,13 +109,13 @@ impl std::fmt::Display for SymmetryElementKind {
 impl std::str::FromStr for SymmetryElementKind {
     type Err = Error;
 
-    /// Reads the text of a kind, `mirror` or `inversion centre`, or one of its usual names:
-    /// `mirror plane`, `mirror line`, `mirror point` and the same with `reflection`, `glide plane`,
-    /// `glide line`, `rotation axis`, `rotation point`, `screw axis`, `rotoinversion axis`,
-    /// `centre` and `centre of symmetry`.
+    /// Reads the name of a kind, `mirror` or `inversion centre`, or a fuller one: `mirror plane`,
+    /// `mirror line`, `mirror point` and the same with `reflection`, `glide plane`, `glide line`,
+    /// `rotation axis`, `rotation point`, `screw axis`, `rotoinversion axis`, `centre` and
+    /// `centre of symmetry`.
     ///
-    /// Any case is read, with white space or a `-` between the words and white space around them. A
-    /// name does not tell the kind of a glide plane or the order of an axis.
+    /// It is read in any case and with white space around it, its words also joined by `-`. A name
+    /// does not tell the kind of a glide plane or the order of an axis.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;

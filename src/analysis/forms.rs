@@ -423,8 +423,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// They follow the letters of the Wyckoff positions, from the general one on. For each position
     /// comes its basic form, for faces with general indices, then its limiting forms, the special
     /// shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
-    /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for |h| < |l|
-    /// and one for |h| > |l|.
+    /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for
+    /// `|h| < |l|` and one for `|h| > |l|`.
     ///
     /// ```
     /// use symcrys::crystal_classes::{CrystalClass, CrystalFormType};

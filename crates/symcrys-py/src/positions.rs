@@ -72,8 +72,8 @@ fn entries_of(text: &str) -> usize {
 ///
 /// Each coordinate is a sum of integer multiples of the parameters x, y, z and a constant: the
 /// point is `linear`·(x, y, z) + `constant`, in the plane with x, y, on the line with x. Made from
-/// these two, ``Coordinates([[1, 0], [-1, 0]], [0, 0])``, with one row of `linear` per coordinate,
-/// or from its text by `parse`; ``str()`` writes the text.
+/// these two, with one row of `linear` per coordinate, or from its text by `parse`; ``str()``
+/// writes the text.
 ///
 /// Raises `ValueError` for a shape that is not that of 1, 2 or 3 coordinates, `TypeError` for an
 /// entry of another type, and `OverflowError` for an integer or a fraction with a part of magnitude

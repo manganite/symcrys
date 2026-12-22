@@ -35,8 +35,10 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameNumbers, same
  * The kind of a symmetry element: a mirror, a glide plane or line, a rotation axis or point, a
  * screw axis, a rotoinversion axis or an inversion centre.
  *
- * A string, `'Mirror'`, `'Glide'`, `'Rotation'`, `'Screw'`, `'Rotoinversion'` or `'Centre'`;
- * `SymmetryElementKind.parse` makes it from its text, `mirror`, or a name such as `mirror plane`.
+ * A mirror is a plane in space, a line in the plane and a point on the line. Given by
+ * {@link SymmetryElement.kind}. A string, `'Mirror'`, `'Glide'`, `'Rotation'`, `'Screw'`,
+ * `'Rotoinversion'` or `'Centre'`; `SymmetryElementKind.parse` makes it from its name, `mirror`, or
+ * a fuller one (`mirror plane`, `rotation axis`, `centre of symmetry`).
  *
  * @example
  * ```ts
@@ -90,13 +92,13 @@ export const SymmetryElementKind: {
    */
   format(x: SymmetryElementKind): string;
   /**
-   * Reads the text of a kind, `mirror` or `inversion centre`, or one of its usual names:
-   * `mirror plane`, `mirror line`, `mirror point` and the same with `reflection`, `glide plane`,
-   * `glide line`, `rotation axis`, `rotation point`, `screw axis`, `rotoinversion axis`, `centre`
-   * and `centre of symmetry`.
+   * Reads the name of a kind, `mirror` or `inversion centre`, or a fuller one: `mirror plane`,
+   * `mirror line`, `mirror point` and the same with `reflection`, `glide plane`, `glide line`,
+   * `rotation axis`, `rotation point`, `screw axis`, `rotoinversion axis`, `centre` and
+   * `centre of symmetry`.
    *
-   * Any case is read, with white space or a `-` between the words and white space around them. A
-   * name does not tell the kind of a glide plane or the order of an axis.
+   * It is read in any case and with white space around it, its words also joined by `-`. A name
+   * does not tell the kind of a glide plane or the order of an axis.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that is none of the names.

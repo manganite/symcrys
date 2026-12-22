@@ -303,13 +303,14 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 /// axes. The settings of a group are numbered from 1, and setting 1 is the standard one. Another
 /// cell of the same lattice is no setting, but a change of coordinates (`LatticeCell.change_to`).
 ///
-/// Given by the key of the group (``standard_setting()``, ``setting(2)``, ``setting_with(...)``,
-/// ``settings()``), or made from the family, the class of its keys, and the text of the setting,
-/// ``Setting(CrystalClass, "3 1 2")``: a short or full Hermann–Mauguin symbol, with or without
-/// spaces, and after a comma, where the symbol alone does not tell it, ``unique axis c`` or
-/// ``rhombohedral axes``. A symbol that several settings share is read as the standard setting.
-/// ``str()`` writes the text, which is read back as the same setting. A method that does not apply
-/// to a family, such as `asymmetric_unit` to a point group, raises `TypeError`.
+/// Given by the key of the group (`CrystalClass.standard_setting`, `CrystalClass.setting_with` and
+/// so on), or made from the `family`, the class of its keys, and the `text` of the setting: a short
+/// or full Hermann–Mauguin symbol, ``312`` or ``3 1 2``, followed after a comma, where the symbol
+/// alone does not tell the setting, by its axes or its unique axis, as in
+/// ``3 2, rhombohedral axes`` and ``2, unique axis c``. A symbol that several settings share is
+/// read as the standard setting. ``str()`` writes the text, which is read back as the same setting.
+/// A method that does not apply to a family, such as `asymmetric_unit` to a point group, raises
+/// `TypeError`.
 ///
 /// Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
 /// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
@@ -910,8 +911,8 @@ impl Setting {
     /// They follow the letters of the Wyckoff positions, from the general one on. For each position
     /// comes its basic form, for faces with general indices, then its limiting forms, the special
     /// shapes it takes at certain indices: for ``4mm`` the ditetragonal pyramid (hkl), then the
-    /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for |h| < |l|
-    /// and one for |h| > |l|.
+    /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for
+    /// ``|h| < |l|`` and one for ``|h| > |l|``.
     ///
     /// Raises `TypeError` for a setting of a magnetic point group or of a group with translations.
     ///
@@ -927,8 +928,8 @@ impl Setting {
         ))
     }
 
-    /// The unique axis of a monoclinic setting, the one along the twofold axis or normal to the
-    /// mirror plane; `None` for a setting of another crystal system.
+    /// The unique axis of a setting of a monoclinic group, the one along the twofold axis or normal
+    /// to the mirror plane; `None` for every other group.
     ///
     /// Raises `TypeError` for a setting of another family than the crystal classes and the magnetic
     /// point groups.
@@ -943,10 +944,8 @@ impl Setting {
             .transpose())
     }
 
-    /// The axes of a setting of a trigonal or hexagonal group, hexagonal or rhombohedral ones;
-    /// `None` for a setting of another crystal system.
-    ///
-    /// A hexagonal group has settings on hexagonal axes only.
+    /// The axes of a setting of a trigonal or hexagonal group, hexagonal or rhombohedral; `None`
+    /// for every other group.
     ///
     /// Raises `TypeError` for a setting of another family than the crystal classes and the magnetic
     /// point groups.
@@ -970,7 +969,8 @@ impl Setting {
     /// a in the plane of x and y. For rhombohedral axes they are (2a+b+c)/3, (−a+b+c)/3 and
     /// (−a−2b+c)/3 of these hexagonal vectors. With its matrix B an operation W is R = B·W·B⁻¹ in
     /// Cartesian coordinates. The basis of the cell of a crystal is given by
-    /// `CellParameters.lattice_basis`.
+    /// `CellParameters.lattice_basis`; on rhombohedral axes that basis lies otherwise in x, y, z,
+    /// with a along x.
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
@@ -1069,8 +1069,8 @@ impl Setting {
         })
     }
 
-    /// The family group of a magnetic point group, with the map of its operations onto it: the
-    /// crystal class that is left when time reversal is dropped from every operation.
+    /// The family group F of the magnetic group, time reversal dropped from its operations, and
+    /// which of its operations each operation of the magnetic group becomes.
     ///
     /// Raises `TypeError` for a setting of a group without time reversal.
     ///
@@ -1084,11 +1084,11 @@ impl Setting {
         })
     }
 
-    /// The unitary subgroup of a magnetic point group, its operations without time reversal,
-    /// identified as a crystal class.
+    /// The subgroup of the operations without time reversal, identified: its group, and the change
+    /// of basis from the standard setting of that group to the axes of this setting.
     ///
-    /// Of a white or a grey group it is the family group; of a black-and-white group it holds half
-    /// of the operations.
+    /// Of a white or a grey group it is the crystal class, of a black-and-white group a subgroup
+    /// with half of the operations, on axes that need not be those of one of its settings.
     ///
     /// Raises `TypeError` for a setting of a group without time reversal.
     ///
@@ -1266,11 +1266,11 @@ where
     }
 }
 
-/// The family group of a magnetic group, and which of its operations each operation of the magnetic
-/// group becomes when time reversal is dropped.
+/// The family group F of a magnetic group, time reversal dropped from its operations, and for each
+/// operation of the magnetic group the operation of F that it becomes.
 ///
-/// The family group F of a magnetic point group is a crystal class: ``4/mmm`` of ``4'/mmm'``, ``4``
-/// of the grey group ``41'``. Given by `Setting.family_group_map`.
+/// That of a magnetic point group is its crystal class: ``4/mmm`` of ``4'/mmm'``, ``4`` of the grey
+/// group ``41'``. Given by `Setting.family_group_map`.
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 /// >>> map = MagneticPointGroup("4'").standard_setting().family_group_map()
@@ -1285,7 +1285,7 @@ pub(crate) struct FamilyGroupMap(Box<dyn FamilyMapData>);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl FamilyGroupMap {
-    /// The family group, in the setting with the axes of the magnetic group.
+    /// The setting of the family group on the axes of the magnetic group.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> str(MagneticPointGroup("m'm2'").standard_setting().family_group_map().setting())
@@ -1294,12 +1294,12 @@ impl FamilyGroupMap {
         self.0.setting(py)
     }
 
-    /// For each operation of the magnetic group, in its order, the index of the operation of
-    /// `setting` that it becomes, counted from 0.
+    /// For each operation of the magnetic group, in its order, the 0-based index of the operation
+    /// of `setting` that it becomes.
     ///
-    /// In a white or black-and-white group operation k becomes operation k. A grey group lists the
-    /// operations of its family group without time reversal, then with it, so that two of its
-    /// operations become each.
+    /// In a white or black-and-white group, operation k becomes operation k. A grey group lists the
+    /// operations without time reversal first and then the same ones with it, so that two of its
+    /// operations become one.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> MagneticPointGroup("-11'").standard_setting().family_group_map().correspondence()
