@@ -706,8 +706,12 @@ impl PlaneGroup {
 
     /// The Bravais lattice of the group: `oc` for `cm` and `c2mm`, the primitive one of its crystal
     /// system for the others.
-    // It panics where the crystal system has not one lattice system, or that has no Bravais lattice
-    // of the centring, a fault of the data.
+    ///
+    /// # Panics
+    ///
+    /// Never: every plane group has a Bravais lattice.
+    // The code would panic where the crystal system had not one lattice system, or that no Bravais
+    // lattice of the centring, a fault of the data.
     pub fn bravais_lattice(self) -> PlaneBravaisLattice {
         let centred = !self.centring_translations().is_empty();
         let [lattice_system] = self.crystal_system().lattice_systems() else {
