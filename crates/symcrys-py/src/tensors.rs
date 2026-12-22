@@ -30,8 +30,8 @@ use crate::vocabulary::Member;
 /// The form of a tensor under a group is asked for with it (`Setting.tensor_form`). It says nothing
 /// about time reversal: a crystal class takes it for a time-even tensor, and for a magnetic point
 /// group a `MagneticTensorSpec` adds the time parity. A property with a name has its own
-/// (`TensorProperty.spec`). Made from its parts, a `TensorRank`, a `TensorKind` and an
-/// `IntrinsicSymmetry`; two of the same parts are equal.
+/// (`TensorProperty.spec`). Made from its parts, `rank`, a `TensorRank`, `kind`, a `TensorKind`,
+/// and `intrinsic_symmetry`, an `IntrinsicSymmetry`; two of the same parts are equal.
 ///
 /// Raises `InvalidInputError` for an intrinsic symmetry that does not apply at the rank
 /// (`IntrinsicSymmetry.applies_at`), and `TypeError` for a part of another type.
@@ -137,8 +137,8 @@ impl TensorSpec {
 /// The specification of a property tensor for a magnetic point group: a `TensorSpec` and whether
 /// the tensor is time-even or time-odd.
 ///
-/// Made from a `TensorSpec` and a `TimeParity`, time-even where this is not given; two of the same
-/// parts are equal.
+/// Made from its parts, `spec`, a `TensorSpec`, and `time_parity`, a `TimeParity`, time-even where
+/// it is not given; two of the same parts are equal.
 ///
 /// Raises `TypeError` for a part of another type, ``None`` as the time parity included.
 ///
@@ -437,11 +437,11 @@ dimensional!(
 /// and read in Voigt's notation (`to_voigt`, `read_voigt`). Whether it is time-even or time-odd
 /// plays no role for its values.
 ///
-/// Made from a `TensorSpec` and the list of its components. Their number gives the dimension,
-/// except at rank 0, where `dimension` is needed. The components must have the intrinsic symmetry
-/// of the specification within `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given. It
-/// bounds the difference of two components that the symmetry makes equal, relative to the largest
-/// component: 5.1 and 5.3 beside a largest component of 52 are accepted within 0.004. The
+/// Made from `spec`, a `TensorSpec`, and `components`, a list of numbers. Their number gives the
+/// dimension, except at rank 0, where `dimension` is needed. The components must have the intrinsic
+/// symmetry of the specification within `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not
+/// given. It bounds the difference of two components that the symmetry makes equal, relative to the
+/// largest component: 5.1 and 5.3 beside a largest component of 52 are accepted within 0.004. The
 /// components are kept as given, their differences within the tolerance included.
 ///
 /// Raises `NotIntrinsicallySymmetricError` where two components that the symmetry makes equal
@@ -805,12 +805,13 @@ impl Tensor {
     }
 }
 
-/// An orthogonal matrix of one, two or three dimensions: new Cartesian axes, its rows, in the old
-/// ones, into which a `Tensor` is turned.
+/// An orthogonal matrix that leads from one Cartesian frame to another, such as that of a surface:
+/// its rows are the new axes in the old frame.
 ///
-/// Such as the axes of a surface. The matrix may be improper, a reflection of the axes. Made from
-/// its rows, a square array-like of numbers, orthogonal within `tolerance`, 10⁻⁵
-/// (`symcrys.EPSILON`) where it is not given: it bounds the entries of ``MᵀM − 1``.
+/// It turns a property tensor into the new frame (`Tensor.rotated`). It is a rotation or, with a
+/// determinant −1, a rotation combined with a reflection (`is_proper`). Made from its rows
+/// `matrix`, a square array-like of numbers, checked to be orthogonal within a tolerance: every
+/// entry of ``MᵀM − 1`` is below `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given.
 ///
 /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
 /// `NotFiniteError` for an entry that is not finite, `InvalidToleranceError` for a tolerance that
@@ -865,7 +866,7 @@ impl OrthogonalMatrix {
         })
     }
 
-    /// The matrix, its rows the new axes.
+    /// The matrix.
     ///
     /// >>> OrthogonalMatrix([[0.0, 1.0], [1.0, 0.0]]).matrix()
     /// array([[0., 1.],
@@ -877,7 +878,7 @@ impl OrthogonalMatrix {
         ))
     }
 
-    /// Whether the determinant is 1, a rotation, not −1.
+    /// Whether the matrix is a rotation, of determinant 1 and not −1.
     ///
     /// >>> OrthogonalMatrix([[-1.0]]).is_proper()
     /// False

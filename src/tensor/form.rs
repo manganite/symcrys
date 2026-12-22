@@ -715,30 +715,30 @@ fn kept<const N: usize, T: family::Tensors>(group: &CartesianGroup<N, T>) -> &Ke
 }
 
 impl CartesianGroup<3, NonMagnetic> {
-    /// The form of a time-even property tensor under the group, in the Cartesian axes of its
-    /// matrices.
+    /// The form of a property tensor under the group, in the frame of its operations: which
+    /// components vanish, and which depend on others.
     ///
-    /// A component counts as independent only where it is so by more than the errors of the
-    /// matrices given ([`max_deviation`](Self::max_deviation)). The form is computed once.
+    /// A group without time reversal takes a [`TensorSpec`], for a time-even tensor. A component
+    /// counts as independent only where it is so by more than the errors of the matrices given
+    /// ([`max_deviation`](Self::max_deviation)). The form is computed once.
     ///
     /// # Errors
     ///
-    /// [`Error::FormUnresolved`] where the errors of the matrices leave open which components are
-    /// independent: give the matrices to more digits.
+    /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
+    /// which components are independent; give the matrices to more digits.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || {
             kept_form(self, spec, false, spec.ordinal())
         })
     }
 
-    /// Whether the group allows a property: whether the tensor that describes it does not vanish
-    /// under the group.
+    /// Whether the group allows a tensor property: a tensor of its kind that is not zero.
     #[must_use]
     pub fn allows_property(&self, property: TensorProperty) -> bool {
         self.allowed_properties().contains(&property)
     }
 
-    /// The properties that the group allows, in the order of [`TensorProperty::ALL`].
+    /// The tensor properties that the group allows, in the order of [`TensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(&self) -> &[TensorProperty] {
         kept(self).properties.get_or_init(|| {
@@ -749,16 +749,18 @@ impl CartesianGroup<3, NonMagnetic> {
 }
 
 impl CartesianGroup<3, Magnetic> {
-    /// The form of a property tensor under the group, in the Cartesian axes of its matrices; a
-    /// time-odd tensor changes sign under an operation with time reversal.
+    /// The form of a property tensor under the group, in the frame of its operations: which
+    /// components vanish, and which depend on others.
     ///
-    /// A component counts as independent only where it is so by more than the errors of the
-    /// matrices given ([`max_deviation`](Self::max_deviation)). The form is computed once.
+    /// A group with time reversal takes a [`MagneticTensorSpec`], whose time-odd tensor changes
+    /// sign under an operation combined with time reversal. A component counts as independent only
+    /// where it is so by more than the errors of the matrices given
+    /// ([`max_deviation`](Self::max_deviation)). The form is computed once.
     ///
     /// # Errors
     ///
-    /// [`Error::FormUnresolved`] where the errors of the matrices leave open which components are
-    /// independent: give the matrices to more digits.
+    /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
+    /// which components are independent; give the matrices to more digits.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || {
             let odd = spec.time_parity() == TimeParity::Odd;
@@ -766,14 +768,14 @@ impl CartesianGroup<3, Magnetic> {
         })
     }
 
-    /// Whether the group allows a property: whether the tensor that describes it does not vanish
-    /// under the group.
+    /// Whether the group allows a tensor property: a tensor of its kind that is not zero.
     #[must_use]
     pub fn allows_property(&self, property: MagneticTensorProperty) -> bool {
         self.allowed_properties().contains(&property)
     }
 
-    /// The properties that the group allows, in the order of [`MagneticTensorProperty::ALL`].
+    /// The tensor properties that the group allows, in the order of
+    /// [`MagneticTensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(&self) -> &[MagneticTensorProperty] {
         kept(self).properties.get_or_init(|| {
