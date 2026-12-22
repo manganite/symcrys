@@ -74,11 +74,20 @@ fn entries_of(text: &str) -> usize {
 /// reads. The crate's ``Coordinates``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Coordinates.html>.
 ///
+/// The constructor gives the coordinates of the coefficients `linear`, an integer square matrix of
+/// the dimension 1, 2 or 3, one row per coordinate and one column per parameter, and the constant
+/// terms `constant`, an array-like of `int` and `Fraction` of its dimension.
+///
+/// Raises `ValueError` for a shape of another dimension, `TypeError` for an entry of another
+/// type, and `OverflowError` for an integer or a fraction beyond those the crate holds.
+///
 /// >>> from fractions import Fraction
 /// >>> str(Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0]))
 /// '1/4,y'
 /// >>> Coordinates.parse("1/4,y") == Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0])
 /// True
+/// >>> str(Coordinates([[1, 0], [-1, 0]], [0, 0]))
+/// 'x,-x'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -89,15 +98,7 @@ pub(crate) struct Coordinates(AnyCoordinates);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Coordinates {
-    /// The coordinates of the coefficients `linear`, an integer square matrix of the dimension 1,
-    /// 2 or 3, one row per coordinate and one column per parameter, and the constant terms
-    /// `constant`, an array-like of `int` and `Fraction` of its dimension.
-    ///
-    /// Raises `ValueError` for a shape of another dimension, `TypeError` for an entry of another
-    /// type, and `OverflowError` for an integer or a fraction beyond those the crate holds.
-    ///
-    /// >>> str(Coordinates([[1, 0], [-1, 0]], [0, 0]))
-    /// 'x,-x'
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(linear: &Bound<'_, PyAny>, constant: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "Coordinates";

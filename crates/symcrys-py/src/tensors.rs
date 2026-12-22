@@ -9,7 +9,6 @@ use std::borrow::Cow;
 
 use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
-use pyo3::types::{PySequence, PySequenceMethods, PyString};
 use symcrys::{
     Components, Magnetic, MagneticTensorSpec as CrateMagneticSpec, Matrix, NonMagnetic, Operations,
     OrthogonalMatrix as CrateOrthogonal, Tensor as CrateTensor, TensorForm as CrateForm,
@@ -18,8 +17,8 @@ use symcrys::{
 
 use crate::boundary::{
     GivenAs, Keyword, MatrixInput, Of, Place, RealArray, Refusal, Result, Takes, VectorInput,
-    array, by_dimension, count, dimension, instance, matrix_result, object, real_array, reduced,
-    tolerance_of, type_name,
+    array, by_dimension, count, dimension, instance, matrix_result, not_asked_of, object,
+    other_dimension, real_array, reduced, sequence_of, tolerance_of,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
 use crate::sites::equal_or_not;
@@ -30,11 +29,20 @@ use crate::vocabulary::Member;
 /// fields. The crate's ``TensorSpec``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.TensorSpec.html>.
 ///
+/// The constructor gives the specification of the rank `rank`, a member of `TensorRank`, the kind
+/// `kind`, a member of `TensorKind`, and the intrinsic symmetry `intrinsic_symmetry`, a member of
+/// `IntrinsicSymmetry`.
+///
+/// Raises `InvalidInputError` for an intrinsic symmetry that does not apply at the rank, and
+/// `TypeError` for a field that is no member of its class.
+///
 /// >>> spec = TensorSpec(TensorRank.Three, TensorKind.Polar, IntrinsicSymmetry.SymmetricLastPair)
 /// >>> spec == TensorProperty.Piezoelectric.spec()
 /// True
 /// >>> spec.rank(), spec.kind()
 /// (<TensorRank.Three: 'Three'>, <TensorKind.Polar: 'polar'>)
+/// >>> TensorSpec(TensorRank.Two, TensorKind.Axial, IntrinsicSymmetry.General).kind()
+/// <TensorKind.Axial: 'axial'>
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -47,15 +55,7 @@ pub(crate) struct TensorSpec(pub(crate) CrateSpec);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl TensorSpec {
-    /// The specification of the rank `rank`, a member of `TensorRank`, the kind `kind`, a member
-    /// of `TensorKind`, and the intrinsic symmetry `intrinsic_symmetry`, a member of
-    /// `IntrinsicSymmetry`.
-    ///
-    /// Raises `InvalidInputError` for an intrinsic symmetry that does not apply at the rank, and
-    /// `TypeError` for a field that is no member of its class.
-    ///
-    /// >>> TensorSpec(TensorRank.Two, TensorKind.Axial, IntrinsicSymmetry.General).kind()
-    /// <TensorKind.Axial: 'axial'>
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(
         rank: &Bound<'_, PyAny>,
@@ -141,11 +141,20 @@ impl TensorSpec {
 /// ``MagneticTensorSpec``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.MagneticTensorSpec.html>.
 ///
+/// The constructor gives the specification `spec`, a `TensorSpec`, with the time parity
+/// `time_parity`, a member of `TimeParity`; of `spec` alone, the time-even specification of `spec`,
+/// the crate's conversion of a `TensorSpec`.
+///
+/// Raises `TypeError` for a specification that is no `TensorSpec` or a time parity that is no
+/// member of `TimeParity`, ``None`` included.
+///
 /// >>> spec = MagneticTensorSpec(TensorProperty.Ferroaxial.spec(), TimeParity.Odd)
 /// >>> spec == MagneticTensorProperty.Ferromagnetic.spec()
 /// True
 /// >>> MagneticTensorSpec(TensorProperty.Pyroelectric.spec()).time_parity()
 /// <TimeParity.Even: 'even'>
+/// >>> MagneticTensorSpec(TensorProperty.Pyroelectric.spec(), TimeParity.Odd).time_parity()
+/// <TimeParity.Odd: 'odd'>
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -158,17 +167,7 @@ pub(crate) struct MagneticTensorSpec(pub(crate) CrateMagneticSpec);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl MagneticTensorSpec {
-    /// The specification `spec`, a `TensorSpec`, with the time parity `time_parity`, a member of
-    /// `TimeParity`; of `spec` alone, the time-even specification of `spec`, the crate's
-    /// conversion of a `TensorSpec`.
-    ///
-    /// Raises `TypeError` for a specification that is no `TensorSpec` or a time parity that is no
-    /// member of `TimeParity`, ``None`` included.
-    ///
-    /// >>> MagneticTensorSpec(TensorProperty.Pyroelectric.spec(), TimeParity.Odd).time_parity()
-    /// <TimeParity.Odd: 'odd'>
-    /// >>> MagneticTensorSpec(TensorProperty.Pyroelectric.spec()).time_parity()
-    /// <TimeParity.Even: 'even'>
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (spec, time_parity = Keyword::default()))]
     fn new(spec: &Bound<'_, PyAny>, time_parity: Keyword<'_>) -> Result<Self> {
@@ -435,12 +434,30 @@ dimensional!(
 /// it is made. The crate's ``Tensor``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Tensor.html>.
 ///
+/// The constructor gives the tensor of the specification `spec`, a `TensorSpec`, and the components
+/// `components`, an array-like of `float` (`int` entries allowed), Nⁿ of them for the rank n in the
+/// dimension N, the first index the slowest, their dimension `dimension`, 1, 2 or 3, which the
+/// number of components gives but for a tensor of rank 0, of one component in every dimension;
+/// checked against the intrinsic symmetry within `tolerance`, a tolerance of components, `EPSILON`
+/// where it is not given.
+///
+/// Raises `NotIntrinsicallySymmetricError` for components without the intrinsic symmetry,
+/// `NotFiniteError` for a component that is not finite, `InvalidInputError` for a number of
+/// components of another dimension than the one given, `InvalidToleranceError` for a tolerance
+/// that cannot hold, `ValueError` for a number of components of no dimension, a tensor of rank
+/// 0 without its dimension or a dimension other than 1, 2 and 3, and `TypeError` for a value
+/// of another type.
+///
 /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
 /// >>> tensor = Tensor(spec, [1.0, 2.0, 2.0, 3.0])
 /// >>> tensor.components()
 /// [1.0, 2.0, 2.0, 3.0]
 /// >>> tensor.rotated(OrthogonalMatrix([[0.0, 1.0], [-1.0, 0.0]])).components()
 /// [3.0, -2.0, -2.0, 1.0]
+/// >>> Tensor(TensorProperty.Pyroelectric.spec(), [0, 0, 1]).components()
+/// [0.0, 0.0, 1.0]
+/// >>> Tensor(TensorSpec(TensorRank.Zero, TensorKind.Polar, IntrinsicSymmetry.General), [5.0], dimension=2).components()
+/// [5.0]
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen)]
@@ -508,20 +525,7 @@ where
 /// The factors of Voigt's notation that a caller passes at `place`: a sequence of members of
 /// `VoigtFactor`.
 fn factors_given(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<Vec<VoigtFactor>> {
-    let refused = || {
-        Refusal::Type(format!(
-            "{}: {place} must be a sequence of VoigtFactor, not {}",
-            place.operation,
-            type_name(value)
-        ))
-    };
-    if value.is_instance_of::<PyString>() {
-        return Err(refused());
-    }
-    let sequence = value.cast::<PySequence>().map_err(|_| refused())?;
-    (0..sequence.len()?)
-        .map(|i| VoigtFactor::from_py(&sequence.get_item(i)?, place.entry(i)))
-        .collect()
+    sequence_of(value, place, "VoigtFactor", VoigtFactor::from_py)
 }
 
 /// The array in Voigt's notation that a caller passes at `place`, an array-like of `float` of the
@@ -580,24 +584,7 @@ fn voigt_result<'py>(py: Python<'py>, voigt: &Voigt) -> Result<Bound<'py, PyAny>
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Tensor {
-    /// The tensor of the specification `spec`, a `TensorSpec`, and the components `components`,
-    /// an array-like of `float` (`int` entries allowed), Nⁿ of them for the rank n in the
-    /// dimension N, the first index the slowest, their dimension `dimension`, 1, 2 or 3, which
-    /// the number of components gives but for a tensor of rank 0, of one component in every
-    /// dimension; checked against the intrinsic symmetry within `tolerance`, a tolerance of
-    /// components, `EPSILON` where it is not given.
-    ///
-    /// Raises `NotIntrinsicallySymmetricError` for components without the intrinsic symmetry,
-    /// `NotFiniteError` for a component that is not finite, `InvalidInputError` for a number of
-    /// components of another dimension than the one given, `InvalidToleranceError` for a tolerance
-    /// that cannot hold, `ValueError` for a number of components of no dimension, a tensor of rank
-    /// 0 without its dimension or a dimension other than 1, 2 and 3, and `TypeError` for a value
-    /// of another type.
-    ///
-    /// >>> Tensor(TensorProperty.Pyroelectric.spec(), [0, 0, 1]).components()
-    /// [0.0, 0.0, 1.0]
-    /// >>> Tensor(TensorSpec(TensorRank.Zero, TensorKind.Polar, IntrinsicSymmetry.General), [5.0], dimension=2).components()
-    /// [5.0]
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (spec, components, *, dimension = None, tolerance = Keyword::default()))]
     fn new(
@@ -636,10 +623,12 @@ impl Tensor {
     /// checked against the intrinsic symmetry within `tolerance`, a tolerance of components,
     /// `EPSILON` where it is not given.
     ///
-    /// Raises `InvalidInputError` for a specification without Voigt's notation, an array of
-    /// another shape than its own or another number of factors, `NotFiniteError` for an entry
-    /// that is not finite, `InvalidToleranceError` for a tolerance that cannot hold, `ValueError`
-    /// for an array of no shape of the notation, and `TypeError` for a value of another type.
+    /// Raises `InvalidInputError` for a specification without Voigt's notation, an array of another
+    /// shape than its own or another number of factors, `NotFiniteError` for an entry that is not
+    /// finite, `OutOfRangeError` for a component that is not zero and underflows to zero,
+    /// `NotIntrinsicallySymmetricError` for an array of no tensor of the specification,
+    /// `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for an array of no
+    /// shape of the notation, and `TypeError` for a value of another type.
     ///
     /// >>> d = Tensor.read_voigt(TensorProperty.Piezoelectric.spec(), [[0, 0, 0, 1, 0, 0], [0] * 6, [0] * 6], [VoigtFactor.Two])
     /// >>> d.components()[5]
@@ -693,8 +682,9 @@ impl Tensor {
     /// forbids to zero, so that `Tensor` accepts them again at every tolerance. It keeps the
     /// tolerance of this tensor.
     ///
-    /// Raises `OutOfRangeError` for a component beyond the range of `float`, `ValueError` for a
-    /// matrix of another dimension, and `TypeError` for a value that is no `OrthogonalMatrix`.
+    /// Raises `OutOfRangeError` for a component beyond the range of floating point, or one that is
+    /// not zero and underflows to zero before the projection, `ValueError` for a matrix of another
+    /// dimension, and `TypeError` for a value that is no `OrthogonalMatrix`.
     ///
     /// >>> mirror = OrthogonalMatrix([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]])
     /// >>> Tensor(TensorProperty.Ferroaxial.spec(), [0.0, 0.0, 1.0]).rotated(mirror).components()
@@ -706,12 +696,9 @@ impl Tensor {
             CrateTensor<N>: Into<AnyTensor>,
             CrateOrthogonal<N>: Pick<AnyOrthogonal>,
         {
-            let Some(m) = CrateOrthogonal::<N>::pick(matrix) else {
-                return Err(Refusal::Value(format!(
-                    "{OPERATION}: matrix is of dimension {}, where this tensor is of dimension {N}",
-                    matrix.dimension()
-                )));
-            };
+            let place = Place::argument(OPERATION, "matrix");
+            let m = CrateOrthogonal::<N>::pick(matrix)
+                .ok_or_else(|| other_dimension(place, matrix.dimension(), "this tensor", N))?;
             Ok(tensor.rotated(m).of(OPERATION)?.into())
         }
         let matrix = instance::<OrthogonalMatrix>(
@@ -730,9 +717,10 @@ impl Tensor {
     /// each component of a contracted index 4, 5 or 6 multiplied by its factor in `factors`, a
     /// sequence of `VoigtFactor`, one per contracted pair (ITC Vol. D § 1.1.4.10, pp. 24–27).
     ///
-    /// Raises `InvalidInputError` for a specification without Voigt's notation or another number
-    /// of factors, `ValueError` for a tensor of another dimension than 3, and `TypeError` for a
-    /// factor that is no member of `VoigtFactor`.
+    /// Raises `InvalidInputError` for a specification without Voigt's notation or another number of
+    /// factors, `OutOfRangeError` for a component that its factors take beyond the range of
+    /// floating point, `ValueError` for a tensor of another dimension than 3, and `TypeError` for a
+    /// value that is no sequence of members of `VoigtFactor`.
     ///
     /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
     /// >>> strain = Tensor(spec, [1, 6, 5, 6, 2, 4, 5, 4, 3])
@@ -745,9 +733,10 @@ impl Tensor {
     ) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "Tensor.to_voigt";
         let AnyTensor::Three(t) = &self.tensor else {
-            return Err(crate::indices::not_of_space(
+            return Err(not_asked_of(
                 OPERATION,
                 "tensors",
+                &[3],
                 self.tensor.dimension(),
             ));
         };
@@ -781,9 +770,9 @@ impl Tensor {
             None => String::new(),
         };
         Ok(format!(
-            "Tensor({}, {:?}, dimension={}{tolerance})",
+            "Tensor({}, {}, dimension={}{tolerance})",
             self.spec(py)?.repr()?,
-            self.components(),
+            object(py, self.components())?.repr()?,
             self.tensor.dimension()
         ))
     }
@@ -811,8 +800,19 @@ impl Tensor {
 /// The crate's ``OrthogonalMatrix``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.OrthogonalMatrix.html>.
 ///
+/// The constructor gives the matrix `matrix`, a square array-like of `float` (`int` entries
+/// allowed) of the dimension 1, 2 or 3, if it is orthogonal within `tolerance`, a tolerance of
+/// operations, `EPSILON` where it is not given, per entry of ``MᵀM − 1``.
+///
+/// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
+/// `NotFiniteError` for an entry that is not finite, `InvalidToleranceError` for a tolerance
+/// that cannot hold, `ValueError` for a matrix that is not square or of another dimension than
+/// 1, 2 and 3, and `TypeError` for a value that is no array-like of numbers.
+///
 /// >>> OrthogonalMatrix([[0.0, 1.0], [1.0, 0.0]]).is_proper()
 /// False
+/// >>> OrthogonalMatrix([[0.6, 0.8], [-0.8, 0.6]]).is_proper()
+/// True
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen)]
@@ -826,17 +826,7 @@ pub(crate) struct OrthogonalMatrix {
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl OrthogonalMatrix {
-    /// The matrix `matrix`, a square array-like of `float` (`int` entries allowed) of the
-    /// dimension 1, 2 or 3, if it is orthogonal within `tolerance`, a tolerance of operations,
-    /// `EPSILON` where it is not given, per entry of ``MᵀM − 1``.
-    ///
-    /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
-    /// `NotFiniteError` for an entry that is not finite, `InvalidToleranceError` for a tolerance
-    /// that cannot hold, `ValueError` for a matrix that is not square or of another dimension than
-    /// 1, 2 and 3, and `TypeError` for a value that is no array-like of numbers.
-    ///
-    /// >>> OrthogonalMatrix([[0.6, 0.8], [-0.8, 0.6]]).is_proper()
-    /// True
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (matrix, *, tolerance = Keyword::default()))]
     fn new(matrix: &Bound<'_, PyAny>, tolerance: Keyword<'_>) -> Result<Self> {

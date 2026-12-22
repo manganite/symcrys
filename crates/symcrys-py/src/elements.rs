@@ -8,7 +8,7 @@ use symcrys::{
     SymmetryElement as Element, Vector,
 };
 
-use crate::boundary::{Refusal, Result, list, vector_result};
+use crate::boundary::{Result, list, not_asked_of, vector_result};
 use crate::descriptions::{optional_repr, optional_vector};
 use crate::dimensions::{dimensional, with_dimension};
 use crate::indices::Uvw;
@@ -350,11 +350,12 @@ impl AsymmetricUnit {
     fn edges(&self) -> Result<Vec<usize>> {
         match &self.0 {
             AnyUnit::Two(unit) => Ok(unit.edges()),
-            other => Err(Refusal::Value(format!(
-                "AsymmetricUnit.edges: a question of the units of the plane, of dimension 2, \
-                 where this one is of dimension {}",
-                other.dimension()
-            ))),
+            other => Err(not_asked_of(
+                "AsymmetricUnit.edges",
+                "units",
+                &[2],
+                other.dimension(),
+            )),
         }
     }
 

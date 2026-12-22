@@ -12,13 +12,6 @@ from typing import ClassVar, TypeVar
 _V = TypeVar("_V", bound="_Variant")
 
 
-def _nest(outer: type, variant: type, name: str) -> None:
-    """Gives `outer` the class `variant` as its attribute `name`, as a class nested in it."""
-    variant.__name__ = name
-    variant.__qualname__ = f"{outer.__qualname__}.{name}"
-    setattr(outer, name, variant)
-
-
 class _Variant:
     """A value of an enumeration of the crate with data: a variant as a class with its fields.
     Two values are equal where they are of one variant with equal fields, as in the crate."""
@@ -48,3 +41,14 @@ class _Variant:
         if type(other) is not type(self):
             return NotImplemented
         return all(getattr(self, f) == getattr(other, f) for f in self.__match_args__)
+
+
+class _HashedVariant(_Variant):
+    """A value of an enumeration of the crate with data that has a hash and no text form."""
+
+    __slots__ = ()
+
+    def __post_init__(self) -> None:
+        # The fields are read as the crate reads them where the native module hashes the value,
+        # which refuses a field of another type (`TypeError`): the type has no text form.
+        hash(self)

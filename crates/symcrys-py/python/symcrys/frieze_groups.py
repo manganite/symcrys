@@ -32,6 +32,9 @@ class FriezeGroup(_AffineGroupKey):
     value is that symbol; the class makes the member from any text that the crate reads as a
     frieze group (``p2``, in common use for ``p211``, as well), and ``str()`` writes its symbol.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``FriezeGroup``: <https://docs.rs/symcrys/latest/symcrys/frieze_groups/enum.FriezeGroup.html>.
 
     >>> FriezeGroup("p11m") is FriezeGroup.P11m

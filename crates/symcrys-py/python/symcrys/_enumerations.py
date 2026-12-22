@@ -17,6 +17,7 @@ import enum
 from typing import TypeVar
 
 from symcrys import _native
+from symcrys._methods import _OwnMethods
 
 _D = TypeVar("_D", bound="_Default")
 
@@ -70,7 +71,7 @@ class _Ordered(enum.Enum):
         return NotImplemented if order is None else order >= 0
 
 
-class _Default(enum.Enum):
+class _Default(_OwnMethods, enum.Enum):
     """An enumeration with a default member: `default` gives the one the crate takes where none is
     given."""
 

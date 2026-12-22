@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING, Literal, TypeAlias, cast, final
 
 from symcrys import _native
 from symcrys._enumerations import _Ordered, _Read, _Written
-from symcrys._keys import _PlainPointGroupKey
-from symcrys._variants import _nest, _Variant
+from symcrys._keys import _AxesQueryKey, _PlainPointGroupKey
+from symcrys._methods import _nest
+from symcrys._variants import _Variant
 
 if TYPE_CHECKING:
-    from symcrys._native import Setting
     from symcrys._vocabulary import TensorProperty
-    from symcrys.lattices import AxialSystem, LatticeSystem, UniqueAxis
+    from symcrys.lattices import LatticeSystem
 
 __all__ = [
     "CrystalClass",
@@ -43,12 +43,15 @@ CrystalClassSymbol: TypeAlias = (
 )
 
 
-class CrystalClass(_PlainPointGroupKey):
+class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
     """A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016
     Table 3.2.3.2 (pp. 745–769). A member is named after the short Hermann–Mauguin symbol of the
     class, and its value is that symbol; the class makes the member from any text that the crate
     reads as a crystal class (full symbols, other spellings of the overbar, Schoenflies symbols),
     and ``str()`` writes its symbol.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``CrystalClass``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalClass.html>.
 
@@ -140,37 +143,6 @@ class CrystalClass(_PlainPointGroupKey):
             _native.key_allowed_properties(type(self).__name__, self._position()),
         )
 
-    def setting_with(
-        self,
-        *,
-        symbol: str | None = None,
-        axes: AxialSystem | None = None,
-        unique_axis: UniqueAxis | None = None,
-    ) -> Setting[CrystalClass]:
-        """The setting that the criteria given select, each optional: the settings `symbol` names
-        (the key, the short or the full symbol of a setting, without a qualifier), and the `axes`
-        of a trigonal setting or the `unique_axis` of a monoclinic one (ITA 2016 Table 3.2.3.2,
-        pp. 745–769); of the settings that meet them the only one, or the standard setting where
-        several do. Without criteria, the standard setting.
-
-        Raises `InvalidInputError` for a criterion that does not apply to the class or that no
-        setting meets, `ParseError` for a symbol of no setting of the class, `AmbiguousError` for
-        one of several settings none of which is the standard setting, and `TypeError` for a
-        criterion of another type.
-
-        >>> from symcrys.lattices import AxialSystem, UniqueAxis
-        >>> str(CrystalClass.Bar3M.setting_with(axes=AxialSystem.Rhombohedral))
-        '-3 2/m'
-        >>> CrystalClass.TwoOverM.setting_with(unique_axis=UniqueAxis.C).full_symbol()
-        '1 1 2/m'
-        """
-        return cast(
-            "Setting[CrystalClass]",
-            _native.key_setting_with(
-                type(self).__name__, self._position(), symbol, axes, unique_axis
-            ),
-        )
-
     def crystal_system(self) -> CrystalSystem:
         """The crystal system: cubic with more than one threefold axis, hexagonal with a sixfold
         axis of rotation or rotoinversion, trigonal with one threefold axis, tetragonal with a
@@ -202,6 +174,9 @@ class CrystalSystem(_Written, _Read, _Ordered):
     crystal system of a class is its `CrystalClass.crystal_system`. Its value is its name as the
     table prints it, in lower case; the class reads it in any case, and the second name that
     ITA 2016 Table 1.4.1.1 (p. 45) prints, ``anorthic`` for the triclinic system, as well.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``CrystalSystem``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalSystem.html>.
 
@@ -250,6 +225,9 @@ class CrystalFamily(_Written, _Read, _Ordered):
     value is the first name the table prints, in lower case; the class reads it in any case, and
     the second name, ``anorthic`` for the triclinic family, as well.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``CrystalFamily``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFamily.html>.
 
     >>> CrystalFamily.Hexagonal > CrystalFamily.Tetragonal
@@ -286,6 +264,9 @@ class CrystalFormType(_Written, _Read, _Ordered):
     """A type of crystal form of space: one of the 47 face forms (ITA 2016 Table 3.2.1.3,
     pp. 724–726), in the order of the table. Its value is its key, the first of its names with
     its words joined by ``-``, which the class reads with its words joined by spaces as well.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``CrystalFormType``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFormType.html>.
 
@@ -387,6 +368,9 @@ class HhlCondition(_Written, _Read):
     """The condition on the indices (hhl) of a cubic form that tells its type with the name
     (ITA 2016 Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or a
     tetragon-tritetrahedron.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``HhlCondition``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.HhlCondition.html>.
 

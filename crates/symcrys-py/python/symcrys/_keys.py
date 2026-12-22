@@ -18,18 +18,21 @@ import enum
 from typing import TYPE_CHECKING, TypeVar, cast
 
 from symcrys import _native
+from symcrys._methods import _OwnMethods
 
 if TYPE_CHECKING:
     from symcrys._native import Setting
+    from symcrys.lattices import AxialSystem, UniqueAxis
 
 _K = TypeVar("_K", bound="_Key")
 _S = TypeVar("_S", bound="_KeyWithSettings")
 _P = TypeVar("_P", bound="_PlainPointGroupKey")
 _A = TypeVar("_A", bound="_AffineGroupKey")
 _Q = TypeVar("_Q", bound="_SymbolQueryKey")
+_X = TypeVar("_X", bound="_AxesQueryKey")
 
 
-class _Key(enum.Enum):
+class _Key(_OwnMethods, enum.Enum):
     """A key of a family: a member of the class of the family, made from its symbol."""
 
     @classmethod
@@ -180,6 +183,45 @@ class _SymbolQueryKey(_KeyWithSettings):
         return cast(
             "Setting[_Q]",
             _native.key_setting_with(type(self).__name__, self._position(), symbol),
+        )
+
+
+class _AxesQueryKey(_KeyWithSettings):
+    """A key of a family whose query of a setting has the symbol, the axes and the unique axis as
+    its criteria (the crystal classes and the magnetic point groups): its `setting_with`."""
+
+    def setting_with(
+        self: _X,
+        *,
+        symbol: str | None = None,
+        axes: AxialSystem | None = None,
+        unique_axis: UniqueAxis | None = None,
+    ) -> Setting[_X]:
+        """The setting that the criteria given select, each optional: the settings `symbol` names
+        (the key, the short or the full symbol of a setting, without a qualifier), and the `axes`
+        of a trigonal or hexagonal group or the `unique_axis` of a monoclinic one (ITA 2016 Table
+        3.2.3.2, pp. 745–769); of the settings that meet them the only one, or the standard setting
+        where several do. Without criteria, the standard setting.
+
+        Raises `InvalidInputError` for a criterion that does not apply to the group or that no
+        setting meets, `ParseError` for a symbol of no setting of the group, or of none that meets
+        the other criteria, and `TypeError` for a criterion of another type.
+
+        >>> from symcrys.crystal_classes import CrystalClass
+        >>> from symcrys.lattices import AxialSystem, UniqueAxis
+        >>> str(CrystalClass.Bar3M.setting_with(axes=AxialSystem.Rhombohedral))
+        '-3 2/m'
+        >>> CrystalClass.TwoOverM.setting_with(unique_axis=UniqueAxis.C).full_symbol()
+        '1 1 2/m'
+        >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+        >>> MagneticPointGroup("6m'm'").setting_with(axes=AxialSystem.Hexagonal).is_standard()
+        True
+        """
+        return cast(
+            "Setting[_X]",
+            _native.key_setting_with(
+                type(self).__name__, self._position(), symbol, axes, unique_axis
+            ),
         )
 
 

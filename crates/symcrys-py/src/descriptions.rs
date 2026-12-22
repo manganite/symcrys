@@ -10,7 +10,9 @@ use symcrys::{
     OperationDescription as Description, Rational, SymbolPosition as Position, Vector,
 };
 
-use crate::boundary::{Place, Refusal, Result, list, object, quoted, reduced, text, vector_result};
+use crate::boundary::{
+    Place, Result, list, not_asked_of, object, quoted, reduced, text, vector_result,
+};
 use crate::dimensions::{dimensional, with_dimension};
 use crate::indices::{Uvw, dimension_of_text, parsed_in};
 use crate::positions::Coordinates;
@@ -90,9 +92,19 @@ dimensional!(
 /// ``OperationDescription``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.OperationDescription.html>.
 ///
+/// The constructor gives the description that the crate reads from the text `text` in the dimension
+/// `dimension`: ``1``, ``-1``, ``2_010``, ``3+_111``, ``m_001``, a prime after the symbol for time
+/// reversal.
+///
+/// Raises `ParseError` for a text of another form, followed by the dimensions in which the
+/// crate reads it where it reads it in others, `ValueError` for a dimension other than 1, 2 or
+/// 3, and `TypeError` for a text that is no `str` or one without its dimension.
+///
 /// >>> description = OperationDescription("3+_111", dimension=3)
 /// >>> description.kind, description.n, description.axis, description.sense
 /// (<OperationKind.Rotation: 'rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'positive'>)
+/// >>> OperationDescription("m_10", dimension=2).axis
+/// Uvw(1, 0)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -103,15 +115,7 @@ pub(crate) struct OperationDescription(AnyDescription);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl OperationDescription {
-    /// The description that the crate reads from the text `text` in the dimension `dimension`:
-    /// ``1``, ``-1``, ``2_010``, ``3+_111``, ``m_001``, a prime after the symbol for time reversal.
-    ///
-    /// Raises `ParseError` for a text of another form, followed by the dimensions in which the
-    /// crate reads it where it reads it in others, `ValueError` for a dimension other than 1, 2 or
-    /// 3, and `TypeError` for a text that is no `str` or one without its dimension.
-    ///
-    /// >>> OperationDescription("m_10", dimension=2).axis
-    /// Uvw(1, 0)
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (text, *, dimension))]
     fn new(text: &Bound<'_, PyAny>, dimension: &Bound<'_, PyAny>) -> Result<Self> {
@@ -382,15 +386,6 @@ impl AffineOperationDescription {
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct DirectionElements(AnyElements);
 
-/// The refusal of a question of the elements of space, of dimension 3, for those of another
-/// dimension (decision 17).
-fn not_of_space(method: &str, dimension: usize) -> Refusal {
-    Refusal::Value(format!(
-        "DirectionElements.{method}: a question of the elements of space, of dimension 3, where \
-         these are of dimension {dimension}"
-    ))
-}
-
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
@@ -425,7 +420,12 @@ impl DirectionElements {
     fn rotation(&self) -> Result<Option<u8>> {
         match &self.0 {
             AnyElements::Three(e) => Ok(e.rotation()),
-            other => Err(not_of_space("rotation", other.dimension())),
+            other => Err(not_asked_of(
+                "DirectionElements.rotation",
+                "elements",
+                &[3],
+                other.dimension(),
+            )),
         }
     }
 
@@ -441,7 +441,12 @@ impl DirectionElements {
     fn rotoinversion(&self) -> Result<Option<u8>> {
         match &self.0 {
             AnyElements::Three(e) => Ok(e.rotoinversion()),
-            other => Err(not_of_space("rotoinversion", other.dimension())),
+            other => Err(not_asked_of(
+                "DirectionElements.rotoinversion",
+                "elements",
+                &[3],
+                other.dimension(),
+            )),
         }
     }
 

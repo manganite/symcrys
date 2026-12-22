@@ -26,6 +26,9 @@ class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     the class makes the member from any text that the crate reads as such a group, and ``str()``
     writes its symbol.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``LinePointGroup``: <https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LinePointGroup.html>.
 
     >>> LinePointGroup("1") is LinePointGroup.One
@@ -45,6 +48,9 @@ class LineCrystalFormType(_Written, _Read, _Ordered):
     """A type of crystal form of the line: one face or two, as ITA defines the pedion
     (monohedron) and the pinacoid (parallelohedron) by the number of their faces and their
     parallelism (ITA 2016 Table 3.2.1.3, pp. 724–726). Its value is its name.
+
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
 
     The crate's ``LineCrystalFormType``: <https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LineCrystalFormType.html>.
 

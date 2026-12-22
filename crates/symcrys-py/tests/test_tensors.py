@@ -344,6 +344,10 @@ def test_a_tensor_is_checked_within_its_tolerance() -> None:
     assert five != Tensor(scalar, [5], dimension=3) and five == Tensor(scalar, [5], dimension=2)
     assert repr(five) == ("Tensor(TensorSpec(<TensorRank.Zero: 'Zero'>, <TensorKind.Polar: "
                           "'polar'>, <IntrinsicSymmetry.General: 'general'>), [5.0], dimension=2)")
+    # The components as Python writes them.
+    small = Tensor(PYROELECTRIC, [1e-7, 1e16, -0.0])
+    assert f", {small.components()!r}, dimension=3)" in repr(small)
+    assert "[1e-07, 1e+16, -0.0]" in repr(small)
     # Pickled as it is made, its tolerance with it.
     held = Tensor(SYMMETRIC, [1, 2, 2 + 1e-4, 3], tolerance=1e-3)
     assert pickle.loads(pickle.dumps(held)) == held
@@ -479,6 +483,9 @@ def test_the_refusals_of_voigt_s_notation() -> None:
     with pytest.raises(TypeError, match="^Tensor.read_voigt: factors must be a sequence of "
                                         "VoigtFactor, not str$"):
         Tensor.read_voigt(SYMMETRIC, [1, 2, 3, 4, 5, 6], "Two")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="^Tensor.read_voigt: factors must be a sequence of "
+                                        "VoigtFactor, not bytes$"):
+        Tensor.read_voigt(SYMMETRIC, [1, 2, 3, 4, 5, 6], b"2")  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="^Tensor.read_voigt: entry 0 of factors must be a member "
                                         "of VoigtFactor, not int$"):
         Tensor.read_voigt(SYMMETRIC, [1, 2, 3, 4, 5, 6], [2])  # type: ignore[list-item]
@@ -497,6 +504,11 @@ def test_the_refusals_of_voigt_s_notation() -> None:
     with pytest.raises(symcrys.InvalidInputError) as twice:
         strain.to_voigt([VoigtFactor.Two, VoigtFactor.Two])
     assert twice.value.operation == "Tensor.to_voigt"
+    # A component beyond the range of floating point, or underflowing to zero.
+    with pytest.raises(symcrys.OutOfRangeError, match="^Tensor.to_voigt: "):
+        Tensor(SYMMETRIC, [0, 1.5e308, 0, 1.5e308, 0, 0, 0, 0, 0]).to_voigt([VoigtFactor.Two])
+    with pytest.raises(symcrys.OutOfRangeError, match="^Tensor.read_voigt: "):
+        Tensor.read_voigt(SYMMETRIC, [0, 0, 0, 0, 0, 5e-324], [VoigtFactor.Two])
     loose: Any = VoigtFactor.Two
     with pytest.raises(TypeError, match="^Tensor.to_voigt: factors must be a sequence"):
         strain.to_voigt(loose)

@@ -905,6 +905,36 @@ pub(crate) fn dimension(n: usize, place: Place<'_>, given_as: GivenAs) -> Result
     )))
 }
 
+/// The refusal of the value at `place`, of the dimension `given`, where `what` (`the setting`) is
+/// of the dimension `asked`: a `ValueError`.
+pub(crate) fn other_dimension(place: Place<'_>, given: usize, what: &str, asked: usize) -> Refusal {
+    Refusal::Value(format!(
+        "{}: {place} is of dimension {given}, where {what} is of dimension {asked}",
+        place.operation
+    ))
+}
+
+/// The refusal of the question `operation` of the `what` (`faces`) of the spaces of the dimensions
+/// `of`, for which alone the crate answers it, asked of a value of the dimension `given`: a
+/// `ValueError` (decision 17).
+pub(crate) fn not_asked_of(operation: &str, what: &str, of: &[usize], given: usize) -> Refusal {
+    let spaces: Vec<&str> = of
+        .iter()
+        .map(|n| match n {
+            1 => "of the line",
+            2 => "of the plane",
+            _ => "of space",
+        })
+        .collect();
+    let dimensions: Vec<String> = of.iter().map(usize::to_string).collect();
+    Refusal::Value(format!(
+        "{operation}: a question of the {what} {}, of dimension {}, where this one is of dimension \
+         {given}",
+        spaces.join(" and "),
+        dimensions.join(" and ")
+    ))
+}
+
 /// Calls `$f::<N>($args)` for the dimension `$n`, 1, 2 or 3, which [`dimension`] has checked.
 macro_rules! by_dimension {
     ($n:expr, $f:ident($($arg:expr),* $(,)?)) => {
@@ -1034,6 +1064,18 @@ pub(crate) fn flag(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<bool> {
     )))
 }
 
+/// The option `time_reversal` of an operation of a caller: a `bool`, or `None` for an operation
+/// without time reversal (decision 4).
+pub(crate) fn time_reversal_of(
+    value: Option<&Bound<'_, PyAny>>,
+    operation: &'static str,
+) -> Result<Option<bool>> {
+    value
+        .filter(|t| !t.is_none())
+        .map(|t| flag(t, Place::argument(operation, "time_reversal")))
+        .transpose()
+}
+
 /// An object of the class `T` of the package that a caller passes at `place`, whose name in
 /// Python is `class`: else a `TypeError`.
 pub(crate) fn instance<'a, 'py, T: pyo3::PyClass>(
@@ -1052,8 +1094,8 @@ pub(crate) fn instance<'a, 'py, T: pyo3::PyClass>(
 }
 
 /// The objects of the class `T` of the package in the sequence `value` that a caller passes at
-/// `place`, whose name in Python is `class`, each as `value_of` gives it: a text or a value that
-/// is no sequence is a `TypeError`, and so is an entry of another class.
+/// `place`, whose name in Python is `class`, each as `value_of` gives it, read by
+/// [`sequence_of`].
 pub(crate) fn instances<
     T: pyo3::PyClass<Frozen = pyo3::pyclass::boolean_struct::True> + Sync,
     V,
@@ -1062,6 +1104,20 @@ pub(crate) fn instances<
     place: Place<'_>,
     class: &str,
     value_of: impl Fn(&T) -> V,
+) -> Result<Vec<V>> {
+    sequence_of(value, place, class, |item, place| {
+        Ok(value_of(instance::<T>(item, place, class)?.get()))
+    })
+}
+
+/// The entries of the sequence `value` of objects of `class` that a caller passes at `place`, each
+/// as `read` reads it at its place, which refuses an entry of another class: a text or a value that
+/// is no sequence is a `TypeError`.
+pub(crate) fn sequence_of<V>(
+    value: &Bound<'_, PyAny>,
+    place: Place<'_>,
+    class: &str,
+    read: impl Fn(&Bound<'_, PyAny>, Place<'_>) -> Result<V>,
 ) -> Result<Vec<V>> {
     let refused = || {
         Refusal::Type(format!(
@@ -1075,10 +1131,7 @@ pub(crate) fn instances<
     }
     let sequence = value.cast::<PySequence>().map_err(|_| refused())?;
     (0..sequence.len()?)
-        .map(|i| {
-            let item = sequence.get_item(i)?;
-            Ok(value_of(instance::<T>(&item, place.entry(i), class)?.get()))
-        })
+        .map(|i| read(&sequence.get_item(i)?, place.entry(i)))
         .collect()
 }
 

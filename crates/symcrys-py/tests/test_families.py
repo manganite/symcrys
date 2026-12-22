@@ -25,6 +25,7 @@ import symcrys
 from symcrys import _types
 from symcrys._keys import (
     _AffineGroupKey,
+    _AxesQueryKey,
     _Key,
     _KeyWithSettings,
     _PlainPointGroupKey,
@@ -200,7 +201,7 @@ def test_the_query_of_each_family_of_the_native_module_is_that_of_its_class() ->
             assert criteria == ["symbol"], name
         else:
             assert query == "axes", f"{name}: the query {query}"
-            assert not issubclass(cls, _SymbolQueryKey), name
+            assert issubclass(cls, _AxesQueryKey), name
             assert criteria == ["symbol", "axes", "unique_axis"], name
 
 

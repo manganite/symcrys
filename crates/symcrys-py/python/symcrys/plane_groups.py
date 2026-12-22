@@ -35,6 +35,9 @@ class PlaneGroup(_AffineGroupKey):
     group, its lattice letter upper case, and its value is that symbol; the class makes the member
     from any text that the crate reads as a plane group, and ``str()`` writes its symbol.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``PlaneGroup``: <https://docs.rs/symcrys/latest/symcrys/plane_groups/enum.PlaneGroup.html>.
 
     >>> PlaneGroup("p4mm") is PlaneGroup.P4mm

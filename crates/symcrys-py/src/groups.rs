@@ -12,8 +12,8 @@ use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, p
 use symcrys::{AffineGroup as Group, AffineOp, PointGroupMap as Map, Tolerance, Vector};
 
 use crate::boundary::{
-    Keyword, Of, Place, Refusal, Result, count, dimension_of_list, instances, list, reduced,
-    tolerance_of, type_name,
+    Keyword, Of, Place, Refusal, Result, count, dimension_of_list, instances, list, not_asked_of,
+    reduced, tolerance_of, type_name,
 };
 use crate::descriptions::AffineOperationDescription;
 use crate::dimensions::Pick;
@@ -77,10 +77,25 @@ where
 /// where the caller gave the same operations. The crate's ``AffineGroup``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.AffineGroup.html>.
 ///
+/// The constructor gives the group that the operations `operations`, a sequence of affine
+/// operations without time reversal (`AffineOp`) of one dimension, generate modulo the lattice.
+/// Where the list is the whole group already, each element once modulo the lattice, the elements
+/// keep its order; otherwise they are the identity, the operations of the list that are new, then
+/// products in the order in which they are found.
+///
+/// Raises `OrderExceededError` for a group of more elements than the crate closes (an
+/// infinite group, a translation of a large denominator), `OverflowError` where an entry of a
+/// product does not fit, `ValueError` for an empty list or operations of different dimensions,
+/// and `TypeError` for a value that is no sequence of `SymOp` or an operation of another kind.
+///
 /// >>> from fractions import Fraction
 /// >>> pg = AffineGroup([SymOp([[1, 0], [0, -1]], [Fraction(1, 2), 0])])
 /// >>> [str(op) for op in pg.reduced_operations()], pg.space_group().key()
 /// (['x,y', 'x+1/2,-y'], <PlaneGroup.Pg: 'pg'>)
+/// >>> from symcrys.plane_groups import PlaneGroup
+/// >>> group = AffineGroup(PlaneGroup.C2mm.standard_setting().generators())
+/// >>> group.is_complete(), len(group.reduced_operations())
+/// (False, 8)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
@@ -91,21 +106,7 @@ pub(crate) struct AffineGroup(AnyGroup);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl AffineGroup {
-    /// The group that the operations `operations`, a sequence of affine operations without time
-    /// reversal (`AffineOp`) of one dimension, generate modulo the lattice. Where the list is the
-    /// whole group already, each element once modulo the lattice, the elements keep its order;
-    /// otherwise they are the identity, the operations of the list that are new, then products in
-    /// the order in which they are found.
-    ///
-    /// Raises `OrderExceededError` for a group of more elements than the crate closes (an
-    /// infinite group, a translation of a large denominator), `OverflowError` where an entry of a
-    /// product does not fit, `ValueError` for an empty list or operations of different dimensions,
-    /// and `TypeError` for a value that is no sequence of `SymOp` or an operation of another kind.
-    ///
-    /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> group = AffineGroup(PlaneGroup.C2mm.standard_setting().generators())
-    /// >>> group.is_complete(), len(group.reduced_operations())
-    /// (False, 8)
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(operations: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "AffineGroup";
@@ -169,6 +170,8 @@ impl AffineGroup {
     /// ITA describes the symmetry operations (ITA 2016 § 1.2.2.4, pp. 15–17), in the basis of the
     /// caller.
     ///
+    /// Raises `OverflowError` where a part of a description does not fit.
+    ///
     /// >>> from fractions import Fraction
     /// >>> pg = AffineGroup([SymOp([[1, 0], [0, -1]], [Fraction(1, 2), 0])])
     /// >>> [d.kind.name for d in pg.describe_operations()]
@@ -219,10 +222,7 @@ impl AffineGroup {
         match &self.0 {
             AnyGroup::One(g) => AffineIdentified::result(py, g.space_group().of(OPERATION)?),
             AnyGroup::Two(g) => AffineIdentified::result(py, g.space_group().of(OPERATION)?),
-            AnyGroup::Three(_) => Err(Refusal::Value(format!(
-                "{OPERATION}: a question of the groups of the line and of the plane, of dimension \
-                 1 and 2, where this one is of dimension 3"
-            ))),
+            AnyGroup::Three(_) => Err(not_asked_of(OPERATION, "groups", &[1, 2], 3)),
         }
     }
 
@@ -475,7 +475,7 @@ impl PointGroupMap {
     /// The orbit of the lattice direction or the face `direction`, as `site_symmetry` takes it,
     /// under the point group, with the indices of `operations`.
     ///
-    /// Raises as `site_symmetry`.
+    /// Raises as `site_symmetry`, and `OverflowError` where an image does not fit.
     ///
     /// >>> from symcrys.line_groups import LineGroup
     /// >>> map = LineGroup.Pm.standard_setting().point_group_map()

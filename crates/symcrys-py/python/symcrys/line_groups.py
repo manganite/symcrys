@@ -26,6 +26,9 @@ class LineGroup(_AffineGroupKey):
     the group, its lattice letter upper case, and its value is that symbol; the class makes the
     member from any text that the crate reads as a line group, and ``str()`` writes its symbol.
 
+    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
+    value that is no `str`.
+
     The crate's ``LineGroup``: <https://docs.rs/symcrys/latest/symcrys/line_groups/enum.LineGroup.html>.
 
     >>> LineGroup("p1") is LineGroup.P1

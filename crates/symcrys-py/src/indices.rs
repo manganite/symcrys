@@ -16,7 +16,8 @@ use symcrys::{
 
 use crate::boundary::{
     GivenAs, Keyword, Of, Place, Refusal, Result, Takes, VectorInput, count, dimension, hashed,
-    instance, integer, list, object, quoted, reduced, remedy_of_argument, text, vector_result,
+    instance, integer, list, not_asked_of, object, other_dimension, quoted, reduced,
+    remedy_of_argument, text, vector_result,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
 
@@ -170,7 +171,6 @@ macro_rules! indices_class {
     (
         $(#[$doc:meta])*
         $class:ident($any:ident, $ty:ident, $name:literal),
-        new: $new:literal,
         indices: $indices:literal,
         reduced: $reduced:literal,
         methods: { $($methods:tt)* }
@@ -185,7 +185,7 @@ macro_rules! indices_class {
         #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
         #[pymethods]
         impl $class {
-            #[doc = $new]
+            /// The constructor, which the docstring of the class describes: Python shows none of its own.
             #[new]
             #[pyo3(signature = (*args, dimension = Keyword::default()))]
             fn new(args: &Bound<'_, PyTuple>, dimension: Keyword<'_>) -> Result<Self> {
@@ -274,11 +274,7 @@ macro_rules! indices_class {
             {
                 let given = instance::<Self>(value, place, $name)?.get();
                 <$ty<N>>::pick(&given.0).copied().ok_or_else(|| {
-                    Refusal::Value(format!(
-                        "{}: {place} is of dimension {}, where {what} is of dimension {N}",
-                        place.operation,
-                        given.0.dimension()
-                    ))
+                    other_dimension(place, given.0.dimension(), what, N)
                 })
             }
 
@@ -300,25 +296,25 @@ indices_class!(
     /// one dimension compare by their indices in order. The crate's ``Uvw``, with its print
     /// sources: <https://docs.rs/symcrys/latest/symcrys/struct.Uvw.html>.
     ///
+    /// The constructor gives the direction of the indices `args`, one to three integers, or read
+    /// from a text `args` with its `dimension`: ``[1-10]``, ``[1 -1 0]`` or ``[10,-1,0]``, in the
+    /// plane ``[1-1]``; ``[12]`` is [1, 2] in the plane and u = 12 on the line.
+    ///
+    /// Raises `ParseError` for a text of another form, `ValueError` for no index or more than
+    /// three, or a dimension other than 1, 2 or 3, `TypeError` for an index that is no integer or a
+    /// text without its dimension, and `OverflowError` for an index beyond the 64-bit integers.
+    ///
     /// >>> str(Uvw(1, -1, 0))
     /// '[1-10]'
     /// >>> Uvw("[1 -1 0]", dimension=3) == Uvw(1, -1, 0)
     /// True
     /// >>> Uvw(0, 0, 1) < Uvw(1, 0, 0)
     /// True
+    /// >>> Uvw("[12]", dimension=2)
+    /// Uvw(1, 2)
+    /// >>> Uvw("[12]", dimension=1)
+    /// Uvw(12)
     Uvw(AnyUvw, CrateUvw, "Uvw"),
-    new: "The direction of the indices `args`, one to three integers, or read from a text `args`
-with its `dimension`: ``[1-10]``, ``[1 -1 0]`` or ``[10,-1,0]``, in the plane ``[1-1]``; ``[12]`` is
-[1, 2] in the plane and u = 12 on the line.
-
-Raises `ParseError` for a text of another form, `ValueError` for no index or more than three, or a
-dimension other than 1, 2 or 3, `TypeError` for an index that is no integer or a text without its
-dimension, and `OverflowError` for an index beyond the 64-bit integers.
-
->>> Uvw(\"[12]\", dimension=2)
-Uvw(1, 2)
->>> Uvw(\"[12]\", dimension=1)
-Uvw(12)",
     indices: "The indices u, v, w, as many as the dimension.
 
 >>> Uvw(1, -1, 0).indices
@@ -344,7 +340,7 @@ Uvw(1, -2, 0)",
             const OPERATION: &str = "Uvw.to_uvtw";
             match &self.0 {
                 AnyUvw::Three(x) => Uvtw::result(py, x.to_uvtw().of(OPERATION)?),
-                other => Err(not_of_space(OPERATION, "directions", other.dimension())),
+                other => Err(not_asked_of(OPERATION, "directions", &[3], other.dimension())),
             }
         }
     }
@@ -357,25 +353,25 @@ indices_class!(
     /// dimension compare by their indices in order. The crate's ``Hkl``, with its print sources:
     /// <https://docs.rs/symcrys/latest/symcrys/struct.Hkl.html>.
     ///
+    /// The constructor gives the face of the indices `args`, one to three integers, or read from a
+    /// text `args` with its `dimension`: ``(1-10)``, ``(1 -1 0)`` or ``(10,-1,0)``, in the plane
+    /// ``(1-1)``; ``(12)`` is (1, 2) in the plane and h = 12 on the line.
+    ///
+    /// Raises `ParseError` for a text of another form, `ValueError` for no index or more than
+    /// three, or a dimension other than 1, 2 or 3, `TypeError` for an index that is no integer or a
+    /// text without its dimension, and `OverflowError` for an index beyond the 64-bit integers.
+    ///
     /// >>> str(Hkl(1, 1, 1))
     /// '(111)'
     /// >>> Hkl("(10,-1,0)", dimension=3)
     /// Hkl(10, -1, 0)
     /// >>> Hkl(0, 0, 1) < Hkl(1, 0, 0)
     /// True
+    /// >>> Hkl("(12)", dimension=2)
+    /// Hkl(1, 2)
+    /// >>> Hkl("(12)", dimension=1)
+    /// Hkl(12)
     Hkl(AnyHkl, CrateHkl, "Hkl"),
-    new: "The face of the indices `args`, one to three integers, or read from a text `args` with
-its `dimension`: ``(1-10)``, ``(1 -1 0)`` or ``(10,-1,0)``, in the plane ``(1-1)``; ``(12)`` is
-(1, 2) in the plane and h = 12 on the line.
-
-Raises `ParseError` for a text of another form, `ValueError` for no index or more than three, or a
-dimension other than 1, 2 or 3, `TypeError` for an index that is no integer or a text without its
-dimension, and `OverflowError` for an index beyond the 64-bit integers.
-
->>> Hkl(\"(12)\", dimension=2)
-Hkl(1, 2)
->>> Hkl(\"(12)\", dimension=1)
-Hkl(12)",
     indices: "The indices h, k, l, as many as the dimension.
 
 >>> Hkl(1, 0, 0).indices
@@ -401,7 +397,7 @@ Hkl(1, 1, -2)",
             const OPERATION: &str = "Hkl.to_hkil";
             match &self.0 {
                 AnyHkl::Three(x) => Hkil::result(py, x.to_hkil().of(OPERATION)?),
-                other => Err(not_of_space(OPERATION, "faces", other.dimension())),
+                other => Err(not_asked_of(OPERATION, "faces", &[3], other.dimension())),
             }
         }
 
@@ -424,7 +420,7 @@ Hkl(1, 1, -2)",
         ) -> Result<Option<Bound<'py, PyAny>>> {
             const OPERATION: &str = "Hkl.zone_axis";
             let AnyHkl::Three(x) = &self.0 else {
-                return Err(not_of_space(OPERATION, "faces", self.0.dimension()));
+                return Err(not_asked_of(OPERATION, "faces", &[3], self.0.dimension()));
             };
             let other = Self::of_dimension::<3>(other, Place::argument(OPERATION, "other"), "the face")?;
             x.zone_axis(other)
@@ -434,15 +430,6 @@ Hkl(1, 1, -2)",
         }
     }
 );
-
-/// The refusal of a question `operation` of the `what` of space, of dimension 3, asked of a value
-/// of the dimension `dimension` (decision 17).
-pub(crate) fn not_of_space(operation: &str, what: &str, dimension: usize) -> Refusal {
-    Refusal::Value(format!(
-        "{operation}: a question of the {what} of space, of dimension 3, where this one is of \
-         dimension {dimension}"
-    ))
-}
 
 /// The four indices of a value of hexagonal axes that a caller passes to the constructor
 /// `operation`, read as those of a direction or a face.
@@ -458,7 +445,6 @@ macro_rules! four_indices_class {
     (
         $(#[$doc:meta])*
         $class:ident($ty:ident, $name:literal),
-        new: $new:literal,
         indices: $indices:literal,
         methods: { $($methods:tt)* }
     ) => {
@@ -472,7 +458,7 @@ macro_rules! four_indices_class {
         #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
         #[pymethods]
         impl $class {
-            #[doc = $new]
+            /// The constructor, which the docstring of the class describes: Python shows none of its own.
             #[new]
             #[pyo3(signature = (*args))]
             fn new(args: &Bound<'_, PyTuple>) -> Result<Self> {
@@ -542,20 +528,20 @@ four_indices_class!(
     /// ``Hkil``, with its print sources:
     /// <https://docs.rs/symcrys/latest/symcrys/struct.Hkil.html>.
     ///
+    /// The constructor gives the face of the four indices `args`, h, k, i and l, or read from a
+    /// text `args`: ``(1-100)``, ``(1 -1 0 0)`` or ``(10,-10,0,0)``.
+    ///
+    /// Raises `InvalidInputError` unless i = −(h + k), `ParseError` for a text of another form,
+    /// `ValueError` for another number of indices, `TypeError` for an index that is no integer, and
+    /// `OverflowError` for an index beyond the 64-bit integers.
+    ///
     /// >>> str(Hkil(1, -1, 0, 0))
     /// '(1-100)'
     /// >>> Hkil("(1 -1 0 0)") == Hkil(1, -1, 0, 0)
     /// True
+    /// >>> Hkil("(10,-10,0,0)")
+    /// Hkil(10, -10, 0, 0)
     Hkil(CrateHkil, "Hkil"),
-    new: "The face of the four indices `args`, h, k, i and l, or read from a text `args`:
-``(1-100)``, ``(1 -1 0 0)`` or ``(10,-10,0,0)``.
-
-Raises `InvalidInputError` unless i = −(h + k), `ParseError` for a text of another form,
-`ValueError` for another number of indices, `TypeError` for an index that is no integer, and
-`OverflowError` for an index beyond the 64-bit integers.
-
->>> Hkil(\"(10,-10,0,0)\")
-Hkil(10, -10, 0, 0)",
     indices: "The indices h, k, i, l.
 
 >>> Hkil(1, 0, -1, 2).indices()
@@ -579,20 +565,20 @@ four_indices_class!(
     /// crate's text, ``[2-1-10]``. Two directions compare by their indices in order. The crate's
     /// ``Uvtw``, with its print sources: <https://docs.rs/symcrys/latest/symcrys/struct.Uvtw.html>.
     ///
+    /// The constructor gives the direction of the four indices `args`, u, v, t and w, or read from
+    /// a text `args`: ``[2-1-10]``, ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``.
+    ///
+    /// Raises `InvalidInputError` unless t = −(u + v), `ParseError` for a text of another form,
+    /// `ValueError` for another number of indices, `TypeError` for an index that is no integer, and
+    /// `OverflowError` for an index beyond the 64-bit integers.
+    ///
     /// >>> str(Uvtw(2, -1, -1, 0))
     /// '[2-1-10]'
     /// >>> Uvtw("[2 -1 -1 0]") == Uvtw(2, -1, -1, 0)
     /// True
+    /// >>> Uvtw("[20,-10,-10,0]")
+    /// Uvtw(20, -10, -10, 0)
     Uvtw(CrateUvtw, "Uvtw"),
-    new: "The direction of the four indices `args`, u, v, t and w, or read from a text `args`:
-``[2-1-10]``, ``[2 -1 -1 0]`` or ``[20,-10,-10,0]``.
-
-Raises `InvalidInputError` unless t = −(u + v), `ParseError` for a text of another form,
-`ValueError` for another number of indices, `TypeError` for an index that is no integer, and
-`OverflowError` for an index beyond the 64-bit integers.
-
->>> Uvtw(\"[20,-10,-10,0]\")
-Uvtw(20, -10, -10, 0)",
     indices: "The indices u, v, t, w.
 
 >>> Uvtw(2, -1, -1, 3).indices()
@@ -618,10 +604,23 @@ array([ 2, -1, -1,  3])",
 /// dimension; ``str()`` writes the crate's text. The crate's ``SymbolicIndex``, with its print
 /// sources: <https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndex.html>.
 ///
+/// The constructor gives the index of the coefficients `coefficients` of h, k, l, an array-like of
+/// one to three integers, and the constant `constant`; or read from a text `coefficients` with its
+/// `dimension`: the letters h, k, l with their coefficients and a constant (``2k-h``, ``0``).
+///
+/// Raises `ParseError` for a text of another form, `ValueError` for no coefficient or more
+/// than three, or a dimension other than 1, 2 or 3, `TypeError` for an entry that is no integer
+/// or a text without its dimension, and `OverflowError` for an integer beyond the 64-bit
+/// integers.
+///
 /// >>> str(SymbolicIndex([-1, 2, 0], 0))
 /// '2k-h'
 /// >>> SymbolicIndex("2k-h", dimension=3) == SymbolicIndex([-1, 2, 0], 0)
 /// True
+/// >>> SymbolicIndex([1, 1], -1)
+/// SymbolicIndex([1, 1], -1)
+/// >>> str(SymbolicIndex("-h-k", dimension=2))
+/// '-h-k'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen)]
@@ -647,19 +646,7 @@ where
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymbolicIndex {
-    /// The index of the coefficients `coefficients` of h, k, l, an array-like of one to three
-    /// integers, and the constant `constant`; or read from a text `coefficients` with its
-    /// `dimension`: the letters h, k, l with their coefficients and a constant (``2k-h``, ``0``).
-    ///
-    /// Raises `ParseError` for a text of another form, `ValueError` for no coefficient or more
-    /// than three, or a dimension other than 1, 2 or 3, `TypeError` for an entry that is no integer
-    /// or a text without its dimension, and `OverflowError` for an integer beyond the 64-bit
-    /// integers.
-    ///
-    /// >>> SymbolicIndex([1, 1], -1)
-    /// SymbolicIndex([1, 1], -1)
-    /// >>> str(SymbolicIndex("-h-k", dimension=2))
-    /// '-h-k'
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (coefficients, constant = None, *, dimension = Keyword::default()))]
     fn new(
@@ -701,7 +688,8 @@ impl SymbolicIndex {
 
     /// The index 0 of the dimension `dimension`, 1, 2 or 3: no letter and no constant.
     ///
-    /// Raises `ValueError` for a dimension other than 1, 2 or 3.
+    /// Raises `ValueError` for a dimension other than 1, 2 or 3 and `TypeError` for one that is no
+    /// `int`.
     ///
     /// >>> str(SymbolicIndex.default(3))
     /// '0'
@@ -807,11 +795,20 @@ impl SymbolicIndex {
 /// ``SymbolicIndices``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.SymbolicIndices.html>.
 ///
+/// The constructor gives the indices read from the text `text` in the dimension `dimension`: the
+/// symbolic indices separated by commas, with the fourth index i of hexagonal axes in third place
+/// (``h,k,-h-k,l``).
+///
+/// Raises `ParseError` for a text of another form, `ValueError` for a dimension other than 1,
+/// 2 or 3, and `TypeError` for a text without its dimension.
+///
 /// >>> indices = SymbolicIndices("h,k,-h-k,l", dimension=3)
 /// >>> indices.has_i()
 /// True
 /// >>> str(indices.substitute(Hkl(1, 0, 0)))
 /// '(100)'
+/// >>> str(SymbolicIndices("h,h,l", dimension=3))
+/// 'h,h,l'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen)]
@@ -821,15 +818,7 @@ pub(crate) struct SymbolicIndices(pub(crate) AnyIndices);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl SymbolicIndices {
-    /// The indices read from the text `text` in the dimension `dimension`: the symbolic indices
-    /// separated by commas, with the fourth index i of hexagonal axes in third place
-    /// (``h,k,-h-k,l``).
-    ///
-    /// Raises `ParseError` for a text of another form, `ValueError` for a dimension other than 1,
-    /// 2 or 3, and `TypeError` for a text without its dimension.
-    ///
-    /// >>> str(SymbolicIndices("h,h,l", dimension=3))
-    /// 'h,h,l'
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     #[pyo3(signature = (text, *, dimension))]
     fn new(text: &Bound<'_, PyAny>, dimension: &Bound<'_, PyAny>) -> Result<Self> {
@@ -876,8 +865,9 @@ impl SymbolicIndices {
     /// The Miller indices of the face for the values `values` of h, k, l, an `Hkl` of the
     /// dimension of the indices.
     ///
-    /// Raises `TypeError` for a value that is no `Hkl`, `ValueError` for one of another dimension
-    /// and `OverflowError` where an index does not fit.
+    /// Raises `TypeError` for a value that is no `Hkl`, `ValueError` for one of another dimension,
+    /// `InvalidInputError` for values that make every index zero, which is no face, or an index i
+    /// that is not −(h + k), and `OverflowError` where an index does not fit.
     ///
     /// >>> SymbolicIndices("h,h,l", dimension=3).substitute(Hkl(1, 2, 3))
     /// Hkl(1, 1, 3)

@@ -16,7 +16,8 @@ use symcrys::{Magnetic, NonMagnetic, PointOp, TimeReversal, Tolerance};
 
 use crate::boundary::{
     GivenAs, Keyword, MatrixInput, Of, Place, Refusal, Result, Takes, by_dimension, dimension,
-    float, instance, instances, list, matrix_result, object, tolerance_of, vector_result,
+    float, instance, instances, list, matrix_result, not_asked_of, object, other_dimension,
+    tolerance_of, vector_result,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
 use crate::indices::{AnyHkl, AnyUvw};
@@ -51,11 +52,20 @@ where
 /// A basis of a lattice: its edge vectors a, b, c (in the plane a, b; on the line a) as the
 /// columns of a Cartesian matrix, of the dimension 1, 2 or 3, not degenerate; one of the
 /// infinitely many bases of a lattice (ITA 2016 § 1.3.2.1, p. 22), in which its questions are
-/// asked: the metric G = `AᵀA`, the reciprocal basis, the Cartesian vectors of directions and of
+/// asked: the metric G = ``AᵀA``, the reciprocal basis, the Cartesian vectors of directions and of
 /// the normals of faces, their angles, and the operations of a list in the Bravais group of the
 /// lattice. Made of the matrix, an array-like of `float`, or of the parameters of a cell
 /// (`CellParameters.lattice_basis`). The crate's ``LatticeBasis``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.LatticeBasis.html>.
+///
+/// The constructor gives the basis whose columns are the edge vectors of the matrix `basis`, a
+/// square array-like of `float` of the dimension 1, 2 or 3.
+///
+/// Raises `NotFiniteError` for an entry that is not finite, `OutOfRangeError` for an edge
+/// longer than the largest `float`, `SingularError` for a degenerate basis, whose ratio of
+/// the determinant to the product of the edge lengths is at most `FLAT_CELL_RATIO`,
+/// `ValueError` for a matrix that is not square or of another dimension, and `TypeError` for
+/// an entry that is no number.
 ///
 /// >>> basis = LatticeBasis([[2.0, 0.0], [0.0, 3.0]])
 /// >>> basis.metric()
@@ -64,6 +74,9 @@ where
 /// >>> from symcrys import Uvw
 /// >>> basis.angle_between_directions(Uvw(1, 0), Uvw(1, 1)) > 45
 /// True
+/// >>> LatticeBasis([[1.0, 0.0], [0.0, 2.0]]).basis()
+/// array([[1., 0.],
+///        [0., 2.]])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys.lattices", frozen, eq)]
@@ -76,18 +89,7 @@ pub(crate) struct LatticeBasis(pub(crate) AnyBasis);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl LatticeBasis {
-    /// The basis whose columns are the edge vectors of the matrix `basis`, a square array-like
-    /// of `float` of the dimension 1, 2 or 3.
-    ///
-    /// Raises `NotFiniteError` for an entry that is not finite, `OutOfRangeError` for an edge
-    /// longer than the largest `float`, `SingularError` for a degenerate basis, whose ratio of
-    /// the determinant to the product of the edge lengths is at most `FLAT_CELL_RATIO`,
-    /// `ValueError` for a matrix that is not square or of another dimension, and `TypeError` for
-    /// an entry that is no number.
-    ///
-    /// >>> LatticeBasis([[1.0, 0.0], [0.0, 2.0]]).basis()
-    /// array([[1., 0.],
-    ///        [0., 2.]])
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(basis: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "LatticeBasis";
@@ -105,7 +107,7 @@ impl LatticeBasis {
         with_dimension!(&self.0, AnyBasis, |b| matrix_result(py, b.basis()))
     }
 
-    /// The metric tensor G = `AᵀA`, its entry (i, j) the scalar product of the edges i and j.
+    /// The metric tensor G = ``AᵀA``, its entry (i, j) the scalar product of the edges i and j.
     ///
     /// Raises `OutOfRangeError` for an entry beyond the range of floating point, or the square of
     /// an edge length below it.
@@ -273,16 +275,12 @@ impl LatticeBasis {
         match &self.0 {
             AnyBasis::Three(b) => Ok(Bound::new(py, CellParameters(b.parameters()))?.into_any()),
             AnyBasis::Two(b) => Ok(Bound::new(py, PlaneCellParameters(b.parameters()))?.into_any()),
-            AnyBasis::One(_) => Err(Refusal::Value(
-                "LatticeBasis.parameters: a question of the bases of the plane and of space, of \
-                 dimension 2 or 3, where this one is of dimension 1"
-                    .to_owned(),
-            )),
+            AnyBasis::One(_) => Err(not_asked_of("LatticeBasis.parameters", "bases", &[2, 3], 1)),
         }
     }
 
     /// The 0-based indices, ascending, of the operations of the list `operations` in the Bravais
-    /// group of the lattice of the basis, {W | `WᵀGW` = G} (ITA 2016 § 1.3.3.1, p. 29), within
+    /// group of the lattice of the basis, {W | ``WᵀGW`` = G} (ITA 2016 § 1.3.3.1, p. 29), within
     /// `tolerance`, a tolerance of metric tensors, `EPSILON` where it is not given: the point
     /// operations of the dimension of the basis, all without or all with time reversal, each
     /// asked by its linear part; an operation with translations is passed by its linear part.
@@ -360,13 +358,9 @@ impl LatticeBasis {
         CrateBasis<N>: Pick<AnyBasis>,
     {
         let given = instance::<Self>(value, place, "LatticeBasis")?.get();
-        <CrateBasis<N>>::pick(&given.0).copied().ok_or_else(|| {
-            Refusal::Value(format!(
-                "{}: {place} is of dimension {}, where {what} is of dimension {N}",
-                place.operation,
-                given.0.dimension()
-            ))
-        })
+        <CrateBasis<N>>::pick(&given.0)
+            .copied()
+            .ok_or_else(|| other_dimension(place, given.0.dimension(), what, N))
     }
 
     /// The object of a basis of a result.
@@ -391,10 +385,7 @@ fn point_kind(operations: &[AnyOp], n: usize, place: Place<'_>) -> Result<bool> 
             )));
         }
         if m != n {
-            return Err(Refusal::Value(format!(
-                "{}: {at} is of dimension {m}, where the basis is of dimension {n}",
-                place.operation
-            )));
+            return Err(other_dimension(at, m, THE_BASIS, n));
         }
         if Some(magnetic) != first {
             return Err(Refusal::Type(format!(
@@ -445,11 +436,20 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
 /// The crate's ``CellParameters``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellParameters.html>.
 ///
+/// The constructor gives the parameters of the fields `a`, `b`, `c`, `alpha`, `beta` and `gamma`,
+/// each a `float` (an `int` as the `float` of its value), the angles in degrees.
+///
+/// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
+/// where a number is asked, and `OverflowError` for an `int` that no `float` holds
+/// (``2**53 + 1``) or beyond the 64-bit integers.
+///
 /// >>> cell = CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0)
 /// >>> cell.lattice_basis().metric()[0, 1]
 /// np.float64(-8.0)
 /// >>> cell.angles()
 /// CellAngles(alpha=90.0, beta=90.0, gamma=120.0)
+/// >>> CellParameters(a=3, b=4, c=5, alpha=90, beta=100, gamma=90).beta
+/// 100.0
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys.lattices", frozen, eq)]
@@ -462,15 +462,7 @@ pub(crate) struct CellParameters(pub(crate) CrateCellParameters);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CellParameters {
-    /// The parameters of the fields `a`, `b`, `c`, `alpha`, `beta` and `gamma`, each a `float`
-    /// (an `int` as the `float` of its value), the angles in degrees.
-    ///
-    /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-    /// where a number is asked, and `OverflowError` for an `int` that no `float` holds
-    /// (``2**53 + 1``) or beyond the 64-bit integers.
-    ///
-    /// >>> CellParameters(a=3, b=4, c=5, alpha=90, beta=100, gamma=90).beta
-    /// 100.0
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(
         a: &Bound<'_, PyAny>,
@@ -546,8 +538,8 @@ impl CellParameters {
     }
 
     /// The lattice basis of the cell in the Cartesian frame of the crate: a along x, b in the xy
-    /// plane with y > 0, c towards +z (ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, p. 8, with `r_L` = a
-    /// and r* = c*).
+    /// plane with y > 0, c towards +z (ITC Vol. B, 3rd ed. (2008), § 1.1.5.2, p. 8, with ``r_L`` =
+    /// a and r* = c*).
     ///
     /// Raises `NotFiniteError` for a parameter that is not finite, `InvalidInputError` for an
     /// edge length that is not positive or angles of no cell, `OutOfRangeError` for an entry or
@@ -603,9 +595,18 @@ impl CellParameters {
 /// print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.PlaneCellParameters.html>.
 ///
+/// The constructor gives the parameters of the fields `a`, `b` and `gamma`, each a `float` (an
+/// `int` as the `float` of its value), the angle in degrees.
+///
+/// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
+/// where a number is asked, and `OverflowError` for an `int` that no `float` holds
+/// (``2**53 + 1``) or beyond the 64-bit integers.
+///
 /// >>> PlaneCellParameters(2.0, 3.0, 90.0).lattice_basis().basis()
 /// array([[2., 0.],
 ///        [0., 3.]])
+/// >>> PlaneCellParameters(a=1, b=1, gamma=120).gamma
+/// 120.0
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys.lattices", frozen, eq)]
@@ -618,15 +619,7 @@ pub(crate) struct PlaneCellParameters(pub(crate) CratePlaneCellParameters);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl PlaneCellParameters {
-    /// The parameters of the fields `a`, `b` and `gamma`, each a `float` (an `int` as the `float`
-    /// of its value), the angle in degrees.
-    ///
-    /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-    /// where a number is asked, and `OverflowError` for an `int` that no `float` holds
-    /// (``2**53 + 1``) or beyond the 64-bit integers.
-    ///
-    /// >>> PlaneCellParameters(a=1, b=1, gamma=120).gamma
-    /// 120.0
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(a: &Bound<'_, PyAny>, b: &Bound<'_, PyAny>, gamma: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "PlaneCellParameters";
@@ -708,8 +701,17 @@ impl PlaneCellParameters {
 /// and b, each a `float`, made of its fields. The crate's ``CellAngles``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.CellAngles.html>.
 ///
+/// The constructor gives the angles of the fields `alpha`, `beta` and `gamma` in degrees, each a
+/// `float` (an `int` as the `float` of its value).
+///
+/// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
+/// where a number is asked, and `OverflowError` for an `int` that no `float` holds
+/// (``2**53 + 1``) or beyond the 64-bit integers.
+///
 /// >>> CellAngles(90.0, 90.0, 120.0).is_cell()
 /// True
+/// >>> CellAngles(alpha=60, beta=60, gamma=60).alpha
+/// 60.0
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys.lattices", frozen, eq)]
@@ -722,15 +724,7 @@ pub(crate) struct CellAngles(pub(crate) CrateCellAngles);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl CellAngles {
-    /// The angles of the fields `alpha`, `beta` and `gamma` in degrees, each a `float` (an `int`
-    /// as the `float` of its value).
-    ///
-    /// Raises `TypeError` for a field that is no number, `ValueError` for a sequence or an array
-    /// where a number is asked, and `OverflowError` for an `int` that no `float` holds
-    /// (``2**53 + 1``) or beyond the 64-bit integers.
-    ///
-    /// >>> CellAngles(alpha=60, beta=60, gamma=60).alpha
-    /// 60.0
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(
         alpha: &Bound<'_, PyAny>,

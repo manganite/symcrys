@@ -589,7 +589,7 @@ def test_a_basis_or_a_cell_is_refused_where_it_is_none() -> None:
     with pytest.raises(symcrys.OutOfRangeError, match=r"^LatticeBasis\.metric: "):
         LatticeBasis([[1e200, 0.0], [0.0, 1e200]]).metric()
     with pytest.raises(ValueError, match=r"^LatticeBasis\.parameters: a question of the bases of "
-                                         "the plane and of space, of dimension 2 or 3, where this "
+                                         "the plane and of space, of dimension 2 and 3, where this "
                                          "one is of dimension 1$"):
         LatticeBasis([[2.0]]).parameters()
     cubic = LatticeBasis(np.eye(3) * 2)

@@ -31,12 +31,19 @@ fn class<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
 /// its cells, and the crate makes up none. The crate's ``MonoclinicCell``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/lattices/struct.MonoclinicCell.html>.
 ///
+/// The constructor gives the cell of the unique axis `unique_axis`, a member of `UniqueAxis`, and
+/// the cell choice `cell_choice`, a member of `CellChoice`.
+///
+/// Raises `TypeError` for a field that is no member of its class.
+///
 /// >>> from symcrys.lattices import CellChoice, UniqueAxis
 /// >>> cell = MonoclinicCell(UniqueAxis.C, CellChoice.Two)
 /// >>> cell.unique_axis, cell.cell_choice
 /// (<UniqueAxis.C: 'c'>, <CellChoice.Two: '2'>)
 /// >>> MonoclinicCell.default() == MonoclinicCell(UniqueAxis.B, CellChoice.One)
 /// True
+/// >>> MonoclinicCell(UniqueAxis.A, CellChoice.Three).cell_choice
+/// <CellChoice.Three: '3'>
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys.lattices", frozen, eq, hash)]
@@ -49,14 +56,7 @@ pub(crate) struct MonoclinicCell(pub(crate) CrateMonoclinicCell);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl MonoclinicCell {
-    /// The cell of the unique axis `unique_axis`, a member of `UniqueAxis`, and the cell choice
-    /// `cell_choice`, a member of `CellChoice`.
-    ///
-    /// Raises `TypeError` for a field that is no member of its class.
-    ///
-    /// >>> from symcrys.lattices import CellChoice, UniqueAxis
-    /// >>> MonoclinicCell(UniqueAxis.A, CellChoice.Three).cell_choice
-    /// <CellChoice.Three: '3'>
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
     #[new]
     fn new(unique_axis: &Bound<'_, PyAny>, cell_choice: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "MonoclinicCell";

@@ -2,6 +2,7 @@
 README."""
 
 import doctest
+import enum
 import functools
 import importlib
 import inspect
@@ -11,8 +12,19 @@ import re
 import types
 from importlib import metadata, resources
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 import symcrys
+from symcrys.crystal_classes import CrystalClass
+from symcrys.frieze_groups import FriezeGroup
+from symcrys.lattices import UniqueAxis
+from symcrys.line_groups import LineGroup
+from symcrys.line_point_groups import LinePointGroup
+from symcrys.magnetic_point_groups import BlackWhitePointGroup, MagneticPointGroup
+from symcrys.plane_groups import PlaneGroup
+from symcrys.plane_point_groups import PlanePointGroup
 from test_mapping import ALIAS, read_mapping
 
 README = Path(__file__).resolve().parents[1] / "README.md"
@@ -90,16 +102,42 @@ def documented() -> list[tuple[str, object, types.ModuleType]]:
             found.append((f"{module.__name__}.{name}", item, module))
             if not isinstance(item, type):
                 continue
-            for base in item.__mro__:
-                if not base.__module__.startswith("symcrys"):
-                    continue
-                for member, value in vars(base).items():
-                    if not member.startswith("_") and is_documented_member(value):
-                        # A static or class method documents its function.
-                        if isinstance(value, (staticmethod, classmethod)):
-                            value = value.__func__
-                        found.append((f"{module.__name__}.{name}.{member}", value, module))
+            found += [(f"{module.__name__}.{name}.{m}", v, module) for m, v in members(item)]
     return found
+
+
+def members(cls: type) -> list[tuple[str, object]]:
+    """The public methods, properties and getters of the class `cls` of the package, each as a
+    caller finds it: that of the first class of its order of resolution that defines the name."""
+    found: dict[str, object] = {}
+    for base in cls.__mro__:
+        if not base.__module__.startswith("symcrys"):
+            continue
+        for member, value in vars(base).items():
+            if member.startswith("_") or member in found or not is_documented_member(value):
+                continue
+            # A static or class method documents its function.
+            found[member] = (
+                value.__func__ if isinstance(value, (staticmethod, classmethod)) else value
+            )
+    return list(found.items())
+
+
+def exported_classes() -> list[type]:
+    """The classes of the package that its modules export, and the variants nested in them."""
+    found: dict[type, None] = {}
+    for module in modules():
+        for name in getattr(module, "__all__", []):
+            value = getattr(module, name)
+            if not isinstance(value, type) or isinstance(value, types.GenericAlias):
+                continue
+            found[value] = None
+            for nested in vars(value).values():
+                if isinstance(nested, type) and nested.__qualname__.startswith(
+                    value.__qualname__ + "."
+                ):
+                    found[nested] = None
+    return list(found)
 
 
 def test_the_examples_of_the_documentation_run() -> None:
@@ -139,24 +177,12 @@ def test_the_examples_of_the_readme_run() -> None:
 def test_no_class_names_a_private_module() -> None:
     # Every class the package exports, and every variant nested in it, names a module that a
     # caller imports, in a message of the package, its `repr` and its pickle.
-    checked = 0
-    for module in modules():
-        for name in getattr(module, "__all__", []):
-            value = getattr(module, name)
-            if not isinstance(value, type) or isinstance(value, types.GenericAlias):
-                continue
-            nested = [
-                v for v in vars(value).values()
-                if isinstance(v, type) and v.__qualname__.startswith(value.__qualname__ + ".")
-            ]
-            for cls in (value, *nested):
-                assert not any(p.startswith("_") for p in cls.__module__.split(".")), cls
-                assert "._" not in repr(cls), cls
-                checked += 1
-    assert checked > 100
+    classes = exported_classes()
+    assert len(classes) > 100
+    for cls in classes:
+        assert not any(p.startswith("_") for p in cls.__module__.split(".")), cls
+        assert "._" not in repr(cls), cls
     assert symcrys.OverflowError.__module__ == "symcrys"
-    from symcrys.magnetic_point_groups import MagneticPointGroup
-
     try:
         MagneticPointGroup.One.allows_property(symcrys.TensorProperty.Pyroelectric)  # type: ignore[arg-type]
     except TypeError as error:
@@ -167,6 +193,104 @@ def test_no_class_names_a_private_module() -> None:
     assert "._" not in repr(defect) and pickle.loads(pickle.dumps(defect)) == defect
     member = symcrys.MagneticTensorProperty.Ferromagnetic
     assert pickle.loads(pickle.dumps(member)) is member
+
+
+def test_python_names_a_method_by_the_class_that_the_caller_called() -> None:
+    # Python writes the name of a function into its refusal of the arguments: that of the class the
+    # caller called, no base private to the package, and no name under which a variant is defined
+    # before it is nested in its class.
+    classes = exported_classes()
+    checked = 0
+    for cls in classes:
+        for member, _ in members(cls):
+            method = getattr(cls, member)
+            if not callable(method):
+                continue  # a property or a getter
+            with pytest.raises(TypeError) as raised:
+                method(unknown=1)
+            text = str(raised.value)
+            assert not re.search(r"\b_\w", text), text
+            if inspect.isfunction(method) or inspect.ismethod(method):
+                # A variant has the methods of its enumeration, a class of the package as well.
+                (defining, *_) = [c for c in cls.__mro__ if member in vars(c)]
+                assert defining in classes, (cls, member)
+                assert text.startswith(f"{defining.__qualname__}.{member}() "), text
+                checked += 1
+        if "__dataclass_fields__" in vars(cls):
+            with pytest.raises(TypeError) as raised:
+                cls(unknown=1)
+            assert str(raised.value).startswith(f"{cls.__qualname__}.__init__() "), raised.value
+            checked += 1
+    assert checked > 200
+
+
+def test_an_inherited_method_is_a_method_of_its_class() -> None:
+    # A method that several classes have alike pickles, by the module and the class of the caller
+    # and on a member, and has the arguments and the docstring it is defined with.
+    keys = [
+        CrystalClass, MagneticPointGroup, BlackWhitePointGroup, PlanePointGroup, PlaneGroup,
+        FriezeGroup, LinePointGroup, LineGroup,
+    ]
+    for key in keys:
+        for member, function in members(key):
+            if not inspect.isfunction(function):
+                continue
+            method = getattr(key, member)
+            assert pickle.loads(pickle.dumps(method)) == method, (key, member)
+            assert (method.__module__, method.__qualname__) == (
+                key.__module__, f"{key.__qualname__}.{member}"
+            )
+            for base in key.__mro__[1:]:
+                defined = vars(base).get(member)
+                if inspect.isfunction(defined):
+                    assert arguments(defined) == arguments(method)
+                    assert inspect.getdoc(defined) == inspect.getdoc(method)
+        first: Any = next(iter(key))
+        assert pickle.loads(pickle.dumps(first)) is first
+        assert pickle.loads(pickle.dumps(first.symbol))() == first.symbol()
+    assert pickle.loads(pickle.dumps(UniqueAxis.default))() is UniqueAxis.B
+    # Its annotations name the class, no type variable private to the package.
+    assert str(inspect.signature(CrystalClass.settings)).endswith("Setting[CrystalClass]]'")
+    assert str(inspect.signature(UniqueAxis.default)) == "() -> 'UniqueAxis'"
+
+
+def arguments(function: object) -> list[str]:
+    """The names of the arguments that a caller passes to a function or a class."""
+    try:
+        signature = inspect.signature(function)  # type: ignore[arg-type]
+    except ValueError:  # a class that only the crate makes has no signature
+        return []
+    return [name for name in signature.parameters if name not in ("self", "cls")]
+
+
+def test_the_docstring_of_a_class_describes_its_constructor() -> None:
+    # Python shows no docstring of the constructor of a native class: that of the class names each
+    # of its arguments and says what it raises.
+    checked = 0
+    for cls in exported_classes():
+        if "__new__" not in vars(cls) or issubclass(cls, enum.Enum):
+            continue
+        names = arguments(cls)
+        doc = cls.__doc__ or ""
+        assert [n for n in names if f"`{n}`" not in doc] == [], cls
+        assert not names or "Raises `" in doc, cls
+        checked += bool(names)
+    assert checked >= 19
+
+
+def test_what_takes_an_argument_says_what_it_raises() -> None:
+    silent = [
+        name for name, item, _ in documented()
+        if inspect.isroutine(item) and arguments(item) and "Raises " not in (item.__doc__ or "")
+    ]
+    # A key and an enumeration made from a text, which `_missing_` reads.
+    for cls in exported_classes():
+        reads = issubclass(cls, enum.Enum) and any(
+            "_missing_" in vars(base) for base in cls.__mro__ if base is not enum.Enum
+        )
+        if reads and "Raises `" not in (cls.__doc__ or ""):
+            silent.append(cls.__qualname__)
+    assert not silent, silent
 
 
 def test_every_documented_item_has_an_example() -> None:
