@@ -263,8 +263,10 @@ class CrystalFamily(_Written, _Read, _Ordered):
 
 class CrystalFormType(_Written, _Read, _Ordered):
     """A type of crystal form of space: one of the 47 face forms (ITA 2016 Table 3.2.1.3,
-    pp. 724–726), in the order of the table. Its value is its key, the first of its names with
-    its words joined by ``-``, which the class reads with its words joined by spaces as well.
+    pp. 724–726), in the order of the table. Its value is the first name the table prints, in
+    lower case; the class reads every name the table prints for the type, and for the
+    pentagon-trioctahedron also ``pentagon-icositetrahedron`` of Table 3.2.3.2 (p. 767), which
+    `names` does not list, in any case and with any spaces or a ``-`` between its words.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -273,6 +275,8 @@ class CrystalFormType(_Written, _Read, _Ordered):
 
     >>> CrystalFormType("rhomb dodecahedron")
     <CrystalFormType.RhombDodecahedron: 'rhomb-dodecahedron'>
+    >>> CrystalFormType("hexahedron")
+    <CrystalFormType.Cube: 'cube'>
     >>> str(CrystalFormType.Cube)
     'cube'
     """
@@ -283,35 +287,35 @@ class CrystalFormType(_Written, _Read, _Ordered):
     Pedion = "pedion"
     Pinacoid = "pinacoid"
     Sphenoid = "sphenoid"
-    RhombicDisphenoid = "rhombic-disphenoid"
-    RhombicPyramid = "rhombic-pyramid"
-    RhombicPrism = "rhombic-prism"
-    RhombicDipyramid = "rhombic-dipyramid"
-    TetragonalPyramid = "tetragonal-pyramid"
-    TetragonalDisphenoid = "tetragonal-disphenoid"
-    TetragonalPrism = "tetragonal-prism"
-    TetragonalTrapezohedron = "tetragonal-trapezohedron"
-    DitetragonalPyramid = "ditetragonal-pyramid"
-    TetragonalScalenohedron = "tetragonal-scalenohedron"
-    TetragonalDipyramid = "tetragonal-dipyramid"
-    DitetragonalPrism = "ditetragonal-prism"
-    DitetragonalDipyramid = "ditetragonal-dipyramid"
-    TrigonalPyramid = "trigonal-pyramid"
-    TrigonalPrism = "trigonal-prism"
-    TrigonalTrapezohedron = "trigonal-trapezohedron"
-    DitrigonalPyramid = "ditrigonal-pyramid"
+    RhombicDisphenoid = "rhombic disphenoid"
+    RhombicPyramid = "rhombic pyramid"
+    RhombicPrism = "rhombic prism"
+    RhombicDipyramid = "rhombic dipyramid"
+    TetragonalPyramid = "tetragonal pyramid"
+    TetragonalDisphenoid = "tetragonal disphenoid"
+    TetragonalPrism = "tetragonal prism"
+    TetragonalTrapezohedron = "tetragonal trapezohedron"
+    DitetragonalPyramid = "ditetragonal pyramid"
+    TetragonalScalenohedron = "tetragonal scalenohedron"
+    TetragonalDipyramid = "tetragonal dipyramid"
+    DitetragonalPrism = "ditetragonal prism"
+    DitetragonalDipyramid = "ditetragonal dipyramid"
+    TrigonalPyramid = "trigonal pyramid"
+    TrigonalPrism = "trigonal prism"
+    TrigonalTrapezohedron = "trigonal trapezohedron"
+    DitrigonalPyramid = "ditrigonal pyramid"
     Rhombohedron = "rhombohedron"
-    DitrigonalPrism = "ditrigonal-prism"
-    HexagonalPyramid = "hexagonal-pyramid"
-    TrigonalDipyramid = "trigonal-dipyramid"
-    HexagonalPrism = "hexagonal-prism"
-    DitrigonalScalenohedron = "ditrigonal-scalenohedron"
-    HexagonalTrapezohedron = "hexagonal-trapezohedron"
-    DihexagonalPyramid = "dihexagonal-pyramid"
-    DitrigonalDipyramid = "ditrigonal-dipyramid"
-    DihexagonalPrism = "dihexagonal-prism"
-    HexagonalDipyramid = "hexagonal-dipyramid"
-    DihexagonalDipyramid = "dihexagonal-dipyramid"
+    DitrigonalPrism = "ditrigonal prism"
+    HexagonalPyramid = "hexagonal pyramid"
+    TrigonalDipyramid = "trigonal dipyramid"
+    HexagonalPrism = "hexagonal prism"
+    DitrigonalScalenohedron = "ditrigonal scalenohedron"
+    HexagonalTrapezohedron = "hexagonal trapezohedron"
+    DihexagonalPyramid = "dihexagonal pyramid"
+    DitrigonalDipyramid = "ditrigonal dipyramid"
+    DihexagonalPrism = "dihexagonal prism"
+    HexagonalDipyramid = "hexagonal dipyramid"
+    DihexagonalDipyramid = "dihexagonal dipyramid"
     Tetrahedron = "tetrahedron"
     Cube = "cube"
     Octahedron = "octahedron"

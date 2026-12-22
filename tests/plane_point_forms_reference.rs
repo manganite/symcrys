@@ -120,7 +120,7 @@ fn the_kinds_of_edge_forms_are_in_the_order_of_their_first_printing() {
     }
     let ours: Vec<String> = PlaneCrystalFormType::ALL
         .iter()
-        .map(|t| t.names()[0].to_string())
+        .map(ToString::to_string)
         .collect();
     assert_eq!(ours, printed);
 }
@@ -147,6 +147,7 @@ fn every_plane_point_group_has_the_edge_forms_ita_prints() {
                 [row.edge_form.to_lowercase()],
                 "{label}"
             );
+            assert_eq!(row.edge_form.parse(), Ok(form.form_type()), "{label}");
             let edges: Vec<[i64; 2]> = row.edges.split("; ").map(edge).collect();
             assert_eq!(form.multiplicity(), edges.len(), "{label}");
             // The first printed edge, with letters or numbers as ITA writes it.

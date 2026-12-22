@@ -744,8 +744,8 @@ fn the_texts_of_the_names_of_tensors_list_what_is_read() {
         (
             read::<IntrinsicSymmetry>("x"),
             "IntrinsicSymmetry::from_str: \"x\" is not an intrinsic symmetry: general, \
-             symmetric-first-pair, symmetric-last-pair, totally-symmetric, antisymmetric, \
-             symmetric-pairs or symmetric-pairs-exchangeable",
+             symmetric first pair, symmetric last pair, totally symmetric, antisymmetric, \
+             symmetric pairs or symmetric pairs exchangeable",
         ),
         (
             read::<TensorProperty>("x"),
@@ -767,18 +767,19 @@ fn the_texts_of_crystal_forms_list_what_is_read() {
     let cases = [
         (
             read::<CrystalFormType>("prism"),
-            "CrystalFormType::from_str: \"prism\" is not the key of a type of crystal form, such \
-             as tetragonal-prism",
+            "CrystalFormType::from_str: \"prism\" is not the name of a type of crystal form, such \
+             as tetragonal prism",
         ),
         (
             read::<PlaneCrystalFormType>("prism"),
-            "PlaneCrystalFormType::from_str: \"prism\" is not the key of a type of edge form, such \
-             as pair-of-parallel-edges",
+            "PlaneCrystalFormType::from_str: \"prism\" is not a type of edge form: single edge, \
+             pair of parallel edges, pair of edges, rhomb, square, ditetragon, trigon, ditrigon, \
+             hexagon or dihexagon",
         ),
         (
             read::<LineCrystalFormType>("prism"),
-            "LineCrystalFormType::from_str: \"prism\" is not the key of a type of crystal form of \
-             the line: pedion or pinacoid",
+            "LineCrystalFormType::from_str: \"prism\" is not a type of crystal form of the line: \
+             pedion or pinacoid",
         ),
         (
             read::<Eigensymmetry>("∞"),
@@ -936,8 +937,8 @@ fn the_texts_of_the_kinds_of_operations_and_elements_of_the_senses_and_of_the_ce
              inversion, rotation, rotoinversion or reflection",
         ),
         (
-            read::<AffineOperationKind>("screw-rotation"),
-            "AffineOperationKind::from_str: \"screw-rotation\" is not a kind of operation: \
+            read::<AffineOperationKind>("screw_rotation"),
+            "AffineOperationKind::from_str: \"screw_rotation\" is not a kind of operation: \
              identity, translation, rotation, screw rotation, inversion, rotoinversion, \
              reflection or glide reflection",
         ),

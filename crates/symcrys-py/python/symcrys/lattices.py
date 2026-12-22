@@ -76,7 +76,7 @@ class AxialSystem(_Written, _Read):
     group, or rhombohedral, of a trigonal group only (ITA 2016 § 3.2.1.2.1, p. 721; Table 3.2.3.2,
     pp. 752–764); a criterion of `setting_with`. Its value is its text, ``hexagonal axes`` or
     ``rhombohedral axes``, the qualifier of the text of a setting; the class reads it in any case
-    and with any spaces between and around its words.
+    and with any spaces or a ``-`` between its words.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -104,7 +104,8 @@ class AxialSystem(_Written, _Read):
 @_own_methods
 class UniqueAxis(_Written, _Read, _Default):
     """The unique axis of a monoclinic cell, ``b`` the standard (ITA 2016 Table 3.2.3.2,
-    pp. 745–747), a criterion of `setting_with`. Its value is its letter.
+    pp. 745–747), a criterion of `setting_with`. Its value is its letter, which the class reads in
+    any case.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -231,7 +232,8 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
 class PlaneBravaisLattice(_Written, _Read):
     """A Bravais lattice of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143): ``mp``,
     ``op``, ``oc``, ``tp`` and ``hp``. Its value is its symbol, and the class makes the member from
-    it; the Bravais lattice of a plane group is its `PlaneGroup.bravais_lattice`.
+    it, in its case (``mP`` is a lattice of space); the Bravais lattice of a plane group is its
+    `PlaneGroup.bravais_lattice`.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -274,7 +276,8 @@ class PlaneBravaisLattice(_Written, _Read):
 
 class BravaisLattice(_Written, _Read):
     """A Bravais lattice of space, one of the 14, in the order of ITA 2016 Table 1.3.4.1 (p. 39).
-    Its value is its symbol, such as ``mS``, and the class makes the member from it.
+    Its value is its symbol, such as ``mS``, and the class makes the member from it, in its
+    case: ``mP`` is a lattice of space, ``mp`` one of the plane.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -340,8 +343,8 @@ class BravaisLattice(_Written, _Read):
 class CellParameter(_Written, _Read, _Ordered):
     """A parameter of a cell: an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
     (p. 143). Its value is ITA's symbol, ``a``, ``b``, ``c``, ``α``, ``β``, ``γ``; the class makes
-    the member from it, from the name of an angle (``alpha``), and from a member of `CellAngle`,
-    the parameter of that angle.
+    the member from it and from the name of an angle (``alpha``), in any case, and from a member
+    of `CellAngle`, the parameter of that angle.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is neither a `str` nor a member of `CellAngle`.
@@ -382,7 +385,7 @@ class CellParameter(_Written, _Read, _Ordered):
 class CellAngle(_Written, _Read, _Ordered):
     """An angle of a cell, in the order of ITA 2016 Table 2.1.1.1 (p. 143): α between b and c, β
     between a and c, γ between a and b. Its value is ITA's symbol, and the class makes the member
-    from it and from its name (``gamma``).
+    from it and from its name (``gamma``), in any case.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -456,7 +459,8 @@ class CellChoice(_Written, _Read, _Default):
 class OrthorhombicSetting(_Written, _Read, _Default):
     """One of the six settings of an orthorhombic cell, by the basis of the cell in the standard
     one (ITA 2016 Table 1.5.4.4, p. 98, in its column order): ``abc``, the standard, ``ba-c``
-    (a′ = b, b′ = a, c′ = −c), ``cab``, ``-cba``, ``bca`` and ``a-cb``. Its value is its symbol.
+    (a′ = b, b′ = a, c′ = −c), ``cab``, ``-cba``, ``bca`` and ``a-cb``. Its value is its symbol,
+    which the class reads in any case; its ``-`` is a sign, for which no space stands.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -503,7 +507,7 @@ class RhombohedralSetting(_Written, _Read, _Default):
     """The setting of the triple hexagonal cell of an ``hR`` lattice (ITA 2016 Fig. 1.5.1.6,
     p. 81): obverse, the standard, with the lattice points 0, 0, 0; 2/3, 1/3, 1/3; 1/3, 2/3, 2/3,
     or reverse, with 0, 0, 0; 1/3, 2/3, 1/3; 2/3, 1/3, 2/3. Its value is its name in the crate's
-    text.
+    text, which the class reads in any case.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.

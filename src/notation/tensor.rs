@@ -4,14 +4,11 @@
 use std::fmt;
 use std::str::FromStr;
 
+use super::names::read_name;
 use crate::error::{Error, Result};
 use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, TensorKind, TensorProperty, TimeParity,
 };
-
-/// The operation of an error made in this module, which the public method that the caller
-/// called names after itself.
-const OPERATION: &str = "reading of a name of tensors";
 
 /// Names and values of a small enum, as text both ways.
 macro_rules! names {
@@ -26,19 +23,15 @@ macro_rules! names {
         impl FromStr for $t {
             type Err = Error;
 
-            /// Reads the name [`Display`](fmt::Display) writes, spaces around it allowed.
+            /// Reads the name as [`Display`](fmt::Display) writes it, its words separated by any
+            /// white space or `-` and in any case.
             ///
             /// # Errors
             ///
             /// [`Error::Parse`] for any other text.
             fn from_str(text: &str) -> Result<Self> {
-                crate::error::named(concat!(stringify!($t), "::from_str"), || match text.trim() {
-                    $($name => Ok($v),)*
-                    _ => Err(Error::Parse {
-                        operation: OPERATION,
-                        input: text.to_string(),
-                        expected: crate::error::one_of($what, [$($name),*]).into(),
-                    }),
+                crate::error::named(concat!(stringify!($t), "::from_str"), || {
+                    read_name(text, &Self::ALL, &[], $what)
                 })
             }
         }
@@ -49,12 +42,12 @@ names!(TensorKind, "a kind of tensor", [TensorKind::Polar => "polar", TensorKind
 names!(TimeParity, "a parity under time reversal", [TimeParity::Even => "even", TimeParity::Odd => "odd"]);
 names!(IntrinsicSymmetry, "an intrinsic symmetry", [
     IntrinsicSymmetry::General => "general",
-    IntrinsicSymmetry::SymmetricFirstPair => "symmetric-first-pair",
-    IntrinsicSymmetry::SymmetricLastPair => "symmetric-last-pair",
-    IntrinsicSymmetry::TotallySymmetric => "totally-symmetric",
+    IntrinsicSymmetry::SymmetricFirstPair => "symmetric first pair",
+    IntrinsicSymmetry::SymmetricLastPair => "symmetric last pair",
+    IntrinsicSymmetry::TotallySymmetric => "totally symmetric",
     IntrinsicSymmetry::Antisymmetric => "antisymmetric",
-    IntrinsicSymmetry::SymmetricPairs => "symmetric-pairs",
-    IntrinsicSymmetry::SymmetricPairsExchangeable => "symmetric-pairs-exchangeable",
+    IntrinsicSymmetry::SymmetricPairs => "symmetric pairs",
+    IntrinsicSymmetry::SymmetricPairsExchangeable => "symmetric pairs exchangeable",
 ]);
 names!(TensorProperty, "a time-even tensor property", [
     TensorProperty::Pyroelectric => "pyroelectric",
@@ -98,7 +91,7 @@ mod tests {
             assert_eq!(t.to_string().parse(), Ok(t));
         }
         // Names of other conventions are no names here.
-        for bad in ["i", "c", "ij", "voigt", "Polar"] {
+        for bad in ["i", "c", "ij", "voigt", "symmetric"] {
             assert!(
                 bad.parse::<TimeParity>().is_err() && bad.parse::<IntrinsicSymmetry>().is_err()
             );

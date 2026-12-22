@@ -20,8 +20,8 @@ use symcrys::{
 use super::{
     Answer, CRYSTAL_SYSTEMS, Reply, arg, axes_name, cartesian_group, check_unitary, count,
     crystal_family_name, crystal_system, crystal_system_name, field, integer, integers,
-    intrinsic_symmetry, intrinsic_symmetry_name, key, lattice_system, lattice_system_name, list,
-    matrix, not_compared, number, numbers, rows, setting, text, tolerance, unique_axis_name,
+    intrinsic_symmetry, intrinsic_symmetry_name, joined, key, lattice_system, lattice_system_name,
+    list, matrix, not_compared, number, numbers, rows, setting, text, tolerance, unique_axis_name,
 };
 
 /// The answer of the crate to a call of an export of `symcrys`; `None` for an export the layer
@@ -487,7 +487,7 @@ fn crystal_form(f: &CrystalForm<3>) -> Value {
         "multiplicity": f.multiplicity(),
         "siteSymmetry": f.face_symmetry_symbol(),
         "basic": f.is_basic(),
-        "formType": f.form_type().to_string(),
+        "formType": joined(f.form_type()),
         "millerIndices": f.miller_indices().to_string(),
     });
     if let Some(c) = f.form_type().hhl_condition() {
@@ -632,7 +632,7 @@ pub fn crystal_form_types() -> Value {
                 "faces": t.faces(),
                 "eigensymmetry": t.eigensymmetry().to_string(),
             });
-            (t.to_string(), record)
+            (joined(t), record)
         })
         .collect::<serde_json::Map<String, Value>>()
         .into()

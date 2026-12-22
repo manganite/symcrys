@@ -37,6 +37,7 @@ use crate::math::integer::{gcd_i64, lcm_i64};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
+use crate::notation::names::read_name;
 use crate::op::{AffineOp, PointOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 
@@ -114,7 +115,7 @@ impl std::str::FromStr for SymmetryElementKind {
     /// `reflection plane`, `mirror line` or `reflection line`, `mirror point` or `reflection
     /// point`, `glide plane`, `glide line`, `rotation axis`, `rotation point`, `screw axis`,
     /// `rotoinversion axis`, `centre` and `centre of symmetry`; its words separated by any white
-    /// space and in any case.
+    /// space or `-` and in any case.
     ///
     /// ```
     /// use symcrys::SymmetryElementKind;
@@ -130,7 +131,7 @@ impl std::str::FromStr for SymmetryElementKind {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymmetryElementKind::from_str", || {
-            crate::catalogue::read_name(
+            read_name(
                 text,
                 &Self::ALL,
                 &[

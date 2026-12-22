@@ -212,7 +212,7 @@ fn a_text_of_no_axial_system_is_refused() {
         "",
         "hexagonal",
         "rhombohedral",
-        "hexagonal-axes",
+        "hexagonal_axes",
         "hexagonalaxes",
         "rhombohedral axes axes",
         "unique axis c",
@@ -287,45 +287,6 @@ fn every_qualifier_reads_back_as_its_choice_and_the_unique_axes_in_any_case() {
         <AxesChoice as Choice<CrystalClass>>::read("unique axis cc"),
         None
     );
-}
-
-#[test]
-fn a_qualifier_is_compared_in_one_normal_form_whether_or_not_it_is_written_in_it() {
-    use std::borrow::Cow;
-    let words = |text: &str| {
-        let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
-        words.join(" ")
-    };
-    // In the normal form already (borrowed) and not (made anew): the words in lower case,
-    // separated by one space.
-    for text in [
-        "unique axis c",
-        " rhombohedral axes ",
-        "2/m",
-        "",
-        "Unique axis C",
-        "hexagonal  axes",
-        "hexagonal\taxes",
-        "hexagonal\u{b}axes",
-        "hexagonal\u{a0}axes",
-        "\u{397}exagonal axes",
-        "unique axis \u{212a}",
-        " \n ",
-    ] {
-        assert_eq!(crate::catalogue::normal(text), words(text), "{text:?}");
-    }
-    assert!(matches!(
-        crate::catalogue::normal(" unique axis c "),
-        Cow::Borrowed(_)
-    ));
-    assert!(matches!(
-        crate::catalogue::normal("unique  axis c"),
-        Cow::Owned(_)
-    ));
-    assert!(matches!(
-        crate::catalogue::normal("unique axis C"),
-        Cow::Owned(_)
-    ));
 }
 
 /// Every member of `all` reads back from the text its `Display` writes, a name in lower case, in

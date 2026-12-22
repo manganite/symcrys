@@ -110,15 +110,7 @@ impl LineCrystalFormType {
     /// Every type.
     pub const ALL: [Self; 2] = [Self::Pedion, Self::Pinacoid];
 
-    /// The key, the name, as `Display` writes it.
-    pub(crate) const fn key(self) -> &'static str {
-        match self {
-            Self::Pedion => "pedion",
-            Self::Pinacoid => "pinacoid",
-        }
-    }
-
-    /// The names, in lower case, one per type (`["pedion"]`).
+    /// The names, in lower case, one per type (`["pedion"]`), which `Display` writes.
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         match self {
@@ -192,59 +184,41 @@ impl PlaneCrystalFormType {
         Self::Dihexagon,
     ];
 
-    /// The key, the name with its words joined by `-`, the number of edges and the eigensymmetry.
-    const fn entry(
-        self,
-    ) -> (
-        &'static str,
-        &'static [&'static str],
-        usize,
-        PlanePointGroup,
-    ) {
+    /// The name, the number of edges and the eigensymmetry.
+    const fn entry(self) -> (&'static [&'static str], usize, PlanePointGroup) {
         use PlanePointGroup as P;
         match self {
-            Self::SingleEdge => ("single-edge", &["single edge"], 1, P::M),
-            Self::PairOfParallelEdges => (
-                "pair-of-parallel-edges",
-                &["pair of parallel edges"],
-                2,
-                P::_2Mm,
-            ),
-            Self::PairOfEdges => ("pair-of-edges", &["pair of edges"], 2, P::M),
-            Self::Rhomb => ("rhomb", &["rhomb"], 4, P::_2Mm),
-            Self::Square => ("square", &["square"], 4, P::_4Mm),
-            Self::Ditetragon => ("ditetragon", &["ditetragon"], 8, P::_4Mm),
-            Self::Trigon => ("trigon", &["trigon"], 3, P::_3M),
-            Self::Ditrigon => ("ditrigon", &["ditrigon"], 6, P::_3M),
-            Self::Hexagon => ("hexagon", &["hexagon"], 6, P::_6Mm),
-            Self::Dihexagon => ("dihexagon", &["dihexagon"], 12, P::_6Mm),
+            Self::SingleEdge => (&["single edge"], 1, P::M),
+            Self::PairOfParallelEdges => (&["pair of parallel edges"], 2, P::_2Mm),
+            Self::PairOfEdges => (&["pair of edges"], 2, P::M),
+            Self::Rhomb => (&["rhomb"], 4, P::_2Mm),
+            Self::Square => (&["square"], 4, P::_4Mm),
+            Self::Ditetragon => (&["ditetragon"], 8, P::_4Mm),
+            Self::Trigon => (&["trigon"], 3, P::_3M),
+            Self::Ditrigon => (&["ditrigon"], 6, P::_3M),
+            Self::Hexagon => (&["hexagon"], 6, P::_6Mm),
+            Self::Dihexagon => (&["dihexagon"], 12, P::_6Mm),
         }
     }
 
-    /// The key, the name with its words joined by `-` (`pair-of-parallel-edges`), as `Display`
-    /// writes it.
-    pub(crate) const fn key(self) -> &'static str {
-        self.entry().0
-    }
-
     /// The usual English names (ITA 2016 Table 3.2.3.1, pp. 742–744), in lower case: one per type
-    /// (`["pair of parallel edges"]`).
+    /// (`["pair of parallel edges"]`), which `Display` writes.
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
-        self.entry().1
+        self.entry().0
     }
 
     /// The number of edges.
     #[must_use]
     pub const fn edges(self) -> usize {
-        self.entry().2
+        self.entry().1
     }
 
     /// The eigensymmetry, the plane point group of the form as a figure of its own, which with the
     /// number of edges defines the type: the symmetry of the figure the name states (a square
     /// `4mm`, a ditrigon `3m`).
     pub const fn eigensymmetry(self) -> PlanePointGroup {
-        self.entry().3
+        self.entry().2
     }
 }
 
@@ -350,22 +324,19 @@ pub enum CrystalFormType {
     Hexaoctahedron,
 }
 
-/// One type as vocabulary: its key, names, number of faces and eigensymmetry.
+/// One type as vocabulary: its names, number of faces and eigensymmetry.
 struct Entry {
-    key: &'static str,
     names: &'static [&'static str],
     faces: usize,
     eigensymmetry: Eigensymmetry,
 }
 
 const fn entry(
-    key: &'static str,
     names: &'static [&'static str],
     faces: usize,
     eigensymmetry: Eigensymmetry,
 ) -> Entry {
     Entry {
-        key,
         names,
         faces,
         eigensymmetry,
@@ -433,174 +404,62 @@ impl CrystalFormType {
         use CrystalClass as C;
         use Eigensymmetry::{Cone, Cylinder};
         match self {
-            Self::Pedion => entry("pedion", &["pedion", "monohedron"], 1, Cone),
-            Self::Pinacoid => entry("pinacoid", &["pinacoid", "parallelohedron"], 2, Cylinder),
-            Self::Sphenoid => entry(
-                "sphenoid",
-                &["sphenoid", "dome", "dihedron"],
-                2,
-                class(C::Mm2),
-            ),
+            Self::Pedion => entry(&["pedion", "monohedron"], 1, Cone),
+            Self::Pinacoid => entry(&["pinacoid", "parallelohedron"], 2, Cylinder),
+            Self::Sphenoid => entry(&["sphenoid", "dome", "dihedron"], 2, class(C::Mm2)),
             Self::RhombicDisphenoid => entry(
-                "rhombic-disphenoid",
                 &["rhombic disphenoid", "rhombic tetrahedron"],
                 4,
                 class(C::_222),
             ),
-            Self::RhombicPyramid => {
-                entry("rhombic-pyramid", &["rhombic pyramid"], 4, class(C::Mm2))
-            }
-            Self::RhombicPrism => entry("rhombic-prism", &["rhombic prism"], 4, class(C::Mmm)),
-            Self::RhombicDipyramid => entry(
-                "rhombic-dipyramid",
-                &["rhombic dipyramid"],
-                8,
-                class(C::Mmm),
-            ),
-            Self::TetragonalPyramid => entry(
-                "tetragonal-pyramid",
-                &["tetragonal pyramid"],
-                4,
-                class(C::_4Mm),
-            ),
+            Self::RhombicPyramid => entry(&["rhombic pyramid"], 4, class(C::Mm2)),
+            Self::RhombicPrism => entry(&["rhombic prism"], 4, class(C::Mmm)),
+            Self::RhombicDipyramid => entry(&["rhombic dipyramid"], 8, class(C::Mmm)),
+            Self::TetragonalPyramid => entry(&["tetragonal pyramid"], 4, class(C::_4Mm)),
             Self::TetragonalDisphenoid => entry(
-                "tetragonal-disphenoid",
                 &["tetragonal disphenoid", "tetragonal tetrahedron"],
                 4,
                 class(C::Bar42M),
             ),
-            Self::TetragonalPrism => entry(
-                "tetragonal-prism",
-                &["tetragonal prism"],
-                4,
-                class(C::_4OverMmm),
-            ),
-            Self::TetragonalTrapezohedron => entry(
-                "tetragonal-trapezohedron",
-                &["tetragonal trapezohedron"],
-                8,
-                class(C::_422),
-            ),
-            Self::DitetragonalPyramid => entry(
-                "ditetragonal-pyramid",
-                &["ditetragonal pyramid"],
-                8,
-                class(C::_4Mm),
-            ),
-            Self::TetragonalScalenohedron => entry(
-                "tetragonal-scalenohedron",
-                &["tetragonal scalenohedron"],
-                8,
-                class(C::Bar42M),
-            ),
-            Self::TetragonalDipyramid => entry(
-                "tetragonal-dipyramid",
-                &["tetragonal dipyramid"],
-                8,
-                class(C::_4OverMmm),
-            ),
-            Self::DitetragonalPrism => entry(
-                "ditetragonal-prism",
-                &["ditetragonal prism"],
-                8,
-                class(C::_4OverMmm),
-            ),
-            Self::DitetragonalDipyramid => entry(
-                "ditetragonal-dipyramid",
-                &["ditetragonal dipyramid"],
-                16,
-                class(C::_4OverMmm),
-            ),
-            Self::TrigonalPyramid => {
-                entry("trigonal-pyramid", &["trigonal pyramid"], 3, class(C::_3M))
+            Self::TetragonalPrism => entry(&["tetragonal prism"], 4, class(C::_4OverMmm)),
+            Self::TetragonalTrapezohedron => {
+                entry(&["tetragonal trapezohedron"], 8, class(C::_422))
             }
-            Self::TrigonalPrism => {
-                entry("trigonal-prism", &["trigonal prism"], 3, class(C::Bar6M2))
+            Self::DitetragonalPyramid => entry(&["ditetragonal pyramid"], 8, class(C::_4Mm)),
+            Self::TetragonalScalenohedron => {
+                entry(&["tetragonal scalenohedron"], 8, class(C::Bar42M))
             }
-            Self::TrigonalTrapezohedron => entry(
-                "trigonal-trapezohedron",
-                &["trigonal trapezohedron"],
-                6,
-                class(C::_32),
-            ),
-            Self::DitrigonalPyramid => entry(
-                "ditrigonal-pyramid",
-                &["ditrigonal pyramid"],
-                6,
-                class(C::_3M),
-            ),
-            Self::Rhombohedron => entry("rhombohedron", &["rhombohedron"], 6, class(C::Bar3M)),
-            Self::DitrigonalPrism => entry(
-                "ditrigonal-prism",
-                &["ditrigonal prism"],
-                6,
-                class(C::Bar6M2),
-            ),
-            Self::HexagonalPyramid => entry(
-                "hexagonal-pyramid",
-                &["hexagonal pyramid"],
-                6,
-                class(C::_6Mm),
-            ),
-            Self::TrigonalDipyramid => entry(
-                "trigonal-dipyramid",
-                &["trigonal dipyramid"],
-                6,
-                class(C::Bar6M2),
-            ),
-            Self::HexagonalPrism => entry(
-                "hexagonal-prism",
-                &["hexagonal prism"],
-                6,
-                class(C::_6OverMmm),
-            ),
+            Self::TetragonalDipyramid => entry(&["tetragonal dipyramid"], 8, class(C::_4OverMmm)),
+            Self::DitetragonalPrism => entry(&["ditetragonal prism"], 8, class(C::_4OverMmm)),
+            Self::DitetragonalDipyramid => {
+                entry(&["ditetragonal dipyramid"], 16, class(C::_4OverMmm))
+            }
+            Self::TrigonalPyramid => entry(&["trigonal pyramid"], 3, class(C::_3M)),
+            Self::TrigonalPrism => entry(&["trigonal prism"], 3, class(C::Bar6M2)),
+            Self::TrigonalTrapezohedron => entry(&["trigonal trapezohedron"], 6, class(C::_32)),
+            Self::DitrigonalPyramid => entry(&["ditrigonal pyramid"], 6, class(C::_3M)),
+            Self::Rhombohedron => entry(&["rhombohedron"], 6, class(C::Bar3M)),
+            Self::DitrigonalPrism => entry(&["ditrigonal prism"], 6, class(C::Bar6M2)),
+            Self::HexagonalPyramid => entry(&["hexagonal pyramid"], 6, class(C::_6Mm)),
+            Self::TrigonalDipyramid => entry(&["trigonal dipyramid"], 6, class(C::Bar6M2)),
+            Self::HexagonalPrism => entry(&["hexagonal prism"], 6, class(C::_6OverMmm)),
             Self::DitrigonalScalenohedron => entry(
-                "ditrigonal-scalenohedron",
                 &["ditrigonal scalenohedron", "hexagonal scalenohedron"],
                 12,
                 class(C::Bar3M),
             ),
-            Self::HexagonalTrapezohedron => entry(
-                "hexagonal-trapezohedron",
-                &["hexagonal trapezohedron"],
-                12,
-                class(C::_622),
-            ),
-            Self::DihexagonalPyramid => entry(
-                "dihexagonal-pyramid",
-                &["dihexagonal pyramid"],
-                12,
-                class(C::_6Mm),
-            ),
-            Self::DitrigonalDipyramid => entry(
-                "ditrigonal-dipyramid",
-                &["ditrigonal dipyramid"],
-                12,
-                class(C::Bar6M2),
-            ),
-            Self::DihexagonalPrism => entry(
-                "dihexagonal-prism",
-                &["dihexagonal prism"],
-                12,
-                class(C::_6OverMmm),
-            ),
-            Self::HexagonalDipyramid => entry(
-                "hexagonal-dipyramid",
-                &["hexagonal dipyramid"],
-                12,
-                class(C::_6OverMmm),
-            ),
-            Self::DihexagonalDipyramid => entry(
-                "dihexagonal-dipyramid",
-                &["dihexagonal dipyramid"],
-                24,
-                class(C::_6OverMmm),
-            ),
-            Self::Tetrahedron => entry("tetrahedron", &["tetrahedron"], 4, class(C::Bar43M)),
-            Self::Cube => entry("cube", &["cube", "hexahedron"], 6, class(C::MBar3M)),
-            Self::Octahedron => entry("octahedron", &["octahedron"], 8, class(C::MBar3M)),
+            Self::HexagonalTrapezohedron => entry(&["hexagonal trapezohedron"], 12, class(C::_622)),
+            Self::DihexagonalPyramid => entry(&["dihexagonal pyramid"], 12, class(C::_6Mm)),
+            Self::DitrigonalDipyramid => entry(&["ditrigonal dipyramid"], 12, class(C::Bar6M2)),
+            Self::DihexagonalPrism => entry(&["dihexagonal prism"], 12, class(C::_6OverMmm)),
+            Self::HexagonalDipyramid => entry(&["hexagonal dipyramid"], 12, class(C::_6OverMmm)),
+            Self::DihexagonalDipyramid => {
+                entry(&["dihexagonal dipyramid"], 24, class(C::_6OverMmm))
+            }
+            Self::Tetrahedron => entry(&["tetrahedron"], 4, class(C::Bar43M)),
+            Self::Cube => entry(&["cube", "hexahedron"], 6, class(C::MBar3M)),
+            Self::Octahedron => entry(&["octahedron"], 8, class(C::MBar3M)),
             Self::PentagonTritetrahedron => entry(
-                "pentagon-tritetrahedron",
                 &[
                     "pentagon-tritetrahedron",
                     "tetartoid",
@@ -610,13 +469,11 @@ impl CrystalFormType {
                 class(C::_23),
             ),
             Self::PentagonDodecahedron => entry(
-                "pentagon-dodecahedron",
                 &["pentagon-dodecahedron", "dihexahedron", "pyritohedron"],
                 12,
                 class(C::MBar3),
             ),
             Self::TetragonTritetrahedron => entry(
-                "tetragon-tritetrahedron",
                 &[
                     "tetragon-tritetrahedron",
                     "deltohedron",
@@ -626,31 +483,22 @@ impl CrystalFormType {
                 class(C::Bar43M),
             ),
             Self::TrigonTritetrahedron => entry(
-                "trigon-tritetrahedron",
                 &["trigon-tritetrahedron", "tristetrahedron"],
                 12,
                 class(C::Bar43M),
             ),
-            Self::RhombDodecahedron => entry(
-                "rhomb-dodecahedron",
-                &["rhomb-dodecahedron"],
-                12,
-                class(C::MBar3M),
-            ),
+            Self::RhombDodecahedron => entry(&["rhomb-dodecahedron"], 12, class(C::MBar3M)),
             Self::Didodecahedron => entry(
-                "didodecahedron",
                 &["didodecahedron", "diploid", "dyakisdodecahedron"],
                 24,
                 class(C::MBar3),
             ),
             Self::TrigonTrioctahedron => entry(
-                "trigon-trioctahedron",
                 &["trigon-trioctahedron", "trisoctahedron"],
                 24,
                 class(C::MBar3M),
             ),
             Self::TetragonTrioctahedron => entry(
-                "tetragon-trioctahedron",
                 &[
                     "tetragon-trioctahedron",
                     "trapezohedron",
@@ -659,26 +507,20 @@ impl CrystalFormType {
                 24,
                 class(C::MBar3M),
             ),
-            Self::PentagonTrioctahedron => entry(
-                "pentagon-trioctahedron",
-                &["pentagon-trioctahedron", "gyroid"],
-                24,
-                class(C::_432),
-            ),
+            Self::PentagonTrioctahedron => {
+                entry(&["pentagon-trioctahedron", "gyroid"], 24, class(C::_432))
+            }
             Self::Hexatetrahedron => entry(
-                "hexatetrahedron",
                 &["hexatetrahedron", "hexakistetrahedron"],
                 24,
                 class(C::Bar43M),
             ),
             Self::Tetrahexahedron => entry(
-                "tetrahexahedron",
                 &["tetrahexahedron", "tetrakishexahedron"],
                 24,
                 class(C::MBar3M),
             ),
             Self::Hexaoctahedron => entry(
-                "hexaoctahedron",
                 &["hexaoctahedron", "hexakisoctahedron"],
                 48,
                 class(C::MBar3M),
@@ -686,18 +528,19 @@ impl CrystalFormType {
         }
     }
 
-    /// The key, the first name with its words joined by `-` (`tetragonal-prism`), as `Display`
-    /// writes it.
-    pub(crate) const fn key(self) -> &'static str {
-        self.entry().key
-    }
-
     /// The usual English names, in lower case, in ITA's order: the first is the one the type is
-    /// named after (`["sphenoid", "dome", "dihedron"]`).
+    /// named after (`["sphenoid", "dome", "dihedron"]`), which `Display` writes. They are those of
+    /// ITA 2016 Table 3.2.1.3 (pp. 724–726).
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         self.entry().names
     }
+
+    /// Vocabulary: a name that is only read, never written, and none of [`names`](Self::names): the
+    /// third name of the form of the class 432 in ITA 2016 Table 3.2.3.2 (p. 767), the only one of
+    /// that table that Table 3.2.1.3 (pp. 724–726) does not print.
+    const READ_NAMES: &'static [(&'static str, Self)] =
+        &[("pentagon-icositetrahedron", Self::PentagonTrioctahedron)];
 
     /// The number of faces.
     #[must_use]

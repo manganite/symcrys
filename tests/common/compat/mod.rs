@@ -519,11 +519,18 @@ pub fn crystal_system(v: &Value) -> Result<CrystalSystem, Answer> {
         .ok_or_else(not_compared)
 }
 
-/// The name symcrys gives an intrinsic symmetry: that of the crate, but `none` for the general one.
+/// The key symcrys gives a type of crystal form or an intrinsic symmetry, whose name the crate
+/// writes: the name with its words joined by `-` (`tetragonal-prism`).
+pub fn joined(name: impl std::fmt::Display) -> String {
+    name.to_string().replace(' ', "-")
+}
+
+/// The name symcrys gives an intrinsic symmetry: the key of that of the crate, but `none` for the
+/// general one.
 pub fn intrinsic_symmetry_name(i: IntrinsicSymmetry) -> String {
     match i {
         IntrinsicSymmetry::General => "none".to_string(),
-        other => other.to_string(),
+        other => joined(other),
     }
 }
 

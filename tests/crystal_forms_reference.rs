@@ -102,6 +102,10 @@ fn every_printed_setting_has_the_printed_face_forms() {
             assert_eq!(f.letter().to_string(), row[3], "{what}");
             assert_eq!(f.is_basic(), row[4] == "basic", "{what}");
             assert_eq!(f.form_type(), kind(&row[5]), "{what}");
+            // Every name of the row, of which `names` lists all but one, is read as the type.
+            for name in names(&row[5]) {
+                assert_eq!(name.parse(), Ok(f.form_type()), "{what}: {name}");
+            }
             assert_eq!(f.miller_indices().to_string(), row[6], "{what}");
             let condition = f
                 .form_type()

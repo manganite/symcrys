@@ -181,8 +181,8 @@ class PlaneCrystalSystem(_Written, _Read, _Ordered):
 class PlaneCrystalFormType(_Written, _Read, _Ordered):
     """A type of crystal form of the plane, an edge form (ITA 2016 Table 3.2.3.1, pp. 742–744),
     in the order in which they first occur among the plane point groups. A type follows from its
-    number of edges and its eigensymmetry; its value is its name with the words joined by ``-``,
-    and the class makes the member from its printed name as well.
+    number of edges and its eigensymmetry; its value is its name as the table prints it, in
+    lower case, which the class reads in any case and with any spaces or a ``-`` between its words.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -190,15 +190,15 @@ class PlaneCrystalFormType(_Written, _Read, _Ordered):
     The crate's ``PlaneCrystalFormType``: <https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFormType.html>.
 
     >>> PlaneCrystalFormType("pair of parallel edges")
-    <PlaneCrystalFormType.PairOfParallelEdges: 'pair-of-parallel-edges'>
+    <PlaneCrystalFormType.PairOfParallelEdges: 'pair of parallel edges'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
-    SingleEdge = "single-edge"
-    PairOfParallelEdges = "pair-of-parallel-edges"
-    PairOfEdges = "pair-of-edges"
+    SingleEdge = "single edge"
+    PairOfParallelEdges = "pair of parallel edges"
+    PairOfEdges = "pair of edges"
     Rhomb = "rhomb"
     Square = "square"
     Ditetragon = "ditetragon"

@@ -70,7 +70,7 @@ export const CellParameter: {
   format(x: CellParameter): string;
   /**
    * The parameter of ITA's symbol `a`, `b`, `c`, `α`, `β` or `γ`, an angle also by its name
-   * `alpha`, `beta` or `gamma`, spaces around it allowed.
+   * `alpha`, `beta` or `gamma`, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -161,8 +161,8 @@ export const CellAngle: {
    */
   format(x: CellAngle): string;
   /**
-   * The angle of ITA's symbol `α`, `β` or `γ`, or of the name `alpha`, `beta` or `gamma`, spaces
-   * around it allowed.
+   * The angle of ITA's symbol `α`, `β` or `γ`, or of the name `alpha`, `beta` or `gamma`, in any
+   * case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -312,7 +312,8 @@ export const BravaisLattice: {
    */
   format(x: BravaisLattice): string;
   /**
-   * The Bravais lattice of a symbol such as `hR`, spaces around it allowed.
+   * The Bravais lattice of a symbol such as `hR`, in its case (`mp` is a lattice of the plane),
+   * spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -403,7 +404,8 @@ export const PlaneBravaisLattice: {
    */
   format(x: PlaneBravaisLattice): string;
   /**
-   * The Bravais lattice of the plane of a symbol such as `oc`.
+   * The Bravais lattice of the plane of a symbol such as `oc`, in its case (`mP` is a lattice of
+   * space), spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -470,8 +472,9 @@ export const AxialSystem: {
    */
   format(x: AxialSystem): string;
   /**
-   * The axial system of `hexagonal axes` or `rhombohedral axes`, in any case and with any spaces
-   * between and around the words, as the text of a setting reads its qualifier.
+   * The axial system of `hexagonal axes` or `rhombohedral axes`, in any case, with any spaces or a
+   * `-` between the words, spaces around them allowed, as the text of a setting reads its
+   * qualifier.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -867,7 +870,7 @@ export const UniqueAxis: {
    */
   format(x: UniqueAxis): string;
   /**
-   * The axis of `a`, `b` or `c`, spaces around it allowed.
+   * The axis of `a`, `b` or `c`, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -965,7 +968,8 @@ export const OrthorhombicSetting: {
    */
   format(x: OrthorhombicSetting): string;
   /**
-   * The setting of a symbol such as `ba-c`.
+   * The setting of a symbol such as `ba-c`, in any case, spaces around it allowed; its `-` is a
+   * sign, for which no space stands.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1042,7 +1046,7 @@ export const RhombohedralSetting: {
    */
   format(x: RhombohedralSetting): string;
   /**
-   * The setting of `obverse` or `reverse`.
+   * The setting of `obverse` or `reverse`, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1050,7 +1054,7 @@ export const RhombohedralSetting: {
    * ```ts
    * import { RhombohedralSetting } from 'symcrys';
    *
-   * RhombohedralSetting.parse('reverse'); // => 'Reverse'
+   * RhombohedralSetting.parse('Reverse'); // => 'Reverse'
    * ```
    */
   parse(text: string): RhombohedralSetting;

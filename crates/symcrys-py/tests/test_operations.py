@@ -546,6 +546,8 @@ def test_a_question_for_another_family_is_refused() -> None:
 def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
     assert CrystalFormType("rhomb dodecahedron") is CrystalFormType.RhombDodecahedron
     assert str(CrystalFormType.RhombDodecahedron) == "rhomb-dodecahedron"
+    assert str(CrystalFormType.TetragonalPrism) == "tetragonal prism"
+    assert CrystalFormType("tetragonal-prism") is CrystalFormType.TetragonalPrism
     assert UniqueAxis.default() is UniqueAxis.B and UniqueAxis("c").letter() == "c"
     assert str(AxialSystem.Hexagonal) == "hexagonal axes"
     assert AxialSystem(" Rhombohedral  Axes ") is AxialSystem.Rhombohedral
@@ -597,11 +599,12 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
         TripleHexagonalCell("R4")
     with pytest.raises(
         symcrys.ParseError,
-        match='^AffineOperationKind: "screw-rotation" is not a kind of operation: identity, '
+        match='^AffineOperationKind: "screw_rotation" is not a kind of operation: identity, '
         "translation, rotation, screw rotation, inversion, rotoinversion, reflection or glide "
         "reflection$",
     ):
-        AffineOperationKind("screw-rotation")
+        AffineOperationKind("screw_rotation")
+    assert AffineOperationKind("screw-rotation") is AffineOperationKind.ScrewRotation
     assert hash(Eigensymmetry.Cone()) == hash(Eigensymmetry.Cone())
     assert pickle.loads(pickle.dumps(Eigensymmetry.Cylinder())) == Eigensymmetry.Cylinder()
     with pytest.raises(symcrys.ParseError):

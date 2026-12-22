@@ -16,8 +16,8 @@ use symcrys::{
 
 use super::root::{kind_name, sense_name};
 use super::{
-    Answer, Reply, arg, field, integer, integer_matrix, matrix, not_compared, number, numbers,
-    tolerance,
+    Answer, Reply, arg, field, integer, integer_matrix, joined, matrix, not_compared, number,
+    numbers, tolerance,
 };
 
 /// The answer of the crate to a call of an export of `symcrys/plane`; `None` for an export the
@@ -30,7 +30,7 @@ pub fn call(name: &str, args: Option<&[Value]>) -> Option<Reply> {
         // Constants.
         "CRYSTAL_FORM_TYPES" => Ok(symcrys::plane_point_groups::PlaneCrystalFormType::ALL
             .iter()
-            .map(|t| (t.to_string(), json!({ "edges": t.edges() })))
+            .map(|t| (joined(t), json!({ "edges": t.edges() })))
             .collect::<serde_json::Map<String, Value>>()
             .into()),
         "PLANE_GROUP_KEYS" => Ok(PlaneGroup::ALL.iter().map(ToString::to_string).collect()),
@@ -461,7 +461,7 @@ fn crystal_form(f: &CrystalForm<2>) -> Value {
         "multiplicity": f.multiplicity(),
         "siteSymmetry": f.face_symmetry_symbol(),
         "basic": f.is_basic(),
-        "formType": f.form_type().to_string(),
+        "formType": joined(f.form_type()),
         "millerIndices": f.miller_indices().to_string(),
     })
 }
