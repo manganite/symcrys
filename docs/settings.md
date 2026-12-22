@@ -5,8 +5,8 @@ operations of the group in that basis. A key names a group; its settings place i
 and every question about operations, positions, directions or faces is asked of a setting. The
 settings of a group are those that ITC prints and those that the conventions of the crate derive
 from them, numbered from 1; setting 1 is the ITC standard setting. Another cell of the same lattice
-is no setting of its own but a change of coordinates. Which settings each group has, how the
-further ones are derived, and their order, are stated in the conventions,
+is no setting of its own but a [change of coordinates](operations.md). Which settings each group
+has, how the further ones are derived, and their order, are stated in the conventions,
 [`docs/conventions.md`, "Settings"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#settings).
 
 ## The settings of a group
