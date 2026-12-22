@@ -25,6 +25,40 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_settings_of_a_group"),
     ),
     ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
+    ("operation_parts", env!("CARGO_BIN_EXE_operation_parts")),
+    ("operation_text", env!("CARGO_BIN_EXE_operation_text")),
+    (
+        "operation_products",
+        env!("CARGO_BIN_EXE_operation_products"),
+    ),
+    ("operation_images", env!("CARGO_BIN_EXE_operation_images")),
+    (
+        "point_operation_descriptions",
+        env!("CARGO_BIN_EXE_point_operation_descriptions"),
+    ),
+    (
+        "affine_operation_descriptions",
+        env!("CARGO_BIN_EXE_affine_operation_descriptions"),
+    ),
+    ("change_text", env!("CARGO_BIN_EXE_change_text")),
+    (
+        "change_composition",
+        env!("CARGO_BIN_EXE_change_composition"),
+    ),
+    (
+        "changed_quantities",
+        env!("CARGO_BIN_EXE_changed_quantities"),
+    ),
+    (
+        "changed_operations",
+        env!("CARGO_BIN_EXE_changed_operations"),
+    ),
+    ("change_refusals", env!("CARGO_BIN_EXE_change_refusals")),
+    (
+        "change_from_floating_point",
+        env!("CARGO_BIN_EXE_change_from_floating_point"),
+    ),
+    ("cartesian_frame", env!("CARGO_BIN_EXE_cartesian_frame")),
 ];
 
 #[test]

@@ -1,0 +1,452 @@
+# Operations and changes of coordinates
+
+A symmetry operation maps every point onto an image; a change of coordinates describes the same
+points, directions and operations in another coordinate system. Both are a matrix with a column,
+exact and in the basis of a lattice, and both are types of their own: the operations of a
+[setting](settings.md) are such operations, and its change from the standard setting is such a
+change.
+
+## Operations
+
+An operation (W, w) carries the point x to Wx + w: W is its linear part, an integer matrix of
+determinant 1 or −1, and w its translation part, a column of fractions. It has the dimension of its
+space, 1, 2 or 3. A point operation, an operation of a point group, has no translation part, and
+carries x to Wx; an operation of a group with translations always has one, also where it is zero. An
+operation of a magnetic group tells besides whether it is combined with time reversal. These are the
+kinds of operations: with a translation part or without, with a time-reversal part or without.
+
+```{example} operation_parts
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`SymOp<N, T, W>` is an operation of dimension `N` whose time-reversal part `T` is `NonMagnetic`, the
+default, or `Magnetic`, and whose translation part `W` is `()` or a `Vector<Rational, N>`; the
+aliases `PointOp<N, T>` and `AffineOp<N, T>` name the two kinds of translation part. It is made by
+`SymOp::new(linear, translation, time_reversal)`, and answers `linear_part()`, `translation_part()`,
+`time_reversal()` and `has_time_reversal()`.
+````
+
+````{tab-item} Python
+:sync: python
+
+A {py:class}`~symcrys.SymOp` is made from its parts, `SymOp(linear, translation, time_reversal=…)`,
+where a part that is left out does not exist: without `translation` it is a point operation, without
+`time_reversal` an operation of a group without time reversal. It answers `linear_part()`, an array
+of integers, `translation_part()`, an array of `Fraction` or `None`, `time_reversal()`, a `bool` or
+`None`, and `has_time_reversal()`. The aliases `PointOp` and `AffineOp` name the types without and
+with a translation part.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+A `SymOp` is made from its parts, `new SymOp(linear, translation, { timeReversal })`, where a part
+that is left out does not exist: without `translation` it is a point operation, without
+`timeReversal` an operation of a group without time reversal. It answers `linearPart()`, an array of
+rows, `translationPart()`, an array of `Rational` or `undefined`, `timeReversal()`, a `boolean` or
+`undefined`, and `hasTimeReversal()`. The types `PointOp` and `AffineOp` name the operations without
+and with a translation part.
+````
+`````
+
+### The text of an operation
+
+An operation is written as ITA writes a general position, by the coordinates of the image of the
+point x, y, z: `-y,x-y,z+1/3`, in the plane of x, y, on the line of x. It is read in this form and
+in the spellings of print and typesetting, with an overbar over its letter, with spaces, and with
+the terms of a coordinate in any order. An operation of a magnetic group adds the image of the
+magnetic moment `[u,v,w]` after its coordinates. The forms that are written and read are stated in
+the conventions,
+[`docs/conventions.md`, "Text form of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#text-form-of-operations).
+
+The text gives the dimension of the operation, and the program says which kind it reads: `x,y,z` is
+the identity of a point group and of a group with translations. A text of another kind is refused.
+
+```{example} operation_text
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+The type that is read states the kind and the dimension: `"-x,-y,z+1/2".parse::<AffineOp<3>>()`,
+`"y,x".parse::<PointOp<2>>()`, and with `Magnetic` as the second parameter an operation of a
+magnetic group. A text of another kind is `Err(Error::Parse { input, expected, .. })`.
+````
+
+````{tab-item} Python
+:sync: python
+
+`SymOp.parse(text)` reads a point operation, `SymOp.parse(text, affine=True)` one with a translation
+part, and `magnetic=True` an operation of a magnetic group. A text of another kind raises
+`ParseError`, whose message says how the text is read.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`SymOp.parse(text)` reads a point operation, `SymOp.parse(text, { affine: true })` one with a
+translation part, and `{ magnetic: true }` an operation of a magnetic group. A text of another kind
+throws a `SymcrysError` of the kind `'Parse'`, whose message says how the text is read.
+````
+`````
+
+### Products and inverses
+
+The product of two operations applies the right one first: (W₁, w₁)(W₂, w₂) = (W₁W₂, W₁w₂ + w₁). In
+general the order matters. The example takes the operations (3) and (5) of the space group P4₂/mnm
+in the numbering of ITA (5th ed. (2006), p. 469): (3)(5) is the operation (8) `-y,-x,-z`, followed
+by the lattice translation 0,1,1, and (5)(3) is the operation (7) `y,x,-z`, followed by 0,1,0. A
+product is given as it is and not reduced modulo the lattice, and so is an inverse: that of (3) is
+the operation (4) `y+1/2,-x+1/2,z+1/2`, followed by the lattice translation −1,0,−1.
+
+```{example} operation_products
+```
+
+### Images of points, directions and faces
+
+A point is carried to Wx + w. The translation part does not act on directions and faces: a lattice
+direction [uvw] is carried to W[uvw], and a face, whose Miller indices are coordinates in the
+reciprocal basis, to (hkl)W⁻¹. So the images of [100] and of (100) under the same threefold rotation
+have different indices, [010] and (-110).
+
+```{example} operation_images
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`compose(&other)`, `inverse()`, `point(x)`, `direction(uvw)` and `face(hkl)`, each in a `Result`: an
+entry that does not fit in 64 bits is `Error::Overflow`. `point` takes a `Vector` of `Rational` and
+answers exactly, or one of `f64`.
+````
+
+````{tab-item} Python
+:sync: python
+
+`compose(other)`, `inverse()`, `point(x)`, `direction(uvw)` and `face(hkl)`. `point` answers exactly
+for `int` and `Fraction`, and in floating point for `float`. An entry beyond the range of 64-bit
+integers raises `OverflowError`.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`compose(other)`, `inverse()`, `point(x)`, `direction(uvw)` and `face(hkl)`. `point` answers exactly
+for an array of `Rational`, and in floating point for one of `number`. An entry beyond ±(2⁵³ − 1)
+throws a `SymcrysError` of the kind `'Overflow'`.
+````
+`````
+
+## What an operation is
+
+An operation is described as ITA names it: by its kind and by the data of its Seitz symbol.
+
+### Point operations
+
+A setting of a point group describes its operations, in their order. A description holds the kind,
+the identity, the inversion, a rotation, a rotoinversion or a reflection; the n of the symbol, n of
+a rotation n or a rotoinversion n̄, 2 for a reflection, 1 for the identity and the inversion; the
+direction of the axis or, for a reflection, of its normal; and for n = 3, 4 and 6 the sense,
+positive or negative, which refers to that direction. The text of the description is the Seitz
+symbol. In the plane a rotation has a point and no axis. Which sign an axis carries is stated in the
+conventions,
+[`docs/conventions.md`, "Axes of operations"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#axes-of-operations).
+
+```{example} point_operation_descriptions
+```
+
+### Operations with a translation part
+
+An operation with a translation part can also be a translation, a screw rotation or a glide
+reflection. Its description holds the description of its linear part, the location of its symmetry
+element, written in the coordinates of the points of the element (`0,1/2,z` for an axis along c,
+`x,1/4,z` for a plane normal to b), and, where the kind has it, the screw or glide vector, the
+inversion point of a rotoinversion or the vector of a translation. The operations of the example are
+(2), (3), (5), (9), (11), (13) and (16) of the block "Symmetry operations" of P4₂/mnm (ITA, 5th ed.
+(2006), p. 468), where ITA writes `4⁺(0,0,1/2) 0,1/2,z` for (3).
+
+The location is that of the operation as it is given: followed by a lattice translation, an
+operation has its element elsewhere. In space the element is the one ITA prints, and its coordinates
+are at times written otherwise; the conventions state the rule in "Axes of operations", "Locations
+of operations with translations".
+
+```{example} affine_operation_descriptions
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`describe_operations()` of a setting of a point group gives a slice of `OperationDescription`, with
+the fields `kind`, `n`, `axis`, `sense` and `has_time_reversal`; of a setting of a group with
+translations a slice of `AffineOperationDescription`, with `kind`, `linear`, `location`,
+`intrinsic_translation`, the screw or glide vector, `inversion_point` and `translation`. A field
+that the kind does not have is `None`. `describe()` gives the second for any operation with a
+translation part, without a setting.
+````
+
+````{tab-item} Python
+:sync: python
+
+`describe_operations()` of a setting of a point group gives a list of
+{py:class}`~symcrys.OperationDescription`, with the attributes `kind`, `n`, `axis`, `sense` and
+`has_time_reversal`; of a setting of a group with translations a list of
+{py:class}`~symcrys.AffineOperationDescription`, with `kind`, `linear`, `location`,
+`intrinsic_translation`, the screw or glide vector, `inversion_point` and `translation`. An
+attribute that the kind does not have is `None`. `describe()` gives the second for any operation
+with a translation part, without a setting. `str()` writes a kind and a sense as in the example.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`describeOperations()` of a setting of a point group gives an array of `OperationDescription`, with
+the properties `kind`, `n`, `axis`, `sense` and `hasTimeReversal`; of a setting of a group with
+translations an array of `AffineOperationDescription`, with `kind`, `linear`, `location`,
+`intrinsicTranslation`, the screw or glide vector, `inversionPoint` and `translation`. A property
+that the kind does not have is `undefined`. `describe()` gives the second for any operation with a
+translation part, without a setting. `OperationKind.format`, `AffineOperationKind.format` and
+`Sense.format` write a kind and a sense as in the example.
+````
+`````
+
+## Changes of coordinates
+
+A change of the coordinate system is a pair (P, p): the columns of P are the new basis vectors in
+the old basis, (a′, b′, c′) = (a, b, c)·P, and p is the new origin in the old coordinates. P is a
+matrix of fractions whose determinant is not zero, and p a column of fractions.
+
+### The text of a change
+
+A change is written in the concise notation of ITA (2016, p. 83): the new basis vectors in the old
+ones, then the origin shift, `a-b,a+b,2c;0,0,1/2`. The basis vectors are the columns of P, whereas
+the coordinates of an operation are the rows of W. A change is read in this form, and also as print
+varies it: without the shift, which is then 0, in parentheses, with overbars, and with a fraction
+before each term. The forms are stated in the conventions,
+[`docs/conventions.md`, "Text form of changes of coordinates"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#text-form-of-changes-of-coordinates).
+
+```{example} change_text
+```
+
+### Composition and inverse
+
+One change followed by another is one change. The second is given in the coordinates that the first
+leads to: (P, p) followed by (P′, p′) is (PP′, p + Pp′). So a change whose steps are known is
+composed of them. The example is that of ITA 2016, § 1.5.2.5 (pp. 86–87): germanium telluride, GeTe,
+is cubic at high temperature, of the space group `Fm-3m`, and in its ferroelectric phase
+rhombohedral, of `R3m`, described with hexagonal axes. The change leads from the cubic cell to its
+primitive cell, a rhombohedral cell with α = 60°, and from there to the triple hexagonal cell R₁,
+obverse setting (ITA 2016 Table 1.5.1.1, pp. 77–78), with the origin moved by −1/4,−1/4,−1/4 in the
+cubic axes, which therefore is the first step. Its inverse is the change back.
+
+```{example} change_composition
+```
+
+### Points, directions, faces and cells
+
+With Q = P⁻¹, a point x has the new coordinates Q(x − p), a direction the coefficients Q[uvw] and a
+face the coefficients (hkl)P; a cell is changed through its metric tensor G, the scalar products of
+its basis vectors, which becomes PᵀGP. Only points depend on the origin shift. The example carries
+the cubic phase of GeTe over: Ge and Te come to 0,0,1/4 and 0,0,3/4, the direction [111] becomes the
+c axis, and the metric tensor is that of a hexagonal cell with a² = a_c²/2 and c² = 3a_c², a_c the
+edge of the cubic cell.
+
+The coefficients of a direction and of a face are given as the change makes them, in general
+fractions and not coprime: the face (111) has the coefficients 0,0,3, those of the plane (001) of
+the new cell.
+
+```{example} changed_quantities
+```
+
+### Operations
+
+An operation (W, w) is in the new coordinate system the operation with the parts W′ = QWP and w′ =
+Q(w + (W − I)p). The example changes operations with a new basis and with a new origin, as ITA 2016
+does in § 1.5.3.2 (pp. 89–90): the operations (2) and (4) of P2₁/c from the unique axis b to the
+unique axis c, where the symbol is P112₁/a, and two generators of I4₁/amd from origin choice 1 to
+origin choice 2.
+
+```{example} changed_operations
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+A `CoordinateChange<N>` is read by `str::parse`, or made by `CoordinateChange::new(linear, shift)`,
+`from_linear(linear)`, without a shift, or `identity()`. It answers `linear_part()`,
+`inverse_linear_part()`, `origin_shift()`, `inverse()` and `then(&next)`; and `point(x)`,
+`direction(uvw)`, `face(hkl)` and `metric(&g)`, the first three exactly for exact input and in
+floating point for `f64`. `transformed(&change)` of an operation changes it.
+````
+
+````{tab-item} Python
+:sync: python
+
+A {py:class}`~symcrys.CoordinateChange` is read by `CoordinateChange.parse(text)`, or made by
+`CoordinateChange(linear, shift)`, `from_linear(linear)`, without a shift, or `identity(dimension)`.
+It answers `linear_part()`, `inverse_linear_part()`, `origin_shift()`, `inverse()` and `then(next)`;
+and `point(x)`, `direction(uvw)`, `face(hkl)` and `metric(g)`, the first three exactly for exact
+input and in floating point for `float`. `transformed(change)` of an operation changes it.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+A `CoordinateChange` is read by `CoordinateChange.parse(text)`, or made by
+`new CoordinateChange(linear, shift)`, `fromLinear(linear)`, without a shift, or
+`identity(dimension)`. It answers `linearPart()`, `inverseLinearPart()`, `originShift()`,
+`inverse()` and `then(next)`; and `point(x)`, `direction(uvw)`, `face(hkl)` and `metric(g)`, the
+first three exactly for exact input and in floating point for an array of `number`.
+`transformed(change)` of an operation changes it.
+````
+`````
+
+### What is refused
+
+A P whose columns are linearly dependent is no change of basis. An operation is carried only into a
+basis in which its linear part is an integer matrix, so that it keeps the lattice of the new basis
+vectors: a fourfold rotation about c does not keep the lattice of a cell doubled along a. A point
+operation acts about the origin and stays a point operation, so that a change with an origin shift
+is refused for it; the same operation with a translation part is moved, and gains a translation.
+
+```{example} change_refusals
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+The variants of `symcrys::Error`: `Singular` for a P that is no basis, `InvalidInput` for a cell
+whose lattice the operation does not keep and `NotChangeOfBasis` for the origin shift of a point
+operation.
+````
+
+````{tab-item} Python
+:sync: python
+
+`SingularError` for a P that is no basis, `InvalidInputError` for a cell whose lattice the operation
+does not keep and `NotChangeOfBasisError` for the origin shift of a point operation, each a
+`SymcrysError` and a `ValueError`.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+A `SymcrysError` of the kind `'Singular'` for a P that is no basis, `'InvalidInput'` for a cell
+whose lattice the operation does not keep and `'NotChangeOfBasis'` for the origin shift of a point
+operation.
+````
+`````
+
+### Reading floating-point numbers
+
+A change that comes as floating-point numbers, from a file or another program, is read into the
+exact change that the numbers stand for: 0.666667 as an entry of P is 2/3. An entry of P is read
+within a tolerance, a component of the shift only as a fraction written to rounding, and a number
+that stands for no such fraction is refused, as sin 60° in the matrix of a rotation in Cartesian
+coordinates. The rules are stated in the conventions,
+[`docs/conventions.md`, "Changes of coordinates"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#changes-of-coordinates)
+and
+["Fractions written to rounding"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#fractions-written-to-rounding).
+
+```{example} change_from_floating_point
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`CoordinateChange::read(linear, shift)` reads within the default tolerance,
+`read_with(linear, shift, tolerance)` within a `Tolerance<Operations>`. An entry of P that is no
+fraction is `Error::NotRational`, a component of the shift `Error::NotWrittenFraction`.
+````
+
+````{tab-item} Python
+:sync: python
+
+`CoordinateChange.read(linear, shift, tolerance=…)`, the tolerance optional. An entry of P that is
+no fraction raises `NotRationalError`, a component of the shift `NotWrittenFractionError`.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`CoordinateChange.read(linear, shift, { tolerance })`, the tolerance optional. An entry of P that is
+no fraction throws a `SymcrysError` of the kind `'NotRational'`, a component of the shift one of the
+kind `'NotWrittenFraction'`.
+````
+`````
+
+## The Cartesian frame of a setting
+
+The operations of a setting act on coordinates in the basis of its lattice. For a calculation with
+Cartesian vectors, a setting of a point group gives them as orthogonal matrices R = BWB⁻¹ as well,
+in an orthonormal frame x, y, z in which the columns of B are the basis vectors of the lattice. How
+the basis lies in the frame is stated for every coordinate system in the conventions,
+[`docs/conventions.md`, "Cartesian frame"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#cartesian-frame).
+For `321`, with hexagonal axes, a lies along x, c along z, and b at 120° from a. The Cartesian
+operations and generators come in the order of the operations and generators of the setting.
+Together they are a group that answers questions about Cartesian directions: in the example the
+orbit of the x axis, along the twofold axis [100].
+
+```{example} cartesian_frame
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`cartesian_operations()` and `cartesian_generators()` of a setting of a point group give slices of
+`CartesianOp`, whose `matrix()` is a `Matrix<f64, N>`; `cartesian_group()` gives the
+`CartesianGroup`, and `lattice_basis()` a `LatticeBasis`, whose `basis()` is B.
+````
+
+````{tab-item} Python
+:sync: python
+
+`cartesian_operations()` and `cartesian_generators()` of a setting of a point group give lists of
+{py:class}`~symcrys.CartesianOp`, whose `matrix()` is an array of `float`; `cartesian_group()` gives
+the {py:class}`~symcrys.CartesianGroup`, and `lattice_basis()` a
+{py:class}`~symcrys.lattices.LatticeBasis`, whose `basis()` is B.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`cartesianOperations()` and `cartesianGenerators()` of a setting of a point group give arrays of
+`CartesianOp`, whose `matrix()` is an array of rows; `cartesianGroup()` gives the `CartesianGroup`,
+and `latticeBasis()` a `LatticeBasis`, whose `basis()` is B.
+````
+`````
+
+The types of this chapter in the reference of each language:
+
+| Type                                                    | Rust                                                                                           | Python                                          | TypeScript                                                                            |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------- |
+| An operation                                            | <a href="rust/symcrys/struct.SymOp.html">`SymOp`</a>                                           | {py:class}`~symcrys.SymOp`                      | <a href="ts/classes/SymOp.html">`SymOp`</a>                                           |
+| The description of a point operation                    | <a href="rust/symcrys/struct.OperationDescription.html">`OperationDescription`</a>             | {py:class}`~symcrys.OperationDescription`       | <a href="ts/classes/OperationDescription.html">`OperationDescription`</a>             |
+| The description of an operation with a translation part | <a href="rust/symcrys/struct.AffineOperationDescription.html">`AffineOperationDescription`</a> | {py:class}`~symcrys.AffineOperationDescription` | <a href="ts/classes/AffineOperationDescription.html">`AffineOperationDescription`</a> |
+| A change of coordinates                                 | <a href="rust/symcrys/struct.CoordinateChange.html">`CoordinateChange`</a>                     | {py:class}`~symcrys.CoordinateChange`           | <a href="ts/classes/CoordinateChange.html">`CoordinateChange`</a>                     |
+| A Cartesian operation                                   | <a href="rust/symcrys/struct.CartesianOp.html">`CartesianOp`</a>                               | {py:class}`~symcrys.CartesianOp`                | <a href="ts/classes/CartesianOp.html">`CartesianOp`</a>                               |
