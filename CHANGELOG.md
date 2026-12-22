@@ -53,7 +53,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     ITA 2016 Table 2.1.1.2), with the cells of those of space and the changes between them; the
     lattice systems with their holohedries; and the axial systems of the trigonal and hexagonal
     settings (`AxialSystem`).
-  - Miller indices and four-index notation, cell transformations and changes of coordinates,
+  - Miller and Bravais–Miller indices, cell transformations and changes of coordinates,
     exact in rationals wherever the input is. Indices are read back as they are written; an index
     0 with a sign (`[-0]`, `[1-0]`) is refused, and so, on a line, is a single index of several
     digits that begins with 0 (`[001]`, the axis of `m_001`), the text of indices of more
