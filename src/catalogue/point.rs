@@ -25,12 +25,19 @@ use crate::op::{NonMagnetic, PointOp};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
 use data::Source;
 
-/// A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016 Table
-/// 3.2.3.2 (pp. 745–769).
+/// One of the 32 crystal classes, the crystallographic point groups of space.
 ///
-/// A variant is named after the short Hermann–Mauguin symbol of the class: an overbar is `Bar`,
-/// `/` is `Over`, an identifier that would begin with a digit begins with `_`, and a letter is
-/// upper case as the first letter of the symbol and as the first letter after `Bar` or `Over`.
+/// It names the class, not its orientation: `-6m2` and `-62m` are one class. Operations, positions,
+/// crystal forms and tensors are asked of one of its settings
+/// ([`standard_setting`](Self::standard_setting), [`settings`](Self::settings)). A variant is named
+/// after the symbol, with `Bar` for an overbar, `Over` for `/`, and `_` before a first digit:
+/// `Bar42M`, `_4OverMmm`. Made from its symbol, `"4/mmm".parse()`. `Ord` compares the classes from
+/// triclinic to cubic.
+///
+/// # Printed source
+///
+/// ITA 2016 Table 3.2.3.2 (pp. 745–769), with the Wyckoff positions and crystal forms of each
+/// class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum CrystalClass {
@@ -223,11 +230,12 @@ impl CoordinateSystems for CrystalClass {
     }
 }
 
-/// A crystal system (ITA 2016 § 1.3.4.4.3 and Table 1.3.4.2, p. 39; Table 2.1.1.1, p. 143): a
-/// classification of the point groups by the Bravais types of lattices on which they act, joining
-/// the geometric crystal classes that act on the same Bravais types. In the order of ITA 2016
-/// Table 3.2.2.1 (p. 738). It is a property of the class, the same in every setting
-/// (`docs/conventions.md`, "Classifications").
+/// A crystal system of space: the crystal classes that act on the same kinds of lattices.
+///
+/// It belongs to a class, not to the axes or to the lattice of a crystal: `-3m` is trigonal on
+/// hexagonal axes and on a hexagonal lattice too. [`CrystalClass::crystal_system`] gives the
+/// crystal system of a class. Made from its name, `"trigonal".parse()`; `anorthic` is read as
+/// triclinic.
 ///
 /// ```
 /// use symcrys::crystal_classes::{CrystalClass, CrystalSystem};
@@ -255,8 +263,7 @@ pub enum CrystalSystem {
 }
 
 impl CrystalSystem {
-    /// The seven crystal systems, in the order of ITA 2016 Table 3.2.2.1 (p. 738), which `Ord`
-    /// follows.
+    /// The seven crystal systems, from triclinic to cubic. `Ord` compares them in this order.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalSystem;
@@ -264,6 +271,7 @@ impl CrystalSystem {
     /// assert_eq!(CrystalSystem::ALL.len(), 7);
     /// assert_eq!(CrystalSystem::ALL[0], CrystalSystem::Triclinic);
     /// ```
+    // The order of ITA 2016 Table 3.2.2.1 (p. 738).
     pub const ALL: [Self; 7] = [
         Self::Triclinic,
         Self::Monoclinic,
@@ -274,9 +282,9 @@ impl CrystalSystem {
         Self::Cubic,
     ];
 
-    /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal systems
-    /// form the hexagonal crystal family, every other crystal system the crystal family of its
-    /// name. Convention data: the classification of that table.
+    /// The crystal family: the hexagonal one for the trigonal and the hexagonal crystal system, the
+    /// one of the same name for every other.
+    // Convention data: the classification of ITA 2016 Table 2.1.1.1, p. 143.
     pub const fn crystal_family(self) -> CrystalFamily {
         match self {
             Self::Triclinic => CrystalFamily::Triclinic,
@@ -288,10 +296,8 @@ impl CrystalSystem {
         }
     }
 
-    /// The lattice systems on whose lattices the classes of the system act: those of its Bravais
-    /// lattices in ITA 2016 Table 2.1.1.1 (p. 143), the hexagonal and the rhombohedral one for the
-    /// trigonal system (`docs/conventions.md`, "Classifications"). Convention data: the
-    /// classification of that table.
+    /// The lattice systems on whose lattices the classes of the system act: the hexagonal and the
+    /// rhombohedral one for the trigonal crystal system, the one of the same name for every other.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalSystem;
@@ -300,6 +306,7 @@ impl CrystalSystem {
     /// let trigonal = CrystalSystem::Trigonal.lattice_systems();
     /// assert_eq!(trigonal, [LatticeSystem::Hexagonal, LatticeSystem::Rhombohedral]);
     /// ```
+    // Convention data: the classification of ITA 2016 Table 2.1.1.1, p. 143.
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [LatticeSystem] {
         match self {
@@ -315,8 +322,7 @@ impl CrystalSystem {
 }
 
 impl fmt::Display for CrystalSystem {
-    /// Writes the name that ITA 2016 Table 2.1.1.1 (p. 143) and Table 1.3.4.2 (p. 39) print for
-    /// the crystal system, in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`,
+    /// Writes the name in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`,
     /// `trigonal`, `hexagonal` or `cubic`.
     ///
     /// ```
@@ -340,9 +346,8 @@ impl fmt::Display for CrystalSystem {
 impl FromStr for CrystalSystem {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, and the second name that ITA 2016
-    /// Table 1.4.1.1 (p. 45, column "Crystal system") prints beside it, `anorthic` for the
-    /// triclinic crystal system, in any case and with white space around it.
+    /// Reads the name, such as `trigonal`, and `anorthic` for the triclinic system, in any case and
+    /// with white space around it.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalSystem;
@@ -367,10 +372,11 @@ impl FromStr for CrystalSystem {
     }
 }
 
-/// A crystal family (ITA 2016 § 1.3.4.4.4, p. 40; Table 2.1.1.1, p. 143), with its symbol: the
-/// crystal systems linked by a lattice system their groups share, one crystal family per crystal
-/// system but the hexagonal one, which joins the trigonal and the hexagonal crystal system
-/// (`docs/conventions.md`, "Classifications").
+/// A crystal family of space: the crystal systems whose classes share a lattice system.
+///
+/// The trigonal and the hexagonal crystal system form the hexagonal crystal family, since trigonal
+/// and hexagonal crystals can both have a hexagonal lattice; every other crystal family is one
+/// crystal system. Made from its name, `"hexagonal".parse()`; `anorthic` is read as triclinic.
 ///
 /// ```
 /// use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
@@ -379,7 +385,7 @@ impl FromStr for CrystalSystem {
 /// let (trigonal, hexagonal) = (CrystalSystem::Trigonal, CrystalSystem::Hexagonal);
 /// assert_eq!(trigonal.crystal_family(), CrystalFamily::Hexagonal);
 /// assert_eq!(hexagonal.crystal_family(), CrystalFamily::Hexagonal);
-/// // The two crystal systems share the lattice system hP.
+/// // Both crystal systems act on the lattices hP.
 /// assert!(trigonal.lattice_systems().contains(&LatticeSystem::Hexagonal));
 /// assert_eq!(hexagonal.lattice_systems(), [LatticeSystem::Hexagonal]);
 /// ```
@@ -401,8 +407,7 @@ pub enum CrystalFamily {
 }
 
 impl CrystalFamily {
-    /// The six crystal families of space, in the order of ITA 2016 Table 2.1.1.1 (p. 143), which
-    /// `Ord` follows.
+    /// The six crystal families, from triclinic to cubic. `Ord` compares them in this order.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalFamily;
@@ -419,10 +424,8 @@ impl CrystalFamily {
         Self::Cubic,
     ];
 
-    /// The symbol (ITA 2016 Table 2.1.1.1, p. 143): `a`, `m`, `o`, `t`, `h` or `c`, the first
-    /// letter of the symbols of its Bravais lattices ([`BravaisLattice::symbol`]). Vocabulary: the
-    /// symbols of that table, which the International Union of Crystallography adopted in 1985
-    /// (de Wolff et al. (1985), as ITA 2016 Table 2.1.1.1, footnote †, cites them).
+    /// The symbol, `a`, `m`, `o`, `t`, `h` or `c`, with which the symbols of its Bravais lattices
+    /// begin.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalFamily;
@@ -430,6 +433,9 @@ impl CrystalFamily {
     /// assert_eq!(CrystalFamily::Triclinic.symbol(), "a");
     /// assert_eq!(CrystalFamily::Hexagonal.symbol(), "h");
     /// ```
+    // Vocabulary: the symbols of ITA 2016 Table 2.1.1.1 (p. 143), which the International Union of
+    // Crystallography adopted in 1985 (de Wolff et al. (1985), as footnote † of the table cites
+    // them).
     #[must_use]
     pub const fn symbol(self) -> &'static str {
         match self {
@@ -444,9 +450,8 @@ impl CrystalFamily {
 }
 
 impl fmt::Display for CrystalFamily {
-    /// Writes the first name that ITA 2016 Table 2.1.1.1 (p. 143) prints for the crystal family,
-    /// in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`, `hexagonal` or
-    /// `cubic`.
+    /// Writes the name in lower case: `triclinic`, `monoclinic`, `orthorhombic`, `tetragonal`,
+    /// `hexagonal` or `cubic`.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalFamily;
@@ -468,9 +473,8 @@ impl fmt::Display for CrystalFamily {
 impl FromStr for CrystalFamily {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, and the second name that ITA 2016
-    /// Table 2.1.1.1 (p. 143) prints beside it, `anorthic` for the triclinic crystal family, in any
-    /// case and with white space around it.
+    /// Reads the name, such as `hexagonal`, and `anorthic` for the triclinic family, in any case
+    /// and with white space around it.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalFamily;
@@ -746,11 +750,11 @@ pub(crate) enum CoordinateSystem {
     Cubic,
 }
 
-/// The choices of a setting of a point group of three dimensions beyond its symbol, the criteria
-/// of a [`SettingQuery`] of the crystal classes and the magnetic point groups: its axes and its
-/// unique axis, as the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name them, each optional.
-/// A query sets them by [`SettingQuery::axes`] and [`SettingQuery::unique_axis`], which exist for
-/// these two families only.
+/// The axes and the unique axis by which a [`SettingQuery`] selects a setting of a crystal class or
+/// of a magnetic point group, each optional.
+///
+/// Set by [`SettingQuery::axes`] and [`SettingQuery::unique_axis`].
+// The choices that the headings of ITA 2016 Table 3.2.3.2 (pp. 745–769) name.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[must_use]
 pub struct AxesChoice {
@@ -815,9 +819,8 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
     }
 }
 
-/// The qualifier of a choice of a setting of a point group of three dimensions with one
-/// criterion, after the symbol in the text of the setting: written by the `Display` of its
-/// criterion, the unique axis after `unique axis`.
+/// What the text of a setting adds to its symbol where the symbol alone names another setting: its
+/// axes or its unique axis.
 #[derive(Debug, Clone, Copy)]
 pub enum AxesQualifier {
     /// The axes, `hexagonal axes` or `rhombohedral axes`.
@@ -842,9 +845,8 @@ impl fmt::Display for AxesQualifier {
 /// magnetic point groups, whose settings have the axes and the unique axis of their settings of
 /// the class.
 impl<K: sealed::Choices<Choice = AxesChoice>> SettingQuery<'_, K> {
-    /// The query for the settings with the given axes, of a trigonal or hexagonal group: every
-    /// setting but the last of a trigonal group, and every setting of a hexagonal group, has
-    /// hexagonal axes.
+    /// Asks for the setting on the given axes, of a trigonal or hexagonal group: the last setting
+    /// of a trigonal group is on rhombohedral axes, every other one on hexagonal axes.
     pub fn axes(self, axes: AxialSystem) -> Self {
         Self {
             choice: AxesChoice {
@@ -855,7 +857,7 @@ impl<K: sealed::Choices<Choice = AxesChoice>> SettingQuery<'_, K> {
         }
     }
 
-    /// The query for the settings with the given unique axis, of a monoclinic group.
+    /// Asks for the setting with the given unique axis, of a monoclinic group.
     pub fn unique_axis(self, axis: UniqueAxis) -> Self {
         Self {
             choice: AxesChoice {
@@ -938,13 +940,19 @@ impl CrystalClass {
         CLASSES.get(self, ClassEntry::new)
     }
 
-    /// The settings ITC prints, in the order of their indices.
+    /// The settings of the class, the standard setting first, in the order of their numbers.
+    ///
+    /// A monoclinic class has one for each unique axis, b, c and a; `mm2` one for each direction of
+    /// the twofold axis, c, a and b; `-42m` and `-6m2` a second orientation, `-4m2` and `-62m`. A
+    /// trigonal class has one on rhombohedral axes, the last, after those on hexagonal axes: two
+    /// for `32`, `3m` and `-3m` (`321`, `312`), one for `3` and `-3`. Every other class has one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The ITC standard setting, setting 1.
+    /// The standard setting, setting 1: with unique axis b for a monoclinic class, on hexagonal
+    /// axes for a trigonal one.
     pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
@@ -952,48 +960,53 @@ impl CrystalClass {
         }
     }
 
-    /// The setting numbered `number`.
+    /// The setting with a given number; the standard setting has number 1.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`] where the class has no setting of that number.
+    /// [`Error::UnknownSetting`] for a number that no setting of the class has.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("CrystalClass::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: of the settings its symbol names (every setting where it has
-    /// none), the only one with its axes and unique axis, or the standard setting where several
-    /// have them.
+    /// The setting that meets the given criteria, each optional: a symbol, the axes of a trigonal
+    /// or hexagonal class, the unique axis of a monoclinic one.
+    ///
+    /// Where several settings meet them, it is the standard setting, as it is without criteria. The
+    /// symbol is that of the class or of one of its settings, short or full, without the axes that
+    /// the text of a setting may add (`3 2, rhombohedral axes`): give those as `axes`. The whole
+    /// text is read by [`Setting`], `"3 2, rhombohedral axes".parse()`.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for axes of a class that is neither trigonal nor hexagonal, a unique
-    /// axis of a class that is not monoclinic, or axes no setting of the class has;
-    /// [`Error::Parse`] for a symbol that names no setting of the class, or none with the axes and
-    /// unique axis of the query.
+    /// [`Error::InvalidInput`] for a criterion that does not apply to the class, such as axes of a
+    /// cubic one, or that none of its settings meets; [`Error::Parse`] for a symbol of none of its
+    /// settings, or of none that meets the other criteria.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("CrystalClass::setting_with", || {
             super::setting_with(self, query)
         })
     }
 
-    /// The number of operations.
+    /// The number of operations of the class.
     #[must_use]
     pub fn order(self) -> usize {
         self.entry().groups[0].point.group.order()
     }
 
-    /// The crystal system: cubic with more than one threefold axis, hexagonal with a sixfold
-    /// axis of rotation or rotoinversion, trigonal with one threefold axis, tetragonal with a
-    /// fourfold axis, orthorhombic with three twofold axes (of rotation or normal to a mirror
-    /// plane), monoclinic with one, triclinic otherwise.
+    /// The crystal system: cubic with more than one threefold axis, hexagonal with a sixfold one,
+    /// trigonal with one threefold axis, tetragonal with a fourfold one, orthorhombic with three
+    /// twofold axes, monoclinic with one, triclinic otherwise.
+    ///
+    /// An axis of rotoinversion counts as one of rotation, and the normal of a mirror plane as a
+    /// twofold axis.
     pub fn crystal_system(self) -> CrystalSystem {
         self.entry().properties.system
     }
 
-    /// The lattice systems on whose lattices the class acts, those of its crystal system
-    /// ([`CrystalSystem::lattice_systems`]), the same in every setting (`docs/conventions.md`,
-    /// "Classifications").
+    /// The lattice systems on whose lattices the class acts, the same in every setting: the
+    /// hexagonal and the rhombohedral one for a trigonal class, that of its crystal system for
+    /// every other.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -1008,32 +1021,39 @@ impl CrystalClass {
         self.crystal_system().lattice_systems()
     }
 
-    /// Whether the class contains the inversion −I.
+    /// Whether the class contains the inversion.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
         self.entry().properties.centrosymmetric
     }
 
-    /// Whether a direction is fixed by every operation: the 10 polar classes, which allow a
-    /// property vector such as the pyroelectric one (ITA 2016 Table 3.2.2.1, p. 738).
+    /// Whether the class is polar: whether every operation leaves one direction unchanged, along
+    /// which a crystal can have a spontaneous electric polarization.
+    ///
+    /// The 10 polar classes are `1`, `2`, `m`, `mm2`, `4`, `4mm`, `3`, `3m`, `6` and `6mm`.
+    // The polar and the enantiomorphic classes: ITA 2016 Table 3.2.2.1, p. 738.
     #[must_use]
     pub fn is_polar(self) -> bool {
         self.entry().properties.polar
     }
 
-    /// Whether every operation is a rotation: the 11 enantiomorphic classes, whose crystals occur
-    /// in a right- and a left-handed form (ITA 2016 Table 3.2.2.1, p. 738).
+    /// Whether the class contains rotations only, so that its crystals can occur in a right- and a
+    /// left-handed form.
+    ///
+    /// The 11 enantiomorphic classes are `1`, `2`, `222`, `4`, `422`, `3`, `32`, `6`, `622`, `23`
+    /// and `432`.
     #[must_use]
     pub fn is_enantiomorphic(self) -> bool {
         self.entry().properties.enantiomorphic
     }
 
-    /// The Laue class: the class one of whose settings has the operations of the standard setting
-    /// together with their products with the inversion −I (ITA 2016 § 3.2.1.1, p. 720).
+    /// The Laue class, the class with the inversion added: `m-3m` for `-43m`.
     ///
-    /// # Panics
-    ///
-    /// Where the catalogue lacks that class, a fault of the crate's data.
+    /// There are 11: `-1`, `2/m`, `mmm`, `4/m`, `4/mmm`, `-3`, `-3m`, `6/m`, `6/mmm`, `m-3` and
+    /// `m-3m`.
+    // ITA 2016 § 3.2.1.1, p. 720. The class is the one of whose settings has the operations of the
+    // standard setting and their products with −I; it panics where the catalogue lacks it, a fault
+    // of its data.
     pub fn laue_class(self) -> Self {
         *LAUE_CLASSES.get(self, point_group::laue_class)
     }
@@ -1068,16 +1088,15 @@ impl Setting<CrystalClass> {
         &self.entry().point.group
     }
 
-    /// The unique axis of a setting of a monoclinic class: the basis vector along the twofold
-    /// axis of rotation or normal to the mirror plane.
+    /// The unique axis of a setting of a monoclinic class, the one along the twofold axis or normal
+    /// to the mirror plane; `None` for every other class.
     #[must_use]
     pub fn unique_axis(self) -> Option<UniqueAxis> {
         self.entry().unique_axis
     }
 
-    /// The axes of a setting of a trigonal or hexagonal class: hexagonal where c is the threefold
-    /// or sixfold axis, as in every setting of a hexagonal class, rhombohedral otherwise; they
-    /// choose its conventional coordinate system (`docs/conventions.md`, "Classifications").
+    /// The axes of a setting of a trigonal or hexagonal class, hexagonal or rhombohedral; `None`
+    /// for every other class.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;

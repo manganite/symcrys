@@ -1,7 +1,9 @@
-//! The 2 line groups, the space groups of one dimension, `p1` and `pm` ≡ `p-1` (ITA 2016
-//! § 2.1.3.16, p. 172), in the one setting each has. Their point groups are those of
-//! [`line_point_groups`](crate::line_point_groups); the site symmetry and orbits of their points
-//! are those of an [`AffineGroup`](crate::AffineGroup) of their operations.
+//! The 2 line groups, the space groups of the line: `p1`, with translations only, and `pm`, with
+//! reflections as well.
+//!
+//! Their point groups are the [`line_point_groups`](crate::line_point_groups). The site symmetry
+//! and the orbit of a point are asked of an [`AffineGroup`](crate::AffineGroup) made of the
+//! operations.
 //!
 //! ```
 //! use symcrys::line_groups::LineGroup;

@@ -1,10 +1,9 @@
-//! The 32 crystal classes, the point groups of three dimensions without time reversal (ITA 2016
-//! Table 3.2.3.2, pp. 745–769), with what classifies them: crystal systems and crystal families,
-//! the choices of a setting beyond its symbol, and the types of crystal forms with their
-//! eigensymmetries. The lattices on which they act (lattice systems, Bravais lattices, cells and
-//! their parameters, axial systems) are in [`lattices`](crate::lattices). Their results
-//! (operations, Wyckoff positions, site symmetries, orbits, crystal forms, descriptions of
-//! operations, Cartesian operations, tensor forms) are the generic types of the crate root.
+//! The 32 crystal classes, the crystallographic point groups of space, with what classifies them:
+//! the crystal systems, the crystal families and the types of crystal form. The lattices on which
+//! they act are in [`lattices`](crate::lattices).
+//!
+//! Their operations, Wyckoff positions, orbits and the other results are types of the crate root
+//! ([`Setting`](crate::Setting), [`WyckoffPosition`](crate::WyckoffPosition), …).
 //!
 //! ```
 //! use symcrys::Uvw;

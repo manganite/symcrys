@@ -67,8 +67,7 @@ impl SymbolFamily for LineGroup {
 }
 
 impl LinePointGroup {
-    /// The key as text: the symbol, `1` or `m`. It is the text that
-    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    /// The symbol, `1` or `m`.
     ///
     /// ```
     /// use symcrys::line_point_groups::LinePointGroup;
@@ -83,15 +82,14 @@ impl LinePointGroup {
 }
 
 impl fmt::Display for LinePointGroup {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
 }
 
 impl LineGroup {
-    /// The key as text: the symbol, `p1` or `pm`. It is the text that
-    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    /// The symbol, `p1` or `pm`.
     ///
     /// ```
     /// use symcrys::line_groups::LineGroup;
@@ -106,7 +104,7 @@ impl LineGroup {
 }
 
 impl fmt::Display for LineGroup {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
@@ -143,12 +141,11 @@ impl ReadingFamily for LineGroup {
 impl FromStr for LinePointGroup {
     type Err = Error;
 
-    /// Reads the symbol (`1`, `m`) and the printed spelling `-1` of `m`, its overbar in any of the
-    /// spellings the crate reads.
+    /// Reads the symbol, `1` or `m`, and `-1` as `m`, its overbar also over the digit or in LaTeX.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no point group of one dimension (`2`, `pm`).
+    /// [`Error::Parse`] for a text that is no symbol of a point group of the line (`2`, `pm`).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("LinePointGroup::from_str", || read_group(text))
     }
@@ -157,12 +154,11 @@ impl FromStr for LinePointGroup {
 impl FromStr for LineGroup {
     type Err = Error;
 
-    /// Reads the symbol (`p1`, `pm`) and the printed spelling `p-1` of `pm`. The lattice letter is
-    /// lower case.
+    /// Reads the symbol, `p1` or `pm`, and `p-1` as `pm`; the letters in lower case.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no line group (`P1`, `m`, `p2`).
+    /// [`Error::Parse`] for a text that is no symbol of a line group (`P1`, `m`, `p2`).
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("LineGroup::from_str", || read_group(text))
     }

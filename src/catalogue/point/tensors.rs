@@ -21,14 +21,16 @@ impl TensorFamily<NonMagnetic> for CrystalClass {
 }
 
 impl CrystalClass {
-    /// Whether the class allows the property: a non-zero tensor of its specification. It does not
-    /// depend on the setting.
+    /// Whether a crystal of the class can have the property, such as piezoelectricity: whether its
+    /// symmetry leaves a component of the tensor of the property different from zero. It is the
+    /// same in every setting.
     #[must_use]
     pub fn allows_property(self, property: TensorProperty) -> bool {
         self.allowed_properties().contains(&property)
     }
 
-    /// The properties the class allows, in the order of [`TensorProperty::ALL`]; computed once.
+    /// The tensor properties that a crystal of the class can have, in the order of
+    /// [`TensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(self) -> &'static [TensorProperty] {
         Self::allowed_properties_of(self)
