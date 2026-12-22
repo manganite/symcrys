@@ -1,6 +1,5 @@
-// Points under the space group P4₂/mnm, given by its generators: the site symmetry of points of
-// its positions 2a, 4d and 4f (ITA 2006 p. 469), with the multiplicity and the point group, and
-// their orbits.
+// Points under the space group P4₂/mnm, given by its generators: the site symmetry of points of its
+// positions 2a, 4d and 4f, with the multiplicity and the point group, and their orbits.
 
 import { AffineGroup, Rational, SymOp } from 'symcrys';
 
