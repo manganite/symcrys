@@ -22,8 +22,21 @@ fn read(
     denominator: &JsValue,
     operation: &'static str,
 ) -> Result<Rational, Refusal> {
-    let n = integer(numerator, "the numerator", operation)?;
-    let d = integer(denominator, "the denominator", operation)?;
+    read_named(
+        [numerator, denominator],
+        ["the numerator", "the denominator"],
+        operation,
+    )
+}
+
+/// The rational of the numerator and the denominator `parts`, named `names`, read by the crate.
+fn read_named(
+    parts: [&JsValue; 2],
+    names: [&str; 2],
+    operation: &'static str,
+) -> Result<Rational, Refusal> {
+    let n = integer(parts[0], names[0], operation)?;
+    let d = integer(parts[1], names[1], operation)?;
     Rational::new(n, d).map_err(Refusal::of(operation))
 }
 
@@ -57,7 +70,12 @@ pub fn rational_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] denominator: &JsValue,
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Rational.fromJSON";
-    result(read(numerator, denominator, OPERATION)?, OPERATION)
+    let read = read_named(
+        [numerator, denominator],
+        ["numerator", "denominator"],
+        OPERATION,
+    )?;
+    result(read, OPERATION)
 }
 
 /// `Rational.from(n)`: the integer as a rational.

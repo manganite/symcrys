@@ -20,7 +20,7 @@
 import * as native from '../pkg/symcrys_wasm.js';
 import { call, within } from './errors.js';
 import { Rational, rationalOfParts } from './rational.js';
-import { describe, instance } from './values.js';
+import { describe, instance, typed } from './values.js';
 
 /** The reader of a flat result: the numbers, read in order from the first. */
 export class Flat {
@@ -177,14 +177,6 @@ export class Input {
     this.#data[this.#at++] = x;
   }
 
-  /** The array `value`, named `name`: a `TypeError` where it is none. */
-  #array(value: unknown, name: string): readonly unknown[] {
-    if (!Array.isArray(value)) {
-      throw new TypeError(`${this.#operation}: ${name} must be an array, not ${describe(value)}`);
-    }
-    return value;
-  }
-
   // `crates/MAPPING.md`, rule N.
   /** The refusal of `x`, the integer `name`, which is no integer within ±(2⁵³ − 1): the native
    * module refuses it as it refuses every integer of a caller, with a `TypeError` or as
@@ -196,10 +188,7 @@ export class Input {
 
   /** Writes the number `x`, named `name`. */
   number(x: unknown, name: string): void {
-    if (typeof x !== 'number') {
-      throw new TypeError(`${this.#operation}: ${name} must be a number, not ${describe(x)}`);
-    }
-    this.#push(x);
+    this.#push(typed(x, 'number', name, this.#operation));
   }
 
   /** Writes the integer `x`, named `name`. */
@@ -210,26 +199,21 @@ export class Input {
 
   /** Writes the boolean `x`, named `name`. */
   boolean(x: unknown, name: string): void {
-    if (typeof x !== 'boolean') {
-      throw new TypeError(`${this.#operation}: ${name} must be a boolean, not ${describe(x)}`);
-    }
-    this.#push(x ? 1 : 0);
+    this.#push(typed(x, 'boolean', name, this.#operation) ? 1 : 0);
   }
 
   /** Writes the text `x`, named `name`, as its UTF-16 code units. */
   text(x: unknown, name: string): void {
-    if (typeof x !== 'string') {
-      throw new TypeError(`${this.#operation}: ${name} must be a string, not ${describe(x)}`);
-    }
-    this.#reserve(1 + x.length);
-    this.#data[this.#at++] = x.length;
-    for (let i = 0; i < x.length; i++) this.#data[this.#at++] = x.charCodeAt(i);
+    const s = typed(x, 'string', name, this.#operation);
+    this.#reserve(1 + s.length);
+    this.#data[this.#at++] = s.length;
+    for (let i = 0; i < s.length; i++) this.#data[this.#at++] = s.charCodeAt(i);
   }
 
   /** Writes the parts of a rational, each an integer. */
   #parts(numerator: unknown, denominator: unknown, name: string): void {
-    if (!Number.isSafeInteger(numerator)) this.#notInteger(numerator, `the numerator of ${name}`);
-    if (!Number.isSafeInteger(denominator)) this.#notInteger(denominator, `the denominator of ${name}`);
+    if (!Number.isSafeInteger(numerator)) this.#notInteger(numerator, `numerator of ${name}`);
+    if (!Number.isSafeInteger(denominator)) this.#notInteger(denominator, `denominator of ${name}`);
     this.#reserve(2);
     this.#data[this.#at++] = numerator as number;
     this.#data[this.#at++] = denominator as number;
@@ -262,7 +246,7 @@ export class Input {
     entry: (w: Input, x: T, name: string) => void,
     of = 'entry',
   ): void {
-    const xs = this.#array(value, name);
+    const xs = typed(value, 'array', name, this.#operation);
     this.#push(xs.length);
     for (let j = 0; j < xs.length; j++) entry(this, xs[j] as T, `${of} ${j} of ${name}`);
   }
@@ -286,8 +270,7 @@ export class Input {
    * not below 0. Names are made only for a refusal, so that writing makes no text. */
   #entries(value: unknown, name: string, entries: Entries, row: number): void {
     const named = (): string => (row < 0 ? name : `row ${row} of ${name}`);
-    if (!Array.isArray(value)) this.#array(value, named());
-    const xs = value as readonly unknown[];
+    const xs = Array.isArray(value) ? (value as readonly unknown[]) : typed(value, 'array', named(), this.#operation);
     const n = xs.length;
     this.#reserve(1 + (entries === 'numbers' || entries === 'integers' ? 1 : 2) * n);
     this.#data[this.#at++] = n;
@@ -341,7 +324,7 @@ export class Input {
   /** Writes the rows `value` of a matrix, named `name`, each a list of `entries` named
    * `row i of name`. */
   rows(value: unknown, name: string, entries: Entries): void {
-    const xs = this.#array(value, name);
+    const xs = typed(value, 'array', name, this.#operation);
     this.#push(xs.length);
     for (let i = 0; i < xs.length; i++) this.#entries(xs[i], name, entries, i);
   }

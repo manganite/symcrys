@@ -319,7 +319,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   Each value is immutable, every list of a result frozen and typed `readonly`, and each value has
   a JSON form that reads back as the value; a reader of a JSON form checks its shape and types and
   refuses what the crate never gives (a zero direction, a field that the kind of the value does
-  not have or lacks, parts of different dimensions, in one text), never a value of the domain;
+  not have or lacks, parts of different dimensions, in one text, a correspondence that does not
+  name the operations of a whole group, fields of an `OperationDescription` that the crate does
+  not read back from their Seitz symbol), never a value of the domain otherwise; its errors name a
+  field as the form writes it and say in which part of the form a value stands
+  (`AffineGroup.fromJSON: linear must be an array, not undefined; in entry 1 of operations`);
   every function has an example that runs.
   Every type that the declarations use is one the package exports or one of TypeScript.
 

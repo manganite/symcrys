@@ -401,7 +401,7 @@ test("Voigt's notation is that of print", () => {
 test('the specification of a magnetic one is read by its own reader, named as the outer', () => {
   assert.throws(
     () => MagneticTensorSpec.fromJSON({ spec: 3, timeParity: 'Odd' }),
-    new TypeError('MagneticTensorSpec.fromJSON: the JSON form of TensorSpec is an object { rank, kind, intrinsicSymmetry }, not number'),
+    new TypeError('MagneticTensorSpec.fromJSON: the JSON form of TensorSpec is an object { rank, kind, intrinsicSymmetry }, not number; in spec'),
   );
   assert.throws(
     () => MagneticTensorSpec.fromJSON({ spec: { rank: 'One', kind: 'Polar', intrinsicSymmetry: 'Antisymmetric' }, timeParity: 'Odd' }),

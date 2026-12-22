@@ -7,14 +7,16 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import {
-  entriesOf,
   jsonAscending,
   jsonDirection,
+  jsonFilled,
   jsonInteger,
   jsonIntegers,
+  jsonList,
   jsonOfDimension,
+  jsonPart,
+  jsonParts,
   jsonPoint,
-  rows,
 } from './arguments.js';
 import { CoordinateChange, readChange } from './change.js';
 import { call, within } from './errors.js';
@@ -44,7 +46,7 @@ import type { AffineOp, PointOp } from './operations.js';
 import { SymOp, readOperation, writeOp } from './operations.js';
 import { Rational } from './rational.js';
 import { Setting, settingOf } from './setting.js';
-import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional, samePoint } from './values.js';
+import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional, samePoint, typed } from './values.js';
 
 /**
  * A point given by its coordinates: exact where every coordinate is a `Rational`, in floating
@@ -127,9 +129,25 @@ function readSite(r: Flat, type: SiteType): Site {
 /** The kind of a site: of a direction its class, of a point exact where its coordinates are
  * `Rational`s. */
 function siteType(site: Site): SiteType {
+  return classOf(site) ?? ((site as Point)[0] instanceof Rational ? 'exact' : 'float');
+}
+
+/** The class of a site that is a lattice direction or a face, as the JSON forms name it and the
+ * native module reads it; none for a point. */
+function classOf(site: unknown): DirectionType | undefined {
   if (site instanceof Uvw) return 'Uvw';
   if (site instanceof Hkl) return 'Hkl';
-  return site[0] instanceof Rational ? 'exact' : 'float';
+  return undefined;
+}
+
+/** The class of the direction that a caller passes to `operation`: a `TypeError` for a value that
+ * is neither a lattice direction nor a face. */
+export function directionType(direction: unknown, operation: string): DirectionType {
+  const type = classOf(direction);
+  if (type === undefined) {
+    throw new TypeError(`${operation}: the direction must be an instance of Uvw or of Hkl, not ${describe(direction)}`);
+  }
+  return type;
 }
 
 /** The data of a site as the native module reads it: the indices of a direction, the coordinates
@@ -143,7 +161,8 @@ function siteData(site: Site): readonly unknown[] {
  * point where they are numbers. */
 function siteFromJSON(type: unknown, json: unknown, name: string, operation: string): Site {
   if (type === 'Uvw' || type === 'Hkl') {
-    const direction = type === 'Uvw' ? Uvw.fromJSON(json) : Hkl.fromJSON(json);
+    const read: (json: unknown) => Direction = type === 'Uvw' ? Uvw.fromJSON : Hkl.fromJSON;
+    const direction = jsonPart(json, name, operation, read);
     jsonDirection(direction.indices, name, operation);
     return direction;
   }
@@ -202,18 +221,12 @@ function sameOperation(a: unknown, b: unknown): boolean {
   return a instanceof SymOp && b instanceof SymOp && a.equals(b);
 }
 
-/** The operations of the JSON form of the group of a site symmetry, which `operation` reads: all
- * the JSON forms of `CartesianOp`s, which hold a matrix, or all those of `SymOp`s. */
-function groupFromJSON(listed: readonly unknown[], operation: string): readonly (PointOrAffineOp | AnyCartesianOp)[] {
-  const group = entriesOf(listed);
-  const cartesian = (op: unknown) => typeof op === 'object' && op !== null && 'matrix' in op;
-  const first = group.length > 0 && cartesian(group[0]);
-  if (group.some((op) => cartesian(op) !== first)) {
-    throw new TypeError(
-      `${operation}: the group holds operations of one kind: all Cartesian operations or all SymOps`,
-    );
-  }
-  return group.map((op) => (first ? CartesianOp.fromJSON(op) : (SymOp.fromJSON(op) as PointOrAffineOp)));
+/** The operation of a JSON form in the group of that of a site symmetry: of a `CartesianOp` where
+ * it holds a matrix, else of a `SymOp`. */
+function operationFromJSON(json: unknown): PointOrAffineOp | AnyCartesianOp {
+  return typeof json === 'object' && json !== null && 'matrix' in json
+    ? CartesianOp.fromJSON(json)
+    : (SymOp.fromJSON(json) as PointOrAffineOp);
 }
 
 /**
@@ -236,8 +249,10 @@ function groupFromJSON(listed: readonly unknown[], operation: string): readonly 
  */
 export class SiteSymmetry<X extends Site, O> {
   /**
-   * The site: a lattice direction or a face as given; an exact point as given, a point in
-   * floating point set onto its symmetry element within the tolerance.
+   * The site set onto its symmetry element: a lattice direction, a face and an exact point as
+   * given, but a point under a group with translations modulo the lattice, its periodic
+   * coordinates in [0, 1); a point in floating point set onto the symmetry element it lies on
+   * within the tolerance; a Cartesian direction as the unit vector set onto its element.
    *
    * @example
    * ```ts
@@ -252,7 +267,8 @@ export class SiteSymmetry<X extends Site, O> {
 
   /**
    * The 0-based indices of the operations that fix the site, ascending, in the operations of the
-   * setting.
+   * group asked: `operations()` of a {@link Setting} and of a {@link PointGroupMap},
+   * {@link AffineGroup.reducedOperations} and {@link CartesianGroup.exactOperations}.
    *
    * @example
    * ```ts
@@ -346,16 +362,17 @@ export class SiteSymmetry<X extends Site, O> {
    * as JSON forms of `Rational`s; the operations of the group as the JSON forms of `SymOp`, or of
    * `CartesianOp` for the site symmetry of a Cartesian direction.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * a site that the crate never gives (a direction or a Cartesian direction that is the zero
-   * vector), parts that the crate never gives together (operations of another dimension than the
-   * site, affine operations in the group of a direction, a translation not zero under a point
-   * group, Cartesian operations of a site that is no Cartesian direction, lists of different
-   * lengths, an empty group), a negative index, indices of the operations not ascending, each
-   * once, and a multiplicity below 1; a
-   * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
-   * {@link Uvw.fromJSON}, {@link Hkl.fromJSON}, {@link Rational.fromJSON}, {@link SymOp.fromJSON}
-   * and {@link CartesianOp.fromJSON}.
+   * @throws TypeError where `json` is no object of the fields of their types, or the operations of
+   * the group are of different kinds; a `RangeError` for a site that the crate never gives (a
+   * direction or a Cartesian direction that is the zero vector, a point of another number of
+   * coordinates than 1, 2 or 3 or with one that is not finite), parts that the crate never gives
+   * together (operations of another dimension than the site, affine operations in the group of a
+   * direction, a translation not zero under a point group, Cartesian operations of a site that is
+   * no Cartesian direction, lists of different lengths, an empty group), a negative index, indices
+   * of the operations not ascending, each once, and a multiplicity below 1; a {@link SymcrysError}
+   * of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON},
+   * {@link Hkl.fromJSON}, {@link Rational.fromJSON}, {@link SymOp.fromJSON} and
+   * {@link CartesianOp.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, Hkl, PlaneGroup, Rational, SiteSymmetry } from 'symcrys';
@@ -381,14 +398,11 @@ export class SiteSymmetry<X extends Site, O> {
       );
       const site = siteFromJSON(fields['siteType'], fields['site'], 'site', operation);
       const n = siteData(site).length;
-      const group = fields['group'];
-      if (!Array.isArray(group)) {
-        throw new TypeError(`${operation}: group must be an array, not ${describe(group)}`);
-      }
-      if (group.length === 0) {
-        throw new RangeError(`${operation}: the group holds the identity at least, and is not empty`);
-      }
-      const operations = groupFromJSON(group, operation);
+      const operations = jsonFilled(
+        jsonParts(fields['group'], 'group', operation, operationFromJSON),
+        'group',
+        operation,
+      );
       // The site-symmetry group holds operations of one kind, of the dimension of the site: point
       // operations under a point group, affine ones of a point under a group with translations,
       // Cartesian ones of a Cartesian direction, a point in floating point, under a Cartesian
@@ -398,11 +412,13 @@ export class SiteSymmetry<X extends Site, O> {
       const affine = operations[0] instanceof SymOp && operations[0].translationPart() !== undefined;
       const direction = site instanceof Uvw || site instanceof Hkl;
       operations.forEach((op, i) => {
+        const opCartesian = op instanceof CartesianOp;
         const opAffine = op instanceof SymOp && op.translationPart() !== undefined;
-        if (opAffine !== affine || (op.timeReversal() !== undefined) !== magnetic) {
+        const opMagnetic = op.timeReversal() !== undefined;
+        if (opCartesian !== cartesian || opAffine !== affine || opMagnetic !== magnetic) {
           throw new TypeError(
-            `${operation}: the group holds operations of one kind: all point operations or all ` +
-              'affine, all without or all with time reversal',
+            `${operation}: entry ${i} of group is an operation of another kind than entry 0: all are Cartesian, ` +
+              'all affine or all point operations, all without or all with time reversal',
           );
         }
         const dimension = op instanceof SymOp ? op.linearPart().length : op.matrix().length;
@@ -410,26 +426,24 @@ export class SiteSymmetry<X extends Site, O> {
       });
       if (direction && affine) {
         throw new RangeError(
-          `${operation}: the group of a lattice direction or a face holds point operations`,
+          `${operation}: group holds point operations where site is a lattice direction or a face`,
         );
       }
       if (cartesian && siteType(site) !== 'float') {
         throw new RangeError(
-          `${operation}: the site of a group of Cartesian operations is a Cartesian direction, ` +
-            'an array of numbers',
+          `${operation}: site is a Cartesian direction, an array of numbers, where group holds ` +
+            'Cartesian operations',
         );
       }
       if (cartesian) jsonDirection(site as readonly number[], 'site', operation);
-      const listed = fields['translations'];
-      if (!Array.isArray(listed)) {
-        throw new TypeError(`${operation}: translations must be an array, not ${describe(listed)}`);
-      }
-      const translations = entriesOf(listed).map((t, i) => jsonIntegers(t, `translation ${i}`, operation));
-      translations.forEach((t, i) => jsonOfDimension(t.length, `translation ${i}`, n, 'site', operation));
+      const translations = jsonList(fields['translations'], 'translations', operation, (t, name) => {
+        const translation = jsonIntegers(t, name, operation);
+        jsonOfDimension(translation.length, name, n, 'site', operation);
+        return translation;
+      });
       if (!affine && translations.some((t) => t.some((x) => x !== 0))) {
         throw new RangeError(
-          `${operation}: the translations of the site symmetry under a point group or a Cartesian ` +
-            'group are zero',
+          `${operation}: translations are zero under a point group or a Cartesian group`,
         );
       }
       const indices = jsonAscending(fields['operations'], 'operations', operation);
@@ -440,16 +454,13 @@ export class SiteSymmetry<X extends Site, O> {
         );
       }
       const multiplicity = jsonInteger(fields['multiplicity'], 'multiplicity', operation, 1);
-      const isGeneral = fields['isGeneral'];
-      if (typeof isGeneral !== 'boolean') {
-        throw new TypeError(`${operation}: isGeneral must be a boolean, not ${describe(isGeneral)}`);
-      }
+      const isGeneral = typed(fields['isGeneral'], 'boolean', 'isGeneral', operation);
       return given(
         SiteSymmetry,
         site,
         indices,
         operations,
-        rows(translations),
+        translations,
         multiplicity,
         isGeneral,
       ) as SiteSymmetry<Site, PointOrAffineOp> | SiteSymmetry<readonly number[], AnyCartesianOp>;
@@ -555,7 +566,7 @@ export class SiteSymmetry<X extends Site, O> {
     const operation = 'SiteSymmetry.pointGroup';
     const group: readonly (PointOrAffineOp | AnyCartesianOp)[] = this.group;
     // The fields after the site, as the native module reads them (`SiteRest` of
-    // `src/analyses.rs`, `SiteFields` of `src/cartesian.rs`).
+    // `src/analyses.rs`).
     const rest = (w: Input, writeGroup: (w: Input) => void): void => {
       w.integers(this.operations, 'the operations');
       writeGroup(w);
@@ -572,7 +583,6 @@ export class SiteSymmetry<X extends Site, O> {
     }
     const ops = group as readonly PointOrAffineOp[];
     const type = siteType(this.site);
-    const kind = type === 'Uvw' ? 'uvw' : type === 'Hkl' ? 'hkl' : type;
     const affine = ops.some((op) => op.translationPart() !== undefined);
     const magnetic = ops.some((op) => op.timeReversal() !== undefined);
     const entries = type === 'exact' ? 'rationals' : type === 'float' ? 'numbers' : 'integers';
@@ -580,7 +590,7 @@ export class SiteSymmetry<X extends Site, O> {
       w.entries(siteData(this.site), 'the site', entries);
       rest(w, (w) => w.list(ops, 'the group', writeOp, 'operation'));
     });
-    return identifiedOf(Identified, call(() => native.site_symmetry_point_group(kind, affine, magnetic, fields)));
+    return identifiedOf(Identified, call(() => native.site_symmetry_point_group(type, affine, magnetic, fields)));
   }
 
   /**
@@ -605,10 +615,9 @@ export class SiteSymmetry<X extends Site, O> {
     multiplicity: number;
     isGeneral: boolean;
   } {
-    const type = siteType(this.site);
     return {
       site: this.site,
-      ...(type === 'Uvw' || type === 'Hkl' ? { siteType: type } : {}),
+      ...optional('siteType', classOf(this.site)),
       operations: this.operations,
       group: this.group,
       translations: this.translations,
@@ -686,7 +695,8 @@ export class OrbitEntry<X> {
   readonly image: X;
 
   /**
-   * The 0-based indices of the operations that map the given site onto the image, ascending.
+   * The 0-based indices of the operations that map the given site onto the image, ascending, in
+   * the operations of the group asked, as those of {@link SiteSymmetry.operations}.
    *
    * @example
    * ```ts
@@ -711,10 +721,12 @@ export class OrbitEntry<X> {
    * class, which `imageType` names, or of a point, its coordinates as numbers or as JSON forms of
    * `Rational`s; and the operations.
    *
-   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
-   * an image that the crate never gives (the zero vector), no operations, a negative index or
-   * indices not ascending, each once; a
-   * {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1.
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for an
+   * image that the crate never gives (a direction that is the zero vector, a point of another
+   * number of coordinates than 1, 2 or 3 or with one that is not finite), no operations, a negative
+   * index or indices not ascending, each once; a {@link SymcrysError} of the kind `Overflow` for an
+   * index beyond ±(2⁵³ − 1); the errors of {@link Uvw.fromJSON}, {@link Hkl.fromJSON} and
+   * {@link Rational.fromJSON}.
    * @example
    * ```ts
    * import { OrbitEntry } from 'symcrys';
@@ -729,10 +741,11 @@ export class OrbitEntry<X> {
     return within(operation, () => {
       const fields = jsonObject(json, 'OrbitEntry', '{ image, imageType?, operations }', operation);
       const image = siteFromJSON(fields['imageType'], fields['image'], 'image', operation);
-      const operations = jsonAscending(fields['operations'], 'operations', operation);
-      if (operations.length === 0) {
-        throw new RangeError(`${operation}: the operations of an entry are at least one`);
-      }
+      const operations = jsonFilled(
+        jsonAscending(fields['operations'], 'operations', operation),
+        'operations',
+        operation,
+      );
       return given(OrbitEntry, image, operations) as OrbitEntry<Site>;
     });
   }
@@ -751,10 +764,9 @@ export class OrbitEntry<X> {
    * ```
    */
   toJSON(): { image: X; imageType?: 'Uvw' | 'Hkl'; operations: readonly number[] } {
-    const type = siteType(this.image as Site);
     return {
       image: this.image,
-      ...(type === 'Uvw' || type === 'Hkl' ? { imageType: type } : {}),
+      ...optional('imageType', classOf(this.image)),
       operations: this.operations,
     };
   }
@@ -837,11 +849,11 @@ export class Identified<K extends PointGroupKey> {
    * `{ key, setting?, changeFromStandard, correspondence }`, in the family `type`: the key and the
    * setting as their JSON forms, the change as that of a `CoordinateChange`.
    *
-   * @throws TypeError where `type` is no class of keys of a point group or `json` no object of
-   * the fields of their types; a `RangeError` for a setting of another group than the key, a
-   * change of another dimension than the family's or a correspondence that is no list of
-   * operations of the group; a {@link SymcrysError} of the kind `Overflow` for an index beyond
-   * 2⁵³ − 1; the errors of the `fromJSON` of the key, {@link Setting.fromJSON} and
+   * @throws TypeError where `type` is no class of keys of a point group or `json` no object of the
+   * fields of their types; a `RangeError` for a setting of another group than the key, a change of
+   * another dimension than the family's or a correspondence that does not name each operation of
+   * the standard setting once; a {@link SymcrysError} of the kind `Overflow` for an index beyond
+   * ±(2⁵³ − 1); the errors of the `fromJSON` of the key, {@link Setting.fromJSON} and
    * {@link CoordinateChange.fromJSON}.
    * @example
    * ```ts
@@ -863,7 +875,7 @@ export class Identified<K extends PointGroupKey> {
       );
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const change = changeOfFamily(fields['changeFromStandard'], family, operation);
-      const correspondence = correspondenceOf(fields['correspondence'], key, true, operation);
+      const correspondence = correspondenceOf(fields['correspondence'], key, operation);
       return given(Identified, key, setting, change, correspondence) as Identified<K>;
     });
   }

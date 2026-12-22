@@ -295,10 +295,28 @@ pub(crate) fn flag(value: &JsValue, name: &str, operation: &str) -> Result<Optio
 /// The tolerance a caller passes in the options of `operation`: `None` where it passes none
 /// (`undefined`), so that the crate takes its default; the crate validates the number.
 pub(crate) fn tolerance(value: &JsValue, operation: &str) -> Result<Option<f64>, Refusal> {
+    tolerance_named(value, tolerance_name(false), operation)
+}
+
+/// How a refusal names a tolerance: as an option, or as the field of a JSON form (`from_json`).
+pub(crate) fn tolerance_name(from_json: bool) -> &'static str {
+    if from_json {
+        "tolerance"
+    } else {
+        "the tolerance"
+    }
+}
+
+/// The tolerance `name` ([`tolerance_name`]) that `operation` takes, as [`tolerance`] reads it.
+pub(crate) fn tolerance_named(
+    value: &JsValue,
+    name: &str,
+    operation: &str,
+) -> Result<Option<f64>, Refusal> {
     if value.is_undefined() {
         return Ok(None);
     }
-    number(value, "the tolerance", operation).map(Some)
+    number(value, name, operation).map(Some)
 }
 
 /// An integer the caller passes as the argument `name` of `operation`: a `TypeError` where it is

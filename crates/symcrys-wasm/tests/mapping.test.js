@@ -164,9 +164,11 @@ function readCell(cell) {
 }
 
 /** The number of the signatures that a cell names: its text in backticks, split at each `;`
- * outside brackets (overloads, rule S and decision 3); 1 for a cell of one signature. */
+ * outside brackets (overloads, rule S and decision 3); 1 for a cell of one signature, 0 for that of
+ * a field or a constant, which has none. */
 function signaturesOf(cell) {
   const text = cell.slice(1, -1);
+  if (!/^(?:static |new )?[\w.]+[(<]/.test(text)) return 0;
   let depth = 0;
   let count = 1;
   for (const [i, c] of [...text].entries()) {
@@ -437,8 +439,8 @@ class Package {
     return trait === 'FromStr' && row.isKey ? ['.of'] : found;
   }
 
-  /** The number of the signatures the declarations give the member or function that the cell of
-   * the row names; `undefined` for a cell of no one member or function. */
+  /** The number of the signatures the declarations give the member, function or constructor that
+   * the cell of the row names; `undefined` for a cell of no one of these. */
   signatureCount(row) {
     return this.signatures(row)?.length;
   }
@@ -477,9 +479,14 @@ class Package {
     });
   }
 
-  /** The signatures the declarations give the member or function that the cell of the row names;
-   * `undefined` for a cell of no one member or function. */
+  /** The signatures the declarations give the member, function or constructor that the cell of the
+   * row names; `undefined` for a cell of no one of these. */
   signatures(row) {
+    const constructor = /^`new (\w+)\(/.exec(row.cell);
+    if (constructor !== null) {
+      const symbol = this.symbols.get(constructor[1]);
+      return symbol === undefined ? undefined : this.checker.getTypeOfSymbol(symbol).getConstructSignatures();
+    }
     const specs = readCell(row.cell);
     if (specs.length !== 1 || specs[0].kind !== 'member') return undefined;
     const [spec] = specs;
@@ -625,8 +632,9 @@ test('every counterpart is bound or listed as missing', async () => {
   const errors = [];
   const missing = new Set();
   const boundTraits = new Set();
-  /** The bound rows whose cells name several signatures: the number named and declared. */
-  const overloaded = new Map();
+  /** The bound rows whose cells name a member, a function or a constructor: the number of the
+   * signatures named and declared. */
+  const signatures = new Map();
   for (const row of rows.values()) {
     if (!isToBind(row, rows)) continue;
     try {
@@ -634,9 +642,8 @@ test('every counterpart is bound or listed as missing', async () => {
         missing.add(row.rust);
         continue;
       }
-      const named = signaturesOf(row.cell);
-      const declared = named > 1 ? pkg.signatureCount(row) : undefined;
-      if (declared !== undefined) overloaded.set(row.rust, { named, declared });
+      const declared = pkg.signatureCount(row);
+      if (declared !== undefined) signatures.set(row.rust, { named: signaturesOf(row.cell), declared });
       // Each receiver the package types is one the cell names, so that a receiver of a union of
       // families does not take the calls of a family that has an overload of its own.
       const receivers = receiversOf(row.cell).flatMap((r) => pkg.bound(r));
@@ -679,12 +686,12 @@ test('every counterpart is bound or listed as missing', async () => {
   for (const line of sorted) {
     const m = OVERLOAD.exec(line);
     if (m === null) continue;
-    if (!overloaded.has(m[1])) {
+    if (!(signatures.get(m[1])?.named > 1)) {
       errors.push(`\`${line}\` names a signature of no bound row whose cell names several: remove it from tests/missing.txt`);
     }
     listedOverloads.set(m[1], (listedOverloads.get(m[1]) ?? 0) + 1);
   }
-  for (const [path, { named, declared }] of overloaded) {
+  for (const [path, { named, declared }] of signatures) {
     const listedCount = listedOverloads.get(path) ?? 0;
     if (declared > named) {
       errors.push(`\`${path}\`: the package declares ${declared} signatures, the mapping names ${named}: name each in the mapping`);

@@ -437,7 +437,9 @@ test('the JSON forms of the Cartesian values read back as the values', () => {
   assert.equal(identified.key, '6/mmm');
   assert.ok(CartesianIdentified.fromJSON(CrystalClass, identified).equals(found));
   const read = (change) => () => CartesianIdentified.fromJSON(CrystalClass, { ...identified, ...change });
-  for (const change of [{ correspondence: [0] }, { orientation: identity(3) }, { setting: undefined }]) {
+  // The operations of a caller are any that generate the group.
+  const reversed = [...identified.correspondence].reverse();
+  for (const change of [{ correspondence: reversed }, { correspondence: [4, 6, 12] }, { orientation: identity(3) }, { setting: undefined }]) {
     assert.equal(read(change)().equals(found), false, JSON.stringify(change));
   }
   throwsError(() => CartesianIdentified.fromJSON(PlaneGroup, identified), TypeError, 'CartesianIdentified.fromJSON');
@@ -606,7 +608,7 @@ test('the JSON forms of a group with translations and its identification read ba
   const identified = JSON.parse(JSON.stringify(found));
   assert.ok(AffineIdentified.fromJSON(PlaneGroup, identified).equals(found));
   const read = (change) => () => AffineIdentified.fromJSON(PlaneGroup, { ...identified, ...change });
-  assert.equal(read({ correspondence: [0] })().equals(found), false);
+  assert.equal(read({ correspondence: [...identified.correspondence].reverse() })().equals(found), false);
   throwsError(() => AffineIdentified.fromJSON(CrystalClass, identified), TypeError, 'AffineIdentified.fromJSON');
   throwsError(read({ changeFromStandard: JSON.parse(JSON.stringify(CoordinateChange.identity(1))) }), RangeError, 'AffineIdentified.fromJSON');
   throwsError(read({ correspondence: [8] }), RangeError, 'AffineIdentified.fromJSON');
