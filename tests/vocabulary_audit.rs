@@ -251,6 +251,11 @@ fn the_types_of_crystal_forms_are_written_and_read_as_print_names_them() {
         .map(|(name, t)| (name.as_str(), *t))
         .collect();
     read_alike(&CrystalFormType::ALL, &printed);
+    // The one name of Table 3.2.3.2 (p. 767) that Table 3.2.1.3 lacks, only read.
+    let third = "pentagon-icositetrahedron";
+    let t = CrystalFormType::PentagonTrioctahedron;
+    read_alike(&CrystalFormType::ALL, &[(third, t)]);
+    assert!(!t.names().contains(&third));
     // A name of two words, and one with the hyphen of print.
     assert_eq!(
         CrystalFormType::TetragonalPrism.to_string(),

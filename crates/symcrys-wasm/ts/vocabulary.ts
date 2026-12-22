@@ -698,8 +698,10 @@ export const CrystalFormType: {
    */
   format(x: CrystalFormType): string;
   /**
-   * The type of one of its names ({@link CrystalFormType.names}), in any case and with any spaces
-   * or a `-` between its words, spaces around it allowed.
+   * The type of one of its names ({@link CrystalFormType.names}), and the pentagon-trioctahedron
+   * also of `pentagon-icositetrahedron`, its third name in ITA 2016 Table 3.2.3.2 (p. 767), which
+   * is only read; in any case and with any spaces or a `-` between its words, spaces around it
+   * allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.

@@ -591,6 +591,7 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
             assert f.letter() == row[3]
             assert f.is_basic() == (row[4] == "basic")
             assert names(row[5])[0] in f.form_type().names()
+            assert all(CrystalFormType(name) is f.form_type() for name in names(row[5]))
             assert str(f.miller_indices()) == row[6]
             assert f.multiplicity() == f.form_type().faces()
             # The face symmetry: the operations W with h·W = h for the printed first face at

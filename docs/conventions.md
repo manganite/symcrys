@@ -893,14 +893,16 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
 - **Types of crystal forms.** The types of each dimension are vocabulary: the usual English names,
   the number of faces and the eigensymmetry. A type is written by the first of its names in lower
   case (`pedion`, `tetragonal prism`, `rhomb-dodecahedron`, `pair of parallel edges`) and read by
-  all of them ("Names of the vocabulary"). In space the 47 types of ITA Table 3.2.1.3 (pp. 724–726),
-  the eigensymmetry the crystal class it is, written as its key (`-6m2` where ITA prints `-62m`),
-  and `∞m`, `∞/mm` for the pedion and the pinacoid; in the plane the ten types of ITA Table 3.2.3.1
-  (pp. 742–744), from `single edge` to `dihexagon`, the eigensymmetry a plane point group
-  (`single edge` and `pair of edges` `m`, `pair of parallel edges` and `rhomb` `2mm`, `square` and
-  `ditetragon` `4mm`, `trigon` and `ditrigon` `3m`, `hexagon` and `dihexagon` `6mm`), a rule of the
-  crate, as print gives none; on the line `pedion` (one point, eigensymmetry `1`) and `pinacoid`
-  (two points h and −h, eigensymmetry `m`), a rule of the crate ("Groups of one dimension").
+  all of them ("Names of the vocabulary"); `pentagon-icositetrahedron`, the third name of the
+  pentagon-trioctahedron in ITA Table 3.2.3.2 (p. 767), which Table 3.2.1.3 lacks, is only read and
+  not listed among its names. In space the 47 types of ITA Table 3.2.1.3 (pp. 724–726), the
+  eigensymmetry the crystal class it is, written as its key (`-6m2` where ITA prints `-62m`), and
+  `∞m`, `∞/mm` for the pedion and the pinacoid; in the plane the ten types of ITA Table 3.2.3.1 (pp.
+  742–744), from `single edge` to `dihexagon`, the eigensymmetry a plane point group (`single edge`
+  and `pair of edges` `m`, `pair of parallel edges` and `rhomb` `2mm`, `square` and `ditetragon`
+  `4mm`, `trigon` and `ditrigon` `3m`, `hexagon` and `dihexagon` `6mm`), a rule of the crate, as
+  print gives none; on the line `pedion` (one point, eigensymmetry `1`) and `pinacoid` (two points h
+  and −h, eigensymmetry `m`), a rule of the crate ("Groups of one dimension").
 - **The type of a form** is the one type of its dimension with its number of faces and its
   eigensymmetry, the orthogonal maps that permute its faces, computed exactly in a metric of the
   faces of its crystal family with no special ratio of lengths and no special angle (the average

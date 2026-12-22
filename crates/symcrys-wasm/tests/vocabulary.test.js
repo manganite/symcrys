@@ -133,6 +133,8 @@ test('the types of crystal form are the 47 of ITA with their faces and eigensymm
   assert.equal(CrystalFormType.compare('Pedion', 'Hexaoctahedron'), -1);
   assert.equal(CrystalFormType.format('TetragonalPrism'), 'tetragonal prism');
   assert.equal(CrystalFormType.parse('tetragonal-prism'), 'TetragonalPrism');
+  // The third name of ITA 2016 Table 3.2.3.2 (p. 767), which Table 3.2.1.3 does not print.
+  assert.equal(CrystalFormType.parse('Pentagon-icositetrahedron'), 'PentagonTrioctahedron');
   throwsKind(() => CrystalFormType.parse('prism'), 'Parse');
   throwsError(() => CrystalFormType.faces('Hexahedron'), TypeError);
 });

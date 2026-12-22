@@ -71,8 +71,8 @@ export const OperationKind: {
   format(x: OperationKind): string;
   /**
    * The member whose text form {@link OperationKind.format} writes, read in any case and with any
-   * spaces or a `-` between its words, spaces around it allowed, and the other terms that ITA 2016 § 1.2.1 (pp. 12–13)
-   * prints for the type: `identity operation` and `reflection through a plane`.
+   * spaces or a `-` between its words, spaces around it allowed, and the other terms that ITA 2016
+   * § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection through a plane`.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -880,8 +880,9 @@ export const AffineOperationKind: {
   format(x: AffineOperationKind): string;
   /**
    * The member whose text form {@link AffineOperationKind.format} writes, read in any case and with
-   * any spaces or a `-` between its words, spaces around it allowed, and the other terms that ITA 2016 § 1.2.1 (pp. 12–13)
-   * prints for the type: `identity operation` and `reflection through a plane`.
+   * any spaces or a `-` between its words, spaces around it allowed, and the other terms that ITA
+   * 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection through a
+   * plane`.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.

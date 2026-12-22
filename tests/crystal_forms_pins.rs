@@ -2,13 +2,12 @@
 //! numbers of faces and eigensymmetries of the 47 kinds. symcrys gives an eigensymmetry as printed
 //! text (`-62m`), the crate as the class it names (`Eigensymmetry::Class(CrystalClass::Bar6M2)`,
 //! written `-6m2`), the names as one text, the crate as a list, and the key of a type is its first
-//! name with its words joined by `-` (`tetragonal-prism`), which the crate reads as the name.
+//! name with its words joined by `-` (`tetragonal-prism`), where the crate writes the name.
 //! The pins of `crystalForms` are replayed by `api_pins.rs`.
 
 mod common;
 
-use std::collections::HashMap;
-
+use common::compat::joined;
 use common::pins::{Outcome, api_pins};
 use serde_json::{Value, json};
 use symcrys::crystal_classes::{CrystalFormType, Eigensymmetry};
@@ -23,12 +22,8 @@ fn every_kind_of_crystal_form_is_that_of_symcrys() {
         panic!("the pin is a map");
     };
     assert_eq!(pinned.len(), CrystalFormType::ALL.len());
-    let pinned: HashMap<CrystalFormType, &Value> = pinned
-        .iter()
-        .map(|(key, p)| (key.parse().unwrap(), p))
-        .collect();
     for t in CrystalFormType::ALL {
-        let p = pinned[&t];
+        let p = &pinned[&joined(t)];
         assert_eq!(p["faces"], json!(t.faces()), "{t}");
         let printed: Eigensymmetry = p["eigensymmetry"].as_str().unwrap().parse().unwrap();
         assert_eq!(t.eigensymmetry(), printed, "{t}");

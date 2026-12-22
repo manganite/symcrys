@@ -529,11 +529,18 @@ impl CrystalFormType {
     }
 
     /// The usual English names, in lower case, in ITA's order: the first is the one the type is
-    /// named after (`["sphenoid", "dome", "dihedron"]`), which `Display` writes.
+    /// named after (`["sphenoid", "dome", "dihedron"]`), which `Display` writes. They are those of
+    /// ITA 2016 Table 3.2.1.3 (pp. 724–726).
     #[must_use]
     pub const fn names(self) -> &'static [&'static str] {
         self.entry().names
     }
+
+    /// Vocabulary: a name that is only read, never written, and none of [`names`](Self::names): the
+    /// third name of the form of the class 432 in ITA 2016 Table 3.2.3.2 (p. 767), the only one of
+    /// that table that Table 3.2.1.3 (pp. 724–726) does not print.
+    const READ_NAMES: &'static [(&'static str, Self)] =
+        &[("pentagon-icositetrahedron", Self::PentagonTrioctahedron)];
 
     /// The number of faces.
     #[must_use]

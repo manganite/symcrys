@@ -214,7 +214,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     of symmetry elements, the axial systems and the qualifier of a setting (`screw-rotation`,
     `3 2, rhombohedral-axes`).
   - A `CrystalFormType` is read by every name that ITA 2016 Table 3.2.1.3 prints for it
-    (`hexahedron` and `cube` alike), as the other types read their second names.
+    (`hexahedron` and `cube` alike), as the other types read their second names, and the
+    pentagon-trioctahedron also by its third name in Table 3.2.3.2, `pentagon-icositetrahedron`,
+    which is only read: `names` does not list it.
   - The symbols of the Bravais lattices keep their case (`mP`, `mp`), and the `-` of an
     orthorhombic setting is a sign, for which no space stands.
   - The error of a text that is no `PlaneCrystalFormType` lists the ten names.

@@ -263,9 +263,10 @@ class CrystalFamily(_Written, _Read, _Ordered):
 
 class CrystalFormType(_Written, _Read, _Ordered):
     """A type of crystal form of space: one of the 47 face forms (ITA 2016 Table 3.2.1.3,
-    pp. 724–726), in the order of the table. Its value is the first name the table
-    prints, in lower case; the class reads every name the table prints for the type, in any case
-    and with any spaces or a ``-`` between its words.
+    pp. 724–726), in the order of the table. Its value is the first name the table prints, in
+    lower case; the class reads every name the table prints for the type, and for the
+    pentagon-trioctahedron also ``pentagon-icositetrahedron`` of Table 3.2.3.2 (p. 767), which
+    `names` does not list, in any case and with any spaces or a ``-`` between its words.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.

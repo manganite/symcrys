@@ -232,7 +232,8 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
 class PlaneBravaisLattice(_Written, _Read):
     """A Bravais lattice of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143): ``mp``,
     ``op``, ``oc``, ``tp`` and ``hp``. Its value is its symbol, and the class makes the member from
-    it, in its case (``mP`` is a lattice of space); the Bravais lattice of a plane group is its `PlaneGroup.bravais_lattice`.
+    it, in its case (``mP`` is a lattice of space); the Bravais lattice of a plane group is its
+    `PlaneGroup.bravais_lattice`.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.

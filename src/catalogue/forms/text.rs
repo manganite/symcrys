@@ -21,8 +21,10 @@ impl FromStr for CrystalFormType {
     type Err = Error;
 
     /// Reads the name as [`Display`](fmt::Display) writes it, and every other name that ITA 2016
-    /// Table 3.2.1.3 (pp. 724–726) prints for the type ([`CrystalFormType::names`]); its words
-    /// separated by any white space or `-` and in any case.
+    /// Table 3.2.1.3 (pp. 724–726) prints for the type ([`CrystalFormType::names`]), also the third
+    /// name that Table 3.2.3.2 (p. 767) prints for the pentagon-trioctahedron,
+    /// `pentagon-icositetrahedron`, which is only read; its words separated by any white space or
+    /// `-` and in any case.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalFormType;
@@ -41,7 +43,8 @@ impl FromStr for CrystalFormType {
         crate::error::named("CrystalFormType::from_str", || {
             let others = Self::ALL
                 .iter()
-                .flat_map(|&t| t.names()[1..].iter().map(move |&name| (name, t)));
+                .flat_map(|&t| t.names()[1..].iter().map(move |&name| (name, t)))
+                .chain(Self::READ_NAMES.iter().copied());
             // The error gives an example: the 47 names are no list to read in a message.
             find_name(text, &Self::ALL, others).ok_or_else(|| {
                 let example = Self::TetragonalPrism;
