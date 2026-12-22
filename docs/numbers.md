@@ -116,8 +116,8 @@ exact point.
 
 ## Fractions read from floating-point numbers
 
-A change of coordinates is exact, also where its numbers come in floating point, from a file or
-another program: each is read as a fraction. The number is a fraction written to rounding where it
+A [change of coordinates](operations.md) is exact, also where its numbers come in floating point,
+from a file or another program: each is read as a fraction. The number is a fraction written to rounding where it
 lies within 10⁻⁹ of a fraction with a denominator of at most 1000, and a number that is none is
 refused rather than approximated. The two bounds hold whatever the tolerance; their reasons are
 stated in the conventions,
