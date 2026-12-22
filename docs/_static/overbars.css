@@ -1,0 +1,19 @@
+/* The overbar of a digit (`_ext/overbars.py`): a line above the digit, placed from the lower edge of
+   its box, which lies at nearly the same depth below the baseline in every text font. */
+.overbar {
+  position: relative;
+  white-space: nowrap;
+}
+
+.overbar::before {
+  content: "";
+  position: absolute;
+  left: 0.07em;
+  right: 0.07em;
+  bottom: 1.07em;
+  border-top: 0.07em solid currentcolor;
+}
+
+.overbar-mark {
+  font-size: 0;
+}

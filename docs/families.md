@@ -10,7 +10,8 @@ operations decide.
 A family is given by three things: the dimension N of the space, the rank r of its lattice of
 translations, 0 ≤ r ≤ N, and whether its operations carry time reversal. A group of the family is
 a group of operations (W, w) of N-dimensional space, its translation parts w taken modulo a lattice
-of rank r. The point groups are the groups with r = 0, the space groups those with r = N, and the
+of rank r. The [point groups](point-groups.md) are the groups with r = 0, the space groups those
+with r = N, and the
 subperiodic groups lie between them: the frieze groups of the plane, the rod and the layer groups
 of space.
 
@@ -100,9 +101,10 @@ LaTeX (`\bar{3}`); the prime also as `′` or `’`; and, for a crystal class or
 group, the Schoenflies symbol of the group. Some names in common use that are not those of ITC are
 read as well: the short symbols of International Tables (1952) for the plane groups (`pmg` for
 `p2mg`) and `p2` for the frieze group `p211`; the symbol written is always that of ITC. The reading never changes the meaning of a symbol: a
-text that names no group of the family is refused, and no symbol of the catalogue names two groups
+text that names no group of the family is [refused](numbers.md#errors), and no symbol of the
+catalogue names two groups
 of one family. The spellings that are read are listed in the conventions of the crate,
-[`docs/conventions.md`, "Symbols"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symbols).
+["Symbols"](conventions.md#symbols).
 
 ```{example} reading_keys
 ```
@@ -145,7 +147,8 @@ groups share the symbol `p1`, which names a group of each family.
 ## What a key tells
 
 The keys of a family come in the order of the tables of ITC, those of the magnetic point groups
-in an order of the crate, white, grey, then black-and-white, and a key knows its position in that
+in [an order of the crate](conventions.md#keys), white, grey, then black-and-white, and a key knows
+its position in that
 order. Of a point group, the
 key gives its order and what its operations decide: whether it holds the inversion
 (centrosymmetric), whether a direction is fixed by every operation (polar), whether every
