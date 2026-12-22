@@ -662,7 +662,7 @@ impl SymOp {
     ///
     /// >>> glide = SymOp.parse("-x+1,y+1/2", affine=True).describe()
     /// >>> glide.kind, str(glide.location)
-    /// (<AffineOperationKind.GlideReflection: 'GlideReflection'>, '1/2,y')
+    /// (<AffineOperationKind.GlideReflection: 'glide reflection'>, '1/2,y')
     fn describe<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "SymOp.describe";
         match &self.0 {

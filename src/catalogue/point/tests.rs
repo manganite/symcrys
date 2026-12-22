@@ -327,3 +327,95 @@ fn a_qualifier_is_compared_in_one_normal_form_whether_or_not_it_is_written_in_it
         Cow::Owned(_)
     ));
 }
+
+/// Every member of `all` reads back from the text its `Display` writes, a name in lower case, in
+/// any case and with any white space around it.
+fn reads_back_from_its_name<T>(all: &[T])
+where
+    T: Copy + PartialEq + std::fmt::Debug + std::fmt::Display + FromStr<Err = Error>,
+{
+    for &member in all {
+        let name = member.to_string();
+        assert_eq!(name, name.to_lowercase(), "{member:?}");
+        assert!(!name.contains(char::is_whitespace), "{member:?}");
+        let capitalised = name[..1].to_uppercase() + &name[1..];
+        for text in [
+            name.clone(),
+            name.to_uppercase(),
+            format!(" \t{capitalised}\n "),
+        ] {
+            assert_eq!(text.parse::<T>(), Ok(member), "{text:?}");
+        }
+    }
+}
+
+/// `text` is refused by `T::from_str`, the error naming the method.
+fn refused<T: std::fmt::Debug + FromStr<Err = Error>>(text: &str, operation: &str) {
+    let error = text.parse::<T>().unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            Error::Parse { operation: o, input, .. } if *o == operation && input == text
+        ),
+        "{text:?}: {error}"
+    );
+}
+
+#[test]
+fn every_crystal_system_crystal_family_and_lattice_system_reads_back_from_its_name() {
+    use crate::catalogue::{PlaneCrystalFamily, PlaneCrystalSystem, PlaneLatticeSystem};
+    reads_back_from_its_name(&CrystalSystem::ALL);
+    reads_back_from_its_name(&CrystalFamily::ALL);
+    reads_back_from_its_name(&LatticeSystem::ALL);
+    reads_back_from_its_name(&PlaneCrystalSystem::ALL);
+    reads_back_from_its_name(&PlaneCrystalFamily::ALL);
+    reads_back_from_its_name(&PlaneLatticeSystem::ALL);
+    assert_eq!(CrystalSystem::Trigonal.to_string(), "trigonal");
+    assert_eq!(LatticeSystem::Rhombohedral.to_string(), "rhombohedral");
+    assert_eq!(PlaneCrystalFamily::Rectangular.to_string(), "rectangular");
+}
+
+#[test]
+fn the_second_names_read_as_their_members_and_name_no_other_classification() {
+    use crate::catalogue::{PlaneCrystalFamily, PlaneCrystalSystem, PlaneLatticeSystem};
+    for text in ["anorthic", "Anorthic", " ANORTHIC "] {
+        assert_eq!(text.parse(), Ok(CrystalFamily::Triclinic), "{text:?}");
+        assert_eq!(text.parse(), Ok(LatticeSystem::Triclinic), "{text:?}");
+        assert_eq!(text.parse(), Ok(CrystalSystem::Triclinic), "{text:?}");
+    }
+    for (text, family) in [
+        ("monoclinic", PlaneCrystalFamily::Oblique),
+        ("Orthorhombic", PlaneCrystalFamily::Rectangular),
+        ("TETRAGONAL", PlaneCrystalFamily::Square),
+    ] {
+        assert_eq!(text.parse(), Ok(family), "{text:?}");
+        refused::<PlaneCrystalSystem>(text, "PlaneCrystalSystem::from_str");
+        refused::<PlaneLatticeSystem>(text, "PlaneLatticeSystem::from_str");
+    }
+}
+
+#[test]
+fn a_text_of_no_crystal_system_crystal_family_or_lattice_system_is_refused() {
+    use crate::catalogue::{PlaneCrystalFamily, PlaneCrystalSystem, PlaneLatticeSystem};
+    for text in [
+        "",
+        "trigon",
+        "tri clinic",
+        "triclinic-",
+        "cubic cubic",
+        "trigonal",
+    ] {
+        refused::<CrystalFamily>(text, "CrystalFamily::from_str");
+    }
+    for text in ["", "rhombohedral", "hexagonal axes", "Trigonal axes"] {
+        refused::<CrystalSystem>(text, "CrystalSystem::from_str");
+        refused::<PlaneLatticeSystem>(text, "PlaneLatticeSystem::from_str");
+    }
+    for text in ["trigonal", "hP", "Triclinic (anorthic)"] {
+        refused::<LatticeSystem>(text, "LatticeSystem::from_str");
+    }
+    for text in ["cubic", "oblique rectangular", "o"] {
+        refused::<PlaneCrystalSystem>(text, "PlaneCrystalSystem::from_str");
+        refused::<PlaneCrystalFamily>(text, "PlaneCrystalFamily::from_str");
+    }
+}

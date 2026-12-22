@@ -85,22 +85,32 @@ family-type basis/cells.rs the cells of the 14 Bravais lattices of three dimensi
     Self::Conventional(OrthorhombicSetting::Abc)
     pub enum PrimitiveTetragonalCell {
     impl PrimitiveTetragonalCell {
+    impl fmt::Display for PrimitiveTetragonalCell {
+    impl FromStr for PrimitiveTetragonalCell {
     pub enum BodyCentredTetragonalCell {
     impl BodyCentredTetragonalCell {
+    impl fmt::Display for BodyCentredTetragonalCell {
+    impl FromStr for BodyCentredTetragonalCell {
     pub enum HexagonalCell {
     impl HexagonalCell {
+    impl fmt::Display for HexagonalCell {
+    impl FromStr for HexagonalCell {
     pub enum RhombohedralSetting {
     impl RhombohedralSetting {
     impl fmt::Display for RhombohedralSetting {
     impl FromStr for RhombohedralSetting {
     pub enum TripleHexagonalCell {
     impl TripleHexagonalCell {
+    impl fmt::Display for TripleHexagonalCell {
+    impl FromStr for TripleHexagonalCell {
     pub enum RhombohedralCell {
     Hexagonal(TripleHexagonalCell, RhombohedralSetting),
     impl Default for RhombohedralCell {
     Self::Hexagonal(TripleHexagonalCell::R1, RhombohedralSetting::Obverse)
     pub enum CentredCubicCell {
     impl CentredCubicCell {
+    impl fmt::Display for CentredCubicCell {
+    impl FromStr for CentredCubicCell {
     pub enum LatticeCell {
     MP(MonoclinicCell),
     MS(MonoclinicCell),

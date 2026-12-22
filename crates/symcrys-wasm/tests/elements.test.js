@@ -8,14 +8,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  AffineOperationKind,
   AsymmetricUnit,
   CrystalClass,
   FriezeGroup,
   LineGroup,
   LinePointGroup,
+  OperationKind,
   PlaneGroup,
   PlanePointGroup,
   Rational,
+  Sense,
   SymcrysError,
   SymmetryElement,
   SymmetryElementKind,
@@ -145,6 +148,47 @@ test('the kinds of element are ordered as the crate orders them', () => {
   }
   throwsError(() => SymmetryElementKind.compare('Mirror', 'Plane'), TypeError);
   assert.ok(Object.isFrozen(SymmetryElementKind));
+});
+
+test('the kinds of element and of operation are written and read by their printed names', () => {
+  // ITA 2016 Tables 1.2.3.1 and 2.1.2.1: the word of every dimension, and every printed name.
+  assert.deepEqual(SymmetryElementKind.ALL.map(SymmetryElementKind.format),
+    ['mirror', 'glide', 'rotation', 'screw', 'rotoinversion', 'inversion centre']);
+  for (const x of SymmetryElementKind.ALL) {
+    assert.equal(SymmetryElementKind.parse(SymmetryElementKind.format(x).toUpperCase()), x);
+  }
+  assert.equal(SymmetryElementKind.parse('reflection point'), 'Mirror');
+  assert.equal(SymmetryElementKind.parse('Centre of symmetry'), 'Centre');
+  throwsKind(() => SymmetryElementKind.parse('mirror axis'), 'Parse', {
+    operation: 'SymmetryElementKind.parse',
+    input: 'mirror axis',
+    expected: 'a kind of symmetry element: mirror, glide, rotation, screw, rotoinversion or inversion centre',
+  });
+  // ITA 2016 § 1.2.1: the types of isometries, their words separated by a space.
+  assert.deepEqual(AffineOperationKind.ALL.map(AffineOperationKind.format), [
+    'identity', 'translation', 'rotation', 'screw rotation', 'inversion', 'rotoinversion', 'reflection',
+    'glide reflection',
+  ]);
+  for (const x of AffineOperationKind.ALL) {
+    assert.equal(AffineOperationKind.parse(` ${AffineOperationKind.format(x).toUpperCase()} `), x);
+  }
+  for (const x of OperationKind.ALL) assert.equal(OperationKind.parse(OperationKind.format(x)), x);
+  assert.equal(AffineOperationKind.parse('identity operation'), 'Identity');
+  assert.equal(OperationKind.parse('Reflection through a plane'), 'Reflection');
+  throwsKind(() => OperationKind.parse('translation'), 'Parse');
+  throwsKind(() => AffineOperationKind.parse('screw-rotation'), 'Parse');
+  // ITA 2016 § 1.2.1: the senses of rotation.
+  assert.deepEqual(Sense.ALL.map(Sense.format), ['positive', 'negative']);
+  assert.equal(Sense.parse(' NEGATIVE '), 'Minus');
+  throwsKind(() => Sense.parse('+'), 'Parse', {
+    operation: 'Sense.parse',
+    input: '+',
+    expected: 'a sense of rotation: positive or negative',
+  });
+  for (const functions of [SymmetryElementKind, OperationKind, AffineOperationKind, Sense]) {
+    throwsError(() => functions.format('NoMember'), TypeError);
+    throwsError(() => functions.parse(1), TypeError);
+  }
 });
 
 test('an element reads back from its JSON form and compares field by field', () => {

@@ -706,7 +706,7 @@ fn the_description_of_an_operation_of_space_is_written_with_its_intrinsic_transl
     )
     .expect("an operation");
     let json = round_trip(&screw.describe().expect("described"));
-    assert_eq!(json["kind"], json!("screw-rotation"), "{json}");
+    assert_eq!(json["kind"], json!("screw rotation"), "{json}");
     assert_eq!(
         json["intrinsic_translation"],
         serde_json::to_value(Vector::new([zero, zero, half])).expect("written"),
@@ -907,6 +907,49 @@ fn every_axial_system_is_written_in_its_text_form_and_read_back() {
 }
 
 #[test]
+fn every_crystal_system_family_and_lattice_system_is_written_in_its_text_form_and_read_back() {
+    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
+    use symcrys::lattices::{LatticeSystem, PlaneLatticeSystem};
+    use symcrys::plane_point_groups::PlaneCrystalFamily;
+    for x in CrystalSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in PlaneCrystalSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in CrystalFamily::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in PlaneCrystalFamily::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in LatticeSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    for x in PlaneLatticeSystem::ALL {
+        assert_eq!(round_trip(&x), json!(x.to_string()));
+    }
+    assert_eq!(round_trip(&CrystalSystem::Trigonal), json!("trigonal"));
+    assert_eq!(
+        round_trip(&PlaneLatticeSystem::Rectangular),
+        json!("rectangular")
+    );
+    // Read as `FromStr` reads it: in any case, and by the second name that print gives.
+    let read: LatticeSystem = serde_json::from_value(json!("Anorthic")).expect("read");
+    assert_eq!(read, LatticeSystem::Triclinic);
+    let read: CrystalSystem = serde_json::from_value(json!("anorthic")).expect("read");
+    assert_eq!(read, CrystalSystem::Triclinic);
+    refused::<CrystalSystem>(
+        "CrystalSystem::deserialize: \"rhombohedral\" is not a crystal system",
+        json!("rhombohedral"),
+    );
+    refused::<PlaneCrystalSystem>(
+        "PlaneCrystalSystem::deserialize: \"monoclinic\" is not a crystal system of the plane",
+        json!("monoclinic"),
+    );
+}
+
+#[test]
 fn options_read_from_what_is_given_and_default_the_rest() {
     let read: WyckoffDistanceOptions<2> = serde_json::from_value(json!({})).expect("defaults");
     assert_eq!(read, WyckoffDistanceOptions::default());
@@ -914,59 +957,90 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 
 #[test]
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
-    use symcrys::SymmetryElementKind;
-    use symcrys::crystal_classes::{CrystalFamily, CrystalSystem};
-    use symcrys::lattices::{
-        BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell, HexagonalCell,
-        LatticeSystem, PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
-    };
-    use symcrys::{AffineOperationKind, OperationKind, Sense, VoigtFactor};
-    assert_eq!(
-        round_trip(&CrystalSystem::Orthorhombic),
-        json!("orthorhombic")
-    );
-    assert_eq!(round_trip(&CrystalFamily::Tetragonal), json!("tetragonal"));
-    assert_eq!(
-        round_trip(&LatticeSystem::Rhombohedral),
-        json!("rhombohedral")
-    );
-    assert_eq!(
-        round_trip(&PlaneCrystalSystem::Rectangular),
-        json!("rectangular")
-    );
-    assert_eq!(
-        round_trip(&symcrys::lattices::PlaneLatticeSystem::Square),
-        json!("square")
-    );
-    assert_eq!(
-        round_trip(&OperationKind::Rotoinversion),
-        json!("rotoinversion")
-    );
-    assert_eq!(round_trip(&Sense::Minus), json!("minus"));
-    assert_eq!(
-        round_trip(&AffineOperationKind::ScrewRotation),
-        json!("screw-rotation")
-    );
-    assert_eq!(
-        round_trip(&SymmetryElementKind::Rotoinversion),
-        json!("rotoinversion")
-    );
+    use symcrys::VoigtFactor;
+    use symcrys::lattices::{CentredOrthorhombicCell, RhombohedralCell};
     assert_eq!(round_trip(&VoigtFactor::Two), json!("two"));
     assert_eq!(
         round_trip(&CentredOrthorhombicCell::Primitive),
         json!("primitive")
     );
-    assert_eq!(round_trip(&PrimitiveTetragonalCell::C1), json!("c1"));
-    assert_eq!(round_trip(&BodyCentredTetragonalCell::F2), json!("f2"));
-    assert_eq!(round_trip(&HexagonalCell::H3), json!("h3"));
-    assert_eq!(round_trip(&TripleHexagonalCell::R1), json!("r1"));
     assert_eq!(
         round_trip(&RhombohedralCell::Rhombohedral),
         json!("rhombohedral")
     );
+}
+
+#[test]
+fn every_cell_named_by_print_is_written_in_its_text_form() {
+    use symcrys::lattices::{
+        BodyCentredTetragonalCell, CentredCubicCell, HexagonalCell, LatticeCell,
+        PrimitiveTetragonalCell, RhombohedralCell, RhombohedralSetting, TripleHexagonalCell,
+    };
+    fn every<T>(all: &[T])
+    where
+        T: Serialize + DeserializeOwned + PartialEq + Debug + std::fmt::Display,
+    {
+        for x in all {
+            assert_eq!(round_trip(x), json!(x.to_string()), "{x:?}");
+        }
+    }
+    every(&TripleHexagonalCell::ALL);
+    every(&PrimitiveTetragonalCell::ALL);
+    every(&BodyCentredTetragonalCell::ALL);
+    every(&HexagonalCell::ALL);
+    every(&CentredCubicCell::ALL);
+    assert_eq!(round_trip(&HexagonalCell::H3), json!("H3"));
+    // A cell of a lattice holds the text of its cell.
     assert_eq!(
-        round_trip(&CentredCubicCell::Conventional),
-        json!("conventional")
+        round_trip(&LatticeCell::HP(HexagonalCell::C1)),
+        json!({"hP": "C1"})
+    );
+    assert_eq!(
+        round_trip(&RhombohedralCell::Hexagonal(
+            TripleHexagonalCell::R2,
+            RhombohedralSetting::Reverse
+        )),
+        json!({"hexagonal": ["R2", "reverse"]})
+    );
+    // Read as `FromStr` reads it: a subscript of print.
+    let read: PrimitiveTetragonalCell = serde_json::from_value(json!("C₂")).expect("read");
+    assert_eq!(read, PrimitiveTetragonalCell::C2);
+    refused::<HexagonalCell>(
+        "HexagonalCell::deserialize: \"h4\" is not a cell of an hP lattice",
+        json!("h4"),
+    );
+}
+
+#[test]
+fn every_kind_of_operation_and_of_symmetry_element_is_written_in_its_text_form() {
+    use symcrys::{AffineOperationKind, OperationKind, Sense, SymmetryElementKind};
+    fn every<T>(all: &[T])
+    where
+        T: Serialize + DeserializeOwned + PartialEq + Debug + std::fmt::Display,
+    {
+        for x in all {
+            assert_eq!(round_trip(x), json!(x.to_string()), "{x:?}");
+        }
+    }
+    every(&OperationKind::ALL);
+    every(&AffineOperationKind::ALL);
+    every(&SymmetryElementKind::ALL);
+    every(&Sense::ALL);
+    assert_eq!(round_trip(&Sense::Minus), json!("negative"));
+    assert_eq!(
+        round_trip(&AffineOperationKind::GlideReflection),
+        json!("glide reflection")
+    );
+    assert_eq!(
+        round_trip(&SymmetryElementKind::Centre),
+        json!("inversion centre")
+    );
+    // Read as `FromStr` reads it: a printed name of the element.
+    let read: SymmetryElementKind = serde_json::from_value(json!("Mirror Plane")).expect("read");
+    assert_eq!(read, SymmetryElementKind::Mirror);
+    refused::<AffineOperationKind>(
+        "AffineOperationKind::deserialize: \"screw-rotation\" is not a kind of operation",
+        json!("screw-rotation"),
     );
 }
 

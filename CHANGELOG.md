@@ -136,6 +136,51 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   `AxialSystem.format` and `AxialSystem.parse`. With the feature `serde` an axial system is written
   in this text form and read as `FromStr` reads it (`"rhombohedral axes"`).
 
+- Text forms of the crystal systems, crystal families and lattice systems of space and of the
+  plane (`CrystalSystem`, `CrystalFamily`, `LatticeSystem`, `PlaneCrystalSystem`,
+  `PlaneCrystalFamily`, `PlaneLatticeSystem`: `Display` and `FromStr`). `Display` writes the first
+  name that print gives, in lower case: ITA 2016 Table 2.1.1.1 (p. 143) for the crystal systems
+  and families (`trigonal`, `triclinic`, `oblique`), Table 1.3.4.1 (p. 39) for the lattice systems
+  of space (`rhombohedral`) and Table 1.3.3.1 (p. 29) for those of the plane (`rectangular`).
+  `FromStr` reads it in any case and with white space around it, and the second name where print
+  gives one: `anorthic` for the triclinic crystal system (Table 1.4.1.1, p. 45), crystal family
+  and lattice system, and for the crystal families of the plane the name of the family of space
+  (`monoclinic` for the oblique one). In Python the value of each member is its text, which
+  `str()` writes and the class reads; in TypeScript `format` and `parse` of each. With the feature
+  `serde` they are written in this text form and read as `FromStr` reads it; the texts written are
+  those of before (`"trigonal"`).
+
+- Text forms of the kinds of operations and of symmetry elements, of the senses of rotation and
+  of the cells that print names by symbols (`Display` and `FromStr`), read in any case and with
+  white space as above:
+  - `OperationKind` and `AffineOperationKind` write the name that ITA 2016 § 1.2.1 (pp. 12–13)
+    gives the type of isometry, in lower case and its words separated by a space: `identity`,
+    `translation`, `rotation`, `screw rotation`, `inversion`, `rotoinversion`, `reflection`,
+    `glide reflection`; they read as well the other terms of that section, `identity operation`
+    and `reflection through a plane`.
+  - `Sense` writes `positive` or `negative`, as ITA 2016 § 1.2.1 (p. 12) names the senses of
+    rotation.
+  - `SymmetryElementKind` writes a word of one of the printed names of the kind, the same in
+    every dimension: `mirror`, `glide`, `rotation`, `screw`, `rotoinversion`, `inversion centre`. It
+    reads as well the names of the kind that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1
+    (p. 145) print in one, two and three dimensions (`mirror plane`, `reflection line`, `mirror
+    point`, `glide line`, `rotation point`, `screw axis`, `centre of symmetry`, …), without the
+    adjective of a glide plane and the order of an axis.
+  - `TripleHexagonalCell`, `PrimitiveTetragonalCell`, `BodyCentredTetragonalCell`,
+    `HexagonalCell` and `CentredCubicCell` write `conventional`, `primitive` or the symbol that
+    ITA 2016 Table 1.5.1.1 (pp. 77–79) gives the cell, in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`),
+    and read the symbol with its subscript as print writes it (`C₁`) as well. The other cell
+    types (`RhombohedralCell`, `CentredOrthorhombicCell`, `MonoclinicCell`, `LatticeCell`) have
+    no text form: print gives no symbol for all of their cells.
+
+  In Python the value of each member is its text, which `str()` writes and the class reads; in
+  TypeScript `format` and `parse` of each. With the feature `serde` they are written in this text
+  form and read as `FromStr` reads it, so that their texts change: `"screw rotation"` and
+  `"glide reflection"` for `"screw-rotation"` and `"glide-reflection"`, also as the kind of an
+  `AffineOperationDescription`, `"inversion centre"` for `"centre"`, `"positive"` and
+  `"negative"` for `"plus"` and `"minus"`, and the symbols of the cells in upper case (`"C1"` for
+  `"c1"`), also inside a `LatticeCell` and a `RhombohedralCell`.
+
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
   - Loading: in browsers, bundlers and from a CDN the module initialises itself before its import

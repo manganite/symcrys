@@ -625,11 +625,11 @@ the note of each row names the families, found by compiling every method for eve
 | `AffineOperationDescription::intrinsic_translation` | `intrinsic_translation: FractionArray \| None` | `readonly intrinsicTranslation: Rational[] \| undefined` |  |
 | `AffineOperationDescription::inversion_point` | `inversion_point: FractionArray \| None` | `readonly inversionPoint: Rational[] \| undefined` |  |
 | `AffineOperationDescription::line_direction` | `line_direction() -> Uvw \| None` | `lineDirection(): Uvw \| undefined` |  |
-| `OperationKind` | `class OperationKind(enum.Enum)` | `type OperationKind = 'Identity' \| 'Inversion' \| 'Rotation' \| 'Rotoinversion' \| 'Reflection'` | Rule E. Traits: Eq, Hash. |
+| `OperationKind` | `class OperationKind(enum.Enum)` | `type OperationKind = 'Identity' \| 'Inversion' \| 'Rotation' \| 'Rotoinversion' \| 'Reflection'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `OperationKind::ALL` | `list(OperationKind)` | `OperationKind.ALL: OperationKind[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `AffineOperationKind` | `class AffineOperationKind(enum.Enum)` | `type AffineOperationKind = 'Identity' \| 'Translation' \| 'Rotation' \| 'ScrewRotation' \| 'Inversion' \| 'Rotoinversion' \| 'Reflection' \| 'GlideReflection'` | Rule E. Traits: Eq, Hash. |
+| `AffineOperationKind` | `class AffineOperationKind(enum.Enum)` | `type AffineOperationKind = 'Identity' \| 'Translation' \| 'Rotation' \| 'ScrewRotation' \| 'Inversion' \| 'Rotoinversion' \| 'Reflection' \| 'GlideReflection'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `AffineOperationKind::ALL` | `list(AffineOperationKind)` | `AffineOperationKind.ALL: AffineOperationKind[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `Sense` | `class Sense(enum.Enum)` | `type Sense = 'Plus' \| 'Minus'` | Rule E. Traits: Eq, Hash. |
+| `Sense` | `class Sense(enum.Enum)` | `type Sense = 'Plus' \| 'Minus'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `Sense::ALL` | `list(Sense)` | `Sense.ALL: Sense[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 
 ## Site symmetry, orbits and Wyckoff positions
@@ -687,7 +687,7 @@ the note of each row names the families, found by compiling every method for eve
 | `SymmetryElement::inversion_point` | `inversion_point: FractionArray \| None` | `readonly inversionPoint: Rational[] \| undefined` |  |
 | `SymmetryElement::has_time_reversal` | `has_time_reversal: bool` | `readonly hasTimeReversal: boolean` |  |
 | `SymmetryElement::dimension` | `dimension() -> int` | `dimension(): number` |  |
-| `SymmetryElementKind` | `class SymmetryElementKind(enum.Enum)` | `type SymmetryElementKind = 'Mirror' \| 'Glide' \| 'Rotation' \| 'Screw' \| 'Rotoinversion' \| 'Centre'` | Rule E. Traits: Eq, Hash, Ord. |
+| `SymmetryElementKind` | `class SymmetryElementKind(enum.Enum)` | `type SymmetryElementKind = 'Mirror' \| 'Glide' \| 'Rotation' \| 'Screw' \| 'Rotoinversion' \| 'Centre'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `SymmetryElementKind::ALL` | `list(SymmetryElementKind)` | `SymmetryElementKind.ALL: SymmetryElementKind[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `SymbolPosition` | `class SymbolPosition` | `class SymbolPosition` | Fields only, a class as it holds `DirectionElements` (rule R). Traits: Eq. |
 | `SymbolPosition::position` | `position: int` | `readonly position: number` |  |
@@ -911,7 +911,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices` | `module symcrys.lattices` | `symcrys` | The module of the lattices, the second building block beside the point groups; TypeScript exports it flat from `symcrys` (decision 1). |
 | `lattices::AxialSystem` | `class AxialSystem(enum.Enum)` | `type AxialSystem = 'Hexagonal' \| 'Rhombohedral'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `lattices::AxialSystem::ALL` | `list(AxialSystem)` | `AxialSystem.ALL: AxialSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `lattices::BodyCentredTetragonalCell` | `class BodyCentredTetragonalCell(enum.Enum)` | `type BodyCentredTetragonalCell = 'Conventional' \| 'F1' \| 'F2' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::BodyCentredTetragonalCell` | `class BodyCentredTetragonalCell(enum.Enum)` | `type BodyCentredTetragonalCell = 'Conventional' \| 'F1' \| 'F2' \| 'Primitive'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::BodyCentredTetragonalCell::ALL` | `list(BodyCentredTetragonalCell)` | `BodyCentredTetragonalCell.ALL: BodyCentredTetragonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::BravaisLattice` | `class BravaisLattice(enum.Enum)` | `type BravaisLattice = 'AP' \| 'MP' \| 'MS' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `lattices::BravaisLattice::ALL` | `list(BravaisLattice)` | `BravaisLattice.ALL: BravaisLattice[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
@@ -948,12 +948,12 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::CellRestrictions::equal_parameters` | `equal_parameters: list[list[CellParameter]]` | `readonly equalParameters: CellParameter[][]` |  |
 | `lattices::CellRestrictions::fixed_angles` | `fixed_angles: list[tuple[CellAngle, float]]` | `readonly fixedAngles: [CellAngle, number][]` |  |
 | `lattices::CellRestrictions::non_acute_angles` | `non_acute_angles: list[CellAngle]` | `readonly nonAcuteAngles: CellAngle[]` |  |
-| `lattices::CentredCubicCell` | `class CentredCubicCell(enum.Enum)` | `type CentredCubicCell = 'Conventional' \| 'Primitive'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::CentredCubicCell` | `class CentredCubicCell(enum.Enum)` | `type CentredCubicCell = 'Conventional' \| 'Primitive'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::CentredCubicCell::ALL` | `list(CentredCubicCell)` | `CentredCubicCell.ALL: CentredCubicCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::CentredOrthorhombicCell` | `class CentredOrthorhombicCell` | `type CentredOrthorhombicCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
 | `lattices::CentredOrthorhombicCell::Conventional` | `CentredOrthorhombicCell.Conventional(orthorhombic_setting: OrthorhombicSetting)` | `{ kind: 'Conventional'; orthorhombicSetting: OrthorhombicSetting }` | A variant (rule D). |
 | `lattices::CentredOrthorhombicCell::Primitive` | `CentredOrthorhombicCell.Primitive()` | `{ kind: 'Primitive' }` | A variant (rule D). |
-| `lattices::HexagonalCell` | `class HexagonalCell(enum.Enum)` | `type HexagonalCell = 'Conventional' \| 'C1' \| 'C2' \| …` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::HexagonalCell` | `class HexagonalCell(enum.Enum)` | `type HexagonalCell = 'Conventional' \| 'C1' \| 'C2' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::HexagonalCell::ALL` | `list(HexagonalCell)` | `HexagonalCell.ALL: HexagonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::LatticeBasis` | `class LatticeBasis` | `class LatticeBasis` | A value of which questions are asked (rule Q); its data plain. Traits: PartialEq. |
 | `lattices::LatticeBasis::operations_in_bravais_group` | `operations_in_bravais_group(operations: Sequence[PointOp] \| Sequence[PointOp[bool]], *, tolerance: float = EPSILON) -> list[int]` | `operationsInBravaisGroup(operations: PointOp[] \| PointOp<boolean>[], options?: { tolerance?: number }): number[]` |  |
@@ -987,7 +987,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::LatticeCell::CP` | `LatticeCell.CP()` | `{ kind: 'CP' }` | A variant (rule D). |
 | `lattices::LatticeCell::CI` | `LatticeCell.CI(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CI'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
 | `lattices::LatticeCell::CF` | `LatticeCell.CF(centred_cubic_cell: CentredCubicCell)` | `{ kind: 'CF'; centredCubicCell: CentredCubicCell }` | A variant (rule D). |
-| `lattices::LatticeSystem` | `class LatticeSystem(enum.Enum)` | `type LatticeSystem = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Rhombohedral' \| 'Cubic'` | Rule E. Traits: Eq, Hash, Ord. |
+| `lattices::LatticeSystem` | `class LatticeSystem(enum.Enum)` | `type LatticeSystem = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Rhombohedral' \| 'Cubic'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `lattices::LatticeSystem::ALL` | `list(LatticeSystem)` | `LatticeSystem.ALL: LatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::LatticeSystem::bravais_lattices` | `bravais_lattices() -> list[BravaisLattice]` | `LatticeSystem.bravaisLattices(x: LatticeSystem): BravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattices::LatticeSystem::holohedry` | `holohedry() -> CrystalClass` | `LatticeSystem.holohedry(x: LatticeSystem): CrystalClass` | TypeScript: a function of the namespace of the union (rule E). |
@@ -1007,11 +1007,11 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::PlaneCellParameters::b` | `b: float` | `readonly b: number` |  |
 | `lattices::PlaneCellParameters::gamma` | `gamma: float` | `readonly gamma: number` |  |
 | `lattices::PlaneCellParameters::lattice_basis` | `lattice_basis() -> LatticeBasis` | `latticeBasis(): LatticeBasis` |  |
-| `lattices::PlaneLatticeSystem` | `class PlaneLatticeSystem(enum.Enum)` | `type PlaneLatticeSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
+| `lattices::PlaneLatticeSystem` | `class PlaneLatticeSystem(enum.Enum)` | `type PlaneLatticeSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `lattices::PlaneLatticeSystem::ALL` | `list(PlaneLatticeSystem)` | `PlaneLatticeSystem.ALL: PlaneLatticeSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::PlaneLatticeSystem::bravais_lattices` | `bravais_lattices() -> list[PlaneBravaisLattice]` | `PlaneLatticeSystem.bravaisLattices(x: PlaneLatticeSystem): PlaneBravaisLattice[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `lattices::PlaneLatticeSystem::holohedry` | `holohedry() -> PlanePointGroup` | `PlaneLatticeSystem.holohedry(x: PlaneLatticeSystem): PlanePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
-| `lattices::PrimitiveTetragonalCell` | `class PrimitiveTetragonalCell(enum.Enum)` | `type PrimitiveTetragonalCell = 'Conventional' \| 'C1' \| 'C2'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::PrimitiveTetragonalCell` | `class PrimitiveTetragonalCell(enum.Enum)` | `type PrimitiveTetragonalCell = 'Conventional' \| 'C1' \| 'C2'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::PrimitiveTetragonalCell::ALL` | `list(PrimitiveTetragonalCell)` | `PrimitiveTetragonalCell.ALL: PrimitiveTetragonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::RhombohedralCell` | `class RhombohedralCell` | `type RhombohedralCell = { kind: … } \| …` | Data enum (rule D). Traits: Eq, Hash, Default. |
 | `lattices::RhombohedralCell::Rhombohedral` | `RhombohedralCell.Rhombohedral()` | `{ kind: 'Rhombohedral' }` | A variant (rule D). |
@@ -1024,7 +1024,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::RhombohedralCell::A3` | `RhombohedralCell.A3()` | `{ kind: 'A3' }` | A variant (rule D). |
 | `lattices::RhombohedralSetting` | `class RhombohedralSetting(enum.Enum)` | `type RhombohedralSetting = 'Obverse' \| 'Reverse'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::RhombohedralSetting::ALL` | `list(RhombohedralSetting)` | `RhombohedralSetting.ALL: RhombohedralSetting[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
-| `lattices::TripleHexagonalCell` | `class TripleHexagonalCell(enum.Enum)` | `type TripleHexagonalCell = 'R1' \| 'R2' \| 'R3'` | Rule E. Traits: Eq, Hash, Default. |
+| `lattices::TripleHexagonalCell` | `class TripleHexagonalCell(enum.Enum)` | `type TripleHexagonalCell = 'R1' \| 'R2' \| 'R3'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::TripleHexagonalCell::ALL` | `list(TripleHexagonalCell)` | `TripleHexagonalCell.ALL: TripleHexagonalCell[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `lattices::UniqueAxis` | `class UniqueAxis(enum.Enum)` | `type UniqueAxis = 'A' \| 'B' \| 'C'` | Rule E. Traits: Display, FromStr, Eq, Hash, Default. |
 | `lattices::UniqueAxis::ALL` | `list(UniqueAxis)` | `UniqueAxis.ALL: UniqueAxis[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
@@ -1053,7 +1053,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::CrystalClass::is_polar` | `is_polar() -> bool` | `isPolar(): boolean` |  |
 | `crystal_classes::CrystalClass::is_enantiomorphic` | `is_enantiomorphic() -> bool` | `isEnantiomorphic(): boolean` |  |
 | `crystal_classes::CrystalClass::laue_class` | `laue_class() -> CrystalClass` | `laueClass(): CrystalClass` |  |
-| `crystal_classes::CrystalFamily` | `class CrystalFamily(enum.Enum)` | `type CrystalFamily = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Cubic'` | Rule E. Traits: Eq, Hash, Ord. |
+| `crystal_classes::CrystalFamily` | `class CrystalFamily(enum.Enum)` | `type CrystalFamily = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Hexagonal' \| 'Cubic'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `crystal_classes::CrystalFamily::ALL` | `list(CrystalFamily)` | `CrystalFamily.ALL: CrystalFamily[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `crystal_classes::CrystalFamily::symbol` | `symbol() -> str` | `CrystalFamily.symbol(x: CrystalFamily): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::CrystalFormType` | `class CrystalFormType(enum.Enum)` | `type CrystalFormType = 'Pedion' \| 'Pinacoid' \| 'Sphenoid' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
@@ -1062,7 +1062,7 @@ the note of each row names the families, found by compiling every method for eve
 | `crystal_classes::CrystalFormType::faces` | `faces() -> int` | `CrystalFormType.faces(x: CrystalFormType): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::CrystalFormType::eigensymmetry` | `eigensymmetry() -> Eigensymmetry` | `CrystalFormType.eigensymmetry(x: CrystalFormType): Eigensymmetry` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::CrystalFormType::hhl_condition` | `hhl_condition() -> HhlCondition \| None` | `CrystalFormType.hhlCondition(x: CrystalFormType): HhlCondition \| undefined` | TypeScript: a function of the namespace of the union (rule E). |
-| `crystal_classes::CrystalSystem` | `class CrystalSystem(enum.Enum)` | `type CrystalSystem = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Trigonal' \| 'Hexagonal' \| 'Cubic'` | Rule E. Traits: Eq, Hash, Ord. |
+| `crystal_classes::CrystalSystem` | `class CrystalSystem(enum.Enum)` | `type CrystalSystem = 'Triclinic' \| 'Monoclinic' \| 'Orthorhombic' \| 'Tetragonal' \| 'Trigonal' \| 'Hexagonal' \| 'Cubic'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `crystal_classes::CrystalSystem::ALL` | `list(CrystalSystem)` | `CrystalSystem.ALL: CrystalSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `crystal_classes::CrystalSystem::crystal_family` | `crystal_family() -> CrystalFamily` | `CrystalSystem.crystalFamily(x: CrystalSystem): CrystalFamily` | TypeScript: a function of the namespace of the union (rule E). |
 | `crystal_classes::CrystalSystem::lattice_systems` | `lattice_systems() -> list[LatticeSystem]` | `CrystalSystem.latticeSystems(x: CrystalSystem): LatticeSystem[]` | TypeScript: a function of the namespace of the union (rule E). |
@@ -1111,7 +1111,7 @@ the note of each row names the families, found by compiling every method for eve
 | Rust | Python | TypeScript | Note |
 | --- | --- | --- | --- |
 | `plane_point_groups` | `module symcrys.plane_point_groups` | `symcrys` | The family module; TypeScript exports it flat from `symcrys` (decision 1). |
-| `plane_point_groups::PlaneCrystalFamily` | `class PlaneCrystalFamily(enum.Enum)` | `type PlaneCrystalFamily = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
+| `plane_point_groups::PlaneCrystalFamily` | `class PlaneCrystalFamily(enum.Enum)` | `type PlaneCrystalFamily = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `plane_point_groups::PlaneCrystalFamily::ALL` | `list(PlaneCrystalFamily)` | `PlaneCrystalFamily.ALL: PlaneCrystalFamily[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `plane_point_groups::PlaneCrystalFamily::symbol` | `symbol() -> str` | `PlaneCrystalFamily.symbol(x: PlaneCrystalFamily): string` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalFormType` | `class PlaneCrystalFormType(enum.Enum)` | `type PlaneCrystalFormType = 'SingleEdge' \| 'PairOfParallelEdges' \| 'PairOfEdges' \| …` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
@@ -1119,7 +1119,7 @@ the note of each row names the families, found by compiling every method for eve
 | `plane_point_groups::PlaneCrystalFormType::names` | `names() -> list[str]` | `PlaneCrystalFormType.names(x: PlaneCrystalFormType): string[]` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalFormType::edges` | `edges() -> int` | `PlaneCrystalFormType.edges(x: PlaneCrystalFormType): number` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalFormType::eigensymmetry` | `eigensymmetry() -> PlanePointGroup` | `PlaneCrystalFormType.eigensymmetry(x: PlaneCrystalFormType): PlanePointGroup` | TypeScript: a function of the namespace of the union (rule E). |
-| `plane_point_groups::PlaneCrystalSystem` | `class PlaneCrystalSystem(enum.Enum)` | `type PlaneCrystalSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Eq, Hash, Ord. |
+| `plane_point_groups::PlaneCrystalSystem` | `class PlaneCrystalSystem(enum.Enum)` | `type PlaneCrystalSystem = 'Oblique' \| 'Rectangular' \| 'Square' \| 'Hexagonal'` | Rule E. Traits: Display, FromStr, Eq, Hash, Ord. |
 | `plane_point_groups::PlaneCrystalSystem::ALL` | `list(PlaneCrystalSystem)` | `PlaneCrystalSystem.ALL: PlaneCrystalSystem[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `plane_point_groups::PlaneCrystalSystem::crystal_family` | `crystal_family() -> PlaneCrystalFamily` | `PlaneCrystalSystem.crystalFamily(x: PlaneCrystalSystem): PlaneCrystalFamily` | TypeScript: a function of the namespace of the union (rule E). |
 | `plane_point_groups::PlaneCrystalSystem::lattice_systems` | `lattice_systems() -> list[PlaneLatticeSystem]` | `PlaneCrystalSystem.latticeSystems(x: PlaneCrystalSystem): PlaneLatticeSystem[]` | TypeScript: a function of the namespace of the union (rule E). |

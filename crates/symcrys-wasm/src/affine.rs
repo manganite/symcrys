@@ -17,7 +17,7 @@ use crate::boundary::Refusal;
 use crate::conversion::Parts;
 use crate::flat::{Flat, Input, encode_fields};
 use crate::indices::GivenCoordinates;
-use crate::names::{Member, Named, member, member_named, named};
+use crate::names::{Member, Named, format_function, member, member_named, named, parse_function};
 use crate::operations::Given;
 use crate::settings::{by_setting, setting_of};
 
@@ -31,6 +31,16 @@ named!(AffineOperationKind {
     Reflection,
     GlideReflection
 });
+format_function!(
+    affine_operation_kind_format,
+    AffineOperationKind,
+    "AffineOperationKind.format"
+);
+parse_function!(
+    affine_operation_kind_parse,
+    AffineOperationKind,
+    "AffineOperationKind.parse"
+);
 
 /// `AffineOperationDescription.fromJSON(json)`: the kind of the operation, read by its name as
 /// every member (`crate::names`).
