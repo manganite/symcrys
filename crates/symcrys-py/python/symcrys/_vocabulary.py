@@ -124,12 +124,13 @@ class OperationKind(_Written, _Read):
 
 
 class Sense(_Written, _Read):
-    """The sense of a rotation or rotoinversion of order 3, 4 or 6 about its axis: ``+`` or ``-``.
+    """The sense of a rotation n or a rotoinversion n̄ with n = 3, 4 or 6 about its axis: ``+`` or
+    ``-``.
 
     ``+`` is counter-clockwise, seen from the tip of the axis towards the origin; for a
-    rotoinversion it is the sense of its rotation. In the plane ``+`` turns a towards b. Given by
-    `OperationDescription.sense`; made from its name, ``Sense("positive")``, in any case and with
-    white space around it.
+    rotoinversion it is the sense of its rotation. In the plane ``+`` turns a towards b, in
+    Cartesian coordinates x towards y. Given by `OperationDescription.sense`; made from its name,
+    ``Sense("positive")``, in any case and with white space around it.
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.

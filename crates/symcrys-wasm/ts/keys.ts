@@ -551,8 +551,8 @@ export class CrystalClass {
   }
 
   /**
-   * Whether the class is polar: whether every operation leaves one direction unchanged, along which
-   * a crystal can have a spontaneous electric polarization.
+   * Whether the class is polar: whether there is a direction that every operation leaves unchanged,
+   * along which a crystal can have a spontaneous electric polarization.
    *
    * The 10 polar classes are `1`, `2`, `m`, `mm2`, `4`, `4mm`, `3`, `3m`, `6` and `6mm`.
    *

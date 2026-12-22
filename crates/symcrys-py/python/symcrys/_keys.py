@@ -281,8 +281,8 @@ class _PointGroupKey(_KeyWithSettings):
         return _native.key_is_centrosymmetric(type(self).__name__, self._position())
 
     def is_polar(self) -> bool:
-        """Whether the group is polar: whether every operation leaves one direction unchanged, along
-        which a crystal can have a spontaneous electric polarization.
+        """Whether the group is polar: whether there is a direction that every operation leaves
+        unchanged, along which a crystal can have a spontaneous electric polarization.
 
         The 10 polar classes are ``1``, ``2``, ``m``, ``mm2``, ``4``, ``4mm``, ``3``, ``3m``, ``6``
         and ``6mm``; a magnetic point group is polar where its crystal class is. In the plane ``1``
