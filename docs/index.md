@@ -18,5 +18,6 @@ getting-started
 families
 settings
 lattices
+groups-with-translations
 reference/index
 ```
