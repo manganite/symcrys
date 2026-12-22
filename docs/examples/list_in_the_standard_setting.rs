@@ -1,6 +1,6 @@
 //! A point and a face of a list without a setting, m-3m in a primitive basis of the lattice F,
-//! carried to the standard setting, which knows the Wyckoff position of the one and the crystal form
-//! of the other (ITA 2016 p. 769).
+//! carried to the standard setting: the Wyckoff position of the one, and the faces equivalent to the
+//! other in cubic axes (ITA 2016 p. 769).
 
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::{AffineGroup, Hkl, Rational, Vector};
@@ -32,12 +32,19 @@ fn main() -> Result<(), symcrys::Error> {
     let multiplicity = group.site_symmetry(x)?.multiplicity;
     println!("  multiplicity {multiplicity} modulo the lattice of the list");
 
-    let face = joined(&to_standard.face(Hkl([1, 0, 0]))?);
-    println!("face 1,0,0 is {face}");
-    for form in standard.crystal_forms() {
-        if form.miller_indices().to_string() == face {
-            println!("  {}, {} faces", form.form_type(), form.multiplicity());
-        }
-    }
+    let map = group.point_group_map();
+    let site = map.site_symmetry(Hkl([1, 0, 0]))?;
+    let faces = map
+        .orbit(Hkl([1, 0, 0]))?
+        .iter()
+        .map(|entry| Ok(joined(&to_standard.face(entry.image)?)))
+        .collect::<Result<Vec<String>, symcrys::Error>>()?;
+    println!("face 1,0,0 is {}", faces[0]);
+    println!(
+        "  face symmetry {}, {} faces: {}",
+        site.point_group()?.key(),
+        faces.len(),
+        faces.join("; ")
+    );
     Ok(())
 }
