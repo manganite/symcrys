@@ -2,6 +2,7 @@
 //! neutral, and a change followed by its inverse, or the inverse followed by the change, is the
 //! identity. Read from floating point, a change carries points, directions, planes and the metric
 //! as the textbook computation in plain floating point does, and its inverse carries them back.
+//! Every change, its entries anywhere in the range of a fraction, is read back from its text.
 
 use proptest::prelude::*;
 use symcrys::{CoordinateChange, Error, Hkl, Matrix, Rational, Tolerance, Uvw, Vector};
@@ -226,5 +227,67 @@ proptest! {
         );
         let faces = std::array::from_fn(|j| exact_image(std::array::from_fn(|k| p[k][j]), h));
         prop_assert_eq!(change.face(Hkl(h)), expected(faces, "CoordinateChange::face"));
+    }
+}
+
+/// A fraction anywhere in the range of `Rational`: zero, small ones, and numerators and
+/// denominators at its ends.
+fn any_rational() -> impl Strategy<Value = Rational> {
+    let part = || {
+        prop_oneof![
+            1_i64..=12,
+            Just(i64::MAX),
+            Just(i64::MAX - 1),
+            (1_i64 << 62)..=i64::MAX
+        ]
+    };
+    (part(), part(), any::<bool>(), 0_u8..4).prop_map(|(n, d, negative, kind)| {
+        let n = if negative { -n } else { n };
+        match kind {
+            0 => Rational::ZERO,
+            1 => Rational::try_from(n).unwrap(),
+            _ => Rational::new(n, d).unwrap(),
+        }
+    })
+}
+
+/// A change in one, two or three dimensions whose entries are fractions anywhere in their range,
+/// most of those off the diagonal zero or small, so that Q fits.
+fn any_change<const N: usize>() -> impl Strategy<Value = CoordinateChange<N>> {
+    let off = prop_oneof![
+        4 => Just(Rational::ZERO),
+        2 => rational(),
+        1 => any_rational(),
+    ];
+    (
+        prop::collection::vec(any_rational(), N),
+        prop::collection::vec(off, N * N),
+        prop::collection::vec(any_rational(), N),
+    )
+        .prop_filter_map("not singular, Q fits", |(diagonal, p, shift)| {
+            let entry = |i: usize, j: usize| if i == j { diagonal[i] } else { p[i * N + j] };
+            let rows = std::array::from_fn(|i| std::array::from_fn(|j| entry(i, j)));
+            let shift = std::array::from_fn(|i| shift[i]);
+            CoordinateChange::new(Matrix::new(rows), Vector::new(shift)).ok()
+        })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn every_change_is_read_back_from_its_text(
+        one in any_change::<1>(),
+        two in any_change::<2>(),
+        three in any_change::<3>(),
+        small in change(),
+    ) {
+        prop_assert_eq!(one.to_string().parse(), Ok(one));
+        prop_assert_eq!(two.to_string().parse(), Ok(two));
+        prop_assert_eq!(three.to_string().parse(), Ok(three));
+        prop_assert_eq!(small.to_string().parse(), Ok(small));
+        // In parentheses and with spaces after the commas, as print writes it.
+        let printed = format!("({})", small.to_string().replace(',', ", ").replace(';', "; "));
+        prop_assert_eq!(printed.parse(), Ok(small));
     }
 }

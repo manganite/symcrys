@@ -92,7 +92,7 @@ dimensional!(
 ///
 /// >>> description = OperationDescription("3+_111", dimension=3)
 /// >>> description.kind, description.n, description.axis, description.sense
-/// (<OperationKind.Rotation: 'Rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'Plus'>)
+/// (<OperationKind.Rotation: 'rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'positive'>)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -129,7 +129,7 @@ impl OperationDescription {
     /// The kind of the operation, a member of `OperationKind`.
     ///
     /// >>> OperationDescription("-4+_001", dimension=3).kind
-    /// <OperationKind.Rotoinversion: 'Rotoinversion'>
+    /// <OperationKind.Rotoinversion: 'rotoinversion'>
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyDescription, |d| d.kind.object(py))
@@ -162,7 +162,7 @@ impl OperationDescription {
     /// otherwise.
     ///
     /// >>> OperationDescription("4-_001", dimension=3).sense
-    /// <Sense.Minus: 'Minus'>
+    /// <Sense.Minus: 'negative'>
     #[getter]
     fn sense<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyDescription, |d| d
@@ -227,7 +227,7 @@ impl OperationDescription {
 /// >>> from symcrys.frieze_groups import FriezeGroup
 /// >>> glide = FriezeGroup.P2mg.standard_setting().describe_operations()[3]
 /// >>> glide.kind, str(glide.location), list(glide.intrinsic_translation)
-/// (<AffineOperationKind.GlideReflection: 'GlideReflection'>, 'x,0', [Fraction(1, 2), Fraction(0, 1)])
+/// (<AffineOperationKind.GlideReflection: 'glide reflection'>, 'x,0', [Fraction(1, 2), Fraction(0, 1)])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -242,7 +242,7 @@ impl AffineOperationDescription {
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.P2.standard_setting().describe_operations()[1].kind
-    /// <AffineOperationKind.Rotation: 'Rotation'>
+    /// <AffineOperationKind.Rotation: 'rotation'>
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| d.kind.object(py))

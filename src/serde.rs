@@ -10,11 +10,16 @@ use serde::ser::{self, SerializeSeq, SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 
 use crate::basis::{
-    BravaisLattice, CellAngle, CellChoice, CellParameter, CoordinateChange, Coordinates, Hkl,
-    LatticeBasis, OrthorhombicSetting, PlaneBravaisLattice, RhombohedralSetting, UniqueAxis, Uvw,
+    BodyCentredTetragonalCell, BravaisLattice, CellAngle, CellChoice, CellParameter,
+    CentredCubicCell, CoordinateChange, Coordinates, HexagonalCell, Hkl, LatticeBasis,
+    OrthorhombicSetting, PlaneBravaisLattice, PrimitiveTetragonalCell, RhombohedralSetting,
+    TripleHexagonalCell, UniqueAxis, Uvw,
 };
 use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
-use crate::catalogue::{AxialSystem, HhlCondition};
+use crate::catalogue::{
+    AxialSystem, CrystalFamily, CrystalSystem, HhlCondition, LatticeSystem, PlaneCrystalFamily,
+    PlaneCrystalSystem, PlaneLatticeSystem,
+};
 use crate::catalogue::{
     BlackWhitePointGroup, CatalogueKey, CrystalClass, CrystalFormType, Eigensymmetry, FriezeGroup,
     LineCrystalFormType, LineGroup, LinePointGroup, MagneticPointGroup, PlaneCrystalFormType,
@@ -30,7 +35,10 @@ use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorKind,
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
-use crate::{Hkil, OperationDescription, SymbolicIndex, SymbolicIndices, Uvtw};
+use crate::{
+    AffineOperationKind, Hkil, OperationDescription, OperationKind, Sense, SymbolicIndex,
+    SymbolicIndices, SymmetryElementKind, Uvtw,
+};
 use crate::{Operations, Tolerance, ToleranceKind};
 
 /// The value that `make` makes for the deserialization of a type, an error of the crate named
@@ -104,6 +112,21 @@ text!(
     RhombohedralSetting,
     UniqueAxis,
     AxialSystem,
+    CrystalSystem,
+    PlaneCrystalSystem,
+    CrystalFamily,
+    PlaneCrystalFamily,
+    LatticeSystem,
+    PlaneLatticeSystem,
+    OperationKind,
+    AffineOperationKind,
+    SymmetryElementKind,
+    Sense,
+    TripleHexagonalCell,
+    PrimitiveTetragonalCell,
+    BodyCentredTetragonalCell,
+    HexagonalCell,
+    CentredCubicCell,
     Rational,
     TensorKind,
     TimeParity,

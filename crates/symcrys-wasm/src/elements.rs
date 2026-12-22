@@ -17,7 +17,9 @@ use crate::boundary::{Refusal, count_result};
 use crate::conversion::Parts;
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::GivenCoordinates;
-use crate::names::{Member, Named, compare_function, member, member_named, named};
+use crate::names::{
+    Member, Named, compare_function, format_function, member, member_named, named, parse_function,
+};
 use crate::settings::{by_setting, setting_of};
 
 named!(SymmetryElementKind {
@@ -32,6 +34,16 @@ compare_function!(
     symmetry_element_kind_compare,
     SymmetryElementKind,
     "SymmetryElementKind.compare"
+);
+format_function!(
+    symmetry_element_kind_format,
+    SymmetryElementKind,
+    "SymmetryElementKind.format"
+);
+parse_function!(
+    symmetry_element_kind_parse,
+    SymmetryElementKind,
+    "SymmetryElementKind.parse"
 );
 
 /// `SymmetryElement.fromJSON(json)`: the kind of the element, read by its name as every member

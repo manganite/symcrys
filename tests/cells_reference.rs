@@ -6,7 +6,8 @@
 //! Table 2.1.1.2 (p. 144) prints for each centring type. The monoclinic cell choices are centred
 //! as rows 1–6 print them, and the cells of the captions of Figs. 1.5.1.3–1.5.1.9 (pp. 80–82,
 //! `references/itc/vol-a-2016-figs-1.5.1.3-1.5.1.9.md`) have the lattice points the captions and
-//! Table 2.1.1.2 print.
+//! Table 2.1.1.2 print. The text form of a cell that the table prints by a symbol (C₁, F₂, H₃, D₁,
+//! R₁) is the symbol in ASCII, and the cell reads both.
 
 mod common;
 
@@ -161,6 +162,20 @@ fn variant<T: Copy + std::fmt::Debug>(all: &[T], symbol: &str) -> T {
         .unwrap_or_else(|| panic!("no cell {symbol}"))
 }
 
+/// The cell of `all` that print names by the symbol (`C₁`): its text form is the symbol in ASCII
+/// (`C1`), which it reads, as it reads the printed symbol.
+fn printed_cell<T>(all: &[T], symbol: &str) -> T
+where
+    T: Copy + PartialEq + std::fmt::Debug + std::fmt::Display + std::str::FromStr,
+{
+    let cell = variant(all, symbol);
+    let name = name(symbol);
+    assert_eq!(cell.to_string(), name, "{symbol}");
+    assert!(name.parse::<T>().ok() == Some(cell), "{name}");
+    assert!(symbol.parse::<T>().ok() == Some(cell), "{symbol}");
+    cell
+}
+
 /// The unique axis of a printed `Unique axis b` (`unique axis c`).
 fn unique_axis(text: &str) -> UniqueAxis {
     let letter = text
@@ -212,7 +227,7 @@ fn rhombohedral_cell(name: &str) -> (Hr, i64) {
         let r = if r.is_empty() {
             TripleHexagonalCell::R1
         } else {
-            variant(&TripleHexagonalCell::ALL, &format!("R{r}"))
+            printed_cell(&TripleHexagonalCell::ALL, &format!("R{r}"))
         };
         return (Hr::Hexagonal(r, setting), lattice_points("R"));
     }
@@ -357,7 +372,7 @@ fn meaning(row: &CellChange) -> Meaning {
             // `Hexagonal cell P → orthohexagonal centred cell C₁` (triple hexagonal cell H₁,
             // triple rhombohedral cell D₁).
             let (description, symbol) = new.rsplit_once(' ').unwrap();
-            let to = variant(&Hp::ALL, symbol);
+            let to = printed_cell(&Hp::ALL, symbol);
             // A triple cell has three lattice points; the D cell, a triple cell, is no centring
             // type of Table 2.1.1.2.
             let points = match description {
@@ -380,11 +395,11 @@ fn meaning(row: &CellChange) -> Meaning {
             let change = match old {
                 "P" => (
                     LatticeCell::TP(Tp::Conventional),
-                    LatticeCell::TP(variant(&Tp::ALL, new)),
+                    LatticeCell::TP(printed_cell(&Tp::ALL, new)),
                 ),
                 "I" => (
                     LatticeCell::TI(Ti::Conventional),
-                    LatticeCell::TI(variant(&Ti::ALL, new)),
+                    LatticeCell::TI(printed_cell(&Ti::ALL, new)),
                 ),
                 _ => panic!("row {}: unread statement {s}", row.number),
             };
@@ -612,7 +627,7 @@ fn rhombohedral_figures(figures: &mut Figures) {
             } else {
                 RhombohedralSetting::Reverse
             };
-            let r = variant(
+            let r = printed_cell(
                 &TripleHexagonalCell::ALL,
                 &format!("R{}", cell_number(cell)),
             );
@@ -638,11 +653,11 @@ fn tetragonal_and_hexagonal_figures(figures: &mut Figures) {
     let body = centrings("I", None, None);
     for cell in figures.select(name, &figure, |c| subscript(&c.symbol).is_some()) {
         if cell.part == "(a)" {
-            let to = LatticeCell::TP(variant(&Tp::ALL, &cell.symbol));
+            let to = LatticeCell::TP(printed_cell(&Tp::ALL, &cell.symbol));
             let from = LatticeCell::TP(Tp::Conventional);
             figures.compare(name, &figure, cell, (from, &[]), to);
         } else {
-            let to = LatticeCell::TI(variant(&Ti::ALL, &cell.symbol));
+            let to = LatticeCell::TI(printed_cell(&Ti::ALL, &cell.symbol));
             let from = LatticeCell::TI(Ti::Conventional);
             figures.compare(name, &figure, cell, (from, &body), to);
         }
@@ -651,13 +666,13 @@ fn tetragonal_and_hexagonal_figures(figures: &mut Figures) {
     let name = "Fig. 1.5.1.7";
     let figure = cells::figure(name);
     for cell in figures.select(name, &figure, |c| c.symbol.is_empty()) {
-        let to = variant(&Hp::ALL, &format!("C{}", cell_number(cell)));
+        let to = printed_cell(&Hp::ALL, &format!("C{}", cell_number(cell)));
         figures.compare(name, &figure, cell, (hp, &[]), LatticeCell::HP(to));
     }
     let name = "Fig. 1.5.1.8";
     let figure = cells::figure(name);
     for cell in figures.select(name, &figure, |c| c.symbol == "H") {
-        let to = variant(&Hp::ALL, &format!("H{}", cell_number(cell)));
+        let to = printed_cell(&Hp::ALL, &format!("H{}", cell_number(cell)));
         figures.compare(name, &figure, cell, (hp, &[]), LatticeCell::HP(to));
     }
 }

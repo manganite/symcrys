@@ -1734,3 +1734,46 @@ fn the_symmetry_elements_of_the_crystal_classes_are_those_of_the_printed_operati
     // The entries of the transcription, a count of the file, not a printed number.
     assert_eq!(entries, 45);
 }
+
+#[test]
+fn every_kind_of_symmetry_element_reads_back_from_its_word_and_its_printed_names() {
+    use crate::error::Error;
+    for kind in SymmetryElementKind::ALL {
+        let word = kind.to_string();
+        assert_eq!(word.parse(), Ok(kind));
+        assert_eq!(word.to_uppercase().parse(), Ok(kind));
+    }
+    assert_eq!(SymmetryElementKind::Centre.to_string(), "inversion centre");
+    for (name, kind) in [
+        ("Mirror Plane", SymmetryElementKind::Mirror),
+        ("reflection  line", SymmetryElementKind::Mirror),
+        ("mirror point", SymmetryElementKind::Mirror),
+        ("glide line", SymmetryElementKind::Glide),
+        ("rotation point", SymmetryElementKind::Rotation),
+        ("screw axis", SymmetryElementKind::Screw),
+        ("Rotoinversion axis", SymmetryElementKind::Rotoinversion),
+        ("centre of symmetry", SymmetryElementKind::Centre),
+        ("Centre", SymmetryElementKind::Centre),
+    ] {
+        assert_eq!(name.parse(), Ok(kind), "{name}");
+    }
+    for text in [
+        "screw point",
+        "mirror axis",
+        "inversion",
+        "glide-plane",
+        "centres",
+    ] {
+        let error = text.parse::<SymmetryElementKind>().unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                Error::Parse {
+                    operation: "SymmetryElementKind::from_str",
+                    ..
+                }
+            ),
+            "{text}: {error}"
+        );
+    }
+}

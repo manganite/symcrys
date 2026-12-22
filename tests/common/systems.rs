@@ -66,3 +66,21 @@ pub fn marked_groups(cell: &str) -> Vec<MarkedGroup> {
         })
         .collect()
 }
+
+/// The names of a printed cell of a crystal family, crystal system or lattice system: the first
+/// name and the second one in brackets, where print gives one ("Triclinic (anorthic)").
+pub fn names(cell: &str) -> (String, Option<String>) {
+    let cell = cell.trim();
+    match cell.split_once(" (") {
+        Some((first, second)) => (
+            first.to_string(),
+            Some(
+                second
+                    .strip_suffix(')')
+                    .unwrap_or_else(|| panic!("a second name in brackets: {cell}"))
+                    .to_string(),
+            ),
+        ),
+        None => (cell.to_string(), None),
+    }
+}

@@ -224,12 +224,72 @@ macro_rules! by_read_type {
                 type $T = HhlCondition;
                 $body
             }
+            "CrystalSystem" => {
+                type $T = CrystalSystem;
+                $body
+            }
+            "CrystalFamily" => {
+                type $T = CrystalFamily;
+                $body
+            }
             "PlaneCrystalFormType" => {
                 type $T = PlaneCrystalFormType;
                 $body
             }
+            "PlaneCrystalSystem" => {
+                type $T = PlaneCrystalSystem;
+                $body
+            }
+            "PlaneCrystalFamily" => {
+                type $T = PlaneCrystalFamily;
+                $body
+            }
             "LineCrystalFormType" => {
                 type $T = LineCrystalFormType;
+                $body
+            }
+            "LatticeSystem" => {
+                type $T = LatticeSystem;
+                $body
+            }
+            "PlaneLatticeSystem" => {
+                type $T = PlaneLatticeSystem;
+                $body
+            }
+            "OperationKind" => {
+                type $T = OperationKind;
+                $body
+            }
+            "AffineOperationKind" => {
+                type $T = AffineOperationKind;
+                $body
+            }
+            "SymmetryElementKind" => {
+                type $T = SymmetryElementKind;
+                $body
+            }
+            "Sense" => {
+                type $T = Sense;
+                $body
+            }
+            "TripleHexagonalCell" => {
+                type $T = TripleHexagonalCell;
+                $body
+            }
+            "PrimitiveTetragonalCell" => {
+                type $T = PrimitiveTetragonalCell;
+                $body
+            }
+            "BodyCentredTetragonalCell" => {
+                type $T = BodyCentredTetragonalCell;
+                $body
+            }
+            "HexagonalCell" => {
+                type $T = HexagonalCell;
+                $body
+            }
+            "CentredCubicCell" => {
+                type $T = CentredCubicCell;
                 $body
             }
             "AxialSystem" => {

@@ -30,11 +30,13 @@ class FriezeGroup(_AffineGroupKey):
     """A frieze group: one of the 7, in the order and with the numbers of ITC Vol. E (2nd ed.,
     2010), Part 2. A member is named after the symbol of the group in the setting (ab), and its
     value is that symbol; the class makes the member from any text that the crate reads as a
-    frieze group, and ``str()`` writes its symbol.
+    frieze group (``p2``, in common use for ``p211``, as well), and ``str()`` writes its symbol.
 
     The crate's ``FriezeGroup``: <https://docs.rs/symcrys/latest/symcrys/frieze_groups/enum.FriezeGroup.html>.
 
     >>> FriezeGroup("p11m") is FriezeGroup.P11m
+    True
+    >>> FriezeGroup("p2") is FriezeGroup.P211
     True
     >>> str(FriezeGroup.P1)
     'p1'
@@ -56,7 +58,7 @@ class FriezeGroup(_AffineGroupKey):
         group: rectangular with a reflection or glide reflection, oblique otherwise.
 
         >>> FriezeGroup.P11g.crystal_system()
-        <PlaneCrystalSystem.Rectangular: 'Rectangular'>
+        <PlaneCrystalSystem.Rectangular: 'rectangular'>
         """
         return cast(
             "PlaneCrystalSystem",

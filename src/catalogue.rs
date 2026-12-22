@@ -472,15 +472,19 @@ fn normal(text: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// Whether `written` writes exactly `text`: compared piece by piece as it is written, without
-/// making a string.
+/// Whether `written` writes `text`, its ASCII letters in any case: compared piece by piece as it is
+/// written, without making a string. A text in its normal form, which is in lower case, is so
+/// compared with a text written in upper case (`C1`).
 fn writes(written: impl std::fmt::Display, text: &str) -> bool {
     /// The text that remains to be written.
     struct Rest<'a>(&'a str);
 
     impl std::fmt::Write for Rest<'_> {
         fn write_str(&mut self, s: &str) -> std::fmt::Result {
-            let rest = self.0.strip_prefix(s).ok_or(std::fmt::Error)?;
+            let (head, rest) = self.0.split_at_checked(s.len()).ok_or(std::fmt::Error)?;
+            if !head.eq_ignore_ascii_case(s) {
+                return Err(std::fmt::Error);
+            }
             self.0 = rest;
             Ok(())
         }
@@ -488,6 +492,56 @@ fn writes(written: impl std::fmt::Display, text: &str) -> bool {
 
     let mut rest = Rest(text);
     std::fmt::write(&mut rest, format_args!("{written}")).is_ok() && rest.0.is_empty()
+}
+
+/// `text` with each subscript digit (`₁`) as its digit (`1`), as print writes the indices of the
+/// cells of ITA 2016 Table 1.5.1.1 (C₁, F₂, R₃); no string is made where it has none.
+fn without_subscripts(text: &str) -> std::borrow::Cow<'_, str> {
+    let digit = |c: char| match c {
+        '₀'..='₉' => char::from_u32(u32::from(c) - u32::from('₀') + u32::from('0')),
+        _ => None,
+    };
+    if text.chars().any(|c| digit(c).is_some()) {
+        std::borrow::Cow::Owned(text.chars().map(|c| digit(c).unwrap_or(c)).collect())
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    }
+}
+
+/// The member of `all` that `text` names, read as a qualifier of a setting is read (its words
+/// separated by any white space, in any case) and with the subscript digits of print as digits
+/// (`C₁`): the one whose `Display` writes the name, or the one of a name of `others`, another name
+/// that print gives the member (`anorthic` beside `triclinic`, `mirror plane` beside `mirror`),
+/// written in lower case. No string is made where the text is in its normal form.
+///
+/// # Errors
+///
+/// [`Error::Parse`] for any other text, which expects `what` and the names that `Display` writes.
+pub(crate) fn read_name<T: Copy + std::fmt::Display>(
+    text: &str,
+    all: &[T],
+    others: &[(&str, T)],
+    what: &str,
+) -> Result<T> {
+    /// The operation of the error, which the public method that reads the name names after
+    /// itself.
+    const OPERATION: &str = "reading of a name";
+    let ascii = without_subscripts(text);
+    let normal = normal(&ascii);
+    all.iter()
+        .copied()
+        .find(|&member| writes(member, &normal))
+        .or_else(|| {
+            others
+                .iter()
+                .find(|&&(name, _)| name == normal)
+                .map(|&(_, member)| member)
+        })
+        .ok_or_else(|| Error::Parse {
+            operation: OPERATION,
+            input: text.to_string(),
+            expected: crate::error::one_of(what, all).into(),
+        })
 }
 
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {

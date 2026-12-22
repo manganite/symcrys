@@ -23,6 +23,7 @@ pub mod plane_point_groups;
 pub mod point_positions;
 pub mod results;
 pub mod seitz;
+pub mod symmetry_names;
 pub mod systems;
 pub mod triplets;
 

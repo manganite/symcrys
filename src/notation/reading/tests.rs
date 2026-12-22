@@ -112,6 +112,26 @@ fn the_normalisation_takes_time_linear_in_the_length_of_the_text() {
 }
 
 #[test]
+fn the_normalisation_of_linear_forms_takes_time_linear_in_the_length_of_the_text() {
+    // A long run of white space, which would take quadratic time if each space scanned the rest
+    // of the run, and many runs between the terms.
+    let spaces = " ".repeat(1 << 20);
+    let runs = "x +  ".repeat(100_000);
+    let start = std::time::Instant::now();
+    assert_eq!(
+        normalised(&format!("a{spaces};0"), &["abc"]).as_deref(),
+        Some("a;0")
+    );
+    assert_eq!(normalised(&format!("1{spaces}2"), &["xyz"]), None);
+    assert_eq!(normalised(&runs, &["xyz"]).map(|t| t.len()), Some(200_000));
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(2),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+#[test]
 fn reading_drops_spaces_and_keeps_the_case_of_the_lattice_letter() {
     assert_eq!(" p 2 m g ".parse::<PlaneGroup>(), Ok(PlaneGroup::P2mg));
     assert_eq!(
@@ -140,7 +160,7 @@ fn reading_drops_spaces_and_keeps_the_case_of_the_lattice_letter() {
 }
 
 #[test]
-fn every_frieze_symbol_reads_back_as_its_group_and_no_other_spelling_names_one() {
+fn every_frieze_symbol_reads_back_as_its_group_and_other_texts_are_refused() {
     for &g in FriezeGroup::ALL {
         let s = g.to_string();
         assert_eq!(s.parse::<FriezeGroup>(), Ok(g));
@@ -148,7 +168,7 @@ fn every_frieze_symbol_reads_back_as_its_group_and_no_other_spelling_names_one()
         assert_eq!(spaced.trim().parse::<FriezeGroup>(), Ok(g));
         assert_eq!(format!("pa{}", &s[1..]).parse::<FriezeGroup>(), Ok(g));
     }
-    for text in ["P2mg", "p2gm", "pb2gm", "pm", "p2", "p1g1", ""] {
+    for text in ["P2mg", "p2gm", "pb2gm", "pm", "p1g1", ""] {
         assert!(
             matches!(text.parse::<FriezeGroup>(), Err(Error::Parse { .. })),
             "{text}"
@@ -209,4 +229,28 @@ fn no_symbol_names_two_groups_or_two_settings_none_of_them_the_standard_setting(
         find("x", &two_groups),
         Err(Error::Ambiguous { .. })
     ));
+}
+
+#[test]
+fn an_overbar_negates_a_term_of_the_letters_of_the_reader_only() {
+    let points: &[&str] = &["xyz", "uvw"];
+    let basis: &[&str] = &["abc"];
+    assert_eq!(
+        normalised("x\u{305}, \u{233}", points).as_deref(),
+        Some("-x,-y")
+    );
+    assert_eq!(normalised("b,a,c\u{305}", basis).as_deref(), Some("b,a,-c"));
+    assert_eq!(normalised("\u{101}+b", basis).as_deref(), Some("-a+b"));
+    assert_eq!(
+        normalised("1/2a\u{305}+(b\u{305}", basis).as_deref(),
+        Some("-1/2a+(-b")
+    );
+    // A letter with a macron of another reader stays the character it is, which the reader
+    // refuses as it refuses it; a mark after a letter of another reader negates no term.
+    assert_eq!(
+        normalised("u,v,\u{101}", points).as_deref(),
+        Some("u,v,\u{101}")
+    );
+    assert_eq!(normalised("\u{233}", basis).as_deref(), Some("\u{233}"));
+    assert_eq!(normalised("a\u{305}", points), None);
 }
