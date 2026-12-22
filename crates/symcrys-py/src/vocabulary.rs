@@ -232,6 +232,10 @@ macro_rules! by_read_type {
                 type $T = LineCrystalFormType;
                 $body
             }
+            "AxialSystem" => {
+                type $T = AxialSystem;
+                $body
+            }
             "UniqueAxis" => {
                 type $T = UniqueAxis;
                 $body

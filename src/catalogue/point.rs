@@ -11,10 +11,13 @@ mod positions;
 pub(crate) mod symbols;
 mod tensors;
 
+use std::fmt;
+use std::str::FromStr;
+
 use super::point_group::{self, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
 use crate::basis::{BravaisLattice, CoordinateChange, UniqueAxis};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
 use crate::op::{NonMagnetic, PointOp};
@@ -501,8 +504,6 @@ impl LatticeSystem {
 /// # Ok::<(), symcrys::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum AxialSystem {
     /// Hexagonal axes.
@@ -521,6 +522,56 @@ impl AxialSystem {
     /// assert_eq!(AxialSystem::ALL[0], AxialSystem::Hexagonal);
     /// ```
     pub const ALL: [Self; 2] = [Self::Hexagonal, Self::Rhombohedral];
+}
+
+impl fmt::Display for AxialSystem {
+    /// Writes `hexagonal axes` or `rhombohedral axes`, as ITA 2016 § 3.2.1.2.1 (p. 721) names the
+    /// two and as the text of a setting writes its qualifier (`3 2, rhombohedral axes`).
+    ///
+    /// ```
+    /// use symcrys::lattices::AxialSystem;
+    ///
+    /// assert_eq!(AxialSystem::Rhombohedral.to_string(), "rhombohedral axes");
+    /// ```
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Hexagonal => "hexagonal axes",
+            Self::Rhombohedral => "rhombohedral axes",
+        })
+    }
+}
+
+impl FromStr for AxialSystem {
+    type Err = Error;
+
+    /// Reads the text as [`Display`](fmt::Display) writes it, its words separated by any white
+    /// space and in any case: the qualifier of the text of a setting, read by its reader.
+    ///
+    /// ```
+    /// use symcrys::lattices::AxialSystem;
+    ///
+    /// assert_eq!("hexagonal axes".parse::<AxialSystem>()?, AxialSystem::Hexagonal);
+    /// assert_eq!(" Rhombohedral  Axes ".parse::<AxialSystem>()?, AxialSystem::Rhombohedral);
+    /// assert!("rhombohedral".parse::<AxialSystem>().is_err());
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("AxialSystem::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of an axial system";
+            <AxesChoice as sealed::Choice<CrystalClass>>::read(text)
+                .and_then(|choice| choice.axes)
+                .ok_or_else(|| Error::Parse {
+                    operation: OPERATION,
+                    input: text.to_string(),
+                    expected: crate::error::one_of("an axial system", Self::ALL).into(),
+                })
+        })
+    }
 }
 
 /// A kind of conventional coordinate system of space (ITA 2016 Table 2.1.1.1, p. 143, and
@@ -565,8 +616,19 @@ pub struct AxesChoice {
 }
 
 impl sealed::Choice<CrystalClass> for AxesChoice {
-    const QUALIFIERS: Option<&'static str> =
-        Some("hexagonal axes, rhombohedral axes, unique axis a, unique axis b or unique axis c");
+    type Qualifier = AxesQualifier;
+
+    fn qualified() -> impl Iterator<Item = Self> {
+        let axes = AxialSystem::ALL.map(|a| Self {
+            axes: Some(a),
+            unique_axis: None,
+        });
+        let unique_axes = UniqueAxis::ALL.map(|u| Self {
+            axes: None,
+            unique_axis: Some(u),
+        });
+        axes.into_iter().chain(unique_axes)
+    }
 
     fn refusal(self, key: CrystalClass) -> Option<&'static str> {
         let system = key.crystal_system();
@@ -601,32 +663,35 @@ impl sealed::Choice<CrystalClass> for AxesChoice {
         }
     }
 
-    fn text(self) -> Option<&'static str> {
+    fn qualifier(self) -> Option<AxesQualifier> {
         match (self.axes, self.unique_axis) {
-            (Some(AxialSystem::Hexagonal), None) => Some("hexagonal axes"),
-            (Some(AxialSystem::Rhombohedral), None) => Some("rhombohedral axes"),
-            (None, Some(UniqueAxis::A)) => Some("unique axis a"),
-            (None, Some(UniqueAxis::B)) => Some("unique axis b"),
-            (None, Some(UniqueAxis::C)) => Some("unique axis c"),
+            (Some(axes), None) => Some(AxesQualifier::Axes(axes)),
+            (None, Some(axis)) => Some(AxesQualifier::UniqueAxis(axis)),
             _ => None,
         }
     }
+}
 
-    fn read(qualifier: &str) -> Option<Self> {
-        let words: Vec<String> = qualifier
-            .split_whitespace()
-            .map(str::to_lowercase)
-            .collect();
-        let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        let (axes, unique_axis) = match words[..] {
-            ["hexagonal", "axes"] => (Some(AxialSystem::Hexagonal), None),
-            ["rhombohedral", "axes"] => (Some(AxialSystem::Rhombohedral), None),
-            ["unique", "axis", "a"] => (None, Some(UniqueAxis::A)),
-            ["unique", "axis", "b"] => (None, Some(UniqueAxis::B)),
-            ["unique", "axis", "c"] => (None, Some(UniqueAxis::C)),
-            _ => return None,
-        };
-        Some(Self { axes, unique_axis })
+/// The qualifier of a choice of a setting of a point group of three dimensions with one
+/// criterion, after the symbol in the text of the setting: written by the `Display` of its
+/// criterion, the unique axis after `unique axis`.
+#[derive(Debug, Clone, Copy)]
+pub enum AxesQualifier {
+    /// The axes, `hexagonal axes` or `rhombohedral axes`.
+    Axes(AxialSystem),
+    /// The unique axis, `unique axis a`, `b` or `c`.
+    UniqueAxis(UniqueAxis),
+}
+
+impl fmt::Display for AxesQualifier {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Axes(axes) => axes.fmt(f),
+            Self::UniqueAxis(axis) => {
+                f.write_str("unique axis ")?;
+                axis.fmt(f)
+            }
+        }
     }
 }
 
@@ -748,8 +813,7 @@ impl CrystalClass {
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the class has no setting of
-    /// that number.
+    /// [`Error::UnknownSetting`] where the class has no setting of that number.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("CrystalClass::setting", || select(self.settings(), number))
     }
@@ -760,10 +824,10 @@ impl CrystalClass {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for axes of a class that is neither
-    /// trigonal nor hexagonal, a unique axis of a class that is not monoclinic, or axes no setting
-    /// of the class has; [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting
-    /// of the class, or none with the axes and unique axis of the query.
+    /// [`Error::InvalidInput`] for axes of a class that is neither trigonal nor hexagonal, a unique
+    /// axis of a class that is not monoclinic, or axes no setting of the class has;
+    /// [`Error::Parse`] for a symbol that names no setting of the class, or none with the axes and
+    /// unique axis of the query.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("CrystalClass::setting_with", || {
             super::setting_with(self, query)

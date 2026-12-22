@@ -149,6 +149,8 @@ compare_function!(
 format_function!(cell_choice_format, CellChoice, "CellChoice.format");
 parse_function!(cell_choice_parse, CellChoice, "CellChoice.parse");
 default_function!(cell_choice_default, CellChoice);
+format_function!(axial_system_format, AxialSystem, "AxialSystem.format");
+parse_function!(axial_system_parse, AxialSystem, "AxialSystem.parse");
 format_function!(unique_axis_format, UniqueAxis, "UniqueAxis.format");
 parse_function!(unique_axis_parse, UniqueAxis, "UniqueAxis.parse");
 default_function!(unique_axis_default, UniqueAxis);

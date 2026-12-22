@@ -425,6 +425,14 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
     assert CrystalFormType("rhomb dodecahedron") is CrystalFormType.RhombDodecahedron
     assert str(CrystalFormType.RhombDodecahedron) == "rhomb-dodecahedron"
     assert UniqueAxis.default() is UniqueAxis.B and UniqueAxis("c").letter() == "c"
+    assert str(AxialSystem.Hexagonal) == "hexagonal axes"
+    assert AxialSystem(" Rhombohedral  Axes ") is AxialSystem.Rhombohedral
+    with pytest.raises(
+        symcrys.ParseError,
+        match='^AxialSystem: "rhombohedral" is not an axial system: hexagonal axes or rhombohedral '
+        "axes$",
+    ):
+        AxialSystem("rhombohedral")
     assert Eigensymmetry.parse("-62m") == Eigensymmetry.Class(CrystalClass.Bar6M2)
     assert hash(Eigensymmetry.Cone()) == hash(Eigensymmetry.Cone())
     assert pickle.loads(pickle.dumps(Eigensymmetry.Cylinder())) == Eigensymmetry.Cylinder()
@@ -504,7 +512,7 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
         and issubclass(value, (_Read, _Ordered))
         and not value.__name__.startswith("_")
     }
-    assert len(classes) == 25
+    assert len(classes) == 26
     for cls in classes:
         members = list(cls)
         if issubclass(cls, _Read):

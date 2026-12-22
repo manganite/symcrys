@@ -156,8 +156,8 @@ frieze_groups::FriezeGroup	P11m	p11m
 frieze_groups::FriezeGroup	P11g	p11g
 frieze_groups::FriezeGroup	P2mm	p2mm
 frieze_groups::FriezeGroup	P2mg	p2mg
-lattices::AxialSystem	Hexagonal	Hexagonal
-lattices::AxialSystem	Rhombohedral	Rhombohedral
+lattices::AxialSystem	Hexagonal	hexagonal axes
+lattices::AxialSystem	Rhombohedral	rhombohedral axes
 lattices::BodyCentredTetragonalCell	Conventional	Conventional
 lattices::BodyCentredTetragonalCell	F1	F1
 lattices::BodyCentredTetragonalCell	F2	F2

@@ -96,10 +96,6 @@ pub(crate) mod sealed {
     /// [`SettingQuery`](super::SettingQuery): `()` for a family whose settings their symbols tell
     /// apart.
     pub trait Choice<K>: Copy + Default + std::fmt::Debug + Eq + std::hash::Hash + 'static {
-        /// The qualifiers the family reads after the symbol of a setting, for the message of an
-        /// error; none for a family whose settings their symbols tell apart.
-        const QUALIFIERS: Option<&'static str>;
-
         /// Why no setting of `key` meets the choice, where one of its criteria does not apply to
         /// the group.
         fn refusal(self, key: K) -> Option<&'static str>;
@@ -111,11 +107,26 @@ pub(crate) mod sealed {
         /// answers.
         fn of(setting: Setting<K>) -> Self;
 
-        /// The qualifier that names the choice (`rhombohedral axes`), where it has one criterion.
-        fn text(self) -> Option<&'static str>;
+        /// The qualifier of a choice with one criterion, written by its `Display`.
+        type Qualifier: std::fmt::Display;
 
-        /// The choice a qualifier names, its words separated by any white space, in any case.
-        fn read(qualifier: &str) -> Option<Self>;
+        /// The choices that a qualifier names, those with one criterion, in the order in which
+        /// the message of an error lists their qualifiers; none for a family whose settings their
+        /// symbols tell apart.
+        fn qualified() -> impl Iterator<Item = Self>;
+
+        /// The qualifier that names the choice, where it has one criterion: the axes by the text
+        /// of their [`AxialSystem`](super::AxialSystem) (`rhombohedral axes`), the unique axis by
+        /// `unique axis` and the text of its [`UniqueAxis`](crate::lattices::UniqueAxis)
+        /// (`unique axis c`).
+        fn qualifier(self) -> Option<Self::Qualifier>;
+
+        /// The choice a qualifier names, its words separated by any white space, in any case: the
+        /// one of [`qualified`](Self::qualified) whose [`qualifier`](Self::qualifier) it is.
+        fn read(qualifier: &str) -> Option<Self> {
+            let normal = super::normal(qualifier);
+            Self::qualified().find(|c| c.qualifier().is_some_and(|q| super::writes(q, &normal)))
+        }
     }
 
     /// The maps of the settings of a magnetic family onto their family groups and their unitary
@@ -145,7 +156,11 @@ pub(crate) mod sealed {
     }
 
     impl<K> Choice<K> for () {
-        const QUALIFIERS: Option<&'static str> = None;
+        type Qualifier = std::convert::Infallible;
+
+        fn qualified() -> impl Iterator<Item = Self> {
+            std::iter::empty()
+        }
 
         fn refusal(self, _: K) -> Option<&'static str> {
             None
@@ -157,11 +172,7 @@ pub(crate) mod sealed {
 
         fn of(_: Setting<K>) -> Self {}
 
-        fn text(self) -> Option<&'static str> {
-            None
-        }
-
-        fn read(_: &str) -> Option<Self> {
+        fn qualifier(self) -> Option<Self::Qualifier> {
             None
         }
     }
@@ -437,6 +448,48 @@ impl<K: sealed::Choices> Default for SettingQuery<'_, K> {
     }
 }
 
+/// `text` as a qualifier is compared: its words separated by one space, in lower case. Where it is
+/// so already, as every qualifier the crate writes is, it is `text` without the white space around
+/// it, and no string is made.
+fn normal(text: &str) -> std::borrow::Cow<'_, str> {
+    let trimmed = text.trim();
+    // ASCII without upper case, a space the only white space and never two in a row.
+    let mut after_space = false;
+    let is_normal = trimmed.bytes().all(|b| {
+        let space = b == b' ';
+        let kept = b.is_ascii()
+            && !b.is_ascii_uppercase()
+            && (space || !char::from(b).is_whitespace())
+            && !(space && after_space);
+        after_space = space;
+        kept
+    });
+    if is_normal {
+        std::borrow::Cow::Borrowed(trimmed)
+    } else {
+        let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+        std::borrow::Cow::Owned(words.join(" "))
+    }
+}
+
+/// Whether `written` writes exactly `text`: compared piece by piece as it is written, without
+/// making a string.
+fn writes(written: impl std::fmt::Display, text: &str) -> bool {
+    /// The text that remains to be written.
+    struct Rest<'a>(&'a str);
+
+    impl std::fmt::Write for Rest<'_> {
+        fn write_str(&mut self, s: &str) -> std::fmt::Result {
+            let rest = self.0.strip_prefix(s).ok_or(std::fmt::Error)?;
+            self.0 = rest;
+            Ok(())
+        }
+    }
+
+    let mut rest = Rest(text);
+    std::fmt::write(&mut rest, format_args!("{written}")).is_ok() && rest.0.is_empty()
+}
+
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {
     /// The query without a symbol and choices, which selects the standard setting.
     pub fn new() -> Self {
@@ -521,7 +574,7 @@ pub(crate) fn chosen<K: ReadingFamily>(
         [] => Err(Error::Parse {
             operation: OPERATION,
             input: text.to_string(),
-            expected: match choice.text() {
+            expected: match choice.qualifier() {
                 Some(criterion) => format!("the symbol of a setting of {group} with {criterion}"),
                 None => format!("the symbol of a setting of {group}"),
             }
