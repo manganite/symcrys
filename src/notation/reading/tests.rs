@@ -160,7 +160,7 @@ fn reading_drops_spaces_and_keeps_the_case_of_the_lattice_letter() {
 }
 
 #[test]
-fn every_frieze_symbol_reads_back_as_its_group_and_no_other_spelling_names_one() {
+fn every_frieze_symbol_reads_back_as_its_group_and_other_texts_are_refused() {
     for &g in FriezeGroup::ALL {
         let s = g.to_string();
         assert_eq!(s.parse::<FriezeGroup>(), Ok(g));
@@ -168,7 +168,7 @@ fn every_frieze_symbol_reads_back_as_its_group_and_no_other_spelling_names_one()
         assert_eq!(spaced.trim().parse::<FriezeGroup>(), Ok(g));
         assert_eq!(format!("pa{}", &s[1..]).parse::<FriezeGroup>(), Ok(g));
     }
-    for text in ["P2mg", "p2gm", "pb2gm", "pm", "p2", "p1g1", ""] {
+    for text in ["P2mg", "p2gm", "pb2gm", "pm", "p1g1", ""] {
         assert!(
             matches!(text.parse::<FriezeGroup>(), Err(Error::Parse { .. })),
             "{text}"

@@ -4,9 +4,9 @@
 //! A key reads every symbol that names its group: the key, the short or full symbol of a setting
 //! with or without spaces, the short symbol by the rule (`32'1`), and what its family adds: the
 //! Schoenflies symbol of a point group of three dimensions (`C3i` and `S6` alike), the spellings
-//! of print (`m3m`, `m'-3`, `21'/m`, `1'`; `pa2mg`), the short symbols of International Tables
-//! (1952) of the plane groups (`pmg`). A setting reads the same symbols but the Schoenflies one,
-//! which names no setting, followed after a comma by a qualifier where its family has them
+//! of print (`m3m`, `m'-3`, `21'/m`, `1'`; `pa2mg`), and names in common use that are not those of
+//! ITC (GUIDE.md §2; `pmg` for the plane group `p2mg`, `p2` for the frieze group `p211`). A setting
+//! reads the same symbols but the Schoenflies one, which names no setting, followed after a comma by a qualifier where its family has them
 //! (`3 2, rhombohedral axes`). The type decides the reading: the crystal classes never read a symbol
 //! with time reversal, `"32"` read as a magnetic point group is the white group, and a lattice
 //! letter is lower case, as ITC prints it, so that `P2mg` names no plane group.
@@ -301,18 +301,16 @@ pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
     /// What a symbol of the family is, for the message of an error.
     const EXPECTED: &'static str;
 
+    /// The names in common use for a group that are not, or no longer, its symbols in ITC, by
+    /// group, read as its standard setting and never written (GUIDE.md §2).
+    const COMMON_NAMES: &'static [(Self, &'static [&'static str])] = &[];
+
     /// The index of the family, built once by [`Index::new`].
     fn index() -> &'static Index<Self>;
 
     /// Another printed spelling of a key, as the key, where the family has one.
     fn key_spelling(_compact: &str) -> Option<String> {
         None
-    }
-
-    /// Further symbols of the standard setting of a group, still in use (the short symbols of
-    /// International Tables (1952) of the plane groups).
-    fn former_symbols(_group: Self) -> &'static [&'static str] {
-        &[]
     }
 
     /// Symbols that name a group but no setting, in every spelling read (the Schoenflies symbols).
@@ -327,8 +325,8 @@ pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
 }
 
 /// The symbols of a family of groups, indexed once: every short, full (without spaces) and rule
-/// symbol of a setting, every key and former symbol with the settings it names, the symbols that
-/// name a group only, and the Shubnikov symbols with their groups.
+/// symbol of a setting, every key and name in common use with the settings it names, the
+/// symbols that name a group only, and the Shubnikov symbols with their groups.
 pub(crate) struct Index<K> {
     settings: HashMap<String, Vec<(K, usize)>>,
     keys: HashMap<String, K>,
@@ -354,7 +352,12 @@ impl<K: ReadingFamily> Index<K> {
                     .collect();
                 if i == 0 {
                     names.push(key.clone());
-                    names.extend(K::former_symbols(g).iter().map(ToString::to_string));
+                    let common = K::COMMON_NAMES.iter().filter(|(h, _)| *h == g);
+                    names.extend(
+                        common
+                            .flat_map(|(_, names)| *names)
+                            .map(ToString::to_string),
+                    );
                 }
                 names.sort();
                 names.dedup();
@@ -662,7 +665,8 @@ impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     /// short or full symbol, with or without spaces, its short symbol by the rule (`32'1` for the
     /// standard setting of `32'`), or the key of the group for the standard setting (`312`,
     /// `1 1 2`, `32`; `3m1`, `31m`, `3m`; `p 1 m 1`, `pm`; `p2mg`), in the spellings the key reads
-    /// (`m3m`, `m'-3`, `21'/m`, `pmg`, `pa2mg`); for a crystal class and a magnetic point group
+    /// (`m3m`, `m'-3`, `21'/m`, `pa2mg`) and by the names in common use that it reads (`pmg`, `p2`
+    /// for `p211`); for a crystal class and a magnetic point group
     /// followed after a comma by a qualifier, `hexagonal axes`, `rhombohedral axes` or
     /// `unique axis` with `a`, `b` or `c`, its words separated by any white space, in any case
     /// (`docs/conventions.md`, "Settings"). Of the settings the symbol names, the text gives the

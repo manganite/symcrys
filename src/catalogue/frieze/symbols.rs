@@ -78,7 +78,13 @@ impl ReadingFamily for FriezeGroup {
     const EXPECTED: &'static str = "the symbol of a frieze group in the setting (ab): the lattice \
                                     letter p, or pa, then the rotation and the characters of [10] \
                                     and [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, \
-                                    pa2mg)";
+                                    pa2mg), or p2, in common use for p211";
+
+    /// Vocabulary: `p2` for the group whose symbol in ITC is `p211` (Vol. E, 2nd ed., 2010, Table
+    /// 1.2.17.1, p. 22), as Brückler, _Mathematische Grundlagen der Kristallographie_ (2019),
+    /// Fig. 4.113, p. 179, writes it; Vol. E also prints it, as the Patterson symmetry of `p1`
+    /// (p. 32).
+    const COMMON_NAMES: &'static [(Self, &'static [&'static str])] = &[(Self::P211, &["p2"])];
 
     fn index() -> &'static Index<Self> {
         INDEX.get_or_init(Index::new)
@@ -95,8 +101,16 @@ impl FromStr for FriezeGroup {
     type Err = Error;
 
     /// Reads the symbol in the setting (ab) with or without spaces (`p2mg`, `p 2 m g`), and the
-    /// symbol of Vol. E Table 1.2.6.4 that names the setting by its subscript (`pa2mg`). The
-    /// lattice letter is lower case.
+    /// symbol of Vol. E Table 1.2.6.4 that names the setting by its subscript (`pa2mg`); and the
+    /// name `p2`, in common use for the group whose symbol in ITC is `p211`. The lattice letter is
+    /// lower case.
+    ///
+    /// ```
+    /// use symcrys::frieze_groups::FriezeGroup;
+    ///
+    /// assert_eq!("p2".parse(), Ok(FriezeGroup::P211));
+    /// assert_eq!(FriezeGroup::P211.to_string(), "p211");
+    /// ```
     ///
     /// # Errors
     ///

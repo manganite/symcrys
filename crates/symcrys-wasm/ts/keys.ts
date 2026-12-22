@@ -2376,7 +2376,8 @@ export class FriezeGroup {
   );
 
   /**
-   * The frieze group that a symbol names, as the crate reads it, with or without spaces.
+   * The frieze group that a symbol names, as the crate reads it, with or without spaces, or by
+   * `p2`, in common use for `p211`.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no frieze group.
@@ -2385,6 +2386,7 @@ export class FriezeGroup {
    * import { FriezeGroup } from 'symcrys';
    *
    * FriezeGroup.of('p 1 1 g').toString(); // => 'p11g'
+   * FriezeGroup.of('p2').toString(); // => 'p211'
    * ```
    */
   static of(symbol: string): FriezeGroup {
