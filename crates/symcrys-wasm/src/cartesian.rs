@@ -16,12 +16,12 @@ use symcrys::{
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::analyses::{entries, indices_result};
+use crate::analyses::{GivenSite, SiteRest, entries, indices_result};
 use crate::arrays::{
-    array, dimension, dimension_of_list, number_rows, numbers, only_of, square, square_of_value,
+    Listed, dimension, dimension_of_list, number_rows, numbers, only_of, square, square_of_value,
     vector,
 };
-use crate::boundary::{Refusal, count_given, count_result, tolerance};
+use crate::boundary::{Refusal, count_result, tolerance, tolerance_name, tolerance_named};
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::names::Member;
 use crate::operations::Reversal;
@@ -61,46 +61,36 @@ impl GivenOp {
         })
     }
 
-    /// The operation, named `name`, with a matrix of 1, 2 or 3 rows: a `RangeError` for another
+    /// The operation with a matrix, named `matrix`, of 1, 2 or 3 rows: a `RangeError` for another
     /// number.
     fn checked(
         self,
-        name: impl FnOnce() -> String,
+        matrix: impl FnOnce() -> String,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
         if !(1..=3).contains(&self.matrix.len()) {
-            dimension(
-                self.matrix.len(),
-                &format!("the matrix of {}", name()),
-                operation,
-            )?;
+            dimension(self.matrix.len(), &matrix(), operation)?;
         }
         Ok(self)
     }
 
     /// The operation of the input `data` of `operation`, named `name`.
     fn read(data: &[f64], name: &str, operation: &'static str) -> Result<Self, Refusal> {
-        Input::read(data, operation, Self::read_from)?.checked(|| name.to_owned(), operation)
+        Input::read(data, operation, Self::read_from)?
+            .checked(|| format!("the matrix of {name}"), operation)
     }
 
-    /// The operations of the list of the input `data` of `operation`, named `name`.
+    /// The operations of the list of the input `data` of `operation`, named `name`, each checked.
     fn list(data: &[f64], name: &str, operation: &'static str) -> Result<Vec<Self>, Refusal> {
-        Self::checked_list(
-            Input::read(data, operation, |r| r.list(Self::read_from))?,
-            name,
-            operation,
-        )
-    }
-
-    /// The operations of a list named `name`, each checked.
-    fn checked_list(
-        ops: Vec<Self>,
-        name: &str,
-        operation: &'static str,
-    ) -> Result<Vec<Self>, Refusal> {
-        ops.into_iter()
+        Input::read(data, operation, |r| r.list(Self::read_from))?
+            .into_iter()
             .enumerate()
-            .map(|(i, op)| op.checked(|| format!("operation {i} of {name}"), operation))
+            .map(|(i, op)| {
+                op.checked(
+                    || format!("the matrix of operation {i} of {name}"),
+                    operation,
+                )
+            })
             .collect()
     }
 
@@ -114,18 +104,23 @@ impl GivenOp {
         self.time_reversal.is_some()
     }
 
-    /// The operation of the crate of the type `CartesianOp<N, T>` that its kind gives.
+    /// The operation of the crate of the type `CartesianOp<N, T>` that its kind gives, named
+    /// `name`.
     fn typed<const N: usize, T: Reversal>(
         self,
         name: &str,
         operation: &'static str,
     ) -> Result<CartesianOp<N, T>, Refusal> {
-        let matrix = square_of_value::<f64, N>(
-            self.matrix,
-            name,
-            &format!("the matrix of {name}"),
-            operation,
-        )?;
+        self.typed_as([name, &format!("the matrix of {name}")], operation)
+    }
+
+    /// The operation as [`typed`](Self::typed) gives it, it and its matrix named `names`.
+    fn typed_as<const N: usize, T: Reversal>(
+        self,
+        names: [&str; 2],
+        operation: &'static str,
+    ) -> Result<CartesianOp<N, T>, Refusal> {
+        let matrix = square_of_value::<f64, N>(self.matrix, names[0], names[1], operation)?;
         CartesianOp::new(matrix, T::of(self.time_reversal)).map_err(Refusal::of(operation))
     }
 }
@@ -134,12 +129,24 @@ impl GivenOp {
 /// a `RangeError` for an empty list, which gives no dimension, and for operations of different
 /// dimensions; a `TypeError` for a list that mixes operations without and with time reversal
 /// (decision 4).
-fn kind_of_list(ops: &[GivenOp], operation: &'static str) -> Result<(usize, bool), Refusal> {
-    let n = dimension_of_list(ops, GivenOp::dimension, operation)?;
+fn kind_of_list(
+    ops: &[GivenOp],
+    listed: Listed,
+    operation: &'static str,
+) -> Result<(usize, bool), Refusal> {
+    let n = dimension_of_list(ops, GivenOp::dimension, listed, operation)?;
     let magnetic = ops.first().is_some_and(GivenOp::is_magnetic);
-    if ops.iter().any(|op| op.is_magnetic() != magnetic) {
+    if let Some(i) = ops.iter().position(|op| op.is_magnetic() != magnetic) {
+        let (this, first) = if magnetic {
+            ("without", "with")
+        } else {
+            ("with", "without")
+        };
         return Err(Refusal::Type(format!(
-            "{operation}: the operations of a group are all without or all with time reversal"
+            "{operation}: {} is given {this} time reversal, {} {first}: the operations of a group \
+             are all without or all with time reversal",
+            listed.entry(i),
+            listed.entry(0)
         )));
     }
     Ok((n, magnetic))
@@ -160,12 +167,14 @@ macro_rules! by_op_kind {
     };
 }
 
-/// The constructor and `fromJSON` of `CartesianOp`: the parts of the operation the crate makes.
+/// The constructor and `fromJSON` of `CartesianOp`: the parts of the operation the crate makes, it
+/// and its matrix named `names`.
 fn op_made<const N: usize, T: Reversal>(
     given: GivenOp,
+    names: [&str; 2],
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let op = given.typed::<N, T>("the operation", operation)?;
+    let op = given.typed_as::<N, T>(names, operation)?;
     Flat::of(&op, operation)
 }
 
@@ -182,9 +191,10 @@ pub fn cartesian_op_new(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp";
-    let given = GivenOp::read(op, "the operation", OPERATION)?;
+    const NAMES: [&str; 2] = ["the operation", "the matrix of the operation"];
+    let given = GivenOp::read(op, NAMES[0], OPERATION)?;
     let (n, magnetic) = (given.dimension(), given.is_magnetic());
-    Ok(by_op_kind!(n, magnetic, op_made(given, OPERATION))?)
+    Ok(by_op_kind!(n, magnetic, op_made(given, NAMES, OPERATION))?)
 }
 
 /// `CartesianOp.fromJSON(json)`: the parts of the operation of the JSON form, made as the
@@ -198,9 +208,11 @@ pub fn cartesian_op_from_json(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] json: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "CartesianOp.fromJSON";
-    let given = GivenOp::read(json, "the JSON form", OPERATION)?;
+    const NAMES: [&str; 2] = ["the JSON form", "matrix"];
+    let given = Input::read(json, OPERATION, GivenOp::read_from)?
+        .checked(|| NAMES[1].to_owned(), OPERATION)?;
     let (n, magnetic) = (given.dimension(), given.is_magnetic());
-    Ok(by_op_kind!(n, magnetic, op_made(given, OPERATION))?)
+    Ok(by_op_kind!(n, magnetic, op_made(given, NAMES, OPERATION))?)
 }
 
 /// `hasTimeReversal()` of a Cartesian operation.
@@ -293,9 +305,10 @@ impl DescriptionParts {
 /// none.
 fn operations_tolerance(
     value: &JsValue,
+    name: &str,
     operation: &'static str,
 ) -> Result<(Tolerance<Operations>, Option<f64>), Refusal> {
-    match tolerance(value, operation)? {
+    match tolerance_named(value, name, operation)? {
         None => Ok((Tolerance::default(), None)),
         Some(t) => Ok((
             Tolerance::try_from(t).map_err(Refusal::of(operation))?,
@@ -311,7 +324,7 @@ fn described<const N: usize, T: Reversal>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let op = given.typed::<N, T>("the operation", operation)?;
-    let (t, _) = operations_tolerance(options_tolerance, operation)?;
+    let (t, _) = operations_tolerance(options_tolerance, tolerance_name(false), operation)?;
     let d = op.describe_with(t).map_err(Refusal::of(operation))?;
     Flat::of(&DescriptionParts::of(&d), operation)
 }
@@ -353,13 +366,15 @@ pub struct HeldOrthogonalMatrix {
     tolerance: Option<f64>,
 }
 
-/// The orthogonal matrix of the dimension `N` of the rows, checked within the tolerance.
+/// The orthogonal matrix of the dimension `N` of the rows, named `name`, checked within the
+/// tolerance.
 fn orthogonal<const N: usize>(
     matrix: Vec<Vec<f64>>,
+    name: &str,
     t: Tolerance<Operations>,
     operation: &'static str,
 ) -> Result<OrthogonalMatrix<N>, Refusal> {
-    let m: Matrix<f64, N> = square(matrix, "the matrix", operation)?;
+    let m: Matrix<f64, N> = square(matrix, name, operation)?;
     OrthogonalMatrix::new_with(m, t).map_err(Refusal::of(operation))
 }
 
@@ -376,18 +391,18 @@ pub fn orthogonal_matrix_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     from_json: bool,
 ) -> Result<HeldOrthogonalMatrix, JsValue> {
-    let operation = if from_json {
-        "OrthogonalMatrix.fromJSON"
+    let (operation, name) = if from_json {
+        ("OrthogonalMatrix.fromJSON", "matrix")
     } else {
-        "OrthogonalMatrix"
+        ("OrthogonalMatrix", "the matrix")
     };
     let rows = number_rows(matrix, operation)?;
-    let n = dimension(rows.len(), "the matrix", operation)?;
-    let (t, given) = operations_tolerance(options_tolerance, operation)?;
+    let n = dimension(rows.len(), name, operation)?;
+    let (t, given) = operations_tolerance(options_tolerance, tolerance_name(from_json), operation)?;
     let matrix = match n {
-        1 => Orthogonal::Line(orthogonal(rows, t, operation)?),
-        2 => Orthogonal::Plane(orthogonal(rows, t, operation)?),
-        _ => Orthogonal::Space(orthogonal(rows, t, operation)?),
+        1 => Orthogonal::Line(orthogonal(rows, name, t, operation)?),
+        2 => Orthogonal::Plane(orthogonal(rows, name, t, operation)?),
+        _ => Orthogonal::Space(orthogonal(rows, name, t, operation)?),
     };
     Ok(HeldOrthogonalMatrix {
         matrix,
@@ -545,14 +560,14 @@ pub fn cartesian_group_new(
     #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
     from_json: bool,
 ) -> Result<HeldCartesianGroup, JsValue> {
-    let operation = if from_json {
-        "CartesianGroup.fromJSON"
+    let (operation, listed) = if from_json {
+        ("CartesianGroup.fromJSON", Listed::Field("operations"))
     } else {
-        "CartesianGroup"
+        ("CartesianGroup", Listed::Argument)
     };
     let ops = GivenOp::list(operations, "the operations", operation)?;
-    let (n, magnetic) = kind_of_list(&ops, operation)?;
-    let (t, _) = operations_tolerance(options_tolerance, operation)?;
+    let (n, magnetic) = kind_of_list(&ops, listed, operation)?;
+    let (t, _) = operations_tolerance(options_tolerance, tolerance_name(from_json), operation)?;
     let group = by_op_kind!(n, magnetic, group_made(ops, t, operation))?;
     Ok(HeldCartesianGroup { group })
 }
@@ -945,63 +960,14 @@ pub fn setting_cartesian_group(
     })
 }
 
-/// The site symmetry of a Cartesian direction that an instance passes, as the layer wrote it
-/// (`SiteSymmetry.pointGroup` of `ts/sites.ts`): its site, the indices of its operations, its
-/// group, the lattice translations, its multiplicity and whether it is general.
-struct SiteFields {
-    site: Vec<f64>,
-    operations: Vec<i64>,
-    group: Vec<GivenOp>,
-    translations: Vec<Vec<i64>>,
-    multiplicity: i64,
-    is_general: bool,
-}
-
-impl SiteFields {
-    /// The fields of the input `data` of `operation`.
-    fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
-        Input::read(data, operation, |r| {
-            Ok(Self {
-                site: r.numbers(),
-                operations: r.integers(),
-                group: r.list(GivenOp::read_from)?,
-                translations: r.list(|r| Ok(r.integers()))?,
-                multiplicity: r.integer(),
-                is_general: r.boolean(),
-            })
-        })
-    }
-}
-
-/// The site symmetry of the crate of the fields of `operation`, in the dimension `N`, its
-/// operations of the kind `T`.
+/// The site symmetry of a Cartesian direction that an instance passes to `operation`, the
+/// direction and the rest of its fields, in the dimension `N`, its operations of the kind `T`.
 fn site_given<const N: usize, T: Reversal>(
-    fields: SiteFields,
-    group: Vec<GivenOp>,
+    (site, rest): (Vec<f64>, SiteRest<GivenOp>),
     operation: &'static str,
 ) -> Result<SiteSymmetry<Vector<f64, N>, CartesianOp<N, T>>, Refusal> {
-    let operations = fields
-        .operations
-        .into_iter()
-        .map(|i| count_given(i, "an index of the operations", operation))
-        .collect::<Result<Vec<_>, _>>()?;
-    let group = group
-        .into_iter()
-        .map(|op| op.typed::<N, T>("an operation of the group", operation))
-        .collect::<Result<Vec<_>, _>>()?;
-    let translations = fields
-        .translations
-        .into_iter()
-        .map(|t| array::<i64, N>(t, "a translation", operation).map(Vector::from))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(SiteSymmetry {
-        site: vector(fields.site, "the direction", operation)?,
-        operations,
-        group,
-        translations,
-        multiplicity: count_given(fields.multiplicity, "the multiplicity", operation)?,
-        is_general: fields.is_general,
-    })
+    let site = vector(site, "the direction", operation)?;
+    Ok(GivenSite::read(rest, operation, GivenOp::typed::<N, T>)?.of(site))
 }
 
 /// `pointGroup()` of the site symmetry of a Cartesian direction: the point group of its
@@ -1017,30 +983,31 @@ pub fn site_symmetry_cartesian_point_group(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] site_symmetry: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SiteSymmetry.pointGroup";
-    let mut fields = SiteFields::read(site_symmetry, OPERATION)?;
-    let group = GivenOp::checked_list(std::mem::take(&mut fields.group), "the group", OPERATION)?;
-    let (n, magnetic) = kind_of_list(&group, OPERATION)?;
+    let fields = Input::read(site_symmetry, OPERATION, |r| {
+        Ok((r.numbers(), SiteRest::read_from(r, GivenOp::read_from)?))
+    })?;
+    let (n, magnetic) = kind_of_list(&fields.1.group, Listed::Argument, OPERATION)?;
     let found = match (n, magnetic) {
         (1, false) => identified(
-            site_given::<1, NonMagnetic>(fields, group, OPERATION)?
+            site_given::<1, NonMagnetic>(fields, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
         (2, false) => identified(
-            site_given::<2, NonMagnetic>(fields, group, OPERATION)?
+            site_given::<2, NonMagnetic>(fields, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
         (_, false) => identified(
-            site_given::<3, NonMagnetic>(fields, group, OPERATION)?
+            site_given::<3, NonMagnetic>(fields, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,
         )?,
         (3, true) => identified(
-            site_given::<3, Magnetic>(fields, group, OPERATION)?
+            site_given::<3, Magnetic>(fields, OPERATION)?
                 .point_group()
                 .map_err(Refusal::of(OPERATION))?,
             OPERATION,

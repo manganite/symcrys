@@ -431,34 +431,17 @@ impl From<Eigensymmetry> for Eigen {
     }
 }
 
-/// The eigensymmetry the caller passes as `name`: a `TypeError` where it is no `Eigensymmetry`,
-/// an object of a variant named by `kind`, the class by its symbol.
-fn eigensymmetry(
-    value: &JsValue,
-    name: &str,
-    operation: &'static str,
-) -> Result<Eigensymmetry, Refusal> {
-    let refused = |reason: String| {
-        Refusal::Type(format!(
-            "{operation}: {name} is no Eigensymmetry, an object of a variant named by `kind` with \
-             its fields: {reason}"
-        ))
-    };
-    let o = Object::read(value).map_err(refused)?;
-    Ok(
-        match o.kind(&["Class", "Cone", "Cylinder"]).map_err(refused)? {
-            "Class" => {
-                let symbol = o.field("crystalClass").map_err(refused)?;
-                Eigensymmetry::Class(key_of_symbol::<CrystalClass>(
-                    symbol,
-                    "the crystal class",
-                    operation,
-                )?)
-            }
-            "Cone" => Eigensymmetry::Cone,
-            _ => Eigensymmetry::Cylinder,
-        },
-    )
+/// The eigensymmetry of an object of a variant named by `kind`, the class by its symbol.
+fn eigensymmetry(o: &Object, operation: &'static str) -> Result<Eigensymmetry, Refusal> {
+    Ok(match o.kind(&["Class", "Cone", "Cylinder"])? {
+        "Class" => Eigensymmetry::Class(key_of_symbol::<CrystalClass>(
+            o.field("crystalClass"),
+            &o.name_of("crystalClass"),
+            operation,
+        )?),
+        "Cone" => Eigensymmetry::Cone,
+        _ => Eigensymmetry::Cylinder,
+    })
 }
 
 /// `CrystalFormType.eigensymmetry(x)`: the eigensymmetry of the type of form.
@@ -483,7 +466,8 @@ pub fn crystal_form_type_eigensymmetry(
 pub fn eigensymmetry_format(
     #[wasm_bindgen(unchecked_param_type = "unknown")] x: &JsValue,
 ) -> Result<String, JsValue> {
-    Ok(eigensymmetry(x, "x", "Eigensymmetry.format")?.to_string())
+    const OPERATION: &str = "Eigensymmetry.format";
+    Ok(eigensymmetry(&Object::read(x, "x", OPERATION)?, OPERATION)?.to_string())
 }
 
 /// `Eigensymmetry.parse(text)`: the eigensymmetry the crate reads.
@@ -512,8 +496,9 @@ pub fn eigensymmetry_parse(
 pub fn eigensymmetry_from_json(
     #[wasm_bindgen(unchecked_param_type = "unknown")] json: &JsValue,
 ) -> Result<JsValue, JsValue> {
-    let read = eigensymmetry(json, "the JSON form", "Eigensymmetry.fromJSON")?;
-    Ok(to_js(&Eigen::from(read)))
+    const OPERATION: &str = "Eigensymmetry.fromJSON";
+    let form = Object::read(json, "the JSON form", OPERATION)?.into_form();
+    Ok(to_js(&Eigen::from(eigensymmetry(&form, OPERATION)?)))
 }
 
 /// `PlaneCrystalFormType.names(x)`: the names of the type of form.

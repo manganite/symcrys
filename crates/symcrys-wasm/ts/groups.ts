@@ -7,14 +7,14 @@
 
 import * as native from '../pkg/symcrys_wasm.js';
 import type { HeldAffineGroup, HeldPointGroupMap } from '../pkg/symcrys_wasm.js';
-import { entriesOf, options as optionsOf } from './arguments.js';
+import { jsonFilled, jsonParts, options as optionsOf } from './arguments.js';
 import { changeOfFamily, correspondenceOf, keyAndSetting } from './cartesian.js';
 import { CoordinateChange } from './change.js';
 import { affineDescriptionsOf } from './descriptions.js';
 import type { AffineOperationDescription } from './descriptions.js';
 import { call, within } from './errors.js';
 import { Flat } from './flat.js';
-import { Hkl, Uvw } from './indices.js';
+import type { Hkl, Uvw } from './indices.js';
 import type {
   AffineGroupKey,
   CrystalClass,
@@ -28,9 +28,9 @@ import { SymOp, operationsArgument, operationsInput, operationsOf } from './oper
 import type { AffineOp, PointOp } from './operations.js';
 import type { Rational } from './rational.js';
 import type { Setting } from './setting.js';
-import { Identified, identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
+import { Identified, directionType, identifiedOf, orbitOf, siteSymmetryOf } from './sites.js';
 import type { OrbitEntry, Point, SiteSymmetry } from './sites.js';
-import { GIVEN, describe, given, instance, jsonObject, optional, sameNumbers, sameOptional } from './values.js';
+import { GIVEN, given, instance, jsonObject, optional, sameNumbers, sameOptional } from './values.js';
 import { pointInput, vectorInput } from './vectors.js';
 
 /**
@@ -92,7 +92,7 @@ export class AffineGroup {
     this.#held =
       args[0] === GIVEN
         ? (args[1] as HeldAffineGroup)
-        : call(() => native.affine_group_new(operationsArgument(args[0], 'the operations', 'AffineGroup'), false));
+        : call(() => native.affine_group_new(operationsArgument(args[0], 'the operations', 'AffineGroup')));
     Object.freeze(this);
   }
 
@@ -114,16 +114,7 @@ export class AffineGroup {
     const operation = 'AffineGroup.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'AffineGroup', '{ operations }', operation);
-      const listed = fields['operations'];
-      if (!Array.isArray(listed)) {
-        throw new TypeError(`${operation}: operations must be an array, not ${describe(listed)}`);
-      }
-      const ops = operationsInput(
-        entriesOf(listed).map((op) => SymOp.fromJSON(op)),
-        'the operations',
-        operation,
-      );
-      return given(AffineGroup, call(() => native.affine_group_new(ops, true)));
+      return groupOfField(fields, 'operations', operation);
     });
   }
 
@@ -350,6 +341,14 @@ export class AffineGroup {
   }
 }
 
+/** The group of the operations that the field `name` of a JSON form lists, which `operation`
+ * reads: their list holds the identity at least. */
+function groupOfField(fields: Record<string, unknown>, name: string, operation: string): AffineGroup {
+  const listed = jsonFilled(jsonParts(fields[name], name, operation, SymOp.fromJSON), name, operation);
+  const operations = operationsInput(listed, name, operation);
+  return given(AffineGroup, call(() => native.affine_group_new(operations, name)));
+}
+
 /** The map the native module holds (`HeldPointGroupMap`), the result of a call of the crate,
  * with the operations of the group whose map it is; taken as `unknown`, so that the declarations
  * name no type of the native module. */
@@ -409,16 +408,7 @@ export class PointGroupMap {
     const operation = 'PointGroupMap.fromJSON';
     return within(operation, () => {
       const fields = jsonObject(json, 'PointGroupMap', '{ group }', operation);
-      const listed = fields['group'];
-      if (!Array.isArray(listed)) {
-        throw new TypeError(`${operation}: group must be an array, not ${describe(listed)}`);
-      }
-      const ops = operationsInput(
-        entriesOf(listed).map((op) => SymOp.fromJSON(op)),
-        'the group',
-        operation,
-      );
-      return given(AffineGroup, call(() => native.affine_group_new(ops, true))).pointGroupMap();
+      return groupOfField(fields, 'group', operation).pointGroupMap();
     });
   }
 
@@ -441,9 +431,9 @@ export class PointGroupMap {
   siteSymmetry(direction: Hkl): SiteSymmetry<Hkl, PointOp>;
   siteSymmetry(direction: Uvw | Hkl): SiteSymmetry<Uvw | Hkl, PointOp> {
     const operation = 'PointGroupMap.siteSymmetry';
-    const [kind, type] = directionKind(direction, operation);
+    const type = directionType(direction, operation);
     const indices = vectorInput('indices', direction.indices, 'the indices of the direction', operation);
-    return siteSymmetryOf(type, call(() => this.#held.site_symmetry(kind, indices))) as SiteSymmetry<
+    return siteSymmetryOf(type, call(() => this.#held.site_symmetry(type, indices))) as SiteSymmetry<
       Uvw | Hkl,
       PointOp
     >;
@@ -467,9 +457,9 @@ export class PointGroupMap {
   orbit(direction: Hkl): readonly OrbitEntry<Hkl>[];
   orbit(direction: Uvw | Hkl): readonly OrbitEntry<Uvw | Hkl>[] {
     const operation = 'PointGroupMap.orbit';
-    const [kind, type] = directionKind(direction, operation);
+    const type = directionType(direction, operation);
     const indices = vectorInput('indices', direction.indices, 'the indices of the direction', operation);
-    return orbitOf(type, call(() => this.#held.orbit(kind, indices))) as readonly OrbitEntry<Uvw | Hkl>[];
+    return orbitOf(type, call(() => this.#held.orbit(type, indices))) as readonly OrbitEntry<Uvw | Hkl>[];
   }
 
   /**
@@ -555,14 +545,6 @@ export class PointGroupMap {
   }
 }
 
-/** The kind of a direction a caller passes to `operation`, as the native module reads it, and
- * its class, as the JSON forms name it. */
-function directionKind(direction: unknown, operation: string): ['uvw', 'Uvw'] | ['hkl', 'Hkl'] {
-  if (direction instanceof Uvw) return ['uvw', 'Uvw'];
-  if (direction instanceof Hkl) return ['hkl', 'Hkl'];
-  throw new TypeError(`${operation}: the direction must be an instance of Uvw or of Hkl, not ${describe(direction)}`);
-}
-
 /**
  * A group with translations of the catalogue identified from a caller's operations in the basis
  * of a lattice: its key, the setting whose operations the group's are modulo the lattice, the
@@ -609,10 +591,10 @@ export class AffineIdentified<K extends AffineGroupKey> {
    * setting as their JSON forms, the change as that of a `CoordinateChange`.
    *
    * @throws TypeError where `type` is no class of keys of groups with translations or `json` no
-   * object of the fields of their types; a `RangeError` for a change of another dimension than
-   * the family, a setting of another key, a correspondence that is no list of operations of the
-   * standard setting; a {@link SymcrysError} of the kind `Overflow` for an index beyond 2⁵³ − 1;
-   * the errors of the `fromJSON` of the key, {@link Setting.fromJSON} and
+   * object of the fields of their types; a `RangeError` for a change of another dimension than the
+   * family, a setting of another key, a correspondence that does not name each operation of the
+   * standard setting once; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³
+   * − 1); the errors of the `fromJSON` of the key, {@link Setting.fromJSON} and
    * {@link CoordinateChange.fromJSON}.
    * @example
    * ```ts
@@ -629,7 +611,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
       const fields = jsonObject(json, 'AffineIdentified', '{ key, setting?, changeFromStandard, correspondence }', operation);
       const { key, setting } = keyAndSetting<K>(type, family, fields, operation);
       const change = changeOfFamily(fields['changeFromStandard'], family, operation);
-      const correspondence = correspondenceOf(fields['correspondence'], key, false, operation);
+      const correspondence = correspondenceOf(fields['correspondence'], key, operation);
       return given(AffineIdentified, key, setting, change, correspondence) as AffineIdentified<K>;
     });
   }

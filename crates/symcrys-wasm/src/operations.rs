@@ -62,7 +62,7 @@ impl Reversal for Magnetic {
 /// The translation part of an operation as the boundary gives it: none for a point operation,
 /// the rationals of an affine one.
 pub(crate) trait Translation<const N: usize>: TranslationPart<N> + Copy {
-    /// The part of the rationals given, which the kind of the operation has chosen.
+    /// The part of the rationals given, named `name`, which the kind of the operation has chosen.
     fn of(
         given: Option<Vec<Rational>>,
         name: &str,
@@ -99,11 +99,7 @@ impl<const N: usize> Translation<N> for Vector<Rational, N> {
         name: &str,
         operation: &'static str,
     ) -> Result<Self, Refusal> {
-        vector(
-            given.unwrap_or_default(),
-            &format!("the translation part of {name}"),
-            operation,
-        )
+        vector(given.unwrap_or_default(), name, operation)
     }
     fn encode_part(&self, out: &mut Flat) {
         Some(self).encode(out);
@@ -162,19 +158,26 @@ impl Given {
         (self.time_reversal.is_some(), self.translation.is_some())
     }
 
-    /// The operation of the crate of the type `SymOp<N, T, W>` that its kind gives.
+    /// The operation of the crate of the type `SymOp<N, T, W>` that its kind gives, named `name`.
     pub(crate) fn typed<const N: usize, T: Reversal, W: Translation<N>>(
         self,
         name: &str,
         operation: &'static str,
     ) -> Result<SymOp<N, T, W>, Refusal> {
-        let linear = square_of_value::<i64, N>(
-            self.linear,
-            name,
-            &format!("the linear part of {name}"),
-            operation,
-        )?;
-        let translation = W::of(self.translation, name, operation)?;
+        let linear = format!("the linear part of {name}");
+        let translation = format!("the translation part of {name}");
+        self.typed_as([name, &linear, &translation], operation)
+    }
+
+    /// The operation as [`typed`](Self::typed) gives it, it, its linear part and its translation
+    /// part named `names`.
+    fn typed_as<const N: usize, T: Reversal, W: Translation<N>>(
+        self,
+        names: [&str; 3],
+        operation: &'static str,
+    ) -> Result<SymOp<N, T, W>, Refusal> {
+        let linear = square_of_value::<i64, N>(self.linear, names[0], names[1], operation)?;
+        let translation = W::of(self.translation, names[2], operation)?;
         SymOp::new(linear, translation, T::of(self.time_reversal)).map_err(Refusal::of(operation))
     }
 }
@@ -209,15 +212,14 @@ fn this(value: &[f64], operation: &'static str) -> Result<(Given, usize), Refusa
     Ok((given, n))
 }
 
-/// The constructor and `fromJSON`: the parts of the operation the crate makes.
+/// The constructor and `fromJSON`: the parts of the operation the crate makes, it and its parts
+/// named `names`.
 fn made<const N: usize, T: Reversal, W: Translation<N>>(
     given: Given,
+    names: [&str; 3],
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Flat::of(
-        &given.typed::<N, T, W>("the operation", operation)?,
-        operation,
-    )
+    Flat::of(&given.typed_as::<N, T, W>(names, operation)?, operation)
 }
 
 /// `new SymOp(linear, translation, { timeReversal })`: the parts of the operation (W, w) the
@@ -232,10 +234,15 @@ pub fn sym_op_new(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] op: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp";
+    const NAMES: [&str; 3] = [
+        "the operation",
+        "the linear part of the operation",
+        "the translation part of the operation",
+    ];
     let given = Given::read(op, OPERATION)?;
-    let n = dimension(given.dimension(), "the linear part", OPERATION)?;
+    let n = dimension(given.dimension(), NAMES[1], OPERATION)?;
     let kind = given.kind();
-    Ok(by_kind!(n, kind, made(given, OPERATION))?)
+    Ok(by_kind!(n, kind, made(given, NAMES, OPERATION))?)
 }
 
 /// `SymOp.fromJSON(json)`: the parts of the operation of the JSON form.
@@ -248,10 +255,11 @@ pub fn sym_op_from_json(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] json: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "SymOp.fromJSON";
+    const NAMES: [&str; 3] = ["the JSON form", "linear", "translation"];
     let given = Given::read(json, OPERATION)?;
-    let n = dimension(given.dimension(), "the linear part", OPERATION)?;
+    let n = dimension(given.dimension(), NAMES[1], OPERATION)?;
     let kind = given.kind();
-    Ok(by_kind!(n, kind, made(given, OPERATION))?)
+    Ok(by_kind!(n, kind, made(given, NAMES, OPERATION))?)
 }
 
 /// `SymOp.read(linear, translation, { timeReversal })`: the operation of the parts, its kind that

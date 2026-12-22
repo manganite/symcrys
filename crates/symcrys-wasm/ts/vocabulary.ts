@@ -529,7 +529,7 @@ function eigensymmetryOf(parts: EigensymmetryParts): Eigensymmetry {
 function eigensymmetryParts(x: unknown, operation: string): unknown {
   if (typeof x === 'object' && x !== null && 'crystalClass' in x) {
     const { crystalClass } = x as { crystalClass: unknown };
-    return { ...x, crystalClass: String(keyArgument(crystalClass, CrystalClassType, 'the crystal class', operation)) };
+    return { ...x, crystalClass: String(keyArgument(crystalClass, CrystalClassType, 'crystalClass of x', operation)) };
   }
   return x;
 }

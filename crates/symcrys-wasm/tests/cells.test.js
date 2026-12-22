@@ -260,11 +260,26 @@ test('a member or a cell of no type of the crate is refused', () => {
     'BravaisLattice.symbol: x must be a member of BravaisLattice, one of AP, MP, MS, OP, OS, OI, OF, TP, TI, HP, HR, CP, CI, CF, not \'XX\'');
   throwsError(() => UniqueAxis.letter(1), TypeError, 'UniqueAxis.letter: x must be a string, not number');
   throwsError(() => CellAngle.compare('Alpha', 'A'), TypeError);
-  throwsError(() => LatticeCell.lattice({ kind: 'XX' }), TypeError);
-  throwsError(() => LatticeCell.lattice({ kind: 'MP' }), TypeError,
-    'LatticeCell.lattice: x is no LatticeCell, an object of a variant named by `kind` with its fields: missing field `monoclinicCell`');
-  throwsError(() => LatticeCell.basis({ kind: 'MP', monoclinicCell: { uniqueAxis: 'X', cellChoice: 'One' } }), TypeError);
-  throwsError(() => LatticeCell.changeTo({ kind: 'CP' }, 'CP'), TypeError);
+  // An object told apart by `kind` is refused by its property, as every value of a caller is.
+  for (const [x, message] of [
+    [3, 'x must be an object, not number'],
+    [['CP'], 'x must be an object, not an array'],
+    [{}, 'kind of x must be a string, not undefined'],
+    [{ kind: 'XX' }, "kind of x must be one of AP, MP, MS, OP, OS, OI, OF, TP, TI, HP, HR, CP, CI, CF, not 'XX'"],
+    [{ kind: 'MP' }, 'monoclinicCell of x must be an object, not undefined'],
+    [{ kind: 'CI', centredCubicCell: 1 }, 'centredCubicCell of x must be a string, not number'],
+    [
+      { kind: 'MP', monoclinicCell: { uniqueAxis: 'X', cellChoice: 'One' } },
+      "uniqueAxis of monoclinicCell of x must be a member of UniqueAxis, one of A, B, C, not 'X'",
+    ],
+    [
+      { kind: 'HR', rhombohedralCell: { kind: 'D1' } },
+      "kind of rhombohedralCell of x must be one of Rhombohedral, Hexagonal, C1, C2, C3, A1, A2, A3, not 'D1'",
+    ],
+  ]) {
+    throwsError(() => LatticeCell.lattice(x), TypeError, `LatticeCell.lattice: ${message}`);
+  }
+  throwsError(() => LatticeCell.changeTo({ kind: 'CP' }, 'CP'), TypeError, 'LatticeCell.changeTo: to must be an object, not string');
   throwsKind(() => CellChoice.from(4), 'InvalidInput', {
     operation: 'CellChoice.from',
     reason: 'the number is no cell choice: pass 1, 2 or 3',

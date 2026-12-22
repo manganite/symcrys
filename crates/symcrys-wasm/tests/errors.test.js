@@ -110,11 +110,11 @@ test('a refusal of the boundary is an error of the language, not of the crate', 
   const range = caught(() => GroupDefect.format({ kind: 'Duplicate', first: -1, second: 0 }));
   assert.equal(Object.getPrototypeOf(range), RangeError.prototype);
   assert.ok(!(range instanceof SymcrysError));
-  assert.equal(range.message, 'GroupDefect.format: first is -1, below every count and index');
+  assert.equal(range.message, 'GroupDefect.format: first of the defect is -1, below every count and index');
   // A count or an index beyond the counts of the module names no bound of the platform.
   const beyond = caught(() => GroupDefect.format({ kind: 'Duplicate', first: 2 ** 32, second: 0 }));
   assert.equal(Object.getPrototypeOf(beyond), RangeError.prototype);
-  assert.equal(beyond.message, 'GroupDefect.format: first is 4294967296, more than the entries of any list in the memory of the module');
+  assert.equal(beyond.message, 'GroupDefect.format: first of the defect is 4294967296, more than the entries of any list in the memory of the module');
 });
 
 test('the layer and the native module name a value of a caller alike', () => {
@@ -187,16 +187,20 @@ test('the defects are written by the crate', () => {
 });
 
 test('a value that is no defect is refused', () => {
-  for (const value of [null, 'IdentityMissing', {}, { kind: 'Unknown' }, { kind: 'Duplicate', first: 1 }]) {
-    const e = caught(() => GroupDefect.format(value));
-    assert.ok(e instanceof TypeError, String(value));
-    assert.ok(e.message.startsWith('GroupDefect.format: the defect is no GroupDefect'), e.message);
+  for (const [value, message] of [
+    [null, 'the defect must be an object, not null'],
+    ['IdentityMissing', 'the defect must be an object, not string'],
+    [{}, 'kind of the defect must be a string, not undefined'],
+    [{ kind: 'Unknown' }, "kind of the defect must be one of IdentityMissing, Duplicate, ProductMissing, not 'Unknown'"],
+    [{ kind: 'Duplicate', first: 1 }, 'second of the defect must be a number, not undefined'],
+  ]) {
+    assert.throws(() => GroupDefect.format(value), new TypeError(`GroupDefect.format: ${message}`));
   }
   assert.ok(caught(() => ToleranceDefect.format({ kind: 'Residual', orthogonality: '1', closure: 0 })) instanceof TypeError);
   assert.ok(caught(() => ConventionalDefect.format({ kind: 'Translation' })) instanceof TypeError);
   assert.equal(
     caught(() => GroupDefect.format({ kind: 'Duplicate', first: 1.5, second: 0 })).message,
-    'GroupDefect.format: first must be an integer, not 1.5',
+    'GroupDefect.format: first of the defect must be an integer, not 1.5',
   );
   const overflow = caught(() => ConventionalDefect.format({ kind: 'Translation', index: 2 ** 53 }));
   assert.equal(overflow.kind, 'Overflow');
@@ -234,9 +238,11 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
     // The readers of the JSON form of a setting and of an identified group take the family as
     // `Setting.parse` does: the key or the setting read in another family.
     [() => Setting.fromJSON(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
-    [() => Identified.fromJSON(CrystalClass, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
-    [() => AffineIdentified.fromJSON(LineGroup, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
-    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them as the family'],
+    // The key and the setting of an identified group, with the field they stand in after it.
+    [() => Identified.fromJSON(CrystalClass, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in key'],
+    [() => Identified.fromJSON(CrystalClass, { key: '2', setting: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in setting'],
+    [() => AffineIdentified.fromJSON(LineGroup, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in key'],
+    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them as the family; in key'],
     [() => Setting.parse(CrystalClass, "4'/m 2/m 2'/m'"), 'the crate reads it in the family MagneticPointGroup: pass MagneticPointGroup as the family'],
     // A hint states how the crate reads the input, also against an option the caller gave.
     [() => SymOp.parse('x,y,z', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
@@ -427,7 +433,7 @@ test('a refusal of one kind of argument has one text in every function that take
   ]) {
     const e = caught(() => f(SymOp.parse('x')));
     assert.equal(Object.getPrototypeOf(e), TypeError.prototype);
-    assert.equal(e.message, `${operation}: the operations must be an array of SymOps, not an instance of SymOp`);
+    assert.equal(e.message, `${operation}: the operations must be an array, not an instance of SymOp`);
   }
   // A dimension that is no 1, 2 or 3, negative ones included.
   for (const [f, operation] of [
@@ -502,6 +508,10 @@ test('a value of the package of another dimension is refused in one text, of eve
     () => CoordinateChange.identity(2).point([1, 2, 3]),
     new RangeError('CoordinateChange.point: there are 3 entries in the point, and the dimension is 2: pass 2 entries'),
   );
+  assert.throws(
+    () => CoordinateChange.identity(1).point([1, 2]),
+    new RangeError('CoordinateChange.point: there are 2 entries in the point, and the dimension is 1: pass 1 entry'),
+  );
 });
 
 test('the change and the correspondence of an identification read from JSON are refused in one text each', () => {
@@ -512,8 +522,7 @@ test('the change and the correspondence of an identification read from JSON are 
   assert.throws(
     () => Identified.fromJSON(CrystalClass, { ...json, correspondence: json.correspondence.slice(1) }),
     new RangeError(
-      `Identified.fromJSON: the correspondence holds ${order} indices, one per operation of ${key}, each that of ` +
-        `an operation of the standard setting of ${key}, from 0 to ${order - 1}`,
+      `Identified.fromJSON: correspondence holds one index per operation of ${key}, ${order}, not ${order - 1}`,
     ),
   );
   assert.throws(
@@ -523,9 +532,6 @@ test('the change and the correspondence of an identification read from JSON are 
   const cartesian = CrystalClass.of('2').standardSetting().cartesianGroup().pointGroup();
   assert.throws(
     () => CartesianIdentified.fromJSON(CrystalClass, { ...JSON.parse(JSON.stringify(cartesian)), correspondence: [] }),
-    new RangeError(
-      'CartesianIdentified.fromJSON: the correspondence holds one index per operation identified, each that of an ' +
-        'operation of the standard setting of 2, from 0 to 1',
-    ),
+    new RangeError('CartesianIdentified.fromJSON: correspondence holds at least one entry'),
   );
 });

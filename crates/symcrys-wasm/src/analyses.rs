@@ -14,13 +14,14 @@ use symcrys::{
     AffineGroupKey, AffineIdentified, CatalogueKey, CoordinateChange, CrystalForm,
     CrystalFormTypes, DirectionElements, FormTypes, Hkl, Identified, Magnetic, NonMagnetic,
     OperationDescription, OperationKind, OrbitEntry, PointGroupKey, Rational, Sense, Site,
-    SiteSymmetry, SymOp, SymbolPosition, Uvw, Vector,
+    SiteSymmetry, SymbolPosition, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::arrays::{
-    array, dimension, dimension_given, dimensions_reading, integers, integers_result, of_value,
+    array, dimension, dimension_field, dimension_given, dimensions_reading, integers,
+    integers_result, of_value,
 };
 use crate::boundary::{
     Refusal, byte_of, count_given, count_result, layer_text, remedy_of_argument, text,
@@ -29,7 +30,7 @@ use crate::cartesian::magnetic_refused;
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
 use crate::names::{Member, Named, format_function, member, member_named, named, parse_function};
-use crate::operations::{Given, Reversal, Translation};
+use crate::operations::Given;
 use crate::settings::{Family, by_setting, setting_of};
 use crate::vectors::{Coefficients, Fixed};
 
@@ -136,7 +137,7 @@ impl GivenDescription {
             n: self.n,
             axis: self
                 .axis
-                .map(|a| array::<i64, N>(a, "the axis", operation).map(Uvw))
+                .map(|a| array::<i64, N>(a, "axis", operation).map(Uvw))
                 .transpose()?,
             sense: self.sense,
             has_time_reversal: self.has_time_reversal,
@@ -184,23 +185,33 @@ pub fn operation_description_parse(
     })?)
 }
 
-/// `OperationDescription.fromJSON(json)`.
+/// `OperationDescription.fromJSON(json)`: the description, which the crate reads back from the
+/// Seitz symbol that it writes of the fields; a `RangeError` for fields of which it does not: those
+/// of no point operation of the dimension (an axis of the identity, a reflection without one, the
+/// zero direction, another n than that of the kind), and an axis that the crate writes otherwise,
+/// its indices not coprime or none of them positive.
 fn description_made<const N: usize>(
     given: GivenDescription,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    Flat::of(
-        &DescriptionParts::of(&given.typed::<N>(operation)?, operation)?,
-        operation,
-    )
+    let d = given.typed::<N>(operation)?;
+    let symbol = d.to_string();
+    if symbol.parse::<OperationDescription<N>>().ok() != Some(d) {
+        return Err(Refusal::Range(format!(
+            "{operation}: the fields are not the description of a point operation of dimension {N} \
+             as the crate writes one: written as {symbol}, they do not read back as they are"
+        )));
+    }
+    Flat::of(&DescriptionParts::of(&d, operation)?, operation)
 }
 
 /// `OperationDescription.fromJSON(json)`: the fields of the description of the JSON form, made by
-/// the crate's struct in the dimension the form gives.
+/// the crate in the dimension the form gives.
 ///
 /// # Errors
 ///
-/// The refusals of the boundary for the fields, their types and the dimension.
+/// The refusals of the boundary for the fields, their types and the dimension, and for fields that
+/// do not read back.
 #[wasm_bindgen]
 pub fn operation_description_from_json(
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] json: &[f64],
@@ -208,7 +219,7 @@ pub fn operation_description_from_json(
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "OperationDescription.fromJSON";
     let given = GivenDescription::read(json, OPERATION)?;
-    let n = dimension_given(n, OPERATION)?;
+    let n = dimension_field(n, OPERATION)?;
     Ok(crate::arrays::by_dimension!(
         n,
         "the dimension",
@@ -452,21 +463,21 @@ pub(crate) fn entries<X: Encode>(
     Flat::of(orbit, operation)
 }
 
-/// Whether the site a caller passes is a face (`hkl`) or a lattice direction (`uvw`), as the
-/// layer tells them apart and names them: any other kind is a mismatch, which no caller causes.
+/// Whether the site a caller passes is a face or a lattice direction, as the layer names them, by
+/// their classes: any other kind is a mismatch, which no caller causes.
 pub(crate) fn is_face(kind: &JsValue, operation: &'static str) -> Result<bool, Refusal> {
     match layer_text(kind, "the kind of the site", operation)?.as_str() {
-        "uvw" => Ok(false),
-        "hkl" => Ok(true),
+        "Uvw" => Ok(false),
+        "Hkl" => Ok(true),
         other => Err(Refusal::mismatch(
             operation,
-            format!("the kind of the site is uvw or hkl, not {other}"),
+            format!("the kind of the site is Uvw or Hkl, not {other}"),
         )),
     }
 }
 
-/// `siteSymmetry(x)` of `Setting`: the site symmetry of a lattice direction (`uvw`) or a face
-/// (`hkl`) under a point group.
+/// `siteSymmetry(x)` of `Setting`: the site symmetry of a lattice direction (`Uvw`) or a face
+/// (`Hkl`) under a point group.
 ///
 /// # Errors
 ///
@@ -477,7 +488,7 @@ pub fn setting_site_symmetry(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "'Uvw' | 'Hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] site: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "siteSymmetry", point, |K, N, OPERATION| {
@@ -498,7 +509,7 @@ pub fn setting_site_symmetry(
     })
 }
 
-/// `orbit(x)` of `Setting`: the orbit of a lattice direction (`uvw`) or a face (`hkl`) under a
+/// `orbit(x)` of `Setting`: the orbit of a lattice direction (`Uvw`) or a face (`Hkl`) under a
 /// point group.
 ///
 /// # Errors
@@ -510,7 +521,7 @@ pub fn setting_orbit(
     #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
-    #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl'")] kind: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "'Uvw' | 'Hkl'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] site: &[f64],
 ) -> Result<Vec<f64>, JsValue> {
     by_setting!(family, "orbit", point, |K, N, OPERATION| {
@@ -601,17 +612,34 @@ impl<const N: usize> IdentifiedParts<N> {
 /// `ts/sites.ts`): its site, of the kind given, and the rest of its fields.
 struct SiteFields {
     site: Coefficients,
-    rest: SiteRest,
+    rest: SiteRest<Given>,
 }
 
-/// The fields of a site symmetry after its site: the indices of its operations, its group, the
-/// lattice translations, its multiplicity and whether it is general.
-struct SiteRest {
+/// The fields of a site symmetry after its site: the indices of its operations, its group, of
+/// operations `G` as the layer wrote them, the lattice translations, its multiplicity and whether
+/// it is general.
+pub(crate) struct SiteRest<G> {
     operations: Vec<i64>,
-    group: Vec<Given>,
+    pub(crate) group: Vec<G>,
     translations: Vec<Vec<i64>>,
     multiplicity: i64,
     is_general: bool,
+}
+
+impl<G> SiteRest<G> {
+    /// The fields that the layer wrote next, each operation of the group read by `read`.
+    pub(crate) fn read_from(
+        r: &mut Input,
+        read: impl FnMut(&mut Input) -> Result<G, Refusal>,
+    ) -> Result<Self, Refusal> {
+        Ok(Self {
+            operations: r.integers(),
+            group: r.list(read)?,
+            translations: r.list(|r| Ok(r.integers()))?,
+            multiplicity: r.integer(),
+            is_general: r.boolean(),
+        })
+    }
 }
 
 impl SiteFields {
@@ -625,13 +653,7 @@ impl SiteFields {
             };
             Ok(Self {
                 site,
-                rest: SiteRest {
-                    operations: r.integers(),
-                    group: r.list(Given::read_from)?,
-                    translations: r.list(|r| Ok(r.integers()))?,
-                    multiplicity: r.integer(),
-                    is_general: r.boolean(),
-                },
+                rest: SiteRest::read_from(r, Given::read_from)?,
             })
         })
     }
@@ -654,31 +676,37 @@ enum SiteKind {
 /// names it: any other kind is a mismatch, which no caller causes.
 fn site_kind(kind: &JsValue, operation: &'static str) -> Result<SiteKind, Refusal> {
     match layer_text(kind, "the kind of the site", operation)?.as_str() {
-        "uvw" => Ok(SiteKind::Uvw),
-        "hkl" => Ok(SiteKind::Hkl),
+        "Uvw" => Ok(SiteKind::Uvw),
+        "Hkl" => Ok(SiteKind::Hkl),
         "exact" => Ok(SiteKind::Exact),
         "float" => Ok(SiteKind::Float),
         other => Err(Refusal::mismatch(
             operation,
-            format!("the kind of the site is uvw, hkl, exact or float, not {other}"),
+            format!("the kind of the site is Uvw, Hkl, exact or float, not {other}"),
         )),
     }
 }
 
 /// The fields of a site symmetry that an instance passes, but its site, read in the dimension `N`,
-/// its operations those of the type `SymOp<N, T, W>`, of a point group or of a group with
-/// translations, without or with time reversal.
-struct GivenSite<const N: usize, T, W> {
+/// its operations those of the type `O` of the crate (`SymOp<N, T, W>`, of a point group or of a
+/// group with translations, without or with time reversal; `CartesianOp<N, T>`, of a Cartesian
+/// group).
+pub(crate) struct GivenSite<const N: usize, O> {
     operations: Vec<usize>,
-    group: Vec<SymOp<N, T, W>>,
+    group: Vec<O>,
     translations: Vec<Vector<i64, N>>,
     multiplicity: usize,
     is_general: bool,
 }
 
-impl<const N: usize, T: Reversal, W: Translation<N>> GivenSite<N, T, W> {
-    /// The fields of `operation`, but the site, as the crate's types of the dimension and kind.
-    fn read(rest: SiteRest, operation: &'static str) -> Result<Self, Refusal> {
+impl<const N: usize, O> GivenSite<N, O> {
+    /// The fields of `operation`, but the site, as the crate's types, each operation of the group
+    /// read by `typed`, which names it by the name it is given.
+    pub(crate) fn read<G>(
+        rest: SiteRest<G>,
+        operation: &'static str,
+        typed: impl Fn(G, &str, &'static str) -> Result<O, Refusal>,
+    ) -> Result<Self, Refusal> {
         let operations = rest
             .operations
             .into_iter()
@@ -687,7 +715,7 @@ impl<const N: usize, T: Reversal, W: Translation<N>> GivenSite<N, T, W> {
         let group = rest
             .group
             .into_iter()
-            .map(|op: Given| op.typed::<N, T, W>("an operation of the group", operation))
+            .map(|op| typed(op, "an operation of the group", operation))
             .collect::<Result<Vec<_>, _>>()?;
         let translations = rest
             .translations
@@ -704,7 +732,7 @@ impl<const N: usize, T: Reversal, W: Translation<N>> GivenSite<N, T, W> {
     }
 
     /// The site symmetry of the crate of the site and the fields.
-    fn of<X: Site<Translation = Vector<i64, N>>>(self, site: X) -> SiteSymmetry<X, SymOp<N, T, W>> {
+    pub(crate) fn of<X: Site<Translation = Vector<i64, N>>>(self, site: X) -> SiteSymmetry<X, O> {
         SiteSymmetry {
             site,
             operations: self.operations,
@@ -723,12 +751,11 @@ macro_rules! point_group_of {
         let SiteFields { site, rest } = $fields;
         let site = site.fixed::<$n>("the site", $op)?;
         let (of_affine, of_point) = if $affine {
-            (
-                Some(GivenSite::<$n, $t, Vector<Rational, $n>>::read(rest, $op)?),
-                None,
-            )
+            let typed = Given::typed::<$n, $t, Vector<Rational, $n>>;
+            (Some(GivenSite::<$n, _>::read(rest, $op, typed)?), None)
         } else {
-            (None, Some(GivenSite::<$n, $t, ()>::read(rest, $op)?))
+            let typed = Given::typed::<$n, $t, ()>;
+            (None, Some(GivenSite::<$n, _>::read(rest, $op, typed)?))
         };
         macro_rules! identified {
             ($site:expr) => {
@@ -751,7 +778,7 @@ macro_rules! point_group_of {
 }
 
 /// `pointGroup()` of `SiteSymmetry`: the point group of the site symmetry of a lattice direction
-/// (`uvw`), a face (`hkl`) or a point (`exact`, `float`), of a point group or of a group with
+/// (`Uvw`), a face (`Hkl`) or a point (`exact`, `float`), of a point group or of a group with
 /// translations (`affine`), its operations without or with time reversal (`magnetic`),
 /// identified as a point group of the catalogue of its dimension, a magnetic point group where
 /// they carry time reversal.
@@ -763,7 +790,7 @@ macro_rules! point_group_of {
 /// family; the crate's refusals.
 #[wasm_bindgen]
 pub fn site_symmetry_point_group(
-    #[wasm_bindgen(unchecked_param_type = "'uvw' | 'hkl' | 'exact' | 'float'")] kind: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "'Uvw' | 'Hkl' | 'exact' | 'float'")] kind: &JsValue,
     #[wasm_bindgen(unchecked_param_type = "boolean")] affine: bool,
     #[wasm_bindgen(unchecked_param_type = "boolean")] magnetic: bool,
     #[wasm_bindgen(unchecked_param_type = "Float64Array")] site_symmetry: &[f64],
