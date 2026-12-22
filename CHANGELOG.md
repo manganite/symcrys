@@ -21,7 +21,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     (`Setting::change_from_standard`), the basis from which the crate builds it, the change ITA
     prints (ITA 2016 Table 1.5.1.1). Every key writes its symbol (`symbol()`, the text of its
     `Display`), the crystal classes and the magnetic point groups also their Schoenflies and
-    Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`).
+    Shubnikov symbols (`schoenflies_symbol`, `shubnikov_symbol`). A key is read from its symbol in
+    ITC and from names in common use: `pmg` for the plane group `p2mg`, `p2` for the frieze group
+    `p211`.
   - Wyckoff positions, site symmetry, orbits and crystal forms of directions, faces and points,
     for point groups and groups with translations alike, a Wyckoff position with the operations of
     its site symmetry and a crystal form with those of its face symmetry

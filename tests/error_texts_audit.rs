@@ -790,7 +790,8 @@ fn the_texts_of_the_families_list_what_is_read() {
             read::<FriezeGroup>("p5"),
             "FriezeGroup::from_str: \"p5\" is not the symbol of a frieze group in the setting \
              (ab): the lattice letter p, or pa, then the rotation and the characters of [10] and \
-             [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, pa2mg)",
+             [01] (p1, p211, p1m1, p11m, p11g, p2mm, p2mg; p 2 m g, pa2mg), or p2, in common \
+             use for p211",
         ),
         (
             read::<LinePointGroup>("2"),

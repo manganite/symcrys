@@ -136,8 +136,8 @@ standard setting `3 2 1`; `-3 2/m` needs none, as no other setting of `-3m` has 
 The qualifiers are those of the headings of ITA, `hexagonal axes`, `rhombohedral axes`,
 `unique axis b` and `unique axis c`, and `unique axis a` alike. A text is the key, the short or the
 full symbol of a setting in the Hermann–Mauguin spellings that a key is read in (the overbar and
-the prime as print and typesetting write them, `m3m`, the short symbols of the plane groups of
-International Tables (1952) such as `pmg`), with or without spaces, and its qualifier in any case
+the prime as print and typesetting write them, `m3m`, names in common use such as `pmg`
+for the plane group `p2mg`), with or without spaces, and its qualifier in any case
 and with any white space. A Schoenflies symbol names a group but none of its settings, and is
 refused as the text of a setting. Every setting is read back from its text as the same setting.
 
