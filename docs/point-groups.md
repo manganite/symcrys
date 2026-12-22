@@ -7,8 +7,8 @@ has, and which points are equivalent. A point group is a group whose lattice of 
 rank 0 ([Families and keys](families.md)): its operations are matrices W without translations.
 Directions, faces and crystal forms are questions of these matrices; points and their Wyckoff
 positions are questions of positions, which symcrys answers by the one rule it applies to every
-rank of lattice, the point groups included. The magnetic point groups answer the same questions,
-each operation with its time reversal; they are not shown here.
+rank of lattice, the point groups included. The magnetic point groups answer these questions but
+that of the crystal forms, each operation with its time reversal; they are not shown here.
 
 The examples follow low-temperature α-quartz, whose space groups P3₁21 and P3₂21 (ITA 2016, p. 33)
 have the point group 32, here in its standard setting `321` with hexagonal axes, which ITA prints
@@ -120,10 +120,9 @@ In `321`, the face (0001) is kept by the threefold axis: its face symmetry is `3
 `3`, and two faces, (0001) and (000-1), are equivalent. The face (11-20) is kept by the twofold axis
 along [110], with the face symmetry `2` that ITA writes `.2.` and the multiplicity 3 (Table
 3.2.3.2, p. 754); no setting of `2` has its twofold axis along that direction. The change
-`1/2(b-c),1/2(b+c),a` gives the basis of `321` in the basis of the standard setting of `2`, so that
-b of that setting, the twofold axis, is a + b of `321`, the direction [110]. The face (10-10) is
-general: the hexagonal prism of 32 is a
-form of the general position.
+`1/2(b-c),1/2(b+c),a;0,0,0` gives the basis of `321` in the basis of the standard setting of `2`, so
+that b of that setting, the twofold axis, is a + b of `321`, the direction [110]. The face (10-10)
+is general: the hexagonal prism of 32 is a form of the general position.
 
 ```{example} face_site_symmetry
 ```
@@ -135,7 +134,7 @@ form of the general position.
 :sync: rust
 
 `site_symmetry(x)` of a setting takes a `Uvw` or an `Hkl` (or a point, below) and gives a
-`SiteSymmetry<X, PointOp<N>>`, whose fields are `site`, `operations` (the indices into
+`SiteSymmetry<X, PointOp<N>>`, with the fields `site`, `operations` (the indices into
 `operations()` of the setting, counted from 0), `group` (those operations), `multiplicity` and
 `is_general`. Its `point_group()` gives an `Identified`, whose methods are `key()`, `setting()`, an
 `Option`, `change_from_standard()`, a `CoordinateChange<N>` written by `Display`, and
@@ -147,7 +146,7 @@ carried onto it. A zero vector is refused with `Error::ZeroVector`.
 :sync: python
 
 `site_symmetry(x)` of a setting takes a `Uvw` or an `Hkl` (or a point, below) and gives a
-{py:class}`~symcrys.SiteSymmetry`, whose attributes are `site`, `operations` (the indices into
+{py:class}`~symcrys.SiteSymmetry`, with the attributes `site`, `operations` (the indices into
 `operations()` of the setting, counted from 0), `group` (those operations), `multiplicity` and
 `is_general`. Its `point_group()` gives an {py:class}`~symcrys.Identified`, whose methods are
 `key()`, `setting()`, `None` where no setting has the operations, `change_from_standard()`, a
@@ -160,7 +159,7 @@ of `group` the index of the operation of the standard setting carried onto it. A
 :sync: typescript
 
 `siteSymmetry(x)` of a setting takes a `Uvw` or an `Hkl` (or a point, below) and gives a
-`SiteSymmetry`, whose properties are `site`, `operations` (the indices into `operations()` of the
+`SiteSymmetry`, with the properties `site`, `operations` (the indices into `operations()` of the
 setting, counted from 0), `group` (those operations), `multiplicity` and `isGeneral`. Its
 `pointGroup()` gives an `Identified`, whose methods are `key()`, `setting()`, `undefined` where no
 setting has the operations, `changeFromStandard()`, a `CoordinateChange` written by `toString()`,
@@ -253,8 +252,8 @@ rhombohedron and the hexagonal prism; in `b` the trigonal prism and in `a` the p
 `crystal_forms()` of a setting of a crystal class, a plane point group or a point group of the
 line gives a slice of `CrystalForm<N>`, whose methods are `letter()`, `multiplicity()`,
 `face_symmetry_symbol()`, `face_symmetry_operations()`, `is_basic()`, `form_type()` and
-`miller_indices()`, a `SymbolicIndices<N>` written by `Display`; `substitute(values)`, of an
-`Hkl<N>` of values of h, k and l, gives one face of the form.
+`miller_indices()`. The last gives a `SymbolicIndices<N>`, written by `Display`, whose
+`substitute(values)` takes the values of h, k and l as an `Hkl<N>` and gives that face of the form.
 ````
 
 ````{tab-item} Python
@@ -263,8 +262,9 @@ line gives a slice of `CrystalForm<N>`, whose methods are `letter()`, `multiplic
 `crystal_forms()` of a setting of a crystal class, a plane point group or a point group of the
 line gives a list of {py:class}`~symcrys.CrystalForm`, whose methods are `letter()`,
 `multiplicity()`, `face_symmetry_symbol()`, `face_symmetry_operations()`, `is_basic()`,
-`form_type()` and `miller_indices()`, a {py:class}`~symcrys.SymbolicIndices` written by `str()`;
-`substitute(values)`, of an `Hkl` of values of h, k and l, gives one face of the form.
+`form_type()` and `miller_indices()`. The last gives a {py:class}`~symcrys.SymbolicIndices`,
+written by `str()`, whose `substitute(values)` takes the values of h, k and l as an `Hkl` and gives
+that face of the form.
 ````
 
 ````{tab-item} TypeScript
@@ -273,8 +273,8 @@ line gives a list of {py:class}`~symcrys.CrystalForm`, whose methods are `letter
 `crystalForms()` of a setting of a crystal class, a plane point group or a point group of the line
 gives an array of `CrystalForm`, whose methods are `letter()`, `multiplicity()`,
 `faceSymmetrySymbol()`, `faceSymmetryOperations()`, `isBasic()`, `formType()` and
-`millerIndices()`, a `SymbolicIndices` written by `toString()`; `substitute(values)`, of an `Hkl` of
-values of h, k and l, gives one face of the form.
+`millerIndices()`. The last gives a `SymbolicIndices`, written by `toString()`, whose
+`substitute(values)` takes the values of h, k and l as an `Hkl` and gives that face of the form.
 ````
 `````
 
@@ -384,10 +384,9 @@ arrays of coefficients and give a `number`.
 The symmetry elements of a point group all pass through the origin, which every operation fixes
 (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): a rotation axis (in the plane a rotation point), a
 rotoinversion axis with its inversion point, a mirror, and an inversion centre. Each element has
-its kind, written by its text form, its n, the axis of its defining operation (of a mirror its
-normal), and its location. The elements of a point group of the catalogue are those of the
-operations that ITA prints for the symmorphic space group with a primitive lattice; how they are
-taken and listed is stated in the conventions,
+its kind, written by its text form, its n (of an axis or a rotation point its order, 2 for a
+mirror, 1 for a centre), its axis, for a mirror the normal, and its location; a centre and a
+rotation point have no axis. How the elements are taken and listed is stated in
 [`docs/conventions.md`, "Symmetry elements"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symmetry-elements).
 The elements of a group with translations, their locations off the origin, glide and screw
 components and their translates, are the subject of the chapter on groups with translations.
@@ -406,27 +405,30 @@ the rotoinversion axis 3̄ along `0,0,z` with its inversion point 0,0,0, the two
 ````{tab-item} Rust
 :sync: rust
 
-`symmetry_elements()` of a setting gives a slice of `SymmetryElement<N>`, whose fields are `kind`, a
+`symmetry_elements()` of a setting gives a slice of `SymmetryElement<N>`, with the fields `kind`, a
 `SymmetryElementKind` written by `Display`, `n`, `axis`, an `Option<Uvw<N>>`, `location`, a
-`Coordinates<N>`, and `inversion_point`, `Some` for a rotoinversion axis.
+`Coordinates<N>`, and `inversion_point`, `Some` for a rotoinversion axis; those of a glide or screw
+and of time reversal have no part in the groups shown here.
 ````
 
 ````{tab-item} Python
 :sync: python
 
-`symmetry_elements()` of a setting gives a list of {py:class}`~symcrys.SymmetryElement`, whose
-attributes are `kind`, a `SymmetryElementKind` written by `str()`, `n`, `axis`, a `Uvw` or `None`,
+`symmetry_elements()` of a setting gives a list of {py:class}`~symcrys.SymmetryElement`, with the
+attributes `kind`, a `SymmetryElementKind` written by `str()`, `n`, `axis`, a `Uvw` or `None`,
 `location`, a {py:class}`~symcrys.Coordinates`, and `inversion_point`, an array of `Fraction` for a
-rotoinversion axis and `None` otherwise.
+rotoinversion axis and `None` otherwise; those of a glide or screw and of time reversal have no part
+in the groups shown here.
 ````
 
 ````{tab-item} TypeScript
 :sync: typescript
 
-`symmetryElements()` of a setting gives an array of `SymmetryElement`, whose properties are `kind`,
+`symmetryElements()` of a setting gives an array of `SymmetryElement`, with the properties `kind`,
 a `SymmetryElementKind` written by `SymmetryElementKind.format(kind)`, `n`, `axis`, a `Uvw` or
 `undefined`, `location`, a `Coordinates`, and `inversionPoint`, an array of `Rational` for a
-rotoinversion axis and `undefined` otherwise.
+rotoinversion axis and `undefined` otherwise; those of a glide or screw and of time reversal have no
+part in the groups shown here.
 ````
 `````
 
