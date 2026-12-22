@@ -17,6 +17,7 @@ each language is made by the native tool of that language.
 getting-started
 families
 settings
+lattices
 point-groups
 groups-with-translations
 magnetic-point-groups
