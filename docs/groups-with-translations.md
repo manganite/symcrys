@@ -333,9 +333,10 @@ point, which also takes the options `{ latticeBasis, tolerance }`.
 ## Asymmetric units
 
 The asymmetric unit of a group with translations is the one its family prints, given by its
-inequalities (a,b)·(x,y) ≤ c; the region they bound is computed from them: its vertices, its
-facets and, where it is unbounded, its directions. A printed double inequality is two of them, so
-that 0 ≤ x ≤ 1/2 is (−1,0)·(x,y) ≤ 0 and (2,0)·(x,y) ≤ 1. A point group has no asymmetric unit.
+inequalities, (m,n)·(x,y) ≤ c in the plane and m·x ≤ c on the line, with integers m, n and c; the
+region they bound is computed from them: its vertices, its facets and, where it is unbounded, its
+directions. A printed double inequality is two of them, so that 0 ≤ x ≤ 1/2 is (−1,0)·(x,y) ≤ 0
+and (2,0)·(x,y) ≤ 1 in the plane. A point group has no asymmetric unit.
 The example prints the units of `p4gm` (0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; y ≤ 1/2 − x, ITA 2016 p. 187),
 of `p6mm`, whose vertices ITA 2016 prints on p. 192, and of the frieze group `p11m` (0 ≤ x ≤ 1;
 0 ≤ y, ITC Vol. E p. 35), unbounded along b. The print sources, the order of the inequalities and
@@ -380,21 +381,22 @@ array of integers, and its `bound`; `vertices()`, arrays of `Rational`; `facets(
 A symmetry element is the geometric element of a set of operations: its location, a point or a
 line of the plane (a point of the line), with the operations whose location it is (ITA 2016
 § 1.2.3, Table 1.2.3.1, pp. 20–21). It has a kind, written as a word of the name ITA gives it: a
-rotation point, named after the highest n of a rotation about it; a mirror line, which holds a
-reflection; a glide line, which holds glide reflections only, with its glide vector. The elements
-are listed once modulo the lattice and the centring, or as every translate that meets a box, its
-boundary included; which translate stands for an element, which glide vector, and the order of
-the list are stated in
+rotation point of the plane, named after the highest n of a rotation about it; a mirror line, on
+the line a mirror point, which holds a reflection; a glide line, which holds glide reflections
+only, with its glide vector. The elements are listed once modulo the lattice and the centring, or
+as every translate that meets a box, its boundary included; which translate stands for an element,
+which glide vector, and the order of the list are stated in
 [`docs/conventions.md`, "Symmetry elements"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symmetry-elements).
 The elements of a point group, all through the origin, are shown in the chapter on point groups.
 
-The elements of `p4gm` hold those of the operations ITA 2016 prints on p. 187: the fourfold
+Among the elements of `p4gm` are those of the operations ITA 2016 prints on p. 187: the fourfold
 point 0,0 of (2), (3) and (4), the glide lines 1/4,y with glide vector 0,1/2 and x,1/4 with 1/2,0
 of (5) and (6), the glide line x,x with 1/2,1/2 of (7) and the mirror line x+1/2,−x of (8). The
-others are those of these operations combined with lattice translations, as the diagram of p. 187
-draws them: the fourfold point 1/2,1/2, the twofold points 1/2,0 and 0,1/2, the mirror line
-x+1/2,x and the glide lines 3/4,y, x,3/4 and x,−x. Of the 23 elements that meet the unit cell,
-four glide lines touch it at a corner only, where the diagram draws none.
+others are those of these operations combined with lattice translations: the fourfold point
+1/2,1/2, the twofold points 1/2,0 and 0,1/2, the mirror line x+1/2,x and the glide lines 3/4,y,
+x,3/4 and x,−x. The diagram of p. 187 draws the last by its translate x+1,−x, the second diagonal
+of the cell. Of the 23 elements that meet the unit cell, it leaves out the four glide lines that
+touch the cell at a corner only: x,−x, x+2,−x, x+1,x and x−1,x.
 
 ```{example} symmetry_elements_of_a_group
 ```
@@ -420,7 +422,8 @@ and gives a `Vec<SymmetryElement<N>>`.
 `kind`, a {py:class}`~symcrys.SymmetryElementKind` written by `str()`, `n`, `location`, a
 {py:class}`~symcrys.Coordinates`, `axis`, `intrinsic_translation`, the glide vector of a glide
 line or `None`, `inversion_point` and `has_time_reversal`; `dimension()` is that of the location.
-`symmetry_elements_in(lower, upper)` takes the corners of the box as sequences of `Fraction`.
+`symmetry_elements_in(lower, upper)` takes the corners of the box as sequences of `Fraction` or
+`int`.
 ````
 
 ````{tab-item} TypeScript

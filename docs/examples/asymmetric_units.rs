@@ -1,5 +1,5 @@
 //! The asymmetric units of two plane groups and of a frieze group: the inequalities
-//! (a,b)·(x,y) ≤ c that bound each, and the vertices and unbounded directions of the region.
+//! (m,n)·(x,y) ≤ c that bound each, and the vertices and unbounded directions of the region.
 
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::plane_groups::PlaneGroup;
