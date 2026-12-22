@@ -1424,9 +1424,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     so that `require` loads the package as well as `import`. `engines` names Node 22.12, from which
     `require` loads an ES module; the package sets no `sideEffects`, which would let a bundler drop
     the initialisation. How an application loads the package (in Vite, in a progressive web app,
-    after its first render) is the section "Loading" of [the README of the
-    package](symcrys-wasm/README.md#loading); the limit of the precache it sets for a progressive
-    web app is the budget of the module below, so that it holds for every version of the package.
+    after its first render) is a section of [the chapter "Getting started" of the
+    guide](../docs/getting-started.md#the-npm-package-in-a-web-application); the limit of the
+    precache it sets for a progressive web app is the budget of the module below, so that it holds
+    for every version of the package.
     The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one codegen
     unit, `panic = "abort"`, the names of the functions stripped), so that the profiles of the crate
     stay as they are. A module that reached the calls the benchmarks time measured 1.70 MB, 0.52 MB
@@ -1456,13 +1457,17 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     properties and the getters of native classes, which `doctest` does not find; in TypeScript the
     members of classes, namespaces and the constant objects of decisions 12 and 13), checks the
     results, and requires an example on each.
-    The README of the npm package is checked by the same test, by the info strings of its fenced
-    blocks: a block `ts` is an example, run as those of the declarations; a block `sh` is a
-    command; a block fenced with the path of a file after its language (`ts vite.config.ts`,
-    `tsx src/App.tsx`) is a file of an application, which needs the application's dependencies
-    (Vite, its plugins, React) and is not run: the files are compiled together under `strict`
-    against the declarations of the package and declarations of the types they use of those
-    dependencies, which the test declares. Any other info string is refused.
+    The README of each package, as the package holds it, is checked by the tests of the package, by
+    the info strings of its fenced blocks: a block `pycon` (Python) or `ts` (TypeScript) is an
+    example, run as those of the docstrings or of the declarations; a block `sh` is a command; any
+    other info string is refused. The chapter "Getting started" of the guide shows, beside its
+    example in three languages, how a web application loads the npm package, and the test of that
+    package checks its blocks in TypeScript: a block `ts` is an example, run likewise; a block
+    `{code-block} ts` or `{code-block} tsx` with the path of a file as its caption is a file of an
+    application, which needs the application's dependencies (Vite, its plugins, React) and is not
+    run: the files are compiled together under `strict` against the declarations of the package and
+    declarations of the types they use of those dependencies, which the test declares. A block in
+    TypeScript or JavaScript fenced otherwise is refused.
 20. **The boundary of the npm package.** Data cross the boundary as flat data, in both
     directions in one encoding: their numbers in one `Float64Array`, a number as it is, an integer
     as its `number`, a boolean as 0 or 1, a text as its UTF-16 code units, a list after its

@@ -10,8 +10,9 @@ import { SymbolicIndices, readSymbolic } from './indices.js';
 import { GIVEN, describe, given, instance, jsonObject, sameNumbers } from './values.js';
 import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from './vocabulary.js';
 
-/** The type of crystal form of any dimension. The layer's own name: a published declaration
- * writes the type out (`crates/MAPPING.md`, decision 24). */
+// The layer's own name: a published declaration writes the type out (`crates/MAPPING.md`,
+// decision 24).
+/** The type of crystal form of any dimension. */
 type AnyFormType = CrystalFormType | PlaneCrystalFormType | LineCrystalFormType;
 
 /** The crystal forms of the parts the crate gave. */

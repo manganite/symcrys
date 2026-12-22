@@ -1,34 +1,76 @@
-# symcrys (Rust)
+# symcrys
 
-Crystallographic symmetry in Rust, following the _International Tables for Crystallography_ (ITC),
-on one exact core for every family of groups: the 32 crystal classes and the 122 magnetic point
-groups, the 10 plane point groups and the 17 plane groups, the 7 frieze groups, and the 2 point
-groups and 2 space groups of one dimension. Each group has its settings, operations and symbols;
-the crate computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms,
-changes of coordinates and the forms of property tensors. The pins of computed results of its
-predecessor [symcrys](https://github.com/manganite/symcrys) run as a regression test; the crate
-has no required runtime dependencies (`serde` behind the feature `serde`).
+Crystallographic symmetry in Rust, following the _International Tables for Crystallography_ (ITC). A
+group read from its Hermann–Mauguin symbol has its settings, operations and symbols; from these the
+crate computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms,
+changes of coordinates and the forms of property tensors. Operations in a lattice basis are exact:
+integer matrices with rational translations.
 
-The crate is not yet on crates.io; add it from the repository:
+The families of groups that symcrys reads from their symbols:
+
+- in space, the 32 crystal classes and the 122 magnetic point groups;
+- in the plane, the 10 plane point groups, the 17 plane groups and the 7 frieze groups;
+- in one dimension, the 2 point groups and the 2 space groups.
+
+A group can also be given by its operations: a line, plane or space group as an `AffineGroup`, which
+gives its point group and the site symmetry and orbits of points, and a point group of space in any
+orientation as a `CartesianGroup`, which gives the forms of its tensors and the site symmetry and
+orbits of directions. The space, rod and layer groups and the magnetic groups with translations have
+no symbols, settings or Wyckoff positions here, and a space group given by its operations is not
+identified as one of the 230 types.
+
+The library also exists for [Python](crates/symcrys-py/README.md) and
+[TypeScript](crates/symcrys-wasm/README.md), with an API in the idiom of each language.
+
+## Installation
+
+The crate needs Rust 1.88 or later. It is not yet on crates.io; add it from the repository:
 
 ```toml
 [dependencies]
 symcrys = { git = "https://github.com/manganite/symcrys_rust" }
 ```
 
+It has no required dependencies. The feature `serde` implements `Serialize` and `Deserialize` for
+the value types.
+
+## Example
+
+The Wyckoff positions of the plane group `p4gm`, computed from its operations: the multiplicity and
+letter of each, its site symmetry and the first of its coordinates, as ITC prints them (Vol. A,
+2016, p. 187).
+
 ```rust
-use symcrys::Uvw;
-use symcrys::crystal_classes::CrystalClass;
+use symcrys::plane_groups::PlaneGroup;
 
 fn main() -> Result<(), symcrys::Error> {
-    let class: CrystalClass = "m-3m".parse()?;
-    assert_eq!(class.order(), 48);
-    let setting = class.standard_setting();
-    let site = setting.site_symmetry(Uvw([1, 1, 0]))?;
-    assert_eq!(site.multiplicity, 12);
+    let setting = "p4gm".parse::<PlaneGroup>()?.standard_setting();
+    let rows: Vec<String> = setting
+        .wyckoff_positions()
+        .iter()
+        .map(|p| {
+            let place = format!("{}{}", p.multiplicity(), p.letter());
+            format!("{place} {} {}", p.site_symmetry_symbol(), p.coordinates()[0])
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        ["8d 1 x,y", "4c ..m x,x+1/2", "2b 2.mm 1/2,0", "2a 4.. 0,0"]
+    );
     Ok(())
 }
 ```
+
+## Documentation
+
+- **Guide**: [Getting started](docs/getting-started.md) and the chapters beside it in
+  [`docs/`](docs/). They are the pages of a documentation site that is not published yet; the
+  examples it shows in them are the files of [`docs/examples/`](docs/examples/). How the site is
+  built: [Development](#development).
+- **Reference**: the rustdoc of the crate, which cites the print sources of the results and which
+  `cargo doc --open -p symcrys` builds.
+- **Conventions**: [the frames, settings, symbols and tolerances](docs/conventions.md)
+  with their print sources.
 
 ## Development
 
@@ -83,7 +125,8 @@ npm run build                              # the module (profile `wasm`) and its
                                            #   tsc into dist/
 npm test                                   # node --test: the API, the declarations against the
                                            #   exports, the examples of the docs, of the
-                                           #   package's README and of the guide of the site, the
+                                           #   package's README and of the guide of the site (the
+                                           #   files of an application in it compiled), the
                                            #   package against crates/MAPPING.md, the size of the
                                            #   module against its budget
 npm run typecheck                          # tsc on a caller of the declarations
@@ -103,8 +146,8 @@ rm -rf ../../target/wheels                 # so that the next line builds the on
 maturin build --release --locked --out ../../target/wheels
 python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
 python -m pytest                           # with the package against crates/MAPPING.md, the
-                                           #   examples of the docs and those of the guide of the
-                                           #   site
+                                           #   examples of the docs, of the package's README and
+                                           #   of the guide of the site
 python -m mypy --strict python tests scripts ../../docs/examples
 python -m mypy.stubtest symcrys            # the stubs against the native module
 python scripts/benchmark.py --runs 3       # not a gate: the calls of the groups of a caller, of

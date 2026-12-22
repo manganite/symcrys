@@ -431,8 +431,8 @@ dimensional!(
 /// A property tensor of the dimension 1, 2 or 3, of a specification: its components, the first
 /// index the slowest, checked by the crate when it is made against the intrinsic symmetry of the
 /// specification within the tolerance of components; turned into another frame by an
-/// `OrthogonalMatrix`, and of space read from and written in Voigt's notation. Prepared once
-/// when it is made (rule Q). The crate's ``Tensor``, with its print sources:
+/// `OrthogonalMatrix`, and of space read from and written in Voigt's notation. Prepared once when
+/// it is made. The crate's ``Tensor``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.Tensor.html>.
 ///
 /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
@@ -807,7 +807,7 @@ impl Tensor {
 
 /// An orthogonal matrix of the dimension 1, 2 or 3, proper or improper, checked once within a
 /// tolerance of operations when it is made: the change of a right-handed orthonormal frame, its
-/// rows the new axes in the old frame, by which a `Tensor` is turned into another frame (rule Q).
+/// rows the new axes in the old frame, by which a `Tensor` is turned into another frame.
 /// The crate's ``OrthogonalMatrix``, with its print sources:
 /// <https://docs.rs/symcrys/latest/symcrys/struct.OrthogonalMatrix.html>.
 ///

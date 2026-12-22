@@ -18,10 +18,11 @@ from symcrys import _native
 from symcrys._variants import _nest, _Variant
 
 
+# The rule of these classes: `crates/MAPPING.md`, rule D.
 class _Defect(_Variant):
-    """A defect of an error, of the classes of rule D: a variant of the crate's enumeration as a
-    class with its fields. Two defects are equal where they are of one variant with equal
-    fields, as in the crate, and ``str()`` is the crate's text."""
+    """A defect of an error: a variant of the crate's enumeration as a class with its fields. Two
+    defects are equal where they are of one variant with equal fields, as in the crate, and
+    ``str()`` is the crate's text."""
 
     __slots__ = ()
 

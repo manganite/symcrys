@@ -427,8 +427,8 @@ where
     /// that turns the standard setting onto them and the correspondence of the caller's
     /// operations; none for a finite group that is not crystallographic (a fivefold rotation, too
     /// many elements). Named by how often each combination of determinant, trace and time
-    /// reversal occurs, which differs for every group of a family (`docs/conventions.md`, "Point
-    /// group of a list of operations").
+    /// reversal occurs, which differs for every group of a family (`docs/conventions.md`, "Groups
+    /// of a list of operations").
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlanePointGroup;
