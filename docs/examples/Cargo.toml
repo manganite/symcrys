@@ -34,3 +34,63 @@ name = "getting_started"
 path = "getting_started.rs"
 test = false
 doctest = false
+
+[[bin]]
+name = "family_keys"
+path = "family_keys.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "reading_keys"
+path = "reading_keys.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "key_in_family"
+path = "key_in_family.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "key_properties"
+path = "key_properties.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "settings_of_a_group"
+path = "settings_of_a_group.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "selecting_a_setting"
+path = "selecting_a_setting.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "setting_text"
+path = "setting_text.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "setting_change"
+path = "setting_change.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "setting_refusals"
+path = "setting_refusals.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "symbol_positions"
+path = "symbol_positions.rs"
+test = false
+doctest = false
