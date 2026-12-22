@@ -195,13 +195,13 @@ fn finite_order<const N: usize>(w: &Matrix<i64, N>) -> Result<()> {
 /// The closure of the operations modulo the law's lattice: the identity, the operations that are
 /// new, then the products of two elements in the order in which they are found.
 ///
-/// A closure of its own beside [`Group::from_generators`], for two reasons. The order of the list:
-/// the operations of the caller come first, each found by its place in its list, where that
-/// function lists the group coset by coset, ITA's order from ITA's selected generators. And the
-/// refusal of an infinite group: each product is tested for a linear part of infinite order
-/// ([`finite_order`]) before its powers grow, so that the group is refused as
-/// [`Error::OrderExceeded`], where that function, whose generators are of the catalogue, multiplies
-/// on until an entry overflows or the bound is reached.
+/// A closure of its own beside [`Group::from_generators`], for two reasons. The order of the list,
+/// which [`AffineGroup::new`] states: the operations of the caller that are new come before every
+/// product, in their order, where that function lists the group coset by coset, ITA's order from
+/// ITA's selected generators. And the refusal of an infinite group: each product is tested for a
+/// linear part of infinite order ([`finite_order`]) before its powers grow, so that the group is
+/// refused as [`Error::OrderExceeded`], where that function, whose generators are of the catalogue,
+/// multiplies on until an entry overflows or the bound is reached.
 fn close<const N: usize>(
     law: &AffineLaw<N, NonMagnetic>,
     operations: &[AffineOp<N>],

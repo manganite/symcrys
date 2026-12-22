@@ -4,7 +4,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use super::linear_forms::{FormLetters, POINT_LETTERS, listed, read_forms, write_forms};
+use super::linear_forms::{FormLetters, POINT_LETTERS, letter_list, read_forms, write_forms};
 use crate::error::{Error, Result};
 use crate::math::matrix::assert_small;
 use crate::math::{Matrix, Rational, Vector};
@@ -108,7 +108,7 @@ impl<const N: usize> FromStr for Coordinates<N> {
                 format!(
                     "one coordinate for each of the parameters {}, each a sum of terms in them \
                      and a constant, separated by commas where there are several, such as {}",
-                    listed::<N>(POINT_LETTERS),
+                    letter_list::<N>(POINT_LETTERS),
                     (0..N)
                         .map(|j| if j == 0 {
                             "-x+1/2".to_string()

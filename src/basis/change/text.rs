@@ -7,7 +7,7 @@ use std::str::FromStr;
 
 use super::CoordinateChange;
 use crate::basis::linear_forms::{
-    BASIS_LETTERS, FormLetters, FormRefusal, listed, read_fractions, read_vector, write_vector,
+    BASIS_LETTERS, FormLetters, FormRefusal, letter_list, read_fractions, read_vector, write_vector,
 };
 use crate::error::{Error, Result};
 use crate::math::matrix::assert_small;
@@ -73,7 +73,7 @@ fn example<const N: usize>() -> CoordinateChange<N> {
 
 /// What the text of a change of the dimension `N` is, with an example.
 fn expected<const N: usize>() -> String {
-    let letters = listed::<N>(BASIS_LETTERS);
+    let letters = letter_list::<N>(BASIS_LETTERS);
     format!(
         "a change of coordinates: the new basis vectors, one for each of {letters}, each a sum of \
          terms in them with integers or fractions as coefficients, or a fraction before such a \

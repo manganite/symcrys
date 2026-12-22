@@ -9,7 +9,7 @@ use super::types::{form_type, over_common_denominator, primitive};
 use super::{FaceOrder, FormFamily, FormFrame, FormTypeData};
 use crate::analysis::wyckoff::point::positions_of;
 use crate::analysis::wyckoff::subspaces::{
-    SMALL, Vectors, apply_to_face, face_rank, key, orbit, pivot_rank, rows,
+    PivotOrder, SMALL, Vectors, apply_to_face, face_rank, key, orbit, pivot_rank, rows,
 };
 use crate::basis::indices::SymbolicIndices;
 use crate::basis::{CoordinateChange, Hkl, invariant_sum};
@@ -222,8 +222,8 @@ impl<const N: usize> Work<N> {
     /// The order of the rule for the first face of a form.
     fn rank(&self, s: &[[i64; N]]) -> Vec<i64> {
         match self.order {
-            FaceOrder::EarliestPivots => pivot_rank(s, false),
-            FaceOrder::LatestPivots => pivot_rank(s, true),
+            FaceOrder::EarliestPivots => pivot_rank(s, PivotOrder::Earliest),
+            FaceOrder::LatestPivots => pivot_rank(s, PivotOrder::Latest),
             FaceOrder::Coefficients => face_rank(s),
         }
     }

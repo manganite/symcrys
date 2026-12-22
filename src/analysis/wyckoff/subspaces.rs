@@ -65,11 +65,20 @@ pub(crate) fn orbit<const N: usize>(
     out
 }
 
+/// Which pivots [`pivot_rank`] puts first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PivotOrder {
+    /// The pivots of the first coordinates.
+    Earliest,
+    /// The pivots of the last coordinates.
+    Latest,
+}
+
 /// The order in which the rule picks the first element of an orbit of subspaces: by the reduced
 /// echelon form, the smallest greatest coefficient, then the fewest negative coefficients, then
-/// the fewest non-zero ones, then the earliest pivots, or the latest where `latest_first`, then the
-/// greatest coefficients in reading order.
-pub(crate) fn pivot_rank<const N: usize>(basis: &[[i64; N]], latest_first: bool) -> Vec<i64> {
+/// the fewest non-zero ones, then the pivots in the order `pivot_order`, then the greatest
+/// coefficients in reading order.
+pub(crate) fn pivot_rank<const N: usize>(basis: &[[i64; N]], pivot_order: PivotOrder) -> Vec<i64> {
     let (rows, pivots) = primitive_echelon(basis);
     let flat: Vec<i64> = rows.iter().flatten().copied().collect();
     let mut rank = vec![
@@ -77,7 +86,10 @@ pub(crate) fn pivot_rank<const N: usize>(basis: &[[i64; N]], latest_first: bool)
         i64::try_from(flat.iter().filter(|&&x| x < 0).count()).expect("few entries"),
         i64::try_from(flat.iter().filter(|&&x| x != 0).count()).expect("few entries"),
     ];
-    let sign = if latest_first { -1 } else { 1 };
+    let sign = match pivot_order {
+        PivotOrder::Earliest => 1,
+        PivotOrder::Latest => -1,
+    };
     rank.extend(
         pivots
             .iter()

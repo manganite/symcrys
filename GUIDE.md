@@ -25,9 +25,10 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   and numeric contracts follow the systematics of the groups (§4) and the best Rust design. Nothing
   exists in the crate because symcrys does it so: not its API shapes, its order of checks, its
   error texts, its numeric limits or a workaround it needs for its language. A difference in a
-  computed result (an operation, a position, a form, a symbol, a number) is recorded in
-  [`tests/pins/DEVIATIONS.md`](tests/pins/DEVIATIONS.md) with a test that shows it; a difference in
-  API, input checks, errors or behaviour around the result is no deviation and is not recorded.
+  computed result (an operation, a position, a form, a symbol, a number beyond rounding) is
+  recorded in [`tests/pins/DEVIATIONS.md`](tests/pins/DEVIATIONS.md) with a test that shows it; a
+  difference in API, input checks, errors or behaviour around the result is no deviation and is
+  not recorded.
 - **Bindings** for Python (`PyO3`, `maturin`, NumPy) and for browsers and Node (`wasm-bindgen`) are
   workspace members under `crates/` (`crates/symcrys-py`, `crates/symcrys-wasm`), each with an API
   designed for its language over the crate (§5, "Bindings"). They convert at the boundary and
@@ -571,8 +572,8 @@ say how the API is carried over.
   the symcrys version recorded in `tests/pins/SOURCE.md`, copied unchanged; they are replaced by a
   newer copy, never edited to turn green. A test compares the results the crate computes for the
   same group and input with the pinned ones, by content, not by the length of a list; it does not
-  reproduce the API of symcrys, its arguments, its errors or its texts. Where a result differs,
-  the test states it and `DEVIATIONS.md` lists it.
+  reproduce the API of symcrys, its arguments, its errors or its texts. Where a result differs
+  beyond rounding, the test states it and `DEVIATIONS.md` lists it.
 - **Safety net first.** Before a change of data or mathematics, the relevant fixture is extended
   and green.
 - **Tolerances below the internal constants.** A function that takes a tolerance is tested at

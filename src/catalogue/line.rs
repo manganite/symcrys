@@ -29,6 +29,7 @@ use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
 use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
+use crate::basis::CoordinateChange;
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
@@ -100,11 +101,7 @@ impl sealed::Operations for LinePointGroup {
         setting: Setting<Self>,
     ) -> &'static <Self::Operation as sealed::Changes>::Change {
         // The one setting, the standard.
-        setting
-            .key
-            .entry()
-            .group
-            .change(|| point_group::change_to_basis(None))
+        setting.key.entry().group.change(CoordinateChange::identity)
     }
 }
 

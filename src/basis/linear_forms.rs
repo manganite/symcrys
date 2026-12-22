@@ -54,7 +54,7 @@ pub(crate) const MOMENT_LETTERS: &str = "uvw";
 pub(crate) const BASIS_LETTERS: &str = "abc";
 
 /// The first N letters of `alphabet`, those of a dimension N, as a text lists them: `x, y, z`.
-pub(crate) fn listed<const N: usize>(alphabet: &str) -> String {
+pub(crate) fn letter_list<const N: usize>(alphabet: &str) -> String {
     alphabet[..N]
         .chars()
         .map(String::from)

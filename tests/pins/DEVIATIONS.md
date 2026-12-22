@@ -1,19 +1,21 @@
 # Deviations from symcrys
 
-The differences in computed results (an operation, a position, a form, a symbol, a number) between
-the crate and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for inputs that both
-answer. Each entry says what the crate computes and what symcrys computes, and ends with the tests
-that show it. A difference in the API, the input checks, the errors or the behaviour around a result
-is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay the pins of symcrys
-(`tests/api_pins.rs`, `point_groups_baseline_pins.rs` and `tensors_baseline_pins.rs`, through
-`tests/common/results.rs`) cite an entry by its first words, which change only together with it.
+The differences in computed results (an operation, a position, a form, a symbol, a number beyond
+rounding) between the crate and symcrys at the version recorded in [`SOURCE.md`](SOURCE.md), for
+inputs that both answer. Each entry says what the crate computes and what symcrys computes, and ends
+with the tests that show it. A difference in the API, the input checks, the errors or the behaviour
+around a result is no deviation and is not recorded here (`GUIDE.md` §1). The tests that replay the
+pins of symcrys (`tests/api_pins.rs`, `point_groups_baseline_pins.rs` and
+`tensors_baseline_pins.rs`, through `tests/common/results.rs`) cite an entry by its first words,
+which change only together with it.
 
-A difference of rounding alone is no deviation and is not recorded: two numbers in floating point
-that differ by at most 10⁻¹², or by at most 8·2⁻⁵² of their magnitude where that is more, the bound
-within which the tests compare a number with a pinned one (`same` in `tests/common/compat/mod.rs`).
-A difference within this bound is recorded only where the rustdoc of the crate states a property of
-the result that holds exactly, so that a caller can test it with `==`, and the result of symcrys
-lacks it: an angle that is a multiple of 30° or 45°, a metric or a tensor that has its symmetry.
+A difference of rounding alone is no deviation and is not recorded. For the numbers of the pins it is
+one of at most 10⁻¹², or of 8·2⁻⁵² of their magnitude where that is more, the bound within which the
+tests compare them (`same` in `tests/common/compat/mod.rs`); for a number of another size, as in
+another unit, one in the last places that the rounding of either computation explains. Two such
+differences are recorded nevertheless, because a caller can test the result with `==`, and no other,
+a correctly rounded result included: an angle that is a multiple of 30° or 45° itself, and a metric
+or a tensor that has its symmetry exactly, where symcrys gives them only to rounding.
 
 ## Numbers and lattices
 
@@ -33,7 +35,8 @@ lacks it: an angle that is a multiple of 30° or 45°, a metric or a tensor that
   333/1000 (`docs/conventions.md`, "Changes of coordinates"). The components of the translation of an
   operation are multiples of 1/24 (`docs/conventions.md`, "Translations written as decimals"): the
   translation (0.333, 0.167, 0.0417) is 1/3, 1/6, 1/24, where symcrys keeps the three decimals.
-  Covered by `src/basis/change.rs` and `tests/operation_decimals_reference.rs`.
+  Covered by `src/basis/change.rs`, `tests/operation_decimals_reference.rs` and, for every multiple
+  of 1/24, `src/math/fraction.rs`.
 
 ## Point groups
 
