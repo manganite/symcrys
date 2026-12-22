@@ -315,11 +315,13 @@ of the further settings, are the crate's.
 ## Linear forms
 
 The coordinates of a position or of the location of a symmetry element (`x,-x,z`,
-`-x+y,-x,z+1/3`), the coordinates and the moment of an operation ("Text form of operations") and
-the symbolic Miller indices of a crystal form (`h,k,2k-h`) are linear forms in letters: x, y, z of
-a point, u, v, w of a magnetic moment, h, k, l of a face, the first N of them in N dimensions, and
-for indices i = −(h + k) where there are h and k. The constant of a coordinate is a fraction, that
-of an index an integer.
+`-x+y,-x,z+1/3`), the coordinates and the moment of an operation ("Text form of operations"), the
+symbolic Miller indices of a crystal form (`h,k,2k-h`) and the basis vectors of a change of
+coordinates ("Text form of changes of coordinates") are linear forms in letters: x, y, z of a
+point, u, v, w of a magnetic moment, h, k, l of a face, a, b, c of a basis, the first N of them in
+N dimensions, and for indices i = −(h + k) where there are h and k. The coefficients are integers,
+but those of a basis vector, which are fractions. The constant of a coordinate is a fraction, that
+of an index an integer; a basis vector has none.
 
 - **Written** with a coefficient other than ±1 before its letter, each term after the first with
   its sign, `0` for a form without terms, and no spaces. The terms of a coordinate stand in the
@@ -340,7 +342,10 @@ of an index an integer.
   that does not fit its type is an overflow: a written coefficient as the coefficient of its
   letter (`9223372036854775808h` also where `i` would cancel it; `-9223372036854775808x` is a
   coefficient of a coordinate, which holds every 64-bit integer), a coefficient or the constant
-  of the form. An index holds coefficients and constants of magnitude below 2⁶³.
+  of the form. An index holds coefficients and constants of magnitude below 2⁶³. A basis vector
+  is read otherwise ("Text form of changes of coordinates"): each integer written in it below
+  2²⁵⁶, and only its coefficients must fit, not a written one: `2^200/2^200a`, the fraction with
+  both parts 2²⁰⁰ written in digits, is `a`.
 
 ## Text form of operations
 
@@ -383,6 +388,51 @@ of an index an integer.
   a refusal gives both; an operation of a group without time reversal with a moment or a last entry
   ±1, an operation of a magnetic group with neither, and a point operation with a translation are
   refused.
+
+## Text form of changes of coordinates
+
+- **Written** as ITA 2016 eq. (1.5.1.8) (p. 83) writes a change (P, p) in its concise notation,
+  that of the tables of maximal subgroups of Vol. A1 (2006): the new basis vectors, the columns of
+  P, as linear forms in the old ones ("Linear forms"), a, b, c (in the plane a, b; on the line a),
+  in the order of the letters and separated by commas, then `;` and the components of the origin
+  shift p separated by commas, without spaces: `a-b,a+b,2c;0,0,1/2` for ITA's
+  (a − b, a + b, 2c; 0, 0, ½) (p. 83). The basis stands first, as (P, p) does in ITA Ch. 1.5 and in
+  the crate; the shift is always written, also where it is 0. The identity is `a,b,c;0,0,0`, in the
+  plane `a,b;0,0`, on the line `a;0`.
+- **A basis vector** with integer coefficients is written as it is (`a+2b`, `2a+2b`), and
+  otherwise as Vol. A1 writes it (p. 283, `1/3(−a−2b+c)`): with one fraction before it, its content,
+  the greatest common divisor of the numerators of its coefficients over the least common multiple
+  of their denominators, so that the coefficients that remain are coprime integers, in parentheses
+  where more than one term remains: `1/3(2a+b+c)`, `1/2(a+2b)`, `2/3a`, `1/3c`. The fraction is
+  positive, the signs stand inside (`1/2(-a-b)`); a single term keeps its sign before the fraction
+  (`-1/2b`), a rule of the crate. Every change is written exactly, also where the common
+  denominator of a basis vector exceeds the range of 64-bit integers.
+- **Read** in this form, and tolerantly, a pure normalisation of the spelling (`GUIDE.md` §5): the
+  whole in parentheses, as ITA prints it on p. 83; without the semicolon and the shift for the
+  shift 0, as an empty column "shift" means in Vol. A1 (2006, § 2.1.3.3, Example 2.1.3.3.1, p. 47);
+  a fraction on each term (`1/2a+b`, ITA 2016 Table 3.5.2.1, p. 829: ½a + b); a basis vector in
+  parentheses with a factor, one scheme: before the parentheses a number with its sign or without,
+  a sign alone or nothing, after them a divisor or nothing, and inside a sum whose coefficients
+  are integers or fractions: `1/3(2a+b+c)`, `-1/2(a+b)`, `2(a+b)`, `-(a+b)` (the factor −1),
+  `(a+b)` (the factor 1), `(b+c)/2` (ITA 2016 p. 717: [(b + c)/2, (c − b)/2, a]), `2(a+b)/3`;
+  white space, the minus signs, the hyphens and the overbar as for operations ("Text form of
+  operations"), the overbar over a, b or c (`(b, a, c̄)`, ITA 2016 Table 1.5.1.1, p. 78), also `ā`
+  (U+0101); and the terms of a basis vector in any order. Every coefficient of P and component of
+  p is computed exactly from the numbers of the text, so that the text the crate writes is read
+  back as the same change; a coefficient or a component that is no fraction of the crate is an
+  overflow.
+- **The numbers read** are bounded, so that every text the crate writes reads back and the cost of
+  reading a text stays bounded: an integer written in a basis vector (a numerator, a denominator,
+  a divisor) is read as the value it denotes below 2²⁵⁶, and an overflow from 2²⁵⁶ on, decided from
+  the number of its digits where they are many. The text of a change writes each basis vector
+  with its content, whose denominator, the least common multiple of N denominators below 2⁶³, and
+  whose integers, a numerator below 2⁶³ times N − 1 denominators, lie below 2^(63·N), at most 2¹⁸⁹;
+  2²⁵⁶ is the width of the wide integers in which the crate computes the content. A component of
+  the shift, which the crate writes as a fraction, is read as a fraction is read: each part as
+  written below 2¹²⁷, the value reduced.
+- **Refused**, with what is wrong: what "Linear forms" refuses, a constant term in a basis vector,
+  a factor 0, and a component of the shift other than `0` that is zero (`-0`, `0/2`); a basis whose
+  vectors are linearly dependent, det P = 0, is singular.
 
 ## Cartesian frame
 

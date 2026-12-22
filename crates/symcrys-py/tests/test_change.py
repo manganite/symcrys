@@ -229,6 +229,70 @@ def test_equality_and_text() -> None:
     assert eval(repr(a), {"CoordinateChange": CoordinateChange, "Fraction": Fraction}) == a
 
 
+def test_the_concise_notation_of_p_83_is_read_and_written_as_printed() -> None:
+    # Example 8, ITA 2016 eq. (1.5.1.8), p. 83: (a − b, a + b, 2c; 0, 0, 1/2) stands for P and p.
+    section = sections()["8"]
+    expression = field(section, "Expression")
+    printed = change(section)
+    assert CoordinateChange.parse(expression) == printed
+    assert CoordinateChange.parse(expression.replace("-", "−")) == printed
+    # The crate writes it without its parentheses and spaces.
+    assert str(printed) == expression.strip("()").replace(" ", "")
+
+
+def test_the_text_form_is_read_back_in_the_dimension_of_the_text() -> None:
+    assert str(CoordinateChange.identity(1)) == "a;0"
+    assert str(CoordinateChange.identity(2)) == "a,b;0,0"
+    assert str(CoordinateChange.identity(3)) == "a,b,c;0,0,0"
+    third = Fraction(1, 3)
+    q = CoordinateChange.from_linear(
+        [[2 * third, -third, -third], [third, third, -2 * third], [third, third, third]]
+    )
+    assert str(q) == "1/3(2a+b+c),1/3(-a+b+c),1/3(-a-2b+c);0,0,0"
+    for c in (
+        q,
+        q.inverse(),
+        CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0]),
+        CoordinateChange([[Fraction(2, 3)]], [Fraction(-1, 4)]),
+        CoordinateChange([[Fraction(1, 2**62)]], [Fraction(2**62)]),
+    ):
+        assert CoordinateChange.parse(str(c)) == c
+    # The spellings of print: parentheses, spaces, overbars, fractions on the terms or after
+    # the vector, and no shift for the shift 0.
+    assert CoordinateChange.parse("(b, a, c̅)") == CoordinateChange.from_linear(
+        [[0, 1, 0], [1, 0, 0], [0, 0, -1]]
+    )
+    half = Fraction(1, 2)
+    assert CoordinateChange.parse("1/2a+b,(a+b)/2") == CoordinateChange.from_linear(
+        [[half, half], [1, half]]
+    )
+
+
+def test_a_text_that_is_no_change_is_refused_with_the_errors_of_the_crate() -> None:
+    with pytest.raises(symcrys.ParseError) as raised:
+        CoordinateChange.parse("a+1/2,b")
+    assert str(raised.value) == (
+        'CoordinateChange.parse: "a+1/2,b" is not a change of coordinates: the new basis vectors, '
+        "one for each of a, b, each a sum of terms in them with integers or fractions as "
+        "coefficients, or a fraction before such a sum in parentheses, separated by commas where "
+        "there are several, then a semicolon and the origin shift, a fraction for each, such as "
+        "1/2(a+b),b;0,1/2; a+1/2 has a constant term, which a basis vector does not have: the "
+        "origin shift follows the semicolon"
+    )
+    # A text read in no dimension is refused in that of its basis vectors, or in three.
+    with pytest.raises(symcrys.ParseError, match="one for each of a, b, c,"):
+        CoordinateChange.parse("a,b,c,a")
+    with pytest.raises(symcrys.ParseError, match="one for each of a,"):
+        CoordinateChange.parse("x;0")
+    with pytest.raises(symcrys.SingularError) as singular:
+        CoordinateChange.parse("a+b,2a+2b;0,0")
+    assert singular.value.operation == "CoordinateChange.parse"
+    with pytest.raises(symcrys.OverflowError):
+        CoordinateChange.parse("9223372036854775808a")
+    with pytest.raises(TypeError, match="CoordinateChange.parse: text must be a str, not int"):
+        CoordinateChange.parse(1)  # type: ignore[arg-type]
+
+
 def test_the_boundary_refuses_input_of_another_type_or_shape() -> None:
     # Untyped, so that the calls may pass what the types of the stubs refuse.
     change: Any = CoordinateChange
