@@ -14,7 +14,7 @@ use crate::basis::linear_forms::{
 };
 use crate::error::{Error, Result};
 use crate::math::{Matrix, Rational, Vector};
-use crate::notation::reading::{is_minus, is_overbar_after};
+use crate::notation::reading::normalised;
 
 /// The operation of an error made in this module, which the public method that the caller
 /// called names after itself.
@@ -51,65 +51,6 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> fmt::Display for Sy
         }
         Ok(())
     }
-}
-
-/// An overbar over the term that ends `out`, a letter of a parameter or of the moment with its
-/// coefficient: the term negated, `-` put before it where it has no sign, a `+` before it turned
-/// into `-`. `None` where the overbar stands over no such term or over a term with a minus sign.
-fn negate_last_term(out: &mut String) -> Option<()> {
-    let letter = out
-        .chars()
-        .last()
-        .filter(|&c| POINT_LETTERS.contains(c) || MOMENT_LETTERS.contains(c))?;
-    let coefficient = &out[..out.len() - letter.len_utf8()];
-    let start = coefficient
-        .trim_end_matches(|c: char| c.is_ascii_digit())
-        .len();
-    match out[..start].chars().last() {
-        None | Some(',' | '[') => out.insert(start, '-'),
-        Some('+') => out.replace_range(start - 1..start, "-"),
-        Some(_) => return None,
-    }
-    Some(())
-}
-
-/// The text in the spelling of the crate, read from the spellings of print and typesetting
-/// (`docs/conventions.md`, "Text form of operations"): white space dropped, a minus sign or hyphen
-/// as `-`, an overbar over a letter (`x̄`, a mark after the letter or a letter with a macron, `ȳ`
-/// and `ū`) as a minus sign before its term. `None` where white space stands between a digit and a
-/// digit or a letter, which it would join into one number or one term (`1 2`, `1 y`), or before an
-/// overbar, which would mark the character before the space; and where an overbar stands where it
-/// negates no term.
-fn normalised(text: &str) -> Option<String> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::with_capacity(text.len());
-    for (i, &c) in chars.iter().enumerate() {
-        if c.is_whitespace() {
-            let before = out.chars().last();
-            let after = chars[i + 1..].iter().find(|c| !c.is_whitespace());
-            let joins = before.is_some_and(|b| b.is_ascii_digit())
-                && after.is_some_and(char::is_ascii_alphanumeric);
-            if joins || after.is_some_and(|&a| is_overbar_after(a)) {
-                return None;
-            }
-        } else if is_minus(c) {
-            out.push('-');
-        } else if is_overbar_after(c) {
-            negate_last_term(&mut out)?;
-        } else if let Some(letter) = match c {
-            // The letters with a macron, canonically equivalent to the letter followed by the
-            // combining macron U+0304.
-            '\u{233}' => Some('y'),
-            '\u{16b}' => Some('u'),
-            _ => None,
-        } {
-            out.push(letter);
-            negate_last_term(&mut out)?;
-        } else {
-            out.push(c);
-        }
-    }
-    Some(out)
 }
 
 /// An operation of the kind of `SymOp<N, T, W>` to show in the text of an error: the reflection
@@ -214,7 +155,7 @@ fn read<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     };
     let malformed = || refused(expected::<N, T, W>());
     let unread = |refusal: FormRefusal| refusal.into_error(OPERATION, text, expected::<N, T, W>);
-    let normal = normalised(text).ok_or_else(malformed)?;
+    let normal = normalised(text, &[POINT_LETTERS, MOMENT_LETTERS]).ok_or_else(malformed)?;
     // The moment in brackets, or the time reversal as a last entry ±1, or neither.
     let (coordinates, moment, entry) = if let Some((coordinates, rest)) = normal.split_once('[') {
         let moment = rest.strip_suffix(']').ok_or_else(malformed)?;

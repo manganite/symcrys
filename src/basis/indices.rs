@@ -724,7 +724,7 @@ fn form_letters<const N: usize>() -> FormLetters<N> {
 /// One symbolic Miller index read, or why it is not one: its coefficients and constant, and each
 /// written coefficient, of magnitude below 2⁶³.
 fn read_index<const N: usize>(text: &str) -> std::result::Result<SymbolicIndex<N>, FormRefusal> {
-    let (coefficients, constant) = read_form::<N, i64>(text, &form_letters::<N>(), -i64::MAX)?;
+    let (coefficients, constant) = read_form::<N, i64, i64>(text, &form_letters::<N>(), -i64::MAX)?;
     Ok(SymbolicIndex {
         coefficients,
         constant,
