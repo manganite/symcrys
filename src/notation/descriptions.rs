@@ -17,10 +17,12 @@ use crate::tolerances::LARGEST_DIMENSION;
 const OPERATION: &str = "reading of a Seitz symbol";
 
 impl<const N: usize> fmt::Display for OperationDescription<N> {
-    /// The Seitz symbol (ITA 2016 § 1.4.2.2, pp. 51–53) written plainly: the symbol, the sense as
-    /// `+` or `-`, a prime for time reversal, the axis after `_` with a minus sign for the overbar:
-    /// `1`, `-1'`, `2_001`, `m_1-10`, `3+_111`, `-4-_001`, `2'_110`; in the plane `2`, `4+`,
-    /// `m_10`, `m_1-1`. Rendering (superscripts, subscripts, overbars) is left to the applications.
+    /// Writes the Seitz symbol of the operation in plain characters: the symbol, the sense as `+`
+    /// or `-`, a prime for time reversal, and after `_` the axis with a minus sign for an overbar.
+    ///
+    /// In space `1`, `-1'`, `2_001`, `m_1-10`, `3+_111`, `-4-_001`, `2'_110`; in the plane `2`,
+    /// `4+`, `m_10`, `m_1-1`.
+    // ITA 2016 § 1.4.2.2, pp. 51–53.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let n = self.n;
         match self.kind {
@@ -138,21 +140,20 @@ fn signatures<const N: usize>() -> &'static [Signature] {
 impl<const N: usize> FromStr for OperationDescription<N> {
     type Err = Error;
 
-    /// Reads a Seitz symbol as [`Display`](fmt::Display) writes it, spaces around it allowed,
-    /// where it describes a point operation of dimension N: its kind, n, axis and sense those of
-    /// an operation of the dimension (in space an axis for every operation but 1 and −1; in the
-    /// plane no −1, no rotoinversion and an axis for a reflection only, the normal of its line;
-    /// ITA 2016 Tables 1.4.2.1–1.4.2.5, pp. 52–53; on a line 1 and the reflection `m_1`, which is
-    /// −1, `docs/conventions.md`), the axis with coprime indices and a positive one, and a prime
-    /// for time reversal.
+    /// Reads the Seitz symbol of a point operation of dimension N as [`Display`](fmt::Display)
+    /// writes it, with white space around it.
+    ///
+    /// In space every operation but `1` and `-1` has an axis; in the plane a reflection alone, the
+    /// normal of its line, and there is no `-1`; on the line there are `1` and `m_1`. An axis has
+    /// coprime indices, one of them positive.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text: a symbol of no point operation of the dimension (a
-    /// sense for n = 2, no axis for a rotation in space, `-1` or an axis of a rotation in the
-    /// plane, `-1` on a line), or an axis in another form (`2_002`, `4+_00-1` for `4-_001`,
-    /// `m_20`, `m_-1`); with what is wrong, an axis with an index 0 with a sign (`m_1-0`) and on
-    /// a line an axis of several digits that begins with 0 (`m_001`, the axis `[001]` of space).
+    /// [`Error::Parse`] for any other text: the symbol of no operation of the dimension (a sense
+    /// for n = 2, no axis for a rotation in space), or an axis in another form (`2_002`, `4+_00-1`
+    /// for `4-_001`, `m_-1`).
+    // The operations of each dimension: ITA 2016 Tables 1.4.2.1–1.4.2.5, pp. 52–53; on a line the
+    // reflection `m_1` is −1 (`docs/conventions.md`, "Groups of one dimension").
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("OperationDescription::from_str", || {
             let text = text.trim();
