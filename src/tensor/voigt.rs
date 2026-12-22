@@ -12,20 +12,26 @@ use crate::tolerances::{Components, Tolerance};
 /// called names after itself.
 const OPERATION: &str = "Voigt's notation";
 
-/// The factor of the components of a Voigt index α = 4, 5, 6 of one index pair: two where ITC
-/// defines the Voigt component as the sum of the two symmetric components (the strain
-/// S₄ = 2S₂₃, the piezoelectric d, the compliances s), one where it is the component itself (the
-/// stress, the piezoelectric e, the stiffnesses c, the susceptibility of second-harmonic
-/// generation). Sources: ITC Vol. D § 1.1.4.10, pp. 24–27; § 1.7.2.2.1.3, p. 185;
-/// eq. (1.5.7.4), p. 134.
+/// The factor between a component in Voigt's notation and the component of the tensor, for the
+/// indices 4, 5 and 6 of a pair: one or two.
+///
+/// It depends on the quantity. It is two where the component stands for the sum of the two equal
+/// ones, as for the strain, `S₄ = 2S₂₃`, the piezoelectric d and the elastic compliances s, one
+/// where it is the component itself, as for the stress, `T₄ = T₂₃`, the piezoelectric e, the
+/// elastic stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one
+/// per pair of indices, two at rank 4.
+///
+/// # Printed source
+///
+/// ITC Vol. D § 1.1.4.10 (pp. 24–27); for the susceptibility § 1.7.2.2.1.3 (p. 185).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum VoigtFactor {
-    /// The component itself.
+    /// 1: the component itself.
     One,
-    /// The sum of the two symmetric components.
+    /// 2: the sum of the two components that the symmetry makes equal, such as `S₂₃ + S₃₂`.
     Two,
 }
 
@@ -50,22 +56,25 @@ impl VoigtFactor {
     }
 }
 
-/// A tensor in Voigt's notation, by the shape its specification gives: a symmetric tensor of rank
-/// 2 as 6 components, one of rank 3 symmetric in its last pair as a 3 × 6 matrix (`d_iα`), in its
-/// first pair as a 6 × 3 matrix (`e_αk`), one of rank 4 with symmetric pairs as a 6 × 6 matrix
-/// (`s_αβ`, `c_αβ`). Indices are 0-based: `α − 1`.
+/// A tensor in Voigt's notation, an array whose shape follows from its specification.
+///
+/// An index of the array that stands for a pair runs from 0 to 5, for 11, 22, 33, 23, 31, 12 in
+/// this order: it is Voigt's index, 1 to 6, less 1.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum Voigt {
-    /// Rank 2: `v[α]`.
+    /// A symmetric tensor of rank 2, such as the strain: `v[α]`.
     Vector([f64; 6]),
-    /// Rank 3, symmetric in the last pair: `v[i][α]`.
+    /// A tensor of rank 3 symmetric in its last pair, such as the piezoelectric `d_iα`, or totally:
+    /// `v[i][α]`.
     ThreeBySix([[f64; 6]; 3]),
-    /// Rank 3, symmetric in the first pair: `v[α][k]`.
+    /// A tensor of rank 3 symmetric in its first pair alone, such as the piezoelectric `e_αk`:
+    /// `v[α][k]`.
     SixByThree([[f64; 3]; 6]),
-    /// Rank 4, symmetric in both pairs: `v[α][β]`.
+    /// A tensor of rank 4 symmetric in both pairs, such as the elastic stiffnesses `c_αβ`:
+    /// `v[α][β]`.
     SixBySix([[f64; 6]; 6]),
 }
 
@@ -158,22 +167,22 @@ fn voigt_index(
 }
 
 impl Tensor<3> {
-    /// The tensor in Voigt's notation: a pair of indices ij that the notation contracts is written
-    /// as one index α (11 → 1, 22 → 2, 33 → 3, 23 → 4, 31 → 5, 12 → 6), and where α is 4, 5 or
-    /// 6 the component is that of the tensor multiplied by the factor given for the pair (ITC
-    /// Vol. D § 1.1.4.10, pp. 24–27; the index pairs, eq. (1.1.4.6), p. 24). A named property
-    /// whose factors ITC fixes gives them:
-    /// [`MagneticTensorProperty::voigt_factors`](super::MagneticTensorProperty::voigt_factors).
-    /// Of each contracted pair the component with i ≤ j is taken and its partner is not read; the
-    /// intrinsic symmetry is that of the tensor, which [`Tensor::new`] checks within its tolerance
-    /// (see [`Tensor`]). Each entry is exact: the factors of a component, 1, 2 or 4, are powers
-    /// of 2.
+    /// The tensor in Voigt's notation, which writes a symmetric pair of indices as one index: 11 as
+    /// 1, 22 as 2, 33 as 3, 23 as 4, 31 as 5, 12 as 6.
+    ///
+    /// It writes a symmetric tensor of rank 2, one of rank 3 symmetric in its first or last pair
+    /// and one of rank 4 symmetric in both pairs, a totally symmetric one at each of these ranks.
+    /// Where a pair is 4, 5 or 6, the component is multiplied by the factor of the pair in
+    /// `factors` ([`VoigtFactor`]), one factor at rank 2 and 3, two at rank 4. Of two components
+    /// that differ within the tolerance of the tensor, the one with the pair as written here is
+    /// taken: 23, 31, 12.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a specification that Voigt's notation does not contract, or
-    /// another number of factors than contracted pairs; [`Error::OutOfRange`] for a component that
-    /// the factors take beyond `f64::MAX`.
+    /// [`Error::InvalidInput`] for a specification that has no such pair, or another number of
+    /// factors; [`Error::OutOfRange`] for a component that its factors take beyond `f64::MAX`.
+    // ITC Vol. D § 1.1.4.10, pp. 24–27; the pairs of indices, eq. (1.1.4.6), p. 24. Each entry is
+    // exact: the factors of a component, 1, 2 or 4, are powers of 2.
     pub fn to_voigt(&self, factors: &[VoigtFactor]) -> Result<Voigt> {
         crate::error::named("Tensor::to_voigt", || {
             let spec = self.spec();
@@ -208,33 +217,33 @@ impl Tensor<3> {
         })
     }
 
-    /// The tensor of a Voigt array, checked as [`read_voigt_with`](Self::read_voigt_with) checks
-    /// it within [`EPSILON`](crate::EPSILON).
+    /// The tensor of space that an array in Voigt's notation stands for, checked within 10⁻⁵
+    /// ([`EPSILON`](crate::EPSILON)): the reverse of [`to_voigt`](Self::to_voigt).
     ///
     /// # Errors
     ///
-    /// As [`read_voigt_with`](Self::read_voigt_with).
+    /// Those of [`read_voigt_with`](Self::read_voigt_with).
     pub fn read_voigt(spec: TensorSpec, voigt: &Voigt, factors: &[VoigtFactor]) -> Result<Self> {
         crate::error::named("Tensor::read_voigt", || {
             Self::read_voigt_with(spec, voigt, factors, Tolerance::default())
         })
     }
 
-    /// The tensor read from a Voigt array within a tolerance ([`to_voigt`](Self::to_voigt) in
-    /// reverse): each component is the Voigt component of its index pairs over the factors of the
-    /// pairs. The tensor is checked for the intrinsic symmetry of the specification within the
-    /// tolerance, so that a Voigt array that is no tensor of it (for rank 4 with exchangeable
-    /// pairs a 6 × 6 matrix that is not symmetric, for a totally symmetric tensor one whose
-    /// components do not agree) is refused.
+    /// The tensor of space that an array in Voigt's notation stands for, checked within a
+    /// tolerance: the reverse of [`to_voigt`](Self::to_voigt).
+    ///
+    /// A component whose pair is 4, 5 or 6 is divided by the factor of the pair in `factors`
+    /// ([`VoigtFactor`]), one factor at rank 2 and 3, two at rank 4. The components must have the
+    /// intrinsic symmetry of the specification within the tolerance, as for
+    /// [`new_with`](Self::new_with): a matrix of elastic stiffnesses must be symmetric.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a specification that Voigt's notation does not contract, another
-    /// number of factors than contracted pairs, or a Voigt array of another shape than the
-    /// specification gives; [`Error::NotFinite`] for an entry that is not finite;
-    /// [`Error::OutOfRange`] for a component that is not zero and underflows to zero;
-    /// [`Error::NotIntrinsicallySymmetric`] for a Voigt array that is no tensor of the
-    /// specification.
+    /// [`Error::InvalidInput`] for a specification that Voigt's notation does not write, another
+    /// number of factors, or an array of another shape than the specification gives;
+    /// [`Error::NotFinite`] for an entry that is not finite; [`Error::OutOfRange`] for a component
+    /// that is not zero and is rounded to zero; [`Error::NotIntrinsicallySymmetric`] for an array
+    /// that lacks the intrinsic symmetry.
     pub fn read_voigt_with(
         spec: TensorSpec,
         voigt: &Voigt,

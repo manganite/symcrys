@@ -28,12 +28,14 @@ function argument(value: unknown, name: string, operation: string): Rational {
 }
 
 /**
- * An exact rational number `numerator/denominator` in lowest terms, the denominator positive, both
- * integers of magnitude at most 2⁵³ − 1, as a `number` holds them. Immutable; written `1/2`, and
- * `2` for an integer. It has no arithmetic: the exact results of the package come as `Rational`s,
- * and a caller passes exact input as `Rational`s.
+ * An exact rational number n/d in lowest terms, the denominator positive.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/struct.Rational.html | Rational} of the crate.
+ * Numerator and denominator are integers within ±(2⁵³ − 1), up to which a `number` tells every
+ * integer from the next (`Number.MAX_SAFE_INTEGER`). It is a value without arithmetic: exact
+ * results come as `Rational`s, and exact input is passed as them. Made from its parts, from its
+ * text ({@link Rational.parse}) or from a `number` ({@link Rational.fromNumber}). Written `1/2`, or
+ * `2` for an integer. Immutable.
+ *
  * @example
  * ```ts
  * import { Rational } from 'symcrys';
@@ -45,7 +47,7 @@ function argument(value: unknown, name: string, operation: string): Rational {
  */
 export class Rational {
   /**
-   * The numerator, of the sign of the number.
+   * The numerator, which has the sign of the number.
    *
    * @example
    * ```ts
@@ -121,7 +123,7 @@ export class Rational {
   }
 
   /**
-   * The integer `n` as a rational.
+   * The integer `n` as a fraction.
    *
    * @throws TypeError where `n` is no integer; a {@link SymcrysError} of the kind `Overflow`
    * beyond ±(2⁵³ − 1).
@@ -137,9 +139,10 @@ export class Rational {
   }
 
   /**
-   * The exact value of a `number`, a fraction m/2ᵏ in lowest terms. For many numbers written in
-   * decimal the denominator is beyond 2⁵³ − 1 (0.1 is 3602879701896397/2⁵⁵), and they are
-   * refused.
+   * The exact value of a `number`, a fraction m/2ᵏ in lowest terms: 3/8 for 0.375.
+   *
+   * Many decimals are refused, since the denominator of their exact value is too large: 0.1 is
+   * 3602879701896397/2⁵⁵, not 1/10. {@link Rational.parse} reads a fraction from a text.
    *
    * @throws TypeError where `x` is no number; a {@link SymcrysError} of the kind `NotFinite` for
    * `NaN` and the infinities, `Overflow` where a part is beyond ±(2⁵³ − 1).
@@ -155,13 +158,12 @@ export class Rational {
   }
 
   /**
-   * The rational a text writes: `n` or `n/d`, decimal integers with an optional sign on either,
-   * ASCII whitespace around them and around the bar; the fraction is reduced (`'2/-4'` is
-   * `-1/2`). The inverse of {@link Rational.toString}.
+   * Reads an integer `n` or a fraction `n/d`, with an optional sign on either part and white space
+   * around them; the fraction is reduced: `'2/-4'` is −1/2. A decimal such as `0.5` is not read.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for a
-   * text of another form, `DivisionByZero` for the denominator 0, `Overflow` for a part of 2¹²⁷ or
-   * more in magnitude as written, and where a part of the reduced fraction is beyond ±(2⁵³ − 1).
+   * text of another form, `DivisionByZero` for the denominator 0, `Overflow` for a reduced fraction
+   * with a part beyond ±(2⁵³ − 1), and for a part of 2¹²⁷ or more in magnitude as it is written.
    * @example
    * ```ts
    * import { Rational } from 'symcrys';
@@ -175,8 +177,8 @@ export class Rational {
   }
 
   /**
-   * Compares two rationals by their values: -1, 0 or 1 as `a` is below, equal to or above `b`,
-   * the order of `Array.prototype.sort`.
+   * Compares two numbers by their values: −1, 0 or 1 as `a` is below, equal to or above `b`, as
+   * `Array.prototype.sort` takes it.
    *
    * @throws TypeError where `a` or `b` is no `Rational`.
    * @example
@@ -196,8 +198,7 @@ export class Rational {
   }
 
   /**
-   * Reads the JSON form that {@link Rational.toJSON} writes, `{ numerator, denominator }`, as the
-   * constructor reads its arguments.
+   * Reads the JSON form that {@link Rational.toJSON} writes, `{ numerator, denominator }`.
    *
    * @throws TypeError where `json` is no object or a part no integer; the errors of the
    * constructor.
@@ -214,7 +215,7 @@ export class Rational {
   }
 
   /**
-   * The JSON form, the numerator and the denominator, which {@link Rational.fromJSON} reads.
+   * The JSON form, `{ numerator, denominator }`, which {@link Rational.fromJSON} reads.
    *
    * @example
    * ```ts
@@ -228,7 +229,7 @@ export class Rational {
   }
 
   /**
-   * The text form, `n` for an integer and `n/d` otherwise, which {@link Rational.parse} reads.
+   * Writes `n` for an integer, `n/d` otherwise, which {@link Rational.parse} reads.
    *
    * @example
    * ```ts
@@ -319,7 +320,7 @@ export class Rational {
   }
 
   /**
-   * The `number` nearest to the value, correctly rounded (ties to even).
+   * The nearest `number`, ties to even.
    *
    * @example
    * ```ts

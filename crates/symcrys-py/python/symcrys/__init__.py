@@ -1,11 +1,54 @@
-"""Crystallographic symmetry following the International Tables for Crystallography.
+"""Crystallographic symmetry in one, two and three dimensions, following the International Tables
+for Crystallography.
 
-The package gives the crate ``symcrys`` to Python: the generic types and analyses at its root,
-the families of groups in their modules (`symcrys.crystal_classes`, `symcrys.plane_groups`, …)
-and the bounds of the crate in `symcrys.tolerances`. Matrices and vectors are NumPy arrays,
-exact rationals `fractions.Fraction`, and a value that the crate refuses raises a `SymcrysError`.
-The crate's documentation, with the print sources of its results:
-<https://docs.rs/symcrys/latest/symcrys/>.
+A group is named by its Hermann–Mauguin symbol, read as a key of its family,
+``CrystalClass("m-3m")``; a setting of it (`Setting`) has its operations and answers what follows
+from them: Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms and the
+forms of property tensors. Operations in the basis of a lattice are exact, integer matrices with
+fractions as translations.
+
+Each family of groups has a module with its key and with what classifies its groups:
+
+- `symcrys.crystal_classes`: the 32 crystal classes, the point groups of space;
+- `symcrys.magnetic_point_groups`: the 122 magnetic point groups;
+- `symcrys.plane_point_groups`: the 10 point groups of the plane;
+- `symcrys.plane_groups`: the 17 plane groups;
+- `symcrys.frieze_groups`: the 7 frieze groups;
+- `symcrys.line_point_groups`: the 2 point groups of one dimension;
+- `symcrys.line_groups`: the 2 space groups of one dimension.
+
+The module `symcrys.lattices` holds cells and their parameters, the basis of a lattice and the
+Bravais lattices; the module `symcrys.tolerances` the fixed bounds behind results and errors. What
+all families share stands here:
+
+- groups given by their operations: `AffineGroup` in the basis of a lattice, `CartesianGroup` as
+  Cartesian matrices; the point group of a group with translations is a `PointGroupMap`;
+- operations: `SymOp`, without or with a translation, and `CartesianOp`;
+- directions and faces: `Uvw` and `Hkl`, with four indices `Uvtw` and `Hkil`; the crystal form of a
+  face, all faces equivalent to it: `CrystalForm`;
+- positions: `WyckoffPosition`, `SiteSymmetry`, `OrbitEntry`, `WyckoffDistance`, `SymmetryElement`,
+  `AsymmetricUnit`;
+- changes of coordinates: `CoordinateChange`;
+- property tensors: `TensorProperty` and `TensorSpec` say which tensor is asked, `TensorForm` is the
+  answer, `Tensor` a tensor with its values.
+
+The space, rod and layer groups have no symbols and settings here; a space group can be given by its
+operations.
+
+Matrices and vectors are NumPy arrays, fractions `fractions.Fraction`. Where a function compares
+numbers in floating point, its keyword `tolerance` is `EPSILON`, 10⁻⁵, unless it is given. A value
+that symcrys refuses raises a `SymcrysError`, one subclass per reason.
+
+The conventions of the package, with their print sources:
+<https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>.
+
+>>> from symcrys import Uvw
+>>> from symcrys.crystal_classes import CrystalClass
+>>> group = CrystalClass("m-3m")
+>>> group.order()
+48
+>>> group.standard_setting().site_symmetry(Uvw(1, 1, 0)).multiplicity
+12
 
 >>> import symcrys
 >>> from fractions import Fraction
@@ -13,7 +56,7 @@ The crate's documentation, with the print sources of its results:
 >>> change.point([1, 1])
 array([Fraction(1, 2), Fraction(1, 1)], dtype=object)
 
-The version of the package, which is that of the crate ``symcrys``, is ``__version__``:
+The version of the package is ``__version__``:
 
 >>> from importlib.metadata import version
 >>> symcrys.__version__ == version("symcrys")

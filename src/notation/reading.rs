@@ -664,37 +664,34 @@ pub(crate) mod family {
 impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     type Err = Error;
 
-    /// Reads the text of a setting of a crystal class, a magnetic point group, a plane point
-    /// group, a plane group, a frieze group, a point group or a line group of one dimension: its
-    /// short or full symbol, with or without spaces, its short symbol by the rule (`32'1` for the
-    /// standard setting of `32'`), or the key of the group for the standard setting (`312`,
-    /// `1 1 2`, `32`; `3m1`, `31m`, `3m`; `p 1 m 1`, `pm`; `p2mg`), in the spellings the key reads
-    /// (`m3m`, `m'-3`, `21'/m`, `pa2mg`) and by the names in common use that it reads (`pmg`, `p2`
-    /// for `p211`); for a crystal class and a magnetic point group
-    /// followed after a comma by a qualifier, `hexagonal axes`, `rhombohedral axes` or
-    /// `unique axis` with `a`, `b` or `c`, its words separated by any white space, in any case
-    /// (`docs/conventions.md`, "Settings"). Of the settings the symbol names, the text gives the
-    /// only one that meets the qualifier, or the standard setting where several do: `32` gives the
-    /// standard setting, also the symbol of the setting of a crystal class with rhombohedral axes,
-    /// which `32, rhombohedral axes` gives. It reads what [`Display`](fmt::Display) writes back as
-    /// the same setting.
+    /// Reads the text of a setting: its short or full symbol, with or without spaces, or the key of
+    /// the group for the standard setting.
+    ///
+    /// Read are `312`, `3 1 2`, `p 1 m 1`, `pm` and the other spellings and names that the key
+    /// reads (`m3m`, `pmg`). Where the symbol names several settings, the standard one is taken, or
+    /// the one of a qualifier after a comma: `hexagonal axes`, `rhombohedral axes` or `unique axis`
+    /// with `a`, `b` or `c`, in any case. So `32` is the standard setting, on hexagonal axes, and
+    /// `32, rhombohedral axes` that on rhombohedral ones. What [`Display`](fmt::Display) writes is
+    /// read as the same setting.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no setting, a Schoenflies symbol, a Shubnikov symbol that
-    /// does not read as the same group in Hermann–Mauguin, a qualifier the family does not read, or
-    /// one no setting the symbol names meets; [`Error::Ambiguous`] for a symbol of several
-    /// settings without the standard setting.
+    /// [`Error::Parse`] for the symbol of no setting, for a Schoenflies symbol, which names a group
+    /// but none of its settings, and for a qualifier that the family does not have or that no
+    /// setting of the symbol meets; [`Error::Ambiguous`] for a symbol of several settings without
+    /// the standard one.
+    // `docs/conventions.md`, "Settings". Read are also the short symbol by the rule (`32'1` for the
+    // standard setting of `32'`) and a Shubnikov symbol that reads as the same group in
+    // Hermann–Mauguin.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Setting::from_str", || K::setting_from_str(text))
     }
 }
 
 impl<K: family::ReadsSymbols> fmt::Display for Setting<K> {
-    /// The full symbol of the setting, followed after a comma by a qualifier exactly where the
-    /// full symbol alone names another setting (`3 2, rhombohedral axes`, since `3 2` names the
-    /// standard setting `3 2 1`): the text that [`FromStr`] reads back as the same setting
-    /// (`docs/conventions.md`, "Settings").
+    /// Writes the full symbol of the setting, and after a comma its axes or its unique axis where
+    /// the full symbol alone would be read as another setting: `3 2, rhombohedral axes`, since
+    /// `3 2` is read as the standard setting `3 2 1`.
     ///
     /// ```
     /// use symcrys::Setting;

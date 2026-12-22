@@ -12,12 +12,12 @@ use crate::error::{Error, Result};
 /// called names after itself.
 const OPERATION: &str = "arithmetic of rationals";
 
-/// An exact rational number `n/d` in lowest terms.
+/// An exact rational number n/d in lowest terms, the denominator positive.
 ///
-/// The denominator is positive, and numerator and denominator have a magnitude below 2⁶³ (so
-/// `i64::MIN` never occurs and negation cannot fail). Equality and hashing are those of the value.
-/// Arithmetic that can leave this range is `checked_*` and returns [`Error::Overflow`]; every
-/// intermediate value is exact.
+/// Numerator and denominator have a magnitude below 2⁶³. Arithmetic is exact: `checked_add` and the
+/// like give [`Error::Overflow`] where the result does not fit, never a rounded one. Made from its
+/// parts ([`new`](Self::new)), from its text, `"1/3".parse()`, or as the exact value of an `f64`
+/// ([`from_f64`](Self::from_f64)).
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rational {
     num: i64,
@@ -34,8 +34,8 @@ impl Rational {
     ///
     /// # Errors
     ///
-    /// [`Error::DivisionByZero`] for `den == 0`; [`Error::Overflow`] when the reduced numerator or
-    /// denominator has the magnitude 2⁶³ (only for `i64::MIN`).
+    /// [`Error::DivisionByZero`] for the denominator 0; [`Error::Overflow`] where a part of the
+    /// reduced fraction is 2⁶³ in magnitude, which only `i64::MIN` gives.
     pub fn new(num: i64, den: i64) -> Result<Self> {
         crate::error::named("Rational::new", || {
             if den == 0 {
@@ -52,13 +52,13 @@ impl Rational {
         })
     }
 
-    /// The exact value of a finite `f64`, a fraction m/2^k in lowest terms (0.1 is
-    /// 3602879701896397/2⁵⁵).
+    /// The exact value of a finite `f64`, a fraction m/2ᵏ in lowest terms: 3/8 for 0.375, but
+    /// 3602879701896397/2⁵⁵ for 0.1, not 1/10.
     ///
     /// # Errors
     ///
     /// [`Error::NotFinite`] for a number that is not finite; [`Error::Overflow`] where numerator or
-    /// denominator does not fit (2⁶³ and more, 10⁻³⁰).
+    /// denominator does not fit, as for 2⁶³ and 10⁻³⁰.
     pub fn from_f64(x: f64) -> Result<Self> {
         crate::error::named("Rational::from_f64", || {
             super::fraction::exact_value(x, OPERATION)
@@ -96,7 +96,7 @@ impl Rational {
         })
     }
 
-    /// The numerator, of the sign of the number.
+    /// The numerator, which has the sign of the number.
     #[must_use]
     pub const fn numer(self) -> i64 {
         self.num
@@ -129,7 +129,7 @@ impl Rational {
         }
     }
 
-    /// `-1`, `0` or `1`, the sign of the number.
+    /// The sign of the number: −1, 0 or 1.
     #[must_use]
     pub const fn signum(self) -> i64 {
         self.num.signum()
@@ -147,7 +147,7 @@ impl Rational {
         -(-self.num).div_euclid(self.den)
     }
 
-    /// The fractional part `self - floor(self)`, in `[0, 1)`: the coordinate modulo 1.
+    /// The part after the integer, `self − floor(self)`, in `[0, 1)`: a coordinate modulo 1.
     #[must_use]
     pub const fn fract(self) -> Self {
         // gcd(num, den) = 1 implies gcd(num mod den, den) = 1.
@@ -259,9 +259,9 @@ impl Rational {
         })
     }
 
-    /// The `f64` of the number, correctly rounded (ties to even): where numerator and denominator
-    /// are at most 2⁵³ in magnitude they convert exactly and are divided once, otherwise the
-    /// quotient is rounded from its exact value.
+    /// The nearest `f64`, ties to even.
+    // Where numerator and denominator are at most 2⁵³ in magnitude they convert exactly and are
+    // divided once, otherwise the quotient is rounded from its exact value.
     #[must_use]
     pub fn to_f64(self) -> f64 {
         const EXACT: u64 = 1 << 53;
@@ -340,7 +340,7 @@ impl PartialOrd for Rational {
 }
 
 impl fmt::Display for Rational {
-    /// `n` for an integer, `n/d` otherwise; width, fill and alignment apply to the whole.
+    /// Writes `n` for an integer, `n/d` otherwise; width, fill and alignment apply to the whole.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.den == 1 {
             f.pad(&self.num.to_string())
@@ -360,15 +360,15 @@ impl fmt::Debug for Rational {
 impl FromStr for Rational {
     type Err = Error;
 
-    /// Reads `n` or `n/d`: decimal integers, an optional sign on either, ASCII whitespace around
-    /// them and around the bar. Each integer as written has a magnitude below 2¹²⁷; the fraction is
-    /// then reduced (`"2/-4"` is `-1/2`) and must be in range.
+    /// Reads an integer `n` or a fraction `n/d`, with an optional sign on either part and white
+    /// space around them; the fraction is reduced: `"2/-4"` is −1/2. A decimal such as `0.5` is not
+    /// read.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a text of another form; [`Error::Overflow`] for an integer of 2¹²⁷ or
-    /// more in magnitude, and where the reduced fraction does not fit; [`Error::DivisionByZero`]
-    /// for a denominator of 0. Of several faults one is reported.
+    /// [`Error::Parse`] for a text of another form; [`Error::DivisionByZero`] for the denominator
+    /// 0; [`Error::Overflow`] for a reduced fraction that does not fit, and for a part of 2¹²⁷ or
+    /// more in magnitude as it is written.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("Rational::from_str", || {
             let parse_error = || Error::Parse {
