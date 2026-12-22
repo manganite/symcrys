@@ -32,8 +32,7 @@ import type {
 import { GIVEN, describe, instance } from './values.js';
 
 /**
- * The symbol of a crystal class, as the crate writes it: `'1'`, `'-1'`, … `'m-3m'`, the short
- * Hermann–Mauguin symbols of ITA 2016 Table 3.2.3.2 (pp. 745–769).
+ * The symbol of a crystal class, such as `'4/mmm'`: what {@link CrystalClass.symbol} gives.
  *
  * @example
  * ```ts
@@ -50,8 +49,7 @@ export type CrystalClassSymbol =
   | '-6m2' | '6/mmm' | '23' | 'm-3' | '432' | '-43m' | 'm-3m';
 
 /**
- * The symbol of a plane point group, as the crate writes it: `'1'`, `'2'`, `'m'`, `'2mm'`, `'4'`,
- * `'4mm'`, `'3'`, `'3m'`, `'6'`, `'6mm'` (ITA 2016 Table 3.2.1.1, p. 720).
+ * The symbol of a plane point group, such as `'2mm'`: what {@link PlanePointGroup.symbol} gives.
  *
  * @example
  * ```ts
@@ -66,8 +64,7 @@ export type PlanePointGroupSymbol =
   | '1' | '2' | 'm' | '2mm' | '4' | '4mm' | '3' | '3m' | '6' | '6mm';
 
 /**
- * The symbol of a point group of the line, as the crate writes it: `'1'` or `'m'` (D. B. Litvin,
- * _Magnetic Space Groups_ (2007), Table 3-1D).
+ * The symbol of a point group of the line, `'1'` or `'m'`.
  *
  * @example
  * ```ts
@@ -81,8 +78,7 @@ export type PlanePointGroupSymbol =
 export type LinePointGroupSymbol = '1' | 'm';
 
 /**
- * The symbol of a plane group, as the crate writes it: its short Hermann–Mauguin symbol as ITA 2016
- * Chapter 2.2 (pp. 176–192) prints it in the headline, `'p1'`, `'p2'`, `'pm'`, … `'p6mm'`.
+ * The symbol of a plane group, such as `'p2mg'`: what {@link PlaneGroup.symbol} gives.
  *
  * @example
  * ```ts
@@ -98,8 +94,7 @@ export type PlaneGroupSymbol =
   | 'p3' | 'p3m1' | 'p31m' | 'p6' | 'p6mm';
 
 /**
- * The symbol of a frieze group, as the crate writes it: `'p1'`, `'p211'`, `'p1m1'`, `'p11m'`,
- * `'p11g'`, `'p2mm'`, `'p2mg'` (ITC Vol. E Table 1.2.17.1, p. 22).
+ * The symbol of a frieze group, such as `'p2mg'`: what {@link FriezeGroup.symbol} gives.
  *
  * @example
  * ```ts
@@ -113,8 +108,7 @@ export type PlaneGroupSymbol =
 export type FriezeGroupSymbol = 'p1' | 'p211' | 'p1m1' | 'p11m' | 'p11g' | 'p2mm' | 'p2mg';
 
 /**
- * The symbol of a space group of the line, as the crate writes it: `'p1'` or `'pm'` (D. B. Litvin,
- * _Magnetic Space Groups_ (2007), Table 3-1D).
+ * The symbol of a line group, `'p1'` or `'pm'`.
  *
  * @example
  * ```ts
@@ -153,13 +147,16 @@ export function keyArgument<K>(
 }
 
 /**
- * A crystal class, a geometric crystal class of three dimensions: one of the 32 crystallographic
- * point groups, 32 singletons in the order of ITA 2016 Table 3.2.3.2 (pp. 745–769). A key: made by
- * {@link CrystalClass.of} from its symbol, compared by `===`, written as its short
- * Hermann–Mauguin symbol.
+ * One of the 32 crystal classes, the crystallographic point groups of space.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalClass.html |
- * CrystalClass} of the crate.
+ * It names the class, not its orientation: `-6m2` and `-62m` are one class. Operations, positions,
+ * crystal forms and tensors are asked of one of its settings ({@link CrystalClass.standardSetting},
+ * {@link CrystalClass.settings}). Made by {@link CrystalClass.of} from its symbol; there is one
+ * object for each class, so that `===` compares.
+ *
+ * Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769), with the Wyckoff positions and crystal
+ * forms of each class.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -185,7 +182,7 @@ export class CrystalClass {
   }
 
   /**
-   * The 32 crystal classes, in the order of ITA 2016 Table 3.2.3.2 (pp. 745–769).
+   * The 32 crystal classes, from triclinic to cubic.
    *
    * @example
    * ```ts
@@ -200,9 +197,11 @@ export class CrystalClass {
   );
 
   /**
-   * The crystal class that a symbol names, as the crate reads it: a short or full
-   * Hermann–Mauguin symbol in any orientation ITA prints (`-62m` is `-6m2`), with spaces, an
-   * overbar `¯`, `−` or a combining overline for the minus sign, or a Schoenflies symbol.
+   * The crystal class of a symbol: its Hermann–Mauguin symbol, short or full and in any setting
+   * (`-62m` is `-6m2`), `m3m` for `m-3m`, or its Schoenflies symbol (`D4h`, `S6` or `C3i`).
+   *
+   * An overbar is read also over its digit (`3̅`) or in LaTeX, white space anywhere; letters in
+   * their own case. A symbol with a prime or `1'` is one of a {@link MagneticPointGroup}.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no crystal class.
@@ -236,8 +235,7 @@ export class CrystalClass {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link CrystalClass.of} reads
-   * it.
+   * Reads the JSON form, the symbol, as {@link CrystalClass.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no crystal class.
@@ -267,7 +265,7 @@ export class CrystalClass {
   }
 
   /**
-   * The short Hermann–Mauguin symbol, which {@link CrystalClass.of} reads.
+   * The symbol, as {@link CrystalClass.symbol} gives it.
    *
    * @example
    * ```ts
@@ -281,8 +279,8 @@ export class CrystalClass {
   }
 
   /**
-   * The key as text, the symbol that {@link CrystalClass.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The short Hermann–Mauguin symbol, without a `1` that only fixes the orientation: `-3m`, not
+   * `-3m1`.
    *
    * @example
    * ```ts
@@ -296,7 +294,7 @@ export class CrystalClass {
   }
 
   /**
-   * Whether the two are the same class, which `===` tells as well.
+   * Whether the two are the same class, as `===` tells.
    *
    * @throws TypeError where `other` is no `CrystalClass`.
    * @example
@@ -311,7 +309,7 @@ export class CrystalClass {
   }
 
   /**
-   * The 0-based position in {@link CrystalClass.ALL}.
+   * The 0-based position of the class in {@link CrystalClass.ALL}.
    *
    * @example
    * ```ts
@@ -325,8 +323,8 @@ export class CrystalClass {
   }
 
   /**
-   * The Schoenflies symbol, subscripts written inline, as ITA 2016 Table 3.2.3.2 prints it
-   * (`C3i` for `-3`).
+   * The Schoenflies symbol, such as `D2d`, its subscripts written on the line; the same in every
+   * setting. That of `-3` is `C3i`, which is also written `S6`.
    *
    * @example
    * ```ts
@@ -340,8 +338,10 @@ export class CrystalClass {
   }
 
   /**
-   * The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), the overbar of a
-   * rotoreflection as the combining overline U+0305 after its digit, `·` for the centred dot.
+   * The Shubnikov symbol, such as `m·2:m` for `mmm`; the same in every setting.
+   *
+   * An overbar marks a rotoreflection, not a rotoinversion as in a Hermann–Mauguin symbol: `6̅` is
+   * the class `-3`. It is the combining character U+0305 after its digit.
    *
    * @example
    * ```ts
@@ -355,8 +355,9 @@ export class CrystalClass {
   }
 
   /**
-   * Whether the class allows a tensor property: the tensor form of the property has a non-zero
-   * component.
+   * Whether a crystal of the class can have the property, such as piezoelectricity: whether its
+   * symmetry leaves a component of the tensor of the property different from zero. It is the same
+   * in every setting.
    *
    * @throws TypeError where `property` is no `TensorProperty`.
    * @example
@@ -372,7 +373,8 @@ export class CrystalClass {
   }
 
   /**
-   * The tensor properties the class allows, in the order of `TensorProperty.ALL`.
+   * The tensor properties that a crystal of the class can have, in the order of
+   * {@link TensorProperty.ALL}.
    *
    * @example
    * ```ts
@@ -388,8 +390,12 @@ export class CrystalClass {
   }
 
   /**
-   * The settings of the class, in their order: those ITA 2016 Table 3.2.3.2 prints, then those
-   * of the further orientations of Table 3.2.2.1 (p. 738).
+   * The settings of the class, the standard setting first, in the order of their numbers.
+   *
+   * A monoclinic class has one for each unique axis, b, c and a; `mm2` one for each direction of
+   * the twofold axis, c, a and b; `-42m` and `-6m2` a second orientation, `-4m2` and `-62m`. A
+   * trigonal class has one on rhombohedral axes, the last, after those on hexagonal axes: two for
+   * `32`, `3m` and `-3m` (`321`, `312`), one for `3` and `-3`. Every other class has one.
    *
    * @example
    * ```ts
@@ -405,7 +411,8 @@ export class CrystalClass {
   }
 
   /**
-   * The standard setting, setting 1 of ITA.
+   * The standard setting, setting 1: with unique axis b for a monoclinic class, on hexagonal axes
+   * for a trigonal one.
    *
    * @example
    * ```ts
@@ -419,7 +426,7 @@ export class CrystalClass {
   }
 
   /**
-   * The setting of the number given, counted from 1.
+   * The setting of a number, counted from 1, that of the standard setting.
    *
    * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
    * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
@@ -439,17 +446,17 @@ export class CrystalClass {
   }
 
   /**
-   * The setting a query selects: of the settings its symbol names (all, without one), the only
-   * one with the axes and the unique axis it gives, or the standard setting where several have
-   * them; the standard setting without a query. The options are the criteria of the selection, each
-   * optional: the symbol of the setting, its key or its short or full symbol, without a
-   * qualifier; the axes of a setting of a trigonal or hexagonal class; the unique axis of a
-   * setting of a monoclinic class.
+   * The setting that meets the given criteria, each optional: a symbol, the axes of a trigonal or
+   * hexagonal class, the unique axis of a monoclinic one.
    *
-   * @throws TypeError where the query is no object of the options `symbol`, `axes` and
-   * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
-   * `InvalidInput` for an option that does not apply to the class, `Parse` for a symbol of no
-   * setting of it.
+   * Where several settings meet them, it is the standard setting, as it is without criteria. The
+   * symbol is that of the class or of one of its settings, short or full.
+   *
+   * @throws TypeError where the query is no object of the options `symbol`, `axes` and `uniqueAxis`
+   * or an option is of another type; a {@link SymcrysError} of the kind `InvalidInput` for a
+   * criterion that does not apply to the class, such as axes of a cubic one, or that none of its
+   * settings meets, `Parse` for a symbol of none of its settings, or of none that meets the other
+   * criteria.
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -476,7 +483,7 @@ export class CrystalClass {
   }
 
   /**
-   * The order, the number of operations.
+   * The number of operations of the class.
    *
    * @example
    * ```ts
@@ -490,7 +497,12 @@ export class CrystalClass {
   }
 
   /**
-   * The crystal system (ITA 2016 Table 3.2.2.1, p. 738).
+   * The crystal system: cubic with more than one threefold axis, hexagonal with a sixfold one,
+   * trigonal with one threefold axis, tetragonal with a fourfold one, orthorhombic with three
+   * twofold axes, monoclinic with one, triclinic otherwise.
+   *
+   * An axis of rotoinversion counts as one of rotation, and the normal of a mirror plane as a
+   * twofold axis.
    *
    * @example
    * ```ts
@@ -504,9 +516,8 @@ export class CrystalClass {
   }
 
   /**
-   * The lattice systems on whose lattices the class acts (ITA 2016 § 1.3.4.4.2): the hexagonal
-   * and the rhombohedral one for a trigonal class, whatever the axes of a setting, which choose
-   * its conventional coordinate system (`Setting.axes`).
+   * The lattice systems on whose lattices the class acts, the same in every setting: the hexagonal
+   * and the rhombohedral one for a trigonal class, that of its crystal system for every other.
    *
    * @example
    * ```ts
@@ -522,7 +533,7 @@ export class CrystalClass {
   }
 
   /**
-   * Whether the class holds the inversion.
+   * Whether the class contains the inversion.
    *
    * @example
    * ```ts
@@ -536,8 +547,10 @@ export class CrystalClass {
   }
 
   /**
-   * Whether the class is polar: a direction is fixed by every operation (ITA 2016 Table
-   * 3.2.2.1, p. 738).
+   * Whether the class is polar: whether every operation leaves one direction unchanged, along which
+   * a crystal can have a spontaneous electric polarization.
+   *
+   * The 10 polar classes are `1`, `2`, `m`, `mm2`, `4`, `4mm`, `3`, `3m`, `6` and `6mm`.
    *
    * @example
    * ```ts
@@ -552,7 +565,11 @@ export class CrystalClass {
   }
 
   /**
-   * Whether the class is enantiomorphic: it holds rotations only.
+   * Whether the class contains rotations only, so that its crystals can occur in a right- and a
+   * left-handed form.
+   *
+   * The 11 enantiomorphic classes are `1`, `2`, `222`, `4`, `422`, `3`, `32`, `6`, `622`, `23` and
+   * `432`.
    *
    * @example
    * ```ts
@@ -566,7 +583,10 @@ export class CrystalClass {
   }
 
   /**
-   * The Laue class, the class with the inversion added (ITA 2016 Table 3.2.2.1, p. 738).
+   * The Laue class, the class with the inversion added: `m-3m` for `-43m`.
+   *
+   * There are 11: `-1`, `2/m`, `mmm`, `4/m`, `4/mmm`, `-3`, `-3m`, `6/m`, `6/mmm`, `m-3` and
+   * `m-3m`.
    *
    * @example
    * ```ts
@@ -581,9 +601,8 @@ export class CrystalClass {
 }
 
 /**
- * The symbol of a magnetic point group, as the crate writes it: the symbol of the crystal class for
- * a white group, the class followed by `1'` for a grey group (`4221'`), the short symbol of ITC
- * Vol. D Table 1.5.2.3 (pp. 111–112) for a black-and-white group (`4'/mmm'`).
+ * The symbol of a magnetic point group, such as `'32'` (white), `"321'"` (grey) or `"4'/mmm'"`
+ * (black-and-white): what {@link MagneticPointGroup.symbol} gives.
  *
  * @example
  * ```ts
@@ -611,19 +630,20 @@ export type MagneticPointGroupSymbol =
   | '-4\'3m\'' | 'm-3m\'' | 'm\'-3\'m\'' | 'm\'-3\'m';
 
 /**
- * A magnetic point group (ITC Vol. D Table 1.2.6.12, p. 66), one of 122 singletons: the 32 white
- * groups, which are the crystal classes, the 32 grey groups, which hold time reversal itself, and
- * the 58 black-and-white groups, in which it is combined with half of the operations, in that
- * order. A key: made by {@link MagneticPointGroup.of} from its symbol, compared by `===`, written
- * as its symbol; the variant it is of is its {@link MagneticPointGroup.kind}.
+ * One of the 122 magnetic point groups: a white, a grey or a black-and-white group.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.MagneticPointGroup.html |
- * MagneticPointGroup} of the crate.
+ * A white group is a crystal class, none of its operations combined with time reversal; a grey
+ * group holds every operation of a class with and without time reversal, the symmetry of a crystal
+ * without magnetic order; in a black-and-white group, half of the operations of a class are
+ * combined with time reversal. Thus `32` is the white group, and a crystal of the class `32`
+ * without magnetic order has the grey group `321'`. Made by {@link MagneticPointGroup.of} from its
+ * symbol; there is one object for each group, so that `===` compares.
+ *
  * @example
  * ```ts
  * import { MagneticPointGroup } from 'symcrys';
  *
- * // 4'/mmm' = 4'/m 2/m 2'/m', D4h(D2h) (ITC Vol. D Table 1.5.2.3, p. 111).
+ * // 4'/mmm' = 4'/m 2/m 2'/m', D4h(D2h).
  * const group = MagneticPointGroup.of("4'/m 2/m 2'/m'");
  * [group.kind, group.order(), group.schoenfliesSymbol()]; // => ['BlackWhite', 16, 'D4h(D2h)']
  * ```
@@ -644,8 +664,8 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The 122 magnetic point groups: the white groups, the grey groups and the black-and-white
-   * groups, each in the order of its key.
+   * The 122 magnetic point groups: the 32 white, the 32 grey and the 58 black-and-white groups,
+   * each from triclinic to cubic.
    *
    * @example
    * ```ts
@@ -660,9 +680,12 @@ export class MagneticPointGroup {
   );
 
   /**
-   * The magnetic point group that a symbol names, as the crate reads it: the symbol of a white,
-   * grey or black-and-white group, short or full, in any orientation ITC prints, with spaces and
-   * the spellings of the overbar and the prime; a crystal class is its white group.
+   * The magnetic point group of a symbol: its Hermann–Mauguin symbol, short or full and in any
+   * setting, its Schoenflies symbol (`D4h(D2h)`, `D4R`), or the spellings `m'3m`, `21'/m` and `1'`.
+   *
+   * A symbol without a prime or `1'` is that of the white group. A prime is read also as `’` or
+   * `′`, an overbar also over its digit or in LaTeX, white space anywhere; letters in their own
+   * case.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no magnetic point group.
@@ -679,7 +702,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The white group of a crystal class, its operations none combined with time reversal.
+   * The white group of a crystal class: its operations, none combined with time reversal.
    *
    * @throws TypeError where `crystalClass` is no `CrystalClass`.
    * @example
@@ -695,15 +718,14 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The grey group of a crystal class, every operation with and without time reversal: the
-   * symmetry of a crystal without magnetic order (ITC Vol. D eq. (1.5.2.1), p. 110).
+   * The grey group of a crystal class: every operation of the class with and without time reversal,
+   * the symmetry of a crystal without magnetic order.
    *
    * @throws TypeError where `crystalClass` is no `CrystalClass`.
    * @example
    * ```ts
    * import { CrystalClass, MagneticPointGroup } from 'symcrys';
    *
-   * // 4221', D4R (ITC Vol. D Table 1.5.2.1, p. 110).
    * const grey = MagneticPointGroup.grey(CrystalClass.of('422'));
    * [grey.toString(), grey.schoenfliesSymbol()]; // => ["4221'", 'D4R']
    * ```
@@ -714,7 +736,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The magnetic point group of a black-and-white group.
+   * The magnetic point group of a black-and-white point group.
    *
    * @throws TypeError where `group` is no `BlackWhitePointGroup`.
    * @example
@@ -747,8 +769,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link MagneticPointGroup.of}
-   * reads it.
+   * Reads the JSON form, the symbol, as {@link MagneticPointGroup.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no magnetic point group.
@@ -764,8 +785,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The variant of the group, which a `switch` reads: `White` (type I), `Grey` (type II) or
-   * `BlackWhite` (type III).
+   * Whether the group is white, grey or black-and-white (types I, II and III).
    *
    * @example
    * ```ts
@@ -794,7 +814,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The symbol, which {@link MagneticPointGroup.of} reads.
+   * The symbol, as {@link MagneticPointGroup.symbol} gives it.
    *
    * @example
    * ```ts
@@ -809,8 +829,9 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The key as text, the symbol that {@link MagneticPointGroup.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The symbol: of a white group that of its crystal class (`32`), of a grey group the same
+   * followed by `1'` (`321'`), of a black-and-white group the short Hermann–Mauguin symbol with its
+   * primes (`4'/mmm'`).
    *
    * @example
    * ```ts
@@ -824,7 +845,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * Whether the two are the same group, which `===` tells as well.
+   * Whether the two are the same group, as `===` tells.
    *
    * @throws TypeError where `other` is no `MagneticPointGroup`.
    * @example
@@ -839,7 +860,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The 0-based position in {@link MagneticPointGroup.ALL}.
+   * The 0-based position of the group in {@link MagneticPointGroup.ALL}.
    *
    * @example
    * ```ts
@@ -853,7 +874,8 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The crystal class, the group with time reversal dropped from every operation.
+   * The crystal class: the group with time reversal dropped from its operations, `4/mmm` for
+   * `4'/mmm'`.
    *
    * @example
    * ```ts
@@ -867,10 +889,8 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The black-and-white point group that the group is (type III, ITA 2016 § 3.6.2.1, p. 852; one
-   * of the 58 of ITC Vol. D Table 1.5.2.3, pp. 111–112), or `undefined` for a white group (type
-   * I) and a grey group (type II): on the black-and-white groups, the inverse of
-   * {@link MagneticPointGroup.blackWhite}.
+   * The key of a black-and-white group as a {@link BlackWhitePointGroup}; `undefined` for a white
+   * or a grey group.
    *
    * @example
    * ```ts
@@ -888,9 +908,11 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The Schoenflies symbol, subscripts inline, as ITC Vol. D writes it: that of the class for a
-   * white group, `GR` for a grey group (`D4R`), `G(H)` for a black-and-white group, H the class
-   * of the operations without time reversal (`D4(C4)`; Table 1.5.2.1, p. 110).
+   * The Schoenflies symbol, its subscripts written on the line; the same in every setting.
+   *
+   * A white group has that of its crystal class (`S6` for `-3`), a grey group the same with `R`
+   * added (`D4R`), a black-and-white group that of its crystal class and, in brackets, that of the
+   * class of its operations without time reversal (`D4h(D2h)`).
    *
    * @example
    * ```ts
@@ -904,16 +926,18 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: an element
-   * combined with time reversal underlined, by the combining low line U+0332 after its character,
-   * the overbar of a rotoreflection as the combining overline U+0305, `·` for the centred dot; a
-   * grey group its class, a centred dot and an underlined 1.
+   * The Shubnikov symbol, such as `m·4̲:m` for `4'/mmm'`; the same in every setting.
+   *
+   * An underlined element is combined with time reversal; a grey group is its crystal class
+   * followed by `·1̲`. An overbar marks a rotoreflection, not a rotoinversion as in a
+   * Hermann–Mauguin symbol: `6̅` is the class `-3`. Underline and overbar are the combining
+   * characters U+0332 and U+0305 after their character.
    *
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * // 4'22', 4̲:2 (ITC Vol. D Table 1.5.2.1, p. 110).
+   * // 4'22', 4̲:2.
    * MagneticPointGroup.of("4'22'").shubnikovSymbol(); // => '4\u0332:2'
    * ```
    */
@@ -922,15 +946,16 @@ export class MagneticPointGroup {
   }
 
   /**
-   * Whether the group allows a tensor property, time-even or time-odd: the tensor form of the
-   * property has a non-zero component.
+   * Whether a crystal of the group can have the property, time-even or time-odd, such as
+   * ferromagnetism: whether its symmetry leaves a component of the tensor of the property different
+   * from zero. It is the same in every setting.
    *
    * @throws TypeError where `property` is no `MagneticTensorProperty`.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * // 4/mm'm' admits ferromagnetism along the fourfold axis (ITC Vol. D Table 1.5.2.4, p. 113).
+   * // 4/mm'm' admits ferromagnetism along the fourfold axis.
    * MagneticPointGroup.of("4/mm'm'").allowsProperty('Ferromagnetic'); // => true
    * MagneticPointGroup.of("41'").allowsProperty('Ferromagnetic'); // => false
    * ```
@@ -940,13 +965,14 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The tensor properties the group allows, in the order of `MagneticTensorProperty.ALL`.
+   * The tensor properties that a crystal of the group can have, in the order of
+   * {@link MagneticTensorProperty.ALL}.
    *
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * // m'-3'm' admits the magnetoelectric effect (ITC Vol. D Table 1.5.8.1, p. 139).
+   * // m'-3'm' admits the magnetoelectric effect.
    * MagneticPointGroup.of("m'-3'm'").allowedProperties(); // => ['Magnetoelectric']
    * ```
    */
@@ -957,8 +983,14 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The settings of the group, in their order: those of its crystal class with the time reversal
-   * of the black-and-white group placed on the operations of each orientation.
+   * The settings of the group, the standard setting first, in the order of their numbers.
+   *
+   * A white or a grey group has those of its crystal class. A black-and-white group has, if
+   * monoclinic, one for each unique axis, b, c and a; if orthorhombic, one for each different
+   * orientation to the axes a, b, c (six for `2'm'm`, one for `m'm'm'`, three for the others); if
+   * tetragonal, a second one in the axes a′ = a − b, b′ = a + b, and if trigonal or hexagonal in
+   * a′ = a − b, b′ = a + 2b, where it differs from the first; if trigonal, a last one on
+   * rhombohedral axes; if triclinic or cubic, one.
    *
    * @example
    * ```ts
@@ -975,13 +1007,14 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The standard setting, setting 1.
+   * The standard setting, setting 1: with unique axis b for a monoclinic group, on hexagonal axes
+   * for a trigonal one.
    *
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
    *
-   * // 4'/m 2/m 2'/m' (ITC Vol. D Table 1.5.2.3, p. 111).
+   * // 4'/m 2/m 2'/m'.
    * MagneticPointGroup.of("4'/mmm'").standardSetting().fullSymbol(); // => "4'/m 2/m 2'/m'"
    * ```
    */
@@ -990,7 +1023,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The setting of the number given, counted from 1.
+   * The setting of a number, counted from 1, that of the standard setting.
    *
    * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
    * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
@@ -1007,14 +1040,17 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The setting a query selects, as {@link CrystalClass.settingWith} selects it: of the settings
-   * its symbol names (all, without one), the only one with the axes and the unique axis it gives,
-   * or the standard setting where several have them; the standard setting without a query.
+   * The setting that meets the given criteria, each optional: a symbol, the axes of a trigonal or
+   * hexagonal group, the unique axis of a monoclinic one.
    *
-   * @throws TypeError where the query is no object of the options `symbol`, `axes` and
-   * `uniqueAxis` or an option is of the wrong type; a {@link SymcrysError} of the kind
-   * `InvalidInput` for an option that does not apply to the group, `Parse` for a symbol of no
-   * setting of it.
+   * Where several settings meet them, it is the standard setting, as it is without criteria. The
+   * symbol is that of the group or of one of its settings, short or full.
+   *
+   * @throws TypeError where the query is no object of the options `symbol`, `axes` and `uniqueAxis`
+   * or an option is of another type; a {@link SymcrysError} of the kind `InvalidInput` for a
+   * criterion that does not apply to the group, such as axes of a cubic one, or that none of its
+   * settings meets, `Parse` for a symbol of none of its settings, or of none that meets the other
+   * criteria.
    * @example
    * ```ts
    * import { MagneticPointGroup } from 'symcrys';
@@ -1042,7 +1078,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The order, the number of operations, with and without time reversal.
+   * The number of operations of the group, with and without time reversal.
    *
    * @example
    * ```ts
@@ -1056,7 +1092,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The crystal system, that of the crystal class.
+   * The crystal system, that of its crystal class.
    *
    * @example
    * ```ts
@@ -1070,7 +1106,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The lattice systems on whose lattices the group acts, those of the crystal class.
+   * The lattice systems on whose lattices the group acts, those of its crystal class.
    *
    * @example
    * ```ts
@@ -1086,7 +1122,8 @@ export class MagneticPointGroup {
   }
 
   /**
-   * Whether the group holds the inversion without time reversal.
+   * Whether the group contains the inversion without time reversal: `m'm'm'`, which holds it only
+   * combined with time reversal, is not centrosymmetric.
    *
    * @example
    * ```ts
@@ -1100,7 +1137,8 @@ export class MagneticPointGroup {
   }
 
   /**
-   * Whether the group is polar: a direction is fixed by every operation, time reversal aside.
+   * Whether the crystal class of the group is polar; time reversal changes no electric
+   * polarization.
    *
    * @example
    * ```ts
@@ -1114,7 +1152,8 @@ export class MagneticPointGroup {
   }
 
   /**
-   * Whether the group is enantiomorphic: it holds rotations only, with or without time reversal.
+   * Whether the crystal class of the group contains rotations only; time reversal changes no
+   * handedness.
    *
    * @example
    * ```ts
@@ -1128,7 +1167,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The Laue class of the crystal class, a crystal class.
+   * The Laue class of its crystal class, the class with the inversion added.
    *
    * @example
    * ```ts
@@ -1143,8 +1182,8 @@ export class MagneticPointGroup {
 }
 
 /**
- * The symbol of a black-and-white point group, as the crate writes it: the short symbol of ITC
- * Vol. D Table 1.5.2.3 (pp. 111–112).
+ * The symbol of a black-and-white point group, such as `"4'/mmm'"`: what
+ * {@link BlackWhitePointGroup.symbol} gives.
  *
  * @example
  * ```ts
@@ -1166,14 +1205,16 @@ export type BlackWhitePointGroupSymbol =
   | 'm\'-3\'m\'' | 'm\'-3\'m';
 
 /**
- * A black-and-white point group (ITC Vol. D Table 1.5.2.3, pp. 111–112), one of 58 singletons:
- * the magnetic point groups of type III, in which time reversal is combined with half of the
- * operations, with a key of their own that {@link MagneticPointGroup.blackWhite} makes a magnetic
- * point group. A key: made by {@link BlackWhitePointGroup.of} from its symbol, compared by `===`;
- * its settings and properties are those of its magnetic point group.
+ * One of the 58 black-and-white point groups, the magnetic point groups in which half of the
+ * operations are combined with time reversal.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/magnetic_point_groups/enum.BlackWhitePointGroup.html |
- * BlackWhitePointGroup} of the crate.
+ * It names the group only; settings, operations and tensors are asked of its magnetic point group
+ * ({@link MagneticPointGroup.blackWhite}). Made by {@link BlackWhitePointGroup.of} from its symbol;
+ * there is one object for each group, so that `===` compares.
+ *
+ * Printed source: ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), with the Schoenflies and
+ * the Shubnikov symbol of each group.
+ *
  * @example
  * ```ts
  * import { BlackWhitePointGroup, MagneticPointGroup } from 'symcrys';
@@ -1198,7 +1239,7 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * The 58 black-and-white point groups, in the order of the crate.
+   * The 58 black-and-white point groups, from triclinic to cubic.
    *
    * @example
    * ```ts
@@ -1213,8 +1254,7 @@ export class BlackWhitePointGroup {
   );
 
   /**
-   * The black-and-white point group that a symbol names, as {@link MagneticPointGroup.of} reads
-   * it.
+   * The black-and-white point group of a symbol, which is read as by {@link MagneticPointGroup.of}.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no black-and-white point group.
@@ -1248,8 +1288,7 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link BlackWhitePointGroup.of}
-   * reads it.
+   * Reads the JSON form, the symbol, as {@link BlackWhitePointGroup.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no black-and-white point group.
@@ -1279,7 +1318,7 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * The symbol, which {@link BlackWhitePointGroup.of} reads.
+   * The symbol, as {@link BlackWhitePointGroup.symbol} gives it.
    *
    * @example
    * ```ts
@@ -1293,8 +1332,7 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * The key as text, the symbol that {@link BlackWhitePointGroup.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The short Hermann–Mauguin symbol with its primes, such as `4'/mmm'`.
    *
    * @example
    * ```ts
@@ -1308,7 +1346,7 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * Whether the two are the same group, which `===` tells as well.
+   * Whether the two are the same group, as `===` tells.
    *
    * @throws TypeError where `other` is no `BlackWhitePointGroup`.
    * @example
@@ -1323,7 +1361,7 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * The 0-based position in {@link BlackWhitePointGroup.ALL}.
+   * The 0-based position of the group in {@link BlackWhitePointGroup.ALL}.
    *
    * @example
    * ```ts
@@ -1337,7 +1375,8 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * The crystal class, the group with time reversal dropped from every operation.
+   * The crystal class: the group with time reversal dropped from its operations, `4/mmm` for
+   * `4'/mmm'`.
    *
    * @example
    * ```ts
@@ -1352,12 +1391,17 @@ export class BlackWhitePointGroup {
 }
 
 /**
- * A plane point group: one of the 10 two-dimensional crystallographic point groups, 10 singletons
- * in the order of ITA 2016 Table 3.2.1.1 (p. 720). A key: made by {@link PlanePointGroup.of} from
- * its symbol, compared by `===`, written as its symbol.
+ * One of the 10 plane point groups, the crystallographic point groups of the plane.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlanePointGroup.html |
- * PlanePointGroup} of the crate.
+ * It names the group, not its orientation: `3m1` and `31m` are the group `3m`. Operations,
+ * positions and edge forms are asked of one of its settings
+ * ({@link PlanePointGroup.standardSetting}, {@link PlanePointGroup.settings}). Made by
+ * {@link PlanePointGroup.of} from its symbol; there is one object for each group, so that `===`
+ * compares.
+ *
+ * Printed source: ITA 2016 Table 3.2.3.1 (pp. 742–744), with the Wyckoff positions and edge forms
+ * of each group.
+ *
  * @example
  * ```ts
  * import { PlanePointGroup } from 'symcrys';
@@ -1384,7 +1428,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The 10 plane point groups, in the order of ITA 2016 Table 3.2.1.1 (p. 720).
+   * The 10 plane point groups, from oblique to hexagonal.
    *
    * @example
    * ```ts
@@ -1398,8 +1442,8 @@ export class PlanePointGroup {
   );
 
   /**
-   * The plane point group that a symbol names, as the crate reads it: its symbol, the symbol of
-   * one of its settings (`3m1`, `31m`, `11m`) or its full symbol (`2 m m`).
+   * The plane point group of a symbol: its own, or that of one of its settings (`3m1`, `31m`,
+   * `11m`), white space anywhere; letters in lower case.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no plane point group.
@@ -1415,7 +1459,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * Compares two plane point groups in the order of {@link PlanePointGroup.ALL}: -1, 0 or 1.
+   * Compares two groups in the order of {@link PlanePointGroup.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `PlanePointGroup`.
    * @example
@@ -1432,8 +1476,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link PlanePointGroup.of} reads
-   * it.
+   * Reads the JSON form, the symbol, as {@link PlanePointGroup.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no plane point group.
@@ -1463,7 +1506,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The symbol, which {@link PlanePointGroup.of} reads.
+   * The symbol, as {@link PlanePointGroup.symbol} gives it.
    *
    * @example
    * ```ts
@@ -1477,8 +1520,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The key as text, the symbol that {@link PlanePointGroup.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The symbol, without a `1` that only fixes the orientation: `3m`, not `3m1`.
    *
    * @example
    * ```ts
@@ -1492,7 +1534,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * Whether the two are the same group, which `===` tells as well.
+   * Whether the two are the same group, as `===` tells.
    *
    * @throws TypeError where `other` is no `PlanePointGroup`.
    * @example
@@ -1507,7 +1549,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The 0-based position in {@link PlanePointGroup.ALL}.
+   * The 0-based position of the group in {@link PlanePointGroup.ALL}.
    *
    * @example
    * ```ts
@@ -1521,7 +1563,12 @@ export class PlanePointGroup {
   }
 
   /**
-   * The settings of the group, in their order.
+   * The settings of the group, the standard setting first, in the order of their numbers.
+   *
+   * `3m` has two, `3m1`, whose mirror lines are normal to a, b and a + b, and `31m`, whose mirror
+   * lines lie along them. `m` has two, `m`, whose mirror line lies along b, and `11m`, whose mirror
+   * line lies along a, the orientation of the frieze groups `p11m` and `p11g`. Every other group
+   * has one.
    *
    * @example
    * ```ts
@@ -1554,7 +1601,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The setting of the number given, counted from 1.
+   * The setting of a number, counted from 1, that of the standard setting.
    *
    * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
    * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
@@ -1574,11 +1621,11 @@ export class PlanePointGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the standard setting without a query.
+   * The setting of a symbol, that of the group or of one of its settings, short or full; the
+   * standard setting where several have the symbol, or without one.
    *
-   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
-   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string;
+   * a {@link SymcrysError} of the kind `Parse` for a symbol that is not one of the group.
    * @example
    * ```ts
    * import { PlanePointGroup } from 'symcrys';
@@ -1595,7 +1642,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The order, the number of operations.
+   * The number of operations of the group.
    *
    * @example
    * ```ts
@@ -1609,7 +1656,8 @@ export class PlanePointGroup {
   }
 
   /**
-   * The crystal system of the plane (ITA 2016 Table 2.1.1.1, p. 143).
+   * The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold one,
+   * rectangular with a reflection, oblique otherwise.
    *
    * @example
    * ```ts
@@ -1625,8 +1673,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The lattice systems on whose lattices the group acts (ITA 2016 § 1.3.4.4.2): the one of its
-   * crystal system.
+   * The lattice systems on whose lattices the group acts: one, that of its crystal system.
    *
    * @example
    * ```ts
@@ -1644,7 +1691,8 @@ export class PlanePointGroup {
   }
 
   /**
-   * Whether the group holds the rotation 2, the inversion of the plane.
+   * Whether the group contains the twofold rotation, which is the inversion of the plane: `2`,
+   * `2mm`, `4`, `4mm`, `6` and `6mm`.
    *
    * @example
    * ```ts
@@ -1658,7 +1706,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * Whether the group is polar: a direction of the plane is fixed by every operation.
+   * Whether every operation leaves one direction of the plane unchanged: `1` and `m`.
    *
    * @example
    * ```ts
@@ -1672,7 +1720,8 @@ export class PlanePointGroup {
   }
 
   /**
-   * Whether the group is enantiomorphic: it holds rotations only.
+   * Whether the group contains rotations only, so that its patterns can occur in two forms, mirror
+   * images of each other: `1`, `2`, `4`, `3` and `6`.
    *
    * @example
    * ```ts
@@ -1686,7 +1735,8 @@ export class PlanePointGroup {
   }
 
   /**
-   * The Laue class, the group with the rotation 2 added.
+   * The Laue class, the group with the twofold rotation added, which is the inversion of the plane:
+   * `2`, `2mm`, `4`, `4mm`, `6` or `6mm`.
    *
    * @example
    * ```ts
@@ -1703,12 +1753,13 @@ export class PlanePointGroup {
 }
 
 /**
- * A point group of the line, a one-dimensional point group: `1` or `m` ≡ `-1`, the reflection of
- * the line (ITA 2016 § 2.1.3.16, p. 172), 2 singletons in that order. A key: made by
- * {@link LinePointGroup.of} from its symbol, compared by `===`, written as its symbol.
+ * One of the 2 point groups of the line: `1`, or `m`, the reflection through the origin, which on a
+ * line is the inversion `-1` as well.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LinePointGroup.html |
- * LinePointGroup} of the crate.
+ * Operations, positions and crystal forms are asked of its one setting
+ * ({@link LinePointGroup.standardSetting}). Made by {@link LinePointGroup.of} from its symbol;
+ * there is one object for each group, so that `===` compares.
+ *
  * @example
  * ```ts
  * import { LinePointGroup } from 'symcrys';
@@ -1747,7 +1798,7 @@ export class LinePointGroup {
   );
 
   /**
-   * The point group of the line that a symbol names, as the crate reads it.
+   * The point group of the line of a symbol, `1` or `m`; `-1` is read as `m`.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no point group of the line.
@@ -1763,8 +1814,7 @@ export class LinePointGroup {
   }
 
   /**
-   * Compares two point groups of the line in the order of {@link LinePointGroup.ALL}: -1, 0
-   * or 1.
+   * Compares two groups in the order of {@link LinePointGroup.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `LinePointGroup`.
    * @example
@@ -1781,8 +1831,7 @@ export class LinePointGroup {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link LinePointGroup.of} reads
-   * it.
+   * Reads the JSON form, the symbol, as {@link LinePointGroup.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no point group of the line.
@@ -1812,7 +1861,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The symbol, which {@link LinePointGroup.of} reads.
+   * The symbol, as {@link LinePointGroup.symbol} gives it.
    *
    * @example
    * ```ts
@@ -1826,8 +1875,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The key as text, the symbol that {@link LinePointGroup.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The symbol, `1` or `m`.
    *
    * @example
    * ```ts
@@ -1841,7 +1889,7 @@ export class LinePointGroup {
   }
 
   /**
-   * Whether the two are the same group, which `===` tells as well.
+   * Whether the two are the same group, as `===` tells.
    *
    * @throws TypeError where `other` is no `LinePointGroup`.
    * @example
@@ -1856,7 +1904,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The 0-based position in {@link LinePointGroup.ALL}.
+   * The 0-based position of the group in {@link LinePointGroup.ALL}.
    *
    * @example
    * ```ts
@@ -1870,7 +1918,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The settings of the group, one each.
+   * The settings of the group: one, the standard setting.
    *
    * @example
    * ```ts
@@ -1903,7 +1951,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The setting of the number given, counted from 1.
+   * The setting of a number: 1, the only one.
    *
    * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
    * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
@@ -1923,11 +1971,10 @@ export class LinePointGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the standard setting without a query.
+   * The one setting of the group, for a symbol of the group, short or full, or without one.
    *
-   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
-   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string;
+   * a {@link SymcrysError} of the kind `Parse` for a symbol that is not one of the group.
    * @example
    * ```ts
    * import { LinePointGroup } from 'symcrys';
@@ -1944,7 +1991,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The order, the number of operations.
+   * The number of operations of the group.
    *
    * @example
    * ```ts
@@ -1958,7 +2005,7 @@ export class LinePointGroup {
   }
 
   /**
-   * Whether the group holds the inversion of the line, its reflection.
+   * Whether the group contains the reflection, which is the inversion of the line: `m`.
    *
    * @example
    * ```ts
@@ -1972,7 +2019,7 @@ export class LinePointGroup {
   }
 
   /**
-   * Whether the group is polar: the direction of the line is fixed by every operation.
+   * Whether every operation leaves the direction of the line unchanged: `1`.
    *
    * @example
    * ```ts
@@ -1986,7 +2033,8 @@ export class LinePointGroup {
   }
 
   /**
-   * Whether the group is enantiomorphic: it holds rotations only.
+   * Whether the group contains no reflection, so that its patterns can occur in two forms, mirror
+   * images of each other: `1`.
    *
    * @example
    * ```ts
@@ -2000,7 +2048,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The Laue class, the group with the reflection added: `m`.
+   * The Laue class, the group with the reflection added, which is the inversion of the line: `m`.
    *
    * @example
    * ```ts
@@ -2015,12 +2063,14 @@ export class LinePointGroup {
 }
 
 /**
- * A plane group, a space group of the plane (ITA 2016 Chapter 2.2, pp. 176–192), one of 17
- * singletons, in the order of their numbers. A key: made by {@link PlaneGroup.of} from its
- * symbol, compared by `===`, written as its short Hermann–Mauguin symbol.
+ * One of the 17 plane groups, the space groups of the plane.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_groups/enum.PlaneGroup.html |
- * PlaneGroup} of the crate.
+ * Operations, Wyckoff positions, symmetry elements and the asymmetric unit are asked of its one
+ * setting ({@link PlaneGroup.standardSetting}). Made by {@link PlaneGroup.of} from its symbol;
+ * there is one object for each group, so that `===` compares.
+ *
+ * Printed source: ITA 2016 Chapter 2.2 (pp. 176–192), the tables of the 17 groups.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -2045,7 +2095,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The 17 plane groups, in the order of their numbers in ITA 2016 Chapter 2.2.
+   * The 17 plane groups, in the order of their numbers.
    *
    * @example
    * ```ts
@@ -2060,9 +2110,9 @@ export class PlaneGroup {
   );
 
   /**
-   * The plane group that a symbol names, as the crate reads it: its short or full
-   * Hermann–Mauguin symbol, with or without spaces, or the short symbol of International Tables
-   * (1952) (`pmg` for `p2mg`).
+   * The plane group of a symbol: its short or full Hermann–Mauguin symbol (`pm`, `p1m1`) or one of
+   * the older short symbols `pmm`, `pmg`, `pgg`, `cmm`, `p4m`, `p4g` and `p6m`; white space
+   * anywhere, letters in lower case.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no plane group.
@@ -2079,7 +2129,7 @@ export class PlaneGroup {
   }
 
   /**
-   * Compares two plane groups in the order of {@link PlaneGroup.ALL}: -1, 0 or 1.
+   * Compares two groups in the order of {@link PlaneGroup.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `PlaneGroup`.
    * @example
@@ -2096,7 +2146,7 @@ export class PlaneGroup {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link PlaneGroup.of} reads it.
+   * Reads the JSON form, the symbol, as {@link PlaneGroup.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no plane group.
@@ -2126,7 +2176,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The short Hermann–Mauguin symbol, which {@link PlaneGroup.of} reads.
+   * The symbol, as {@link PlaneGroup.symbol} gives it.
    *
    * @example
    * ```ts
@@ -2140,8 +2190,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The key as text, the symbol that {@link PlaneGroup.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The short Hermann–Mauguin symbol, such as `p2mg` or `pm`.
    *
    * @example
    * ```ts
@@ -2155,7 +2204,7 @@ export class PlaneGroup {
   }
 
   /**
-   * Whether the two are the same group, which `===` tells as well.
+   * Whether the two are the same group, as `===` tells.
    *
    * @throws TypeError where `other` is no `PlaneGroup`.
    * @example
@@ -2170,7 +2219,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The 0-based position in {@link PlaneGroup.ALL}, its number less 1.
+   * The 0-based position of the group in {@link PlaneGroup.ALL}.
    *
    * @example
    * ```ts
@@ -2184,7 +2233,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The settings of the group: one, the setting ITA prints.
+   * The settings of the group: one, the standard setting.
    *
    * @example
    * ```ts
@@ -2200,7 +2249,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The standard setting, the setting ITA prints.
+   * The standard setting, the only one.
    *
    * @example
    * ```ts
@@ -2214,7 +2263,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The setting of the number given: 1.
+   * The setting of a number: 1, the only one.
    *
    * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
    * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
@@ -2231,11 +2280,10 @@ export class PlaneGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the standard setting without a query.
+   * The one setting of the group, for a symbol of the group, short or full, or without one.
    *
-   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
-   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string;
+   * a {@link SymcrysError} of the kind `Parse` for a symbol that is not one of the group.
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
@@ -2252,7 +2300,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The number of the group in ITA, 1 to 17.
+   * The number of the group, 1 (`p1`) to 17 (`p6mm`).
    *
    * @example
    * ```ts
@@ -2266,7 +2314,8 @@ export class PlaneGroup {
   }
 
   /**
-   * The crystal system, that of its point group (ITA 2016 Table 2.1.1.1, p. 143).
+   * The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold one,
+   * rectangular with a reflection or glide reflection, oblique otherwise.
    *
    * @example
    * ```ts
@@ -2280,9 +2329,8 @@ export class PlaneGroup {
   }
 
   /**
-   * The Bravais lattice: of the Bravais lattices of the one lattice system of its crystal system,
-   * the centred one where the group has a centring translation (`Oc` for `cm` and `c2mm`), the
-   * primitive one otherwise.
+   * The Bravais lattice of the group: `oc` for `cm` and `c2mm`, the primitive one of its crystal
+   * system for the others.
    *
    * @example
    * ```ts
@@ -2297,8 +2345,9 @@ export class PlaneGroup {
   }
 
   /**
-   * The Patterson symmetry: the symmorphic plane group of the lattice of the group whose point
-   * group is its Laue class (ITA 2016 § 2.1.3.5, p. 152).
+   * The Patterson symmetry, that of the map of interatomic vectors of a structure with this group:
+   * the symmorphic group with the lattice of the group and with its Laue class as point group;
+   * `p2mm` for `p2mg`, `c2mm` for `cm`, `p6mm` for `p3m1`.
    *
    * @example
    * ```ts
@@ -2313,8 +2362,8 @@ export class PlaneGroup {
   }
 
   /**
-   * The centring translations besides (0, 0): (1/2, 1/2) for `cm` and `c2mm`, none for the
-   * others.
+   * The centring translations of the conventional cell besides (0, 0): (1/2, 1/2) for `cm` and
+   * `c2mm`, none for the others.
    *
    * @example
    * ```ts
@@ -2332,13 +2381,17 @@ export class PlaneGroup {
 }
 
 /**
- * A frieze group, a group of the plane with translations along one direction (ITC Vol. E, 2nd
- * ed. (2010), Part 2, pp. 32–38), one of 7 singletons, in the order of their numbers. A key: made
- * by {@link FriezeGroup.of} from its symbol, compared by `===`, written as its Hermann–Mauguin
- * symbol.
+ * One of the 7 frieze groups, the symmetry groups of patterns of the plane that repeat along one
+ * direction only.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/frieze_groups/enum.FriezeGroup.html |
- * FriezeGroup} of the crate.
+ * The pattern repeats along a, and along b not at all. After the lattice letter, the symbol gives
+ * the rotation, the symmetry normal to a, and that normal to b: `p1m1` has mirror lines normal to
+ * a, `p11m` one along a. Operations, Wyckoff positions and the asymmetric unit are asked of its one
+ * setting ({@link FriezeGroup.standardSetting}). Made by {@link FriezeGroup.of} from its symbol;
+ * there is one object for each group, so that `===` compares.
+ *
+ * Printed source: ITC Vol. E, 2nd ed. (2010), Part 2 (pp. 32–38), the tables of the 7 groups.
+ *
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
@@ -2363,7 +2416,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The 7 frieze groups, in the order of their numbers in ITC Vol. E Table 1.2.17.1 (p. 22).
+   * The 7 frieze groups, in the order of their numbers.
    *
    * @example
    * ```ts
@@ -2377,8 +2430,8 @@ export class FriezeGroup {
   );
 
   /**
-   * The frieze group that a symbol names, as the crate reads it, with or without spaces, or by
-   * `p2`, in common use for `p211`.
+   * The frieze group of a symbol, white space anywhere, letters in lower case. `p2` is read as
+   * `p211`, and `pa2mg`, which names the direction of the translations, as `p2mg`.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no frieze group.
@@ -2395,7 +2448,7 @@ export class FriezeGroup {
   }
 
   /**
-   * Compares two frieze groups in the order of {@link FriezeGroup.ALL}: -1, 0 or 1.
+   * Compares two groups in the order of {@link FriezeGroup.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `FriezeGroup`.
    * @example
@@ -2412,7 +2465,7 @@ export class FriezeGroup {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link FriezeGroup.of} reads it.
+   * Reads the JSON form, the symbol, as {@link FriezeGroup.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no frieze group.
@@ -2442,7 +2495,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The Hermann–Mauguin symbol, which {@link FriezeGroup.of} reads.
+   * The symbol, as {@link FriezeGroup.symbol} gives it.
    *
    * @example
    * ```ts
@@ -2456,8 +2509,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The key as text, the symbol that {@link FriezeGroup.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The Hermann–Mauguin symbol, such as `p11g`.
    *
    * @example
    * ```ts
@@ -2471,7 +2523,7 @@ export class FriezeGroup {
   }
 
   /**
-   * Whether the two are the same group, which `===` tells as well.
+   * Whether the two are the same group, as `===` tells.
    *
    * @throws TypeError where `other` is no `FriezeGroup`.
    * @example
@@ -2486,7 +2538,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The 0-based position in {@link FriezeGroup.ALL}, its number less 1.
+   * The 0-based position of the group in {@link FriezeGroup.ALL}.
    *
    * @example
    * ```ts
@@ -2500,7 +2552,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The settings of the group: one, the setting ITC Vol. E prints.
+   * The settings of the group: one, the standard setting, with the translations along a.
    *
    * @example
    * ```ts
@@ -2516,7 +2568,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The standard setting, the setting ITC Vol. E prints.
+   * The standard setting, the only one.
    *
    * @example
    * ```ts
@@ -2530,7 +2582,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The setting of the number given: 1.
+   * The setting of a number: 1, the only one.
    *
    * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
    * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
@@ -2547,11 +2599,10 @@ export class FriezeGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the standard setting without a query.
+   * The one setting of the group, for a symbol of the group, short or full, or without one.
    *
-   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
-   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string;
+   * a {@link SymcrysError} of the kind `Parse` for a symbol that is not one of the group.
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
@@ -2568,7 +2619,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The number of the group in ITC Vol. E, 1 to 7.
+   * The number of the group, 1 (`p1`) to 7 (`p2mg`).
    *
    * @example
    * ```ts
@@ -2582,8 +2633,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The crystal system (ITC Vol. E Table 1.2.1.3, p. 6), that of its point group: rectangular
-   * with a reflection or glide reflection, oblique otherwise.
+   * The crystal system: rectangular with a reflection or glide reflection, oblique otherwise.
    *
    * @example
    * ```ts
@@ -2597,8 +2647,9 @@ export class FriezeGroup {
   }
 
   /**
-   * The Patterson symmetry (ITC Vol. E Table 1.2.5.1(c), p. 8): `p211` for the oblique groups,
-   * `p2mm` for the rectangular ones.
+   * The Patterson symmetry, that of the map of interatomic vectors of a structure with this group:
+   * the symmorphic group with the lattice of the group and with its Laue class as point group;
+   * `p211` for the oblique groups, `p2mm` for the rectangular ones.
    *
    * @example
    * ```ts
@@ -2613,13 +2664,15 @@ export class FriezeGroup {
 }
 
 /**
- * A space group of the line, a one-dimensional space group: `p1` or `pm` ≡ `p-1` (ITA 2016
- * § 2.1.3.16, p. 172), 2 singletons in the order of the numbers of their families in D. B. Litvin,
- * _Magnetic Space Groups_ (2007), Table 3-1D (1.1.1 and 2.1.4). A key: made by
- * {@link LineGroup.of} from its symbol, compared by `===`, written as its symbol.
+ * One of the 2 line groups, the space groups of the line: `p1`, with translations only, and `pm`,
+ * with reflections as well.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/line_groups/enum.LineGroup.html | LineGroup}
- * of the crate.
+ * Operations, Wyckoff positions and the asymmetric unit are asked of its one setting
+ * ({@link LineGroup.standardSetting}). Made by {@link LineGroup.of} from its symbol; there is one
+ * object for each group, so that `===` compares.
+ *
+ * Printed source: D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D.
+ *
  * @example
  * ```ts
  * import { LineGroup } from 'symcrys';
@@ -2642,7 +2695,7 @@ export class LineGroup {
   }
 
   /**
-   * The 2 space groups of the line, `p1` and `pm`.
+   * The 2 line groups, `p1` and `pm`.
    *
    * @example
    * ```ts
@@ -2656,7 +2709,7 @@ export class LineGroup {
   );
 
   /**
-   * The space group of the line that a symbol names, as the crate reads it.
+   * The line group of a symbol, `p1` or `pm`; `p-1` is read as `pm`.
    *
    * @throws TypeError where `symbol` is no string; a {@link SymcrysError} of the kind `Parse` for
    * a text that names no space group of the line.
@@ -2672,7 +2725,7 @@ export class LineGroup {
   }
 
   /**
-   * Compares two space groups of the line in the order of {@link LineGroup.ALL}: -1, 0 or 1.
+   * Compares two groups in the order of {@link LineGroup.ALL}: -1, 0 or 1.
    *
    * @throws TypeError where `a` or `b` is no `LineGroup`.
    * @example
@@ -2689,7 +2742,7 @@ export class LineGroup {
   }
 
   /**
-   * Reads the JSON form, the symbol, back as the singleton, as {@link LineGroup.of} reads it.
+   * Reads the JSON form, the symbol, as {@link LineGroup.of} reads it.
    *
    * @throws TypeError where `json` is no string; a {@link SymcrysError} of the kind `Parse` for a
    * text that names no space group of the line.
@@ -2719,7 +2772,7 @@ export class LineGroup {
   }
 
   /**
-   * The symbol, which {@link LineGroup.of} reads.
+   * The symbol, as {@link LineGroup.symbol} gives it.
    *
    * @example
    * ```ts
@@ -2733,8 +2786,7 @@ export class LineGroup {
   }
 
   /**
-   * The key as text, the symbol that {@link LineGroup.of} reads back as the key, which
-   * `toString()` writes as well.
+   * The symbol, `p1` or `pm`.
    *
    * @example
    * ```ts
@@ -2748,7 +2800,7 @@ export class LineGroup {
   }
 
   /**
-   * Whether the two are the same group, which `===` tells as well.
+   * Whether the two are the same group, as `===` tells.
    *
    * @throws TypeError where `other` is no `LineGroup`.
    * @example
@@ -2763,7 +2815,7 @@ export class LineGroup {
   }
 
   /**
-   * The 0-based position in {@link LineGroup.ALL}.
+   * The 0-based position of the group in {@link LineGroup.ALL}.
    *
    * @example
    * ```ts
@@ -2777,7 +2829,7 @@ export class LineGroup {
   }
 
   /**
-   * The settings of the group, one each.
+   * The settings of the group: one, the standard setting.
    *
    * @example
    * ```ts
@@ -2807,7 +2859,7 @@ export class LineGroup {
   }
 
   /**
-   * The setting of the number given: 1.
+   * The setting of a number: 1, the only one.
    *
    * @throws TypeError where `number` is no integer; a `RangeError` for a negative number or one
    * beyond the entries of any list in the memory of the module (2³² − 1); a {@link SymcrysError}
@@ -2824,11 +2876,10 @@ export class LineGroup {
   }
 
   /**
-   * The setting a query selects: the one its symbol names, its key or its short or full symbol;
-   * the standard setting without a query.
+   * The one setting of the group, for a symbol of the group, short or full, or without one.
    *
-   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string; a
-   * {@link SymcrysError} of the kind `Parse` for a symbol of no setting of the group.
+   * @throws TypeError where the query is no object of the option `symbol` or the symbol no string;
+   * a {@link SymcrysError} of the kind `Parse` for a symbol that is not one of the group.
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';
@@ -2842,7 +2893,7 @@ export class LineGroup {
   }
 
   /**
-   * The number of the group, 1 or 2: the number of its family in Litvin (2007), Table 3-1D.
+   * The number of the group, 1 (`p1`) or 2 (`pm`).
    *
    * @example
    * ```ts
@@ -2856,8 +2907,9 @@ export class LineGroup {
   }
 
   /**
-   * The Patterson symmetry: the symmorphic space group of the line whose point group is the Laue
-   * class of the group (ITA 2016 § 2.1.3.5, p. 152), `pm` for both groups.
+   * The Patterson symmetry, that of the map of interatomic vectors of a structure with this group:
+   * the symmorphic group with the lattice of the group and with its Laue class as point group; `pm`
+   * for both groups.
    *
    * @example
    * ```ts
@@ -2872,11 +2924,9 @@ export class LineGroup {
 }
 
 /**
- * The key of a group of a family of the catalogue: one value per group, in the order of its
- * family, a singleton of its class.
+ * The key of any group of the package: of a point group, magnetic or not, or of a group with
+ * translations.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.CatalogueKey.html | CatalogueKey} of
- * the crate.
  * @example
  * ```ts
  * import { CrystalClass, PlanePointGroup } from 'symcrys';
@@ -2897,10 +2947,8 @@ export type CatalogueKey =
   | BlackWhitePointGroup;
 
 /**
- * The key of a point group of the catalogue, of a family of groups without translations.
+ * The key of a point group, magnetic or not, of space, of the plane or of the line.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.PointGroupKey.html | PointGroupKey}
- * of the crate.
  * @example
  * ```ts
  * import { LinePointGroup } from 'symcrys';
@@ -2913,11 +2961,8 @@ export type CatalogueKey =
 export type PointGroupKey = CrystalClass | MagneticPointGroup | PlanePointGroup | LinePointGroup;
 
 /**
- * The key of a group with translations of the catalogue: a plane group, a frieze group or a space
- * group of the line.
+ * The key of a group with translations: a plane, a frieze or a line group.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.AffineGroupKey.html | AffineGroupKey}
- * of the crate.
  * @example
  * ```ts
  * import { FriezeGroup, LineGroup, PlaneGroup } from 'symcrys';
@@ -2930,13 +2975,12 @@ export type PointGroupKey = CrystalClass | MagneticPointGroup | PlanePointGroup 
 export type AffineGroupKey = PlaneGroup | FriezeGroup | LineGroup;
 
 /**
- * The key of a magnetic group of the catalogue: a group of the magnetic superfamily of a group F
- * of another family, its family group (ITA 2016 § 3.6.2.1, p. 852), the magnetic point groups of
- * the crystal classes. A setting of the family is mapped onto F ({@link Setting.familyGroupMap}) and
- * onto its unitary subgroup D ({@link Setting.unitarySubgroup}).
+ * The key of a magnetic group: a {@link MagneticPointGroup}.
  *
- * @see {@link https://docs.rs/symcrys/latest/symcrys/trait.MagneticGroupKey.html |
- * MagneticGroupKey} of the crate.
+ * A setting of such a group gives its family group, time reversal dropped from its operations
+ * ({@link Setting.familyGroupMap}), and its subgroup of the operations without time reversal
+ * ({@link Setting.unitarySubgroup}).
+ *
  * @example
  * ```ts
  * import { MagneticPointGroup } from 'symcrys';

@@ -57,17 +57,17 @@ impl SymbolFamily for CrystalClass {
 }
 
 impl CrystalClass {
-    /// The Schoenflies symbol, subscripts written inline (`C3v`, `D2d`, `Oh`), as ITA 2016 Table
-    /// 3.2.3.2 (pp. 745–769) prints it: `C3i` for `-3`. It names no orientation.
+    /// The Schoenflies symbol, such as `D2d`, its subscripts written on the line; the same in every
+    /// setting. That of `-3` is `C3i`, which is also written `S6`.
     #[must_use]
     pub fn schoenflies_symbol(self) -> &'static str {
         self.schoenflies_name()
     }
 
-    /// The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: the
-    /// overbar, which marks a rotoreflection (`6̅` is 3̄), as the combining overbar U+0305 after
-    /// its digit, `·` for the centred dot (`m·2:m` for `mmm`, `6̅/4` for `m-3m`). It names no
-    /// orientation.
+    /// The Shubnikov symbol, such as `m·2:m` for `mmm`; the same in every setting.
+    ///
+    /// An overbar marks a rotoreflection, not a rotoinversion as in a Hermann–Mauguin symbol: `6̅`
+    /// is the class `-3`. It is the combining character U+0305 after its digit.
     #[must_use]
     pub fn shubnikov_symbol(self) -> &'static str {
         SHUBNIKOV.get(self, |c| {
@@ -77,9 +77,8 @@ impl CrystalClass {
 }
 
 impl CrystalClass {
-    /// The key as text: the short symbol of the standard setting without the `1` that fixes an
-    /// orientation (`32`, `-3m`, `m-3m`), as ITC Vol. D Table 1.5.2.3 writes the classes. It is the text that
-    /// [`Display`](fmt::Display) writes and [`FromStr`] reads back as the group.
+    /// The short Hermann–Mauguin symbol, without a `1` that only fixes the orientation: `-3m`, not
+    /// `-3m1`.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -94,7 +93,7 @@ impl CrystalClass {
 }
 
 impl fmt::Display for CrystalClass {
-    /// The key, its [`symbol`](Self::symbol).
+    /// Writes the [`symbol`](Self::symbol).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.symbol())
     }
@@ -125,15 +124,19 @@ impl ReadingFamily for CrystalClass {
 impl FromStr for CrystalClass {
     type Err = Error;
 
-    /// Reads every symbol that names a crystal class: the key, the short or full symbol of a
-    /// setting, the Schoenflies symbol (`C3i` or `S6` for `-3`), Birss's cubic `m3m`; never a
-    /// symbol with time reversal.
+    /// Reads the symbol of a crystal class: Hermann–Mauguin, short or full and in any setting
+    /// (`-62m` is `-6m2`), `m3m` for `m-3m`, or Schoenflies (`D4h`, `S6` or `C3i`).
+    ///
+    /// An overbar is read also over its digit (`3̅`) or in LaTeX, white space anywhere; letters in
+    /// their own case. Shubnikov's symbols are not read: an overbar means another operation in
+    /// them, so that `6̅`, the class `-3`, is refused.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol of no class, or a Shubnikov symbol that does not read as the
-    /// same group in Hermann–Mauguin; [`Error::Ambiguous`] for a symbol of several classes, which
-    /// no symbol of the crate is.
+    /// [`Error::Parse`] for a text that is no symbol of a crystal class, one with a prime or `1'`
+    /// included.
+    // An error for a symbol of several classes, `Error::Ambiguous`, never occurs: no symbol of the
+    // catalogue is one.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CrystalClass::from_str", || read_group(text))
     }

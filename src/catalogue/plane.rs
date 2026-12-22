@@ -38,11 +38,15 @@ use crate::notation::names::read_name;
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{PLANE_GROUP_ORDER, PLANE_POINT_GROUP_ORDER};
 
-/// A plane group: one of the 17 two-dimensional space groups, in ITA's order (ITA 2016 Chapter
-/// 2.2, pp. 176–192; plane group n is at index n − 1).
+/// One of the 17 plane groups, the space groups of the plane.
 ///
-/// A variant is named after the short Hermann–Mauguin symbol of the group, its lattice letter upper
-/// case (`P2mg` for `p2mg`), as the keys of the crystal classes are named.
+/// Operations, Wyckoff positions, symmetry elements and the asymmetric unit are asked of its one
+/// setting ([`standard_setting`](Self::standard_setting)). A variant is named after the symbol, its
+/// lattice letter in upper case: `P2mg`. Made from its symbol, `"p2mg".parse()`.
+///
+/// # Printed source
+///
+/// ITA 2016 Chapter 2.2 (pp. 176–192), the tables of the 17 groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlaneGroup {
@@ -163,12 +167,16 @@ impl CatalogueKey for PlaneGroup {
     }
 }
 
-/// A plane point group: one of the 10 two-dimensional crystallographic point groups, in the order
-/// of ITA 2016 Table 3.2.1.1 (p. 720).
+/// One of the 10 plane point groups, the crystallographic point groups of the plane.
 ///
-/// A variant is named after the symbol of the group by the rule of
-/// [`CrystalClass`](super::CrystalClass): a name that would begin with a digit begins with `_`, and
-/// the first letter of the symbol is upper case (`_2Mm` for `2mm`, `M` for `m`).
+/// It names the group, not its orientation: `3m1` and `31m` are the group `3m`. Operations,
+/// positions and edge forms are asked of one of its settings
+/// ([`standard_setting`](Self::standard_setting), [`settings`](Self::settings)). A variant is named
+/// after the symbol, with `_` before a first digit: `_2Mm`. Made from its symbol, `"2mm".parse()`.
+///
+/// # Printed source
+///
+/// ITA 2016 Table 3.2.3.1 (pp. 742–744), with the Wyckoff positions and edge forms of each group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlanePointGroup {
@@ -267,9 +275,11 @@ impl point_group::Holohedries for PlanePointGroup {
     }
 }
 
-/// A crystal system of the plane (ITA 2016 § 1.3.4.4.3, p. 39; Table 2.1.1.1, p. 143): a
-/// classification of the plane point groups by the Bravais types of lattices on which they act, as
-/// [`CrystalSystem`](crate::crystal_classes::CrystalSystem) in space.
+/// A crystal system of the plane: the plane point groups that act on the same kinds of lattices.
+///
+/// [`PlanePointGroup::crystal_system`] gives the crystal system of a plane point group,
+/// [`PlaneGroup::crystal_system`] that of a plane group. Made from its name,
+/// `"rectangular".parse()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlaneCrystalSystem {
@@ -284,8 +294,8 @@ pub enum PlaneCrystalSystem {
 }
 
 impl PlaneCrystalSystem {
-    /// The four crystal systems of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143, block
-    /// "Two dimensions"), which `Ord` follows.
+    /// The four crystal systems of the plane, from oblique to hexagonal. `Ord` compares them in
+    /// this order.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalSystem;
@@ -300,9 +310,8 @@ impl PlaneCrystalSystem {
         Self::Hexagonal,
     ];
 
-    /// The crystal family (ITA 2016 Table 2.1.1.1, p. 143): in the plane every crystal system forms
-    /// the crystal family of its name (ITA 2016 § 1.3.4.4.4, p. 40). Convention data: the
-    /// classification of that table.
+    /// The crystal family, in the plane the one of the same name.
+    // Convention data: the classification of ITA 2016 Table 2.1.1.1, p. 143.
     pub const fn crystal_family(self) -> PlaneCrystalFamily {
         match self {
             Self::Oblique => PlaneCrystalFamily::Oblique,
@@ -312,10 +321,9 @@ impl PlaneCrystalSystem {
         }
     }
 
-    /// The lattice systems on whose lattices the groups of the system act (ITA 2016 § 1.3.4.4.2,
-    /// p. 39): that of the Bravais lattices of the crystal system in ITA 2016 Table 2.1.1.1
-    /// (p. 143), the lattice system of the name of the crystal system. Convention data: the
-    /// classification of that table.
+    /// The lattice systems on whose lattices the groups of the system act: in the plane one, of the
+    /// same name.
+    // Convention data: the classification of ITA 2016 Table 2.1.1.1, p. 143.
     #[must_use]
     pub const fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
         match self {
@@ -328,8 +336,7 @@ impl PlaneCrystalSystem {
 }
 
 impl fmt::Display for PlaneCrystalSystem {
-    /// Writes the name that ITA 2016 Table 2.1.1.1 (p. 143, block "Two dimensions") prints for the
-    /// crystal system, in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
+    /// Writes the name in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalSystem;
@@ -349,9 +356,7 @@ impl fmt::Display for PlaneCrystalSystem {
 impl FromStr for PlaneCrystalSystem {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, in any case and with white space
-    /// around it. The table prints no second name of a crystal system of the plane: `monoclinic`,
-    /// `orthorhombic` and `tetragonal` are those of the crystal families of the plane only.
+    /// Reads the name, such as `rectangular`, in any case and with white space around it.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalSystem;
@@ -401,10 +406,11 @@ impl PlaneCrystalFamily {
     }
 }
 
-/// A crystal family of the plane (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"), with its
-/// symbol: a classification of the crystal systems of the plane, one crystal family per crystal
-/// system (ITA 2016 § 1.3.4.4.4, p. 40). The counterpart of
-/// [`CrystalFamily`](crate::crystal_classes::CrystalFamily) in space.
+/// A crystal family of the plane: in the plane, each is one crystal system, of the same name.
+///
+/// Made from its name, `"rectangular".parse()`; `monoclinic`, `orthorhombic` and `tetragonal`, the
+/// names of the corresponding crystal families of space, are read as oblique, rectangular and
+/// square.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlaneCrystalFamily {
@@ -419,8 +425,8 @@ pub enum PlaneCrystalFamily {
 }
 
 impl PlaneCrystalFamily {
-    /// The four crystal families of the plane, in the order of ITA 2016 Table 2.1.1.1 (p. 143,
-    /// block "Two dimensions"), which `Ord` follows.
+    /// The four crystal families of the plane, from oblique to hexagonal. `Ord` compares them in
+    /// this order.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalFamily;
@@ -435,9 +441,7 @@ impl PlaneCrystalFamily {
         Self::Hexagonal,
     ];
 
-    /// The symbol (ITA 2016 Table 2.1.1.1, p. 143, block "Two dimensions"): `m`, `o`, `t` or
-    /// `h`, the first letter of the symbols of its Bravais lattices
-    /// ([`PlaneBravaisLattice::symbol`]). Vocabulary: the symbols of that table.
+    /// The symbol, `m`, `o`, `t` or `h`, with which the symbols of its Bravais lattices begin.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalFamily;
@@ -445,6 +449,7 @@ impl PlaneCrystalFamily {
     /// assert_eq!(PlaneCrystalFamily::Oblique.symbol(), "m");
     /// assert_eq!(PlaneCrystalFamily::Square.symbol(), "t");
     /// ```
+    // Vocabulary: the symbols of ITA 2016 Table 2.1.1.1 (p. 143, block "Two dimensions").
     #[must_use]
     pub const fn symbol(self) -> &'static str {
         match self {
@@ -457,8 +462,7 @@ impl PlaneCrystalFamily {
 }
 
 impl fmt::Display for PlaneCrystalFamily {
-    /// Writes the first name that ITA 2016 Table 2.1.1.1 (p. 143, block "Two dimensions") prints
-    /// for the crystal family, in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
+    /// Writes the name in lower case: `oblique`, `rectangular`, `square` or `hexagonal`.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalFamily;
@@ -478,10 +482,9 @@ impl fmt::Display for PlaneCrystalFamily {
 impl FromStr for PlaneCrystalFamily {
     type Err = Error;
 
-    /// Reads the name as [`Display`](fmt::Display) writes it, and the second name that ITA 2016
-    /// Table 2.1.1.1 (p. 143, block "Two dimensions") prints beside it, the name of the crystal
-    /// family of space (`monoclinic`, `orthorhombic`, `tetragonal`), in any case and with white
-    /// space around it.
+    /// Reads the name, such as `rectangular`, in any case and with white space around it;
+    /// `monoclinic`, `orthorhombic` and `tetragonal`, the names of the corresponding crystal
+    /// families of space, are read as oblique, rectangular and square.
     ///
     /// ```
     /// use symcrys::plane_point_groups::PlaneCrystalFamily;
@@ -655,13 +658,13 @@ impl PlaneGroup {
         GROUPS.get(self, GroupEntry::new)
     }
 
-    /// The settings: a plane group has one, the setting ITA prints.
+    /// The settings of the group: one, the standard setting.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The setting ITA prints, setting 1.
+    /// The standard setting, the only one.
     pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
@@ -669,50 +672,42 @@ impl PlaneGroup {
         }
     }
 
-    /// The setting numbered `number`: 1.
+    /// The setting of a number: 1, the only one.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`] for any other number.
+    /// [`Error::UnknownSetting`] for a number that no setting of the group has.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("PlaneGroup::setting", || select(self.settings(), number))
     }
 
-    /// The setting `query` selects: the one its symbol names, or the standard setting where it
-    /// names several or the query has no symbol.
+    /// The one setting of the group, for a symbol of the group, short or full, or without one.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol that names no setting of the group.
+    /// [`Error::Parse`] for a symbol that is not one of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("PlaneGroup::setting_with", || {
             super::setting_with(self, query)
         })
     }
 
-    /// The number of the group in ITA, 1 to 17.
+    /// The number of the group, 1 (`p1`) to 17 (`p6mm`).
     #[must_use]
     pub const fn number(self) -> u8 {
         self as u8 + 1
     }
 
-    /// The crystal system, that of its point group: hexagonal with a threefold or sixfold
-    /// rotation, square with a fourfold one, rectangular with a reflection or glide reflection,
-    /// oblique otherwise.
+    /// The crystal system: hexagonal with a threefold or sixfold rotation, square with a fourfold
+    /// one, rectangular with a reflection or glide reflection, oblique otherwise.
     pub fn crystal_system(self) -> PlaneCrystalSystem {
         self.standard_setting().point_group().key().crystal_system()
     }
 
-    /// The Bravais lattice: of the Bravais lattices of the one lattice system of its crystal system
-    /// ([`PlaneCrystalSystem::lattice_systems`], [`PlaneLatticeSystem::bravais_lattices`]), the
-    /// centred one where the group has a centring translation (`oc` for `cm` and `c2mm`), the
-    /// primitive one otherwise.
-    ///
-    /// # Panics
-    ///
-    /// Where the crystal system has not one lattice system, or that has no Bravais lattice of the
-    /// centring, a fault of the crate's data: each crystal system of the plane has the lattice
-    /// system of its name, and only the rectangular one has a centred Bravais lattice.
+    /// The Bravais lattice of the group: `oc` for `cm` and `c2mm`, the primitive one of its crystal
+    /// system for the others.
+    // It panics where the crystal system has not one lattice system, or that has no Bravais lattice
+    // of the centring, a fault of the data.
     pub fn bravais_lattice(self) -> PlaneBravaisLattice {
         let centred = !self.centring_translations().is_empty();
         let [lattice_system] = self.crystal_system().lattice_systems() else {
@@ -725,15 +720,18 @@ impl PlaneGroup {
             .expect("the lattice system of a plane group has a Bravais lattice of its centring")
     }
 
-    /// The Patterson symmetry: the symmorphic plane group of the lattice of the group whose point
-    /// group is its Laue class (ITA 2016 § 2.1.3.5, p. 152): `p2mm` for `p2mg`, `c2mm` for `cm`,
-    /// `p6mm` for `p3m1`. A group is symmorphic where with each operation (W, w) it holds (W, 0).
+    /// The Patterson symmetry, that of the map of interatomic vectors of a structure with this
+    /// group: the symmorphic group with the lattice of the group and with its Laue class as point
+    /// group; `p2mm` for `p2mg`, `c2mm` for `cm`, `p6mm` for `p3m1`.
+    // ITA 2016 § 2.1.3.5, p. 152. A group is symmorphic where with each operation (W, w) it holds
+    // (W, 0). It panics where not exactly one symmorphic group of the family has the Laue class, a
+    // fault of the data.
     pub fn patterson_symmetry(self) -> PlaneGroup {
         *PATTERSON.get(self, affine_group::patterson_symmetry)
     }
 
-    /// The centring translations besides (0, 0): (1/2, 1/2) for `cm` and `c2mm`, none for the
-    /// others.
+    /// The centring translations of the conventional cell besides (0, 0): (1/2, 1/2) for `cm` and
+    /// `c2mm`, none for the others.
     #[must_use]
     pub fn centring_translations(self) -> &'static [Vector<Rational, 2>] {
         self.standard_setting().centring()
@@ -768,13 +766,12 @@ impl PlanePointGroup {
         POINT_GROUPS.get(self, PointEntry::new)
     }
 
-    /// The settings, in the order of their indices: one per symmorphic plane group with a primitive
-    /// lattice whose linear parts are the group, in ITA's order of the plane groups, then for `m`
-    /// that of the frieze groups with the reflection x, −y. `3m` has two, `3m1` (the standard
-    /// setting, after `p3m1`) and `31m` (after `p31m`), the two orientations ITA prints (ITA 2016
-    /// Chapter 3.2, p. 721, item (d)). `m` has two, `m` (the standard setting, after `pm`, with the
-    /// reflection −x, y) and `11m` (with the reflection x, −y, that of the frieze groups `p11m` and
-    /// `p11g`, ITC Vol. E, 2nd ed. (2010), pp. 35–36); the others one.
+    /// The settings of the group, the standard setting first, in the order of their numbers.
+    ///
+    /// `3m` has two, `3m1`, whose mirror lines are normal to a, b and a + b, and `31m`, whose
+    /// mirror lines lie along them. `m` has two, `m`, whose mirror line lies along b, and `11m`,
+    /// whose mirror line lies along a, the orientation of the frieze groups `p11m` and `p11g`.
+    /// Every other group has one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
@@ -788,30 +785,30 @@ impl PlanePointGroup {
         }
     }
 
-    /// The setting numbered `number`.
+    /// The setting of a number, counted from 1, that of the standard setting.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`] where the group has no setting of that number.
+    /// [`Error::UnknownSetting`] for a number that no setting of the group has.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("PlanePointGroup::setting", || {
             select(self.settings(), number)
         })
     }
 
-    /// The setting `query` selects: the one its symbol names, or the standard setting where it
-    /// names several or the query has no symbol.
+    /// The setting of a symbol, that of the group or of one of its settings, short or full; the
+    /// standard setting where several have the symbol, or without one.
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for a symbol that names no setting of the group.
+    /// [`Error::Parse`] for a symbol that is not one of the group.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("PlanePointGroup::setting_with", || {
             super::setting_with(self, query)
         })
     }
 
-    /// The number of operations.
+    /// The number of operations of the group.
     #[must_use]
     pub fn order(self) -> usize {
         self.entry().groups[0].group.order()
@@ -823,42 +820,34 @@ impl PlanePointGroup {
         self.entry().properties.system
     }
 
-    /// The lattice systems on whose lattices the group acts, those of its crystal system
-    /// ([`PlaneCrystalSystem::lattice_systems`]): one for every group of the plane.
+    /// The lattice systems on whose lattices the group acts: one, that of its crystal system.
     #[must_use]
     pub fn lattice_systems(self) -> &'static [PlaneLatticeSystem] {
         self.crystal_system().lattice_systems()
     }
 
-    /// Whether the group contains −I, the twofold rotation, which is the symmetry centre of the
-    /// plane: `2`, `2mm`, `4`, `4mm`, `6` and `6mm`, the Laue classes of the plane (ITA 2016 Table
-    /// 2.1.1.1, p. 143).
+    /// Whether the group contains the twofold rotation, which is the inversion of the plane: `2`,
+    /// `2mm`, `4`, `4mm`, `6` and `6mm`.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
         self.entry().properties.centrosymmetric
     }
 
-    /// Whether a direction of the plane is fixed by every operation: `1` and `m`, which allow a
-    /// property vector in the plane.
+    /// Whether every operation leaves one direction of the plane unchanged: `1` and `m`.
     #[must_use]
     pub fn is_polar(self) -> bool {
         self.entry().properties.polar
     }
 
-    /// Whether every operation is a rotation: `1`, `2`, `4`, `3` and `6`, whose patterns occur in
-    /// two forms related by a reflection.
+    /// Whether the group contains rotations only, so that its patterns can occur in two forms,
+    /// mirror images of each other: `1`, `2`, `4`, `3` and `6`.
     #[must_use]
     pub fn is_enantiomorphic(self) -> bool {
         self.entry().properties.enantiomorphic
     }
 
-    /// The Laue class: the group one of whose settings has the operations of the standard setting
-    /// together with their products with −I, the twofold rotation (ITA 2016 § 3.2.1.1, p. 720):
-    /// one of `2`, `2mm`, `4`, `4mm`, `6`, `6mm`.
-    ///
-    /// # Panics
-    ///
-    /// Where the catalogue lacks that group, a fault of the crate's data.
+    /// The Laue class, the group with the twofold rotation added, which is the inversion of the
+    /// plane: `2`, `2mm`, `4`, `4mm`, `6` or `6mm`.
     pub fn laue_class(self) -> Self {
         *LAUE_CLASSES.get(self, point_group::laue_class)
     }

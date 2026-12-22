@@ -32,14 +32,12 @@ use crate::op::{Magnetic, PointOp};
 use crate::tolerances::MAGNETIC_POINT_GROUP_ORDER;
 use std::sync::OnceLock;
 
-/// A black-and-white point group (type III): a crystal class with half of its operations combined
-/// with time reversal, one of the 58 of ITC Vol. D Table 1.5.2.3 (pp. 111–112), in its order.
+/// One of the 58 black-and-white point groups, the magnetic point groups in which half of the
+/// operations are combined with time reversal.
 ///
-/// A variant is named after the short Hermann–Mauguin symbol of the group by the rule of
-/// [`CrystalClass`], with a prime `'` written `P`, after which a letter is upper case too.
-///
-/// The key names the group; its settings, operations and properties are asked of it as a
-/// magnetic point group:
+/// It names the group only; settings, operations and tensors are asked of its magnetic point group
+/// ([`MagneticPointGroup::BlackWhite`]). A variant is named after the symbol as a [`CrystalClass`]
+/// is, with `P` for a prime: `_4POverMmmP`. Made from its symbol, `"4'/mmm'".parse()`.
 ///
 /// ```
 /// use symcrys::magnetic_point_groups::{BlackWhitePointGroup, MagneticPointGroup};
@@ -47,6 +45,11 @@ use std::sync::OnceLock;
 /// let group = MagneticPointGroup::from(BlackWhitePointGroup::_2PMPM);
 /// assert_eq!(group.settings().len(), 6);
 /// ```
+///
+/// # Printed source
+///
+/// ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), with the Schoenflies and the Shubnikov
+/// symbol of each group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum BlackWhitePointGroup {
@@ -238,25 +241,32 @@ impl CatalogueKey for BlackWhitePointGroup {
 }
 
 impl BlackWhitePointGroup {
-    /// The crystal class: the group with time reversal dropped from every operation.
+    /// The crystal class: the group with time reversal dropped from its operations, `4/mmm` for
+    /// `4'/mmm'`.
     pub const fn crystal_class(self) -> CrystalClass {
         data::assignment(self).class
     }
 }
 
-/// A magnetic point group: one of the 122 groups of type I, II or III (ITC Vol. D Table 1.2.6.12,
-/// p. 66), in the order white, grey, black-and-white, each in the order of its key.
+/// One of the 122 magnetic point groups: a white, a grey or a black-and-white group.
+///
+/// A white group is a crystal class, none of its operations combined with time reversal; a grey
+/// group holds every operation of a class with and without time reversal, the symmetry of a crystal
+/// without magnetic order; in a black-and-white group, half of the operations of a class are
+/// combined with time reversal. Thus `32` is the white group, and a crystal of the class `32`
+/// without magnetic order has the grey group `321'`. Made from its symbol, `"4'/mmm'".parse()`, or
+/// as a variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum MagneticPointGroup {
     /// The white group of a crystal class (type I): its operations, none combined with time
-    /// reversal; one of the symmetries a magnetically ordered crystal can have.
+    /// reversal.
     White(CrystalClass),
-    /// The grey group of a crystal class (type II): every operation of the class, with and
-    /// without time reversal; the symmetry of a crystal without magnetic order (ITC Vol. D
-    /// eq. (1.5.2.1), p. 110).
+    /// The grey group of a crystal class (type II): every operation of the class with and without
+    /// time reversal, the symmetry of a crystal without magnetic order.
     Grey(CrystalClass),
-    /// A black-and-white group (type III).
+    /// A black-and-white group (type III): the operations of a crystal class, half of them combined
+    /// with time reversal.
     BlackWhite(BlackWhitePointGroup),
 }
 
@@ -389,13 +399,14 @@ impl MagneticPoints<3> for MagneticPointGroup {
 }
 
 impl From<CrystalClass> for MagneticPointGroup {
-    /// The white group of the class: the class read among the magnetic point groups.
+    /// The white group of the crystal class.
     fn from(class: CrystalClass) -> Self {
         Self::White(class)
     }
 }
 
 impl From<BlackWhitePointGroup> for MagneticPointGroup {
+    /// The magnetic point group of the black-and-white point group.
     fn from(group: BlackWhitePointGroup) -> Self {
         Self::BlackWhite(group)
     }
@@ -441,7 +452,8 @@ impl MagneticPointGroup {
         GROUPS.get(self, GroupEntry::new)
     }
 
-    /// The crystal class: the group with time reversal dropped from every operation.
+    /// The crystal class: the group with time reversal dropped from its operations, `4/mmm` for
+    /// `4'/mmm'`.
     pub const fn crystal_class(self) -> CrystalClass {
         match self {
             Self::White(class) | Self::Grey(class) => class,
@@ -449,10 +461,8 @@ impl MagneticPointGroup {
         }
     }
 
-    /// The black-and-white point group (type III, ITA 2016 § 3.6.2.1, p. 852; one of the 58 of
-    /// ITC Vol. D Table 1.5.2.3, pp. 111–112) that the group is, or `None` for a white group
-    /// (type I) and a grey group (type II): on the black-and-white groups, the inverse of
-    /// `MagneticPointGroup::from(BlackWhitePointGroup)`.
+    /// The key of a black-and-white group as a [`BlackWhitePointGroup`]; `None` for a white or a
+    /// grey group.
     ///
     /// ```
     /// use symcrys::crystal_classes::CrystalClass;
@@ -471,21 +481,21 @@ impl MagneticPointGroup {
         }
     }
 
-    /// Every setting, in the order of their indices.
+    /// The settings of the group, the standard setting first, in the order of their numbers.
     ///
-    /// A white or grey group has the settings of its class. A black-and-white group has those of
-    /// `docs/conventions.md`, "Settings": unique axis b, c and a for a monoclinic group; for an
-    /// orthorhombic one the distinct images of the standard setting under the six orientations of
-    /// ITA 2016 Table 1.5.4.4 (p. 98), in its column order; for a tetragonal one the standard
-    /// setting and the standard setting turned by 45° about c, for a trigonal or hexagonal one by
-    /// 30°, where the two differ; and for a trigonal one, last, the standard setting in
-    /// rhombohedral axes.
+    /// A white or a grey group has those of its crystal class. A black-and-white group has, if
+    /// monoclinic, one for each unique axis, b, c and a; if orthorhombic, one for each different
+    /// orientation to the axes a, b, c (six for `2'm'm`, one for `m'm'm'`, three for the others);
+    /// if tetragonal, a second one in the axes a′ = a − b, b′ = a + b, and if trigonal or hexagonal
+    /// in a′ = a − b, b′ = a + 2b, where it differs from the first; if trigonal, a last one on
+    /// rhombohedral axes; if triclinic or cubic, one.
     #[must_use]
     pub fn settings(self) -> &'static [Setting<Self>] {
         &self.entry().settings
     }
 
-    /// The ITC standard setting, setting 1.
+    /// The standard setting, setting 1: with unique axis b for a monoclinic group, on hexagonal
+    /// axes for a trigonal one.
     pub fn standard_setting(self) -> Setting<Self> {
         Setting {
             key: self,
@@ -493,55 +503,55 @@ impl MagneticPointGroup {
         }
     }
 
-    /// The setting numbered `number`.
+    /// The setting of a number, counted from 1, that of the standard setting.
     ///
     /// # Errors
     ///
-    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) where the group has no setting
-    /// of that number.
+    /// [`Error::UnknownSetting`](crate::Error::UnknownSetting) for a number that no setting of the
+    /// group has.
     pub fn setting(self, number: usize) -> Result<Setting<Self>> {
         crate::error::named("MagneticPointGroup::setting", || {
             select(self.settings(), number)
         })
     }
 
-    /// The setting `query` selects: of the settings its symbol names (every setting where it has
-    /// none), the only one with its axes and unique axis, or the standard setting where several
-    /// have them.
+    /// The setting that meets the given criteria, each optional: a symbol, the axes of a trigonal
+    /// or hexagonal group, the unique axis of a monoclinic one.
+    ///
+    /// Where several settings meet them, it is the standard setting, as it is without criteria. The
+    /// symbol is that of the group or of one of its settings, short or full.
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for axes of a group that is neither
-    /// trigonal nor hexagonal, a unique axis of a group that is not monoclinic, or axes no setting
-    /// of the group has; [`Error::Parse`](crate::Error::Parse) for a symbol that names no setting
-    /// of the group, or none with the axes and unique axis of the query.
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a criterion that does not apply to
+    /// the group, such as axes of a cubic one, or that none of its settings meets;
+    /// [`Error::Parse`](crate::Error::Parse) for a symbol of none of its settings, or of none that
+    /// meets the other criteria.
     pub fn setting_with(self, query: SettingQuery<'_, Self>) -> Result<Setting<Self>> {
         crate::error::named("MagneticPointGroup::setting_with", || {
             super::setting_with(self, query)
         })
     }
 
-    /// The number of operations.
+    /// The number of operations of the group, with and without time reversal.
     #[must_use]
     pub fn order(self) -> usize {
         self.entry().groups[0].point.group.order()
     }
 
-    /// The crystal system: that of the crystal class.
+    /// The crystal system, that of its crystal class.
     pub fn crystal_system(self) -> CrystalSystem {
         self.crystal_class().crystal_system()
     }
 
-    /// The lattice systems on whose lattices the group acts: those of the crystal class
-    /// ([`CrystalClass::lattice_systems`]).
+    /// The lattice systems on whose lattices the group acts, those of its crystal class.
     #[must_use]
     pub fn lattice_systems(self) -> &'static [LatticeSystem] {
         self.crystal_class().lattice_systems()
     }
 
-    /// Whether the group contains the inversion without time reversal, so that its unitary
-    /// subgroup ([`Setting::unitary_subgroup`]) is centrosymmetric: `m'm'm'`, which holds the
-    /// inversion only combined with time reversal, is not centrosymmetric; its class `mmm` is.
+    /// Whether the group contains the inversion without time reversal: `m'm'm'`, which holds it
+    /// only combined with time reversal, is not centrosymmetric.
     #[must_use]
     pub fn is_centrosymmetric(self) -> bool {
         self.standard_setting()
@@ -550,19 +560,21 @@ impl MagneticPointGroup {
             .is_centrosymmetric()
     }
 
-    /// Whether the crystal class is polar: time reversal changes no polar vector.
+    /// Whether the crystal class of the group is polar; time reversal changes no electric
+    /// polarization.
     #[must_use]
     pub fn is_polar(self) -> bool {
         self.crystal_class().is_polar()
     }
 
-    /// Whether the crystal class is enantiomorphic: time reversal changes no handedness.
+    /// Whether the crystal class of the group contains rotations only; time reversal changes no
+    /// handedness.
     #[must_use]
     pub fn is_enantiomorphic(self) -> bool {
         self.crystal_class().is_enantiomorphic()
     }
 
-    /// The Laue class of the crystal class.
+    /// The Laue class of its crystal class, the class with the inversion added.
     pub fn laue_class(self) -> CrystalClass {
         self.crystal_class().laue_class()
     }
@@ -573,15 +585,15 @@ impl Setting<MagneticPointGroup> {
         &self.key.entry().groups[usize::from(self.number) - 1]
     }
 
-    /// The unique axis of a monoclinic group: that of the setting of its class
-    /// ([`family_group_map`](Setting::family_group_map)).
+    /// The unique axis of a setting of a monoclinic group, the one along the twofold axis or normal
+    /// to the mirror plane; `None` for every other group.
     #[must_use]
     pub fn unique_axis(self) -> Option<UniqueAxis> {
         self.family_group_map().setting().unique_axis()
     }
 
-    /// The axes of a trigonal or hexagonal group: those of the setting of its class
-    /// ([`family_group_map`](Setting::family_group_map)).
+    /// The axes of a setting of a trigonal or hexagonal group, hexagonal or rhombohedral; `None`
+    /// for every other group.
     #[must_use]
     pub fn axes(self) -> Option<AxialSystem> {
         self.family_group_map().setting().axes()

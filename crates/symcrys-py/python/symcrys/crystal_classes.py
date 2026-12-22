@@ -1,7 +1,5 @@
-"""The 32 crystal classes, the point groups of three dimensions without time reversal (ITA 2016
-Table 3.2.3.2, pp. 745–769).
-
-The crate's module ``crystal_classes``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/index.html>.
+"""The 32 crystal classes, the crystallographic point groups of space, with what classifies them:
+the crystal systems, the crystal families and the types of crystal form.
 
 >>> from symcrys.crystal_classes import CrystalClass
 >>> CrystalClass("4/m 2/m 2/m")
@@ -45,16 +43,24 @@ CrystalClassSymbol: TypeAlias = (
 
 @_own_methods
 class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
-    """A crystal class: one of the 32 crystallographic point groups, in the order of ITA 2016
-    Table 3.2.3.2 (pp. 745–769). A member is named after the short Hermann–Mauguin symbol of the
-    class, and its value is that symbol; the class makes the member from any text that the crate
-    reads as a crystal class (full symbols, other spellings of the overbar, Schoenflies symbols),
-    and ``str()`` writes its symbol.
+    """One of the 32 crystal classes, the crystallographic point groups of space.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    It names the class, not its orientation: ``-6m2`` and ``-62m`` are one class. Operations,
+    positions, crystal forms and tensors are asked of one of its settings (`standard_setting`,
+    `settings`).
 
-    The crate's ``CrystalClass``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalClass.html>.
+    Made from its symbol, ``CrystalClass("4/mmm")``. Read as well are the full symbol
+    (``4/m 2/m 2/m``), the symbol of any setting (``-62m``), ``m3m`` for ``m-3m`` and the
+    Schoenflies symbol (``D4h``, ``S6`` or ``C3i``); an overbar also over its digit (``3̅``) or in
+    LaTeX, white space anywhere; letters in their own case. A member is named after the symbol, with
+    ``Bar`` for an overbar, ``Over`` for ``/`` and a first digit as a word (``Bar42M``,
+    ``FourOverMmm``); ``<`` orders the classes from triclinic to cubic.
+
+    Raises `ParseError` for a text that is no symbol of a crystal class and `TypeError` for a value
+    that is no `str`.
+
+    Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769), with the Wyckoff positions and crystal
+    forms of each class.
 
     >>> CrystalClass("4/mmm") is CrystalClass.FourOverMmm
     True
@@ -101,8 +107,8 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
     MBar3M = "m-3m"
 
     def schoenflies_symbol(self) -> str:
-        """The Schoenflies symbol, subscripts written inline (``C3v``, ``D2d``, ``Oh``), as ITA
-        2016 Table 3.2.3.2 (pp. 745–769) prints it: ``C3i`` for ``-3``. It names no orientation.
+        """The Schoenflies symbol, such as ``D2d``, its subscripts written on the line; the same in
+        every setting. That of ``-3`` is ``C3i``, which is also written ``S6``.
 
         >>> CrystalClass.Bar42M.schoenflies_symbol()
         'D2d'
@@ -110,9 +116,10 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
         return _native.key_schoenflies_symbol(type(self).__name__, self._position())
 
     def shubnikov_symbol(self) -> str:
-        """The Shubnikov symbol of ITC Vol. D Table 1.5.2.3 (pp. 111–112), as print shows it: the
-        overbar, which marks a rotoreflection, as the combining overbar U+0305 after its digit,
-        ``·`` for the centred dot. It names no orientation.
+        """The Shubnikov symbol, such as ``m·2:m`` for ``mmm``; the same in every setting.
+
+        An overbar marks a rotoreflection, not a rotoinversion as in a Hermann–Mauguin symbol:
+        ``6̅`` is the class ``-3``. It is the combining character U+0305 after its digit.
 
         >>> CrystalClass.Mmm.shubnikov_symbol()
         'm·2:m'
@@ -120,11 +127,9 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
         return _native.key_shubnikov_symbol(type(self).__name__, self._position())
 
     def allows_property(self, property: TensorProperty) -> bool:
-        """Whether the class allows the tensor property `property`, a member of
-        `TensorProperty`: a non-zero tensor of its specification. It does not depend on the
-        setting (ITA 2016 Table 3.2.2.1, p. 738).
-
-        Raises `TypeError` for a property that is no member of `TensorProperty`.
+        """Whether a crystal of the class can have the property `property`, such as
+        piezoelectricity: whether its symmetry leaves a component of the tensor of the property
+        different from zero. It is the same in every setting.
 
         >>> from symcrys import TensorProperty
         >>> CrystalClass.FourMm.allows_property(TensorProperty.Pyroelectric)
@@ -133,7 +138,7 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
         return _native.key_allows_property(type(self).__name__, self._position(), property)
 
     def allowed_properties(self) -> list[TensorProperty]:
-        """The tensor properties the class allows, in the order of the members of
+        """The tensor properties that a crystal of the class can have, in the order of
         `TensorProperty`.
 
         >>> [str(p) for p in CrystalClass.Four22.allowed_properties()]
@@ -146,9 +151,11 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
 
     def crystal_system(self) -> CrystalSystem:
         """The crystal system: cubic with more than one threefold axis, hexagonal with a sixfold
-        axis of rotation or rotoinversion, trigonal with one threefold axis, tetragonal with a
-        fourfold axis, orthorhombic with three twofold axes (of rotation or normal to a mirror
-        plane), monoclinic with one, triclinic otherwise.
+        one, trigonal with one threefold axis, tetragonal with a fourfold one, orthorhombic with
+        three twofold axes, monoclinic with one, triclinic otherwise.
+
+        An axis of rotoinversion counts as one of rotation, and the normal of a mirror plane as a
+        twofold axis.
 
         >>> CrystalClass.Bar3M.crystal_system()
         <CrystalSystem.Trigonal: 'trigonal'>
@@ -158,8 +165,9 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
         )
 
     def lattice_systems(self) -> list[LatticeSystem]:
-        """The lattice systems on whose lattices the class acts, those of its crystal system, the
-        same in every setting.
+        """The lattice systems on whose lattices the class acts, the same in every setting: the
+        hexagonal and the rhombohedral one for a trigonal class, that of its crystal system for
+        every other.
 
         >>> CrystalClass.Bar3M.lattice_systems()
         [<LatticeSystem.Hexagonal: 'hexagonal'>, <LatticeSystem.Rhombohedral: 'rhombohedral'>]
@@ -171,15 +179,15 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
 
 
 class CrystalSystem(_Written, _Read, _Ordered):
-    """A crystal system of space (ITA 2016 Table 2.1.1.1, p. 143), in the order of the table; the
-    crystal system of a class is its `CrystalClass.crystal_system`. Its value is its name as the
-    table prints it, in lower case; the class reads it in any case, and the second name that
-    ITA 2016 Table 1.4.1.1 (p. 45) prints, ``anorthic`` for the triclinic system, as well.
+    """A crystal system of space: the crystal classes that act on the same kinds of lattices.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    It belongs to a class, not to the axes or to the lattice of a crystal: ``-3m`` is trigonal on
+    hexagonal axes and on a hexagonal lattice too. `CrystalClass.crystal_system` gives the crystal
+    system of a class. Made from its name, ``CrystalSystem("trigonal")``, in any case and with white
+    space around it; ``anorthic`` is read as triclinic. ``<`` orders them from triclinic to cubic.
 
-    The crate's ``CrystalSystem``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalSystem.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> CrystalSystem.Trigonal < CrystalSystem.Hexagonal
     True
@@ -201,9 +209,8 @@ class CrystalSystem(_Written, _Read, _Ordered):
     Cubic = "cubic"
 
     def crystal_family(self) -> CrystalFamily:
-        """The crystal family (ITA 2016 Table 2.1.1.1, p. 143): the trigonal and the hexagonal
-        systems form the hexagonal crystal family, every other crystal system the crystal family
-        of its name.
+        """The crystal family: the hexagonal one for the trigonal and the hexagonal crystal system,
+        the one of the same name for every other.
 
         >>> CrystalSystem.Trigonal.crystal_family()
         <CrystalFamily.Hexagonal: 'hexagonal'>
@@ -211,9 +218,9 @@ class CrystalSystem(_Written, _Read, _Ordered):
         return cast("CrystalFamily", _native.crystal_system_crystal_family(self.name))
 
     def lattice_systems(self) -> list[LatticeSystem]:
-        """The lattice systems on whose lattices the classes of the system act: those of its
-        Bravais lattices in ITA 2016 Table 2.1.1.1 (p. 143), the hexagonal and the rhombohedral
-        one for the trigonal system.
+        """The lattice systems on whose lattices the classes of the system act: the hexagonal and
+        the rhombohedral one for the trigonal crystal system, the one of the same name for every
+        other.
 
         >>> CrystalSystem.Cubic.lattice_systems()
         [<LatticeSystem.Cubic: 'cubic'>]
@@ -222,14 +229,15 @@ class CrystalSystem(_Written, _Read, _Ordered):
 
 
 class CrystalFamily(_Written, _Read, _Ordered):
-    """A crystal family of space (ITA 2016 Table 2.1.1.1, p. 143), in the order of the table. Its
-    value is the first name the table prints, in lower case; the class reads it in any case, and
-    the second name, ``anorthic`` for the triclinic family, as well.
+    """A crystal family of space: the crystal systems whose classes share a lattice system.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    The trigonal and the hexagonal crystal system form the hexagonal crystal family, since trigonal
+    and hexagonal crystals can both have a hexagonal lattice; every other crystal family is one
+    crystal system. Made from its name, ``CrystalFamily("hexagonal")``, in any case and with white
+    space around it; ``anorthic`` is read as triclinic. ``<`` orders them from triclinic to cubic.
 
-    The crate's ``CrystalFamily``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFamily.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> CrystalFamily.Hexagonal > CrystalFamily.Tetragonal
     True
@@ -250,8 +258,8 @@ class CrystalFamily(_Written, _Read, _Ordered):
     Cubic = "cubic"
 
     def symbol(self) -> str:
-        """The symbol (ITA 2016 Table 2.1.1.1, p. 143): ``a``, ``m``, ``o``, ``t``, ``h`` or
-        ``c``, the first letter of the symbols of its Bravais lattices.
+        """The symbol, ``a``, ``m``, ``o``, ``t``, ``h`` or ``c``, with which the symbols of its
+        Bravais lattices begin.
 
         >>> CrystalFamily.Triclinic.symbol()
         'a'
@@ -262,16 +270,20 @@ class CrystalFamily(_Written, _Read, _Ordered):
 
 
 class CrystalFormType(_Written, _Read, _Ordered):
-    """A type of crystal form of space: one of the 47 face forms (ITA 2016 Table 3.2.1.3,
-    pp. 724–726), in the order of the table. Its value is the first name the table prints, in
-    lower case; the class reads every name the table prints for the type, and for the
-    pentagon-trioctahedron also ``pentagon-icositetrahedron`` of Table 3.2.3.2 (p. 767), which
-    `names` does not list, in any case and with any spaces or a ``-`` between its words.
+    """One of the 47 types of crystal form, such as the cube or the tetragonal prism: the figure of
+    the faces that a crystal class makes of one.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Made from one of its names, ``CrystalFormType("tetragonal prism")``, in any case and with white
+    space around it, its words also joined by ``-``; several names are read for one type (``cube``,
+    ``hexahedron``), and `names` lists them, but for ``pentagon-icositetrahedron``, read as
+    pentagon-trioctahedron. ``<`` orders the types from those of triclinic to those of cubic
+    crystals.
 
-    The crate's ``CrystalFormType``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFormType.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
+
+    Printed source: ITA 2016 Table 3.2.1.3 (pp. 724–726), for the names, which differ in the
+    literature.
 
     >>> CrystalFormType("rhomb dodecahedron")
     <CrystalFormType.RhombDodecahedron: 'rhomb-dodecahedron'>
@@ -333,7 +345,7 @@ class CrystalFormType(_Written, _Read, _Ordered):
     Hexaoctahedron = "hexaoctahedron"
 
     def names(self) -> list[str]:
-        """The names of the type as ITA prints them, the first the one the crate writes.
+        """The English names of the type, in lower case, first the one that ``str()`` writes.
 
         >>> CrystalFormType.Pedion.names()
         ['pedion', 'monohedron']
@@ -349,8 +361,8 @@ class CrystalFormType(_Written, _Read, _Ordered):
         return _native.crystal_form_type_faces(self.name)
 
     def eigensymmetry(self) -> Eigensymmetry:
-        """The eigensymmetry: the point group of a form of the type as a figure of its own
-        (ITA 2016 § 3.2.1.2.4, p. 723).
+        """The symmetry of a form of the type as a figure of its own, which can be higher than that
+        of the crystal: ``m-3m`` for the cube, also in a crystal of the class ``23``.
 
         >>> CrystalFormType.Cube.eigensymmetry()
         Eigensymmetry.Class(crystal_class=<CrystalClass.MBar3M: 'm-3m'>)
@@ -358,8 +370,9 @@ class CrystalFormType(_Written, _Read, _Ordered):
         return _native.crystal_form_type_eigensymmetry(self.name)
 
     def hhl_condition(self) -> HhlCondition | None:
-        """The condition on the indices (hhl) of a cubic form whose type it decides, `None` for
-        the other types (ITA 2016 Table 3.2.3.2, pp. 762–769).
+        """The condition on the indices of a cubic form ``{hhl}`` that tells the type from another
+        with as many faces and the same symmetry; `None` for all types but the trigon- and the
+        tetragon-trioctahedron, the trigon- and the tetragon-tritetrahedron.
 
         >>> CrystalFormType.TrigonTrioctahedron.hhl_condition()
         <HhlCondition.HLarger: '|h|>|l|'>
@@ -370,14 +383,15 @@ class CrystalFormType(_Written, _Read, _Ordered):
 
 
 class HhlCondition(_Written, _Read):
-    """The condition on the indices (hhl) of a cubic form that tells its type with the name
-    (ITA 2016 Table 3.2.3.2, pp. 762–769): a trigon- or a tetragon-trioctahedron, a trigon- or a
-    tetragon-tritetrahedron.
+    """The condition on the indices of a cubic form ``{hhl}`` that decides between two types:
+    ``|h| < |l|`` or ``|h| > |l|``.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    In the class ``m-3m``, ``{hhl}`` is a tetragon-trioctahedron for ``|h| < |l|`` and a
+    trigon-trioctahedron for ``|h| > |l|``; in ``-43m``, it is a trigon-tritetrahedron for
+    ``|h| < |l|`` and a tetragon-tritetrahedron for ``|h| > |l|``. Made from its text,
+    ``HhlCondition("|h|<|l|")``, white space anywhere.
 
-    The crate's ``HhlCondition``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.HhlCondition.html>.
+    Raises `ParseError` for another text and `TypeError` for a value that is no `str`.
 
     >>> str(HhlCondition.HLarger)
     '|h|>|l|'
@@ -391,12 +405,12 @@ class HhlCondition(_Written, _Read):
 
 
 class Eigensymmetry(_Variant):
-    """The eigensymmetry of a type of crystal form: the point group of the form as a figure of its
-    own (ITA 2016 § 3.2.1.2.4, p. 723). Pedion and pinacoid have a non-crystallographic one, that
-    of a cone or of a cylinder; every other type that of a crystal class. One class per variant,
-    nested in this one; ``str()`` writes the crate's text, which `parse` reads.
+    """The symmetry of a type of crystal form as a figure of its own: that of a crystal class, or
+    for the pedion that of a cone, ∞m, and for the pinacoid that of a cylinder, ∞/mm.
 
-    The crate's ``Eigensymmetry``: <https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.Eigensymmetry.html>.
+    Made as one of its variants, ``Eigensymmetry.Class(CrystalClass.MBar3M)``,
+    ``Eigensymmetry.Cone()`` or ``Eigensymmetry.Cylinder()``; ``str()`` writes the symbol, which
+    `parse` reads.
 
     >>> eigensymmetry = Eigensymmetry.Class(CrystalClass.FourOverMmm)
     >>> str(eigensymmetry)
@@ -423,10 +437,9 @@ class Eigensymmetry(_Variant):
 
     @staticmethod
     def parse(text: str) -> Eigensymmetry:
-        """The eigensymmetry the crate reads in `text`: the symbol of a crystal class, or that of
-        the cone or the cylinder as the crate writes it.
+        """Reads the symbol of a crystal class, as `CrystalClass` reads it, or ``∞m`` or ``∞/mm``.
 
-        Raises `ParseError` for a text of no eigensymmetry and `TypeError` for a text that is no
+        Raises `ParseError` for a text that is none of them and `TypeError` for a value that is no
         `str`.
 
         >>> Eigensymmetry.parse("m-3m")
@@ -438,7 +451,7 @@ class Eigensymmetry(_Variant):
 @final
 @dataclass(frozen=True, eq=False)
 class _EigensymmetryClass(Eigensymmetry):
-    """The eigensymmetry of the crystal class `crystal_class`.
+    """The symmetry of the crystal class `crystal_class`.
 
     >>> Eigensymmetry.Class(CrystalClass.Mmm).crystal_class
     <CrystalClass.Mmm: 'mmm'>
@@ -450,7 +463,7 @@ class _EigensymmetryClass(Eigensymmetry):
 @final
 @dataclass(frozen=True, eq=False)
 class _EigensymmetryCone(Eigensymmetry):
-    """The eigensymmetry of a cone, that of the pedion.
+    """The symmetry of a cone, ∞m, that of the pedion.
 
     >>> CrystalFormType.Pedion.eigensymmetry() == Eigensymmetry.Cone()
     True
@@ -460,7 +473,7 @@ class _EigensymmetryCone(Eigensymmetry):
 @final
 @dataclass(frozen=True, eq=False)
 class _EigensymmetryCylinder(Eigensymmetry):
-    """The eigensymmetry of a cylinder, that of the pinacoid.
+    """The symmetry of a cylinder, ∞/mm, that of the pinacoid.
 
     >>> CrystalFormType.Pinacoid.eigensymmetry() == Eigensymmetry.Cylinder()
     True

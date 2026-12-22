@@ -33,18 +33,16 @@ __all__ = [
 
 
 class AffineOperationKind(_Written, _Read):
-    """The kind of an operation with a translation part, as ITA names the symmetry operations
-    (ITA 2016 Table 2.1.2.1, p. 145): the identity, a translation, a rotation, a screw rotation,
-    the inversion, a rotoinversion, a reflection or a glide reflection. On a line the reflection
-    through a point is a reflection; in the plane the inversion is the rotation 2. Its value is
-    its name as ITA 2016 § 1.2.1 (pp. 12–13) names the type of isometry, in lower case and with
-    its words separated by a space, which the class reads in any case and with any spaces or a
-    ``-`` between its words.
+    """The kind of a symmetry operation of a group with translations: the identity, a translation, a
+    rotation, a screw rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
+    `AffineOperationDescription.kind`; made from its name,
+    ``AffineOperationKind("screw rotation")``, in any case and with white space around it, its words
+    also joined by ``-``.
 
-    The crate's ``AffineOperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.AffineOperationKind.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> from symcrys.plane_groups import PlaneGroup
     >>> PlaneGroup.Pg.standard_setting().describe_operations()[1].kind
@@ -67,19 +65,16 @@ class AffineOperationKind(_Written, _Read):
 
 
 class SymmetryElementKind(_Written, _Read, _Ordered):
-    """The kind of a symmetry element, named after its defining operation (ITA 2016 Table
-    1.2.3.1, pp. 20–21): a mirror, a glide line or plane, a rotation point or axis, a screw axis,
-    a rotoinversion axis or a centre of inversion, in this order. Its value is a word of one of
-    the printed names of the kind, the same in every dimension (``mirror``, ``inversion
-    centre``); the class reads it in any case and with any spaces or a ``-`` between its words,
-    and the names of the kind that ITA 2016 Tables 1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print
-    (``mirror plane``, ``mirror line``, ``rotation point``, …), without the adjective of a glide
-    plane and the order of an axis.
+    """The kind of a symmetry element: a mirror, a glide plane or line, a rotation axis or point, a
+    screw axis, a rotoinversion axis or an inversion centre.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    A mirror is a plane in space, a line in the plane and a point on the line. Given by
+    `SymmetryElement.kind`; made from its name, ``SymmetryElementKind("mirror")``, or a fuller one
+    (``mirror plane``, ``rotation axis``, ``centre of symmetry``), in any case and with white space
+    around it, its words also joined by ``-``. ``<`` orders the kinds as listed here.
 
-    The crate's ``SymmetryElementKind``: <https://docs.rs/symcrys/latest/symcrys/enum.SymmetryElementKind.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> SymmetryElementKind.Mirror < SymmetryElementKind.Centre
     True
@@ -101,15 +96,15 @@ class SymmetryElementKind(_Written, _Read, _Ordered):
 
 
 class OperationKind(_Written, _Read):
-    """The kind of a point operation (ITA 2016 Table 2.1.2.1, p. 145). In the plane an operation
-    is the identity, a rotation or a reflection in a line: the inversion of the plane is the
-    rotation 2. Its value is its name as ITA 2016 § 1.2.1 (pp. 12–13) names the type of
-    isometry, in lower case, which the class reads in any case.
+    """The kind of a point operation: the identity, the inversion, a rotation, a rotoinversion or a
+    reflection.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
+    `OperationDescription.kind`; made from its name, ``OperationKind("reflection")``, in any case
+    and with white space around it.
 
-    The crate's ``OperationKind``: <https://docs.rs/symcrys/latest/symcrys/enum.OperationKind.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> from symcrys import OperationDescription
     >>> OperationDescription("m_001", dimension=3).kind
@@ -129,16 +124,15 @@ class OperationKind(_Written, _Read):
 
 
 class Sense(_Written, _Read):
-    """The sense of a rotation or rotoinversion of order 3, 4 or 6 (ITA 2016 § 1.4.2.1, p. 50):
-    ``+`` for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the
-    origin; for a rotoinversion that of its rotation. In the plane ``+`` turns a towards b. Its
-    value is its name, ``positive`` or ``negative``, as ITA 2016 § 1.2.1 (p. 12) names the senses
-    of rotation, which the class reads in any case.
+    """The sense of a rotation or rotoinversion of order 3, 4 or 6 about its axis: ``+`` or ``-``.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    ``+`` is counter-clockwise, seen from the tip of the axis towards the origin; for a
+    rotoinversion it is the sense of its rotation. In the plane ``+`` turns a towards b. Given by
+    `OperationDescription.sense`; made from its name, ``Sense("positive")``, in any case and with
+    white space around it.
 
-    The crate's ``Sense``: <https://docs.rs/symcrys/latest/symcrys/enum.Sense.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> from symcrys import OperationDescription
     >>> OperationDescription("3-_001", dimension=3).sense
@@ -155,15 +149,15 @@ class Sense(_Written, _Read):
 
 
 class TensorProperty(_Written, _Read):
-    """A property of a crystal class that is the question whether a time-even tensor is allowed:
-    pyroelectricity, ferroaxiality, gyrotropy (optical activity) and piezoelectricity; the classes
-    that allow them: ITA 2016 Table 3.2.2.1, p. 738. Its value is the crate's text, which
-    the class reads in any case.
+    """A property that a crystal has only if its symmetry leaves the tensor of the property
+    different from zero: pyroelectricity, ferroaxial order, gyrotropy (optical activity) or
+    piezoelectricity.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    `CrystalClass.allows_property` answers whether a crystal class has it. Made from its name,
+    ``TensorProperty("piezoelectric")``, in any case and with white space around it.
 
-    The crate's ``TensorProperty``: <https://docs.rs/symcrys/latest/symcrys/enum.TensorProperty.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> TensorProperty("piezoelectric")
     <TensorProperty.Piezoelectric: 'piezoelectric'>
@@ -178,9 +172,9 @@ class TensorProperty(_Written, _Read):
     Piezoelectric = "piezoelectric"
 
     def spec(self) -> TensorSpec:
-        """The specification of the tensor of the property: the pyroelectric vector polar, the
-        ferroaxial vector axial, the gyration tensor axial of rank 2 symmetric in its pair, the
-        piezoelectric tensor polar of rank 3 symmetric in its last pair.
+        """What kind of tensor describes the property: a polar vector for pyroelectricity, an axial
+        vector for ferroaxial order, an axial tensor of rank 2, symmetric, for gyrotropy, and a
+        polar tensor of rank 3, symmetric in its last two indices, for piezoelectricity.
 
         >>> TensorProperty.Pyroelectric.spec()
         TensorSpec(<TensorRank.One: 'One'>, <TensorKind.Polar: 'polar'>, <IntrinsicSymmetry.General: 'general'>)
@@ -189,16 +183,17 @@ class TensorProperty(_Written, _Read):
 
 
 class MagneticTensorProperty(_Written, _Read):
-    """A property of a magnetic point group that is the question whether a tensor is allowed: the
-    four of `TensorProperty`, time-even, and the time-odd ferrotoroidicity, ferromagnetism, the
-    linear magnetoelectric effect and piezomagnetism (ITC Vol. D § 1.5, pp. 105–149). Its value is
-    the crate's text; the class makes the member from it, in any case, and from a member of
-    `TensorProperty`, the same property.
+    """A property that a magnetically ordered crystal has only if its symmetry leaves the tensor of
+    the property different from zero.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is neither a `str` nor a member of `TensorProperty`.
+    Four are those of a `TensorProperty`, whose tensors time reversal leaves unchanged; the tensors
+    of the other four change sign under it: ferrotoroidic order, ferromagnetism, the linear
+    magnetoelectric effect and piezomagnetism. `MagneticPointGroup.allows_property` answers whether
+    a group has the property. Made from its name, ``MagneticTensorProperty("ferromagnetic")``, in
+    any case and with white space around it, or from a `TensorProperty`.
 
-    The crate's ``MagneticTensorProperty``: <https://docs.rs/symcrys/latest/symcrys/enum.MagneticTensorProperty.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is
+    neither a `str` nor a `TensorProperty`.
 
     >>> MagneticTensorProperty("ferromagnetic")
     <MagneticTensorProperty.Ferromagnetic: 'ferromagnetic'>
@@ -225,10 +220,10 @@ class MagneticTensorProperty(_Written, _Read):
         return cls[_native.magnetic_tensor_property_read(value)]
 
     def spec(self) -> MagneticTensorSpec:
-        """The specification of the tensor of the property, with its time parity: the toroidal
-        moment polar and time-odd, the magnetization axial and time-odd, the magnetoelectric
-        tensor axial of rank 2 and time-odd, the piezomagnetic tensor axial of rank 3, symmetric in
-        its last pair and time-odd; those of `TensorProperty` time-even.
+        """What kind of tensor describes the property, and whether time reversal changes its sign: a
+        polar vector for ferrotoroidic order, an axial vector for ferromagnetism, an axial tensor of
+        rank 2 for the magnetoelectric effect and an axial tensor of rank 3, symmetric in its last
+        two indices, for piezomagnetism, all time-odd; those of a `TensorProperty` are time-even.
 
         >>> MagneticTensorProperty.Ferromagnetic.spec().time_parity()
         <TimeParity.Odd: 'odd'>
@@ -236,9 +231,9 @@ class MagneticTensorProperty(_Written, _Read):
         return cast("MagneticTensorSpec", _native.magnetic_tensor_property_spec(self.name))
 
     def voigt_factors(self) -> list[VoigtFactor] | None:
-        """The factors of Voigt's notation of the tensor of the property where ITC names them,
-        one per contracted index pair: ``Λ_i4 = 2Λ_i23`` of piezomagnetism (eq. (1.5.7.4),
-        p. 134); `None` for the others.
+        """The factors of Voigt's notation of the tensor, one for each contracted pair of indices,
+        where they are settled: two for piezomagnetism, ``Λ_i4 = 2Λ_i23``; `None` for the other
+        properties.
 
         >>> MagneticTensorProperty.Piezomagnetic.voigt_factors()
         [<VoigtFactor.Two: 'Two'>]
@@ -252,14 +247,14 @@ class MagneticTensorProperty(_Written, _Read):
 
 
 class TensorKind(_Written, _Read):
-    """The kind of a property tensor: polar, or axial, which changes sign under an improper
-    operation (ITC Vol. D § 1.1.4.5.3.3, p. 14). Its value is the crate's text, which
-    the class reads in any case.
+    """Whether a property tensor is polar or axial: an axial one changes its sign against a polar
+    one under the inversion, a reflection or a rotoinversion.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    A polar vector is an electric polarization, an axial one a magnetization. Made from its name,
+    ``TensorKind("axial")``, in any case and with white space around it.
 
-    The crate's ``TensorKind``: <https://docs.rs/symcrys/latest/symcrys/enum.TensorKind.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> TensorKind("axial")
     <TensorKind.Axial: 'axial'>
@@ -273,14 +268,13 @@ class TensorKind(_Written, _Read):
 
 
 class TensorRank(_Ordered):
-    """The rank of a property tensor, its number of indices, 0 to 4, ordered by it. Its value is
-    the name of its member; the class makes the member from its number of indices, an `int`.
+    """The rank of a property tensor, its number of indices, from 0 for a scalar to 4.
 
-    Raises `InvalidInputError` for a number beyond the ranks, `ValueError` for a negative one,
+    Made from the number, ``TensorRank(3)``; ``<`` orders the ranks by it.
+
+    Raises `InvalidInputError` for a number above 4, `ValueError` for a negative one,
     `OverflowError` for one beyond the 64-bit integers, and `TypeError` for a value that is no
     `int`.
-
-    The crate's ``TensorRank``: <https://docs.rs/symcrys/latest/symcrys/enum.TensorRank.html>.
 
     >>> TensorRank(3)
     <TensorRank.Three: 'Three'>
@@ -303,7 +297,7 @@ class TensorRank(_Ordered):
         return cls[_native.tensor_rank_read(value)]
 
     def number(self) -> int:
-        """The number of indices.
+        """The number of indices, 0 to 4.
 
         >>> TensorRank.Four.number()
         4
@@ -312,16 +306,17 @@ class TensorRank(_Ordered):
 
 
 class IntrinsicSymmetry(_Written, _Read):
-    """The intrinsic symmetry of a property tensor, the permutations of its indices that leave it
-    unchanged: none, the first or the last pair symmetric, all indices, the first pair
-    antisymmetric, both pairs symmetric, and both pairs symmetric and exchangeable. Its value is
-    the crate's text, which the class reads in any case and with any spaces or a ``-`` between its
-    words.
+    """The symmetry of a property tensor under exchange of its own indices, which it has in every
+    crystal.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    There is none (``general``); the first or the last two indices are exchangeable, or all of them;
+    the two indices of a tensor of rank 2 are antisymmetric; or the indices within each of the two
+    pairs of a tensor of rank 4 are exchangeable, and the pairs with each other or not. Made from
+    its name, ``IntrinsicSymmetry("symmetric last pair")``, in any case and with white space around
+    it, its words also joined by ``-``.
 
-    The crate's ``IntrinsicSymmetry``: <https://docs.rs/symcrys/latest/symcrys/enum.IntrinsicSymmetry.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> IntrinsicSymmetry("symmetric pairs exchangeable")
     <IntrinsicSymmetry.SymmetricPairsExchangeable: 'symmetric pairs exchangeable'>
@@ -339,10 +334,11 @@ class IntrinsicSymmetry(_Written, _Read):
     SymmetricPairsExchangeable = "symmetric pairs exchangeable"
 
     def applies_at(self, rank: TensorRank) -> bool:
-        """Whether the intrinsic symmetry applies at the rank `rank`, a member of `TensorRank`:
-        whether a tensor of that rank has the indices it permutes.
+        """Whether a tensor of the rank `rank`, a `TensorRank`, has the indices that the symmetry
+        exchanges: a symmetric pair and total symmetry need rank 2 or more, antisymmetry rank 2, two
+        pairs rank 4.
 
-        Raises `TypeError` for a rank that is no member of `TensorRank`.
+        Raises `TypeError` for a rank that is no `TensorRank`.
 
         >>> IntrinsicSymmetry.Antisymmetric.applies_at(TensorRank.Two)
         True
@@ -353,13 +349,12 @@ class IntrinsicSymmetry(_Written, _Read):
 
 
 class TimeParity(_Written, _Read):
-    """The time parity of a property tensor of a magnetic point group: even, or odd, which changes
-    sign under time reversal. Its value is the crate's text, which the class reads in any case.
+    """Whether time reversal leaves a property tensor unchanged, even, or changes its sign, odd.
 
-    Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
-    value that is no `str`.
+    Made from its name, ``TimeParity("odd")``, in any case and with white space around it.
 
-    The crate's ``TimeParity``: <https://docs.rs/symcrys/latest/symcrys/enum.TimeParity.html>.
+    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
+    `str`.
 
     >>> TimeParity("odd")
     <TimeParity.Odd: 'odd'>
@@ -373,12 +368,12 @@ class TimeParity(_Written, _Read):
 
 
 class VoigtFactor(enum.Enum):
-    """The factor of the components of a contracted index 4, 5 or 6 in Voigt's notation (ITC
-    Vol. D § 1.1.4.10, pp. 24–27): two where ITC defines the component as the sum of the two
-    symmetric ones (the strain, the piezoelectric d), one where it is the component itself (the
-    stress, the piezoelectric e). Its value is the name of its member.
+    """The factor between a component in Voigt's notation and the component of the tensor, for the
+    indices 4, 5 and 6 of a pair: one or two.
 
-    The crate's ``VoigtFactor``: <https://docs.rs/symcrys/latest/symcrys/enum.VoigtFactor.html>.
+    It is two where the component stands for the sum of the two equal ones, as for the strain
+    (``S_4 = 2S_23``) and the piezoelectric ``d``, one where it is the component itself, as for the
+    stress and the piezoelectric ``e``.
 
     >>> VoigtFactor.Two.factor()
     2.0
