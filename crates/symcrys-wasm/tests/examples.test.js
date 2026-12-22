@@ -4,9 +4,10 @@
 // `expression; // => value` asserts that the expression equals the value (`deepStrictEqual`).
 // Every item the declarations export, and every public member of an exported class, namespace or
 // constant object, has an example, and every example states a result. The README of the package
-// is checked by its fenced blocks (`crates/MAPPING.md`, decision 19): its examples as those of the
-// declarations, the files of an application in it compiled under `strict` against declarations of
-// what they use of the application's dependencies, which `APPLICATION` declares.
+// and the chapter "Getting started" of the guide of the site are checked by their fenced blocks
+// (`crates/MAPPING.md`, decision 19): their examples as those of the declarations, the files of an
+// application in the chapter compiled under `strict` against declarations of what they use of the
+// application's dependencies, which `APPLICATION` declares.
 
 import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -18,6 +19,8 @@ const packageDirectory = new URL('./', import.meta.resolve('symcrys/package.json
 const manifest = JSON.parse(await readFile(new URL('package.json', packageDirectory), 'utf8'));
 const types = new URL(manifest.exports['.'].types, packageDirectory);
 const declarations = new URL('./', types);
+/** The chapter of the guide that shows how a web application loads the package. */
+const chapter = new URL('../../../docs/getting-started.md', import.meta.url);
 /** A line of an example that states its result. */
 const RESULT = /^(\s*)(.+?);?\s*\/\/ => (.+)$/;
 
@@ -74,36 +77,64 @@ function fences(text) {
   return blocks;
 }
 
-/** What a fenced block of the README is, by its info string: `ts` an example, `ts <file>` or
- * `tsx <file>` a file of an application at that path, `sh` a command; any other info string, the
- * empty one included, is refused, so that no example is left unchecked by being fenced otherwise. */
-function readmeBlock(info) {
-  if (info === 'ts') return { kind: 'example' };
-  if (info === 'sh') return { kind: 'command' };
-  const file = /^(ts|tsx) (\S+)$/.exec(info);
-  if (file !== null && file[2].endsWith(`.${file[1]}`)) return { kind: 'application', file: file[2] };
+/** What a fenced block of the README is, by its info string: `ts` an example, `sh` a command; any
+ * other info string, the empty one included, is refused, so that no example is left unchecked by
+ * being fenced otherwise. */
+function readmeBlock({ info, code }) {
+  if (info === 'ts') return { kind: 'example', code };
+  if (info === 'sh') return { kind: 'command', code };
   throw new Error(
-    `a block of the README is fenced \`${info}\`: \`ts\` for an example, \`ts <file>.ts\` or ` +
-      '`tsx <file>.tsx` for a file of an application, `sh` for a command',
+    `a block of the README is fenced \`${info}\`: \`ts\` for an example, \`sh\` for a command`,
+  );
+}
+
+/** What a fenced block of the chapter of the guide is: `ts` an example, `{code-block} ts` or
+ * `{code-block} tsx` whose first line is `:caption: <path>` a file of an application at that path;
+ * any other block in TypeScript or JavaScript is refused, so that none is left unchecked. A block
+ * in another language or of another directive (the tabs, the example in three languages) is not
+ * checked here. */
+function chapterBlock({ info, code }) {
+  if (info === 'ts') return { kind: 'example', code };
+  if (!/^(\{[\w-]+\}\s*)?([cm]?[jt]s|[jt]sx|javascript|typescript)\b/i.test(info)) {
+    return { kind: 'other', code };
+  }
+  const language = /^\{code-block\} (tsx?)$/.exec(info)?.[1];
+  const file = /^:caption: (\S+)\n\n([^]*)$/.exec(code);
+  if (language !== undefined && file !== null && file[1].endsWith(`.${language}`)) {
+    return { kind: 'application', file: file[1], code: file[2] };
+  }
+  throw new Error(
+    `a block of the chapter is fenced \`${info}\`: \`ts\` for an example, \`{code-block} ts\` or ` +
+      '`{code-block} tsx` with the caption `<file>.ts` or `<file>.tsx` for a file of an application',
   );
 }
 
 /** The fenced blocks of the README of the package, as it is published, each with what it is. */
 async function readmeBlocks() {
-  const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
-  return fences(readme).map((block) => ({ ...block, ...readmeBlock(block.info) }));
+  return fences(await readFile(new URL('README.md', packageDirectory), 'utf8')).map(readmeBlock);
 }
 
-/** The examples of the README, as `examples` gives those of the declarations. */
-async function readmeExamples() {
-  const found = (await readmeBlocks())
-    .filter((b) => b.kind === 'example')
-    .map(({ code }) => ({ declaration: 'README.md', code }));
-  assert.ok(found.length > 0, 'the README has examples');
+/** The fenced blocks of the chapter of the guide, each with what it is. */
+async function chapterBlocks() {
+  return fences(await readFile(chapter, 'utf8')).map(chapterBlock);
+}
+
+/** The examples of the README and of the chapter, as `examples` gives those of the
+ * declarations. */
+async function pageExamples() {
+  const found = [];
+  for (const [page, blocks] of [
+    ['README.md', await readmeBlocks()],
+    ['docs/getting-started.md', await chapterBlocks()],
+  ]) {
+    const shown = blocks.filter((b) => b.kind === 'example');
+    assert.ok(shown.length > 0, `${page} has examples`);
+    found.push(...shown.map(({ code }) => ({ declaration: page, code })));
+  }
   return found;
 }
 
-/** Declarations of what the files of an application in the README use of its dependencies, which
+/** Declarations of what the files of an application in the guide use of its dependencies, which
  * are no dependencies of the package: Vite, its plugin of progressive web apps, and React with its
  * runtime of JSX. Only their types, so that the files are compiled, not run. */
 const APPLICATION = `
@@ -200,7 +231,7 @@ test('every exported item and member has an example', () => {
 test('the examples compile, run and give the results they state', async (t) => {
   const declared = await examples();
   assert.ok(declared.length > 0, 'the declarations have examples');
-  const all = [...declared, ...(await readmeExamples())];
+  const all = [...declared, ...(await pageExamples())];
   // Each example is a module of its own beside this test, so that `symcrys` resolves as it does
   // for this test; all of them are checked by one program, so that the declarations and the
   // libraries are read once.
@@ -275,22 +306,45 @@ test('the fences of a Markdown text are read as CommonMark opens and closes them
   assert.deepEqual(read('```ts\na\n```\n~~~sh\nb\n~~~~\n'), [['ts', 'a\n'], ['sh', 'b\n']]);
 });
 
-test('a block of the README is an example, a file of an application or a command', () => {
-  assert.deepEqual(readmeBlock('ts'), { kind: 'example' });
-  assert.deepEqual(readmeBlock('sh'), { kind: 'command' });
-  assert.deepEqual(readmeBlock('ts vite.config.ts'), { kind: 'application', file: 'vite.config.ts' });
-  assert.deepEqual(readmeBlock('tsx src/App.tsx'), { kind: 'application', file: 'src/App.tsx' });
-  for (const info of ['', 'js', 'bash', 'typescript', 'TS', 'ts a b', 'tsx', 'ts src/App.tsx', 'tsx a.ts', 'json']) {
-    assert.throws(() => readmeBlock(info), /a block of the README is fenced/, info);
+test('a block of the README is an example or a command', () => {
+  const code = 'x;\n';
+  assert.deepEqual(readmeBlock({ info: 'ts', code }), { kind: 'example', code });
+  assert.deepEqual(readmeBlock({ info: 'sh', code }), { kind: 'command', code });
+  for (const info of ['', 'js', 'bash', 'typescript', 'TS', 'ts a.ts', 'tsx', 'json']) {
+    assert.throws(() => readmeBlock({ info, code }), /a block of the README is fenced/, info);
   }
 });
 
-test('the files of an application in the README compile under strict', async () => {
-  const files = (await readmeBlocks()).filter((b) => b.kind === 'application');
-  assert.ok(files.length > 0, 'the README has files of an application');
+test('a block in TypeScript of the chapter is an example or a file of an application', () => {
+  const code = 'x;\n';
+  const refused = /a block of the chapter is fenced/;
+  assert.deepEqual(chapterBlock({ info: 'ts', code }), { kind: 'example', code });
+  for (const [language, file, other] of [
+    ['ts', 'vite.config.ts', 'src/App.tsx'],
+    ['tsx', 'src/App.tsx', 'vite.config.ts'],
+  ]) {
+    const info = `{code-block} ${language}`;
+    assert.deepEqual(
+      chapterBlock({ info, code: `:caption: ${file}\n\n${code}` }),
+      { kind: 'application', file, code },
+    );
+    assert.throws(() => chapterBlock({ info, code }), refused, info);
+    assert.throws(() => chapterBlock({ info, code: `:caption: ${other}\n\n${code}` }), refused, info);
+  }
+  for (const info of ['js', 'typescript', 'TS', 'ts a.ts', 'tsx', 'mjs', '{code-block} js', '{code} ts']) {
+    assert.throws(() => chapterBlock({ info, code }), refused, info);
+  }
+  for (const info of ['', 'bash', 'toml', '{tab-set}', '{example} getting_started']) {
+    assert.deepEqual(chapterBlock({ info, code }), { kind: 'other', code }, info);
+  }
+});
+
+test('the files of an application in the guide compile under strict', async () => {
+  const files = (await chapterBlocks()).filter((b) => b.kind === 'application');
+  assert.ok(files.length > 0, 'the guide has files of an application');
   // The files lie at their paths in a directory beside this test, so that `symcrys` resolves as it
   // does for this test, with the declarations of the dependencies of the application.
-  const directory = new URL(`./.readme-${process.pid}/`, import.meta.url);
+  const directory = new URL(`./.application-${process.pid}/`, import.meta.url);
   try {
     const paths = [];
     for (const { file, code } of [...files, { file: 'dependencies.d.ts', code: APPLICATION }]) {
