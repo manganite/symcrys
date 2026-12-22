@@ -17,10 +17,9 @@ use std::cmp::Reverse;
 
 use super::wyckoff::point::{Family, Table, listed, positions_of};
 use super::wyckoff::subspaces::key;
+use crate::basis::CoordinateChange;
 use crate::basis::indices::SymbolicIndices;
 use crate::catalogue::{Cache, CrystalFormTypes, FormTypes, PointGroupKey, Setting};
-use crate::math::integer::lcm_i64;
-use crate::math::{Matrix, Rational};
 use crate::op::PointOp;
 
 mod faces;
@@ -169,93 +168,18 @@ pub(crate) trait FormTypeData<const N: usize>: Copy + Eq + 'static {
 /// The order of the faces of an orbit by which a family picks the first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FaceOrder {
-    /// [`point_rank`](super::wyckoff::subspaces::point_rank): the smallest greatest coefficient,
-    /// the fewest negative and non-zero ones, the earliest pivots, the greatest coefficients in
-    /// reading order.
+    /// [`pivot_rank`](super::wyckoff::subspaces::pivot_rank) with the earliest pivots first: the
+    /// smallest greatest coefficient, the fewest negative and non-zero ones, the earliest pivots,
+    /// the greatest coefficients in reading order.
     EarliestPivots,
     /// As [`EarliestPivots`](Self::EarliestPivots), but the latest pivots first (`0,k,l`,
-    /// `h,h,l`).
+    /// `h,h,l`, `0,1,1`).
     LatestPivots,
     /// [`face_rank`](super::wyckoff::subspaces::face_rank): the smallest greatest coefficient,
     /// then the greatest coefficients in reading order; the first face of a special position is
     /// also picked from its orbit by it.
     Coefficients,
 }
-
-/// A change from the basis of a setting into the basis its holohedry is given in, with integer
-/// matrices: a face h is h·Q there; a face h′ there is h′·P here, up to a factor; an operation W
-/// is P·W·Q / m there, with P the inverse of Q times m.
-#[derive(Debug, Clone)]
-pub(crate) struct BasisChange<const N: usize> {
-    q: Matrix<i64, N>,
-    p: Matrix<i64, N>,
-    m: i64,
-}
-
-impl<const N: usize> BasisChange<N> {
-    /// The change with Q, an integer matrix, P = m·Q⁻¹ and m the least common multiple of the
-    /// denominators of Q⁻¹.
-    pub(crate) fn of(q: &Matrix<Rational, N>) -> Self {
-        let q = q.to_integer().expect("Q of a change of basis is integer");
-        let inverse = q.inverse().expect("Q of a change of basis is invertible");
-        let m = inverse
-            .rows()
-            .iter()
-            .flatten()
-            .try_fold(1, |m, x| lcm_i64(m, x.denom()))
-            .expect(SMALL);
-        let p = inverse.rows().map(|row| {
-            row.map(|x| {
-                x.checked_mul(Rational::try_from(m).expect(SMALL))
-                    .expect(SMALL)
-                    .numer()
-            })
-        });
-        Self {
-            q,
-            p: Matrix::new(p),
-            m,
-        }
-    }
-
-    fn to_working(&self, h: [i64; N]) -> [i64; N] {
-        *self
-            .q
-            .transpose()
-            .checked_apply(&crate::math::Vector::new(h))
-            .expect(SMALL)
-            .components()
-    }
-
-    fn to_own(&self, h: [i64; N]) -> [i64; N] {
-        *self
-            .p
-            .transpose()
-            .checked_apply(&crate::math::Vector::new(h))
-            .expect(SMALL)
-            .components()
-    }
-
-    fn operation(&self, w: &[[i64; N]; N]) -> [[i64; N]; N] {
-        let m = self
-            .p
-            .checked_mul(&Matrix::new(*w))
-            .and_then(|m| m.checked_mul(&self.q))
-            .expect(SMALL);
-        m.rows().map(|row| {
-            row.map(|x| {
-                assert_eq!(
-                    x % self.m,
-                    0,
-                    "the operations keep the lattice of the holohedry"
-                );
-                x / self.m
-            })
-        })
-    }
-}
-
-const SMALL: &str = "the operations and faces of a point group have small entries";
 
 /// What a family decides of a setting for the computation of its crystal forms.
 #[derive(Debug, Clone)]
@@ -264,8 +188,10 @@ pub(crate) struct FormFrame<K, const N: usize> {
     /// trigonal class the hexagonal holohedry), in the orientation of the setting: the setting
     /// whose basis the computation works in.
     pub(crate) holohedry: Setting<K>,
-    /// The change into the basis of the holohedry, where it is not that of the setting.
-    pub(crate) change: Option<BasisChange<N>>,
+    /// The change from the basis of the holohedry to that of the setting, where they differ. Its
+    /// inverse has an integer matrix: the basis of the setting holds that of the holohedry in
+    /// its lattice.
+    pub(crate) change: Option<CoordinateChange<N>>,
     /// The order by which the first face of an orbit is picked.
     pub(crate) order: FaceOrder,
     /// Whether faces (edges) are written with Bravais–Miller indices: hexagonal axes.

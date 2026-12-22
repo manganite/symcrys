@@ -487,6 +487,17 @@ impl<const N: usize> LatticeBasis<N> {
         move |i, j| snapped_to_multiple(angle(&units[i], &units[j]), bound)
     }
 
+    /// The lattice basis of the entries `entries`, each rounded to `f64`.
+    fn of_entries(entries: &[[Ext; N]; N], operation: &'static str) -> Result<Self> {
+        let mut basis = [[0.0; N]; N];
+        for (row, out) in entries.iter().zip(&mut basis) {
+            for (x, o) in row.iter().zip(out.iter_mut()) {
+                *o = x.to_f64(operation)?;
+            }
+        }
+        Self::checked(Matrix::new(basis), operation)
+    }
+
     /// Edge `j` as a vector.
     fn edge(&self, j: usize) -> Vector<f64, N> {
         self.basis.column(j)
@@ -578,13 +589,7 @@ impl LatticeBasis<3> {
             [Ext::ZERO, b.mul(e(sg)), c.mul(e(q))],
             [Ext::ZERO, Ext::ZERO, c.mul(e(z.sqrt()))],
         ];
-        let mut basis = [[0.0; 3]; 3];
-        for (row, out) in entries.iter().zip(&mut basis) {
-            for (x, o) in row.iter().zip(out.iter_mut()) {
-                *o = x.to_f64(operation)?;
-            }
-        }
-        Self::checked(Matrix::new(basis), operation)
+        Self::of_entries(&entries, operation)
     }
 
     /// The parameters of the cell: edge lengths and angles in degrees, independent of the
@@ -632,13 +637,7 @@ impl LatticeBasis<2> {
             [a, b.mul(Ext::new(cos_deg(p.gamma)))],
             [Ext::ZERO, b.mul(Ext::new(sg))],
         ];
-        let mut basis = [[0.0; 2]; 2];
-        for (row, out) in entries.iter().zip(&mut basis) {
-            for (x, o) in row.iter().zip(out.iter_mut()) {
-                *o = x.to_f64(operation)?;
-            }
-        }
-        Self::checked(Matrix::new(basis), operation)
+        Self::of_entries(&entries, operation)
     }
 
     /// The parameters of the cell: edge lengths and the angle in degrees. An angle within a bound

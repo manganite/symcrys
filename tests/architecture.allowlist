@@ -408,9 +408,7 @@ fixed-dimension basis/cell.rs the parameters of a cell: a, b, c, α, β, γ in t
     pub fn lattice_basis(&self) -> Result<LatticeBasis<3>> {
     LatticeBasis::<3>::from_parameters(self)
     impl LatticeBasis<3> {
-    let mut basis = [[0.0; 3]; 3];
     impl LatticeBasis<2> {
-    let mut basis = [[0.0; 2]; 2];
 
 fixed-dimension basis/cells.rs the cells of the 14 Bravais lattices of three dimensions and the changes between them (ITA 2016 Table 1.5.1.1)
     const fn axes(self) -> [(usize, i64); 3] {
