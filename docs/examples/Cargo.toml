@@ -95,6 +95,91 @@ path = "symbol_positions.rs"
 test = false
 doctest = false
 
+# The chapter "Operations and changes of coordinates".
+[[bin]]
+name = "operation_parts"
+path = "operation_parts.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operation_text"
+path = "operation_text.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operations_of_a_setting"
+path = "operations_of_a_setting.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operation_products"
+path = "operation_products.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "operation_images"
+path = "operation_images.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "point_operation_descriptions"
+path = "point_operation_descriptions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "affine_operation_descriptions"
+path = "affine_operation_descriptions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_text"
+path = "change_text.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_composition"
+path = "change_composition.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "changed_quantities"
+path = "changed_quantities.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "changed_operations"
+path = "changed_operations.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_refusals"
+path = "change_refusals.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "change_from_floating_point"
+path = "change_from_floating_point.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "cartesian_frame"
+path = "cartesian_frame.rs"
+test = false
+doctest = false
+
 # The chapter "Point groups".
 [[bin]]
 name = "point_group_operations"
@@ -284,16 +369,175 @@ path = "lattice_cells.rs"
 test = false
 doctest = false
 
-# The chapter "Groups of your own".
+# The chapter "Numbers, tolerances and errors".
 [[bin]]
-name = "general_position_of_a_list"
-path = "general_position_of_a_list.rs"
+name = "exact_numbers"
+path = "exact_numbers.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "generators_of_a_list"
-path = "generators_of_a_list.rs"
+name = "exact_and_floating_points"
+path = "exact_and_floating_points.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "fractions_from_floating_point"
+path = "fractions_from_floating_point.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tolerance_of_directions"
+path = "tolerance_of_directions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tolerance_of_operations"
+path = "tolerance_of_operations.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tolerance_of_a_cell"
+path = "tolerance_of_a_cell.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "refused_tolerances"
+path = "refused_tolerances.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "same_numbers"
+path = "same_numbers.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "kinds_of_errors"
+path = "kinds_of_errors.rs"
+test = false
+doctest = false
+
+# The chapter "Magnetic point groups".
+[[bin]]
+name = "magnetic_groups_of_a_class"
+path = "magnetic_groups_of_a_class.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "family_and_unitary_subgroup"
+path = "family_and_unitary_subgroup.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_operations"
+path = "magnetic_operations.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_operation_text"
+path = "magnetic_operation_text.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "black_white_settings"
+path = "black_white_settings.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_site_symmetry"
+path = "magnetic_site_symmetry.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_positions"
+path = "magnetic_positions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "moments_on_the_axis"
+path = "moments_on_the_axis.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetic_point_group_of_a_crystal"
+path = "magnetic_point_group_of_a_crystal.rs"
+test = false
+doctest = false
+
+# The chapter "Property tensors".
+[[bin]]
+name = "tensor_kinds"
+path = "tensor_kinds.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "tensor_form"
+path = "tensor_form.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "form_in_two_settings"
+path = "form_in_two_settings.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "magnetoelectric_forms"
+path = "magnetoelectric_forms.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "second_harmonic_tensors"
+path = "second_harmonic_tensors.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "allowed_properties"
+path = "allowed_properties.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "properties_of_a_space_group"
+path = "properties_of_a_space_group.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "piezoelectric_tensor_of_quartz"
+path = "piezoelectric_tensor_of_quartz.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "stiffness_along_a_direction"
+path = "stiffness_along_a_direction.rs"
+test = false
+doctest = false
+
+# The chapter "Groups of your own".
+[[bin]]
+name = "general_position_of_a_list"
+path = "general_position_of_a_list.rs"
 test = false
 doctest = false
 
@@ -304,20 +548,26 @@ test = false
 doctest = false
 
 [[bin]]
-name = "operations_in_decimals"
-path = "operations_in_decimals.rs"
+name = "generators_of_a_list"
+path = "generators_of_a_list.rs"
 test = false
 doctest = false
 
 [[bin]]
-name = "list_in_the_standard_setting"
-path = "list_in_the_standard_setting.rs"
+name = "group_from_decimals"
+path = "group_from_decimals.rs"
 test = false
 doctest = false
 
 [[bin]]
 name = "point_group_of_a_list"
 path = "point_group_of_a_list.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "list_in_the_standard_setting"
+path = "list_in_the_standard_setting.rs"
 test = false
 doctest = false
 

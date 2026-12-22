@@ -17,9 +17,14 @@ each language is made by the native tool of that language.
 getting-started
 families
 settings
+operations
 lattices
 point-groups
 groups-with-translations
+magnetic-point-groups
+tensors
 own-groups
+numbers
+conventions
 reference/index
 ```

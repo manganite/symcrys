@@ -10,9 +10,9 @@ operations decide.
 A family is given by three things: the dimension N of the space, the rank r of its lattice of
 translations, 0 ≤ r ≤ N, and whether its operations carry time reversal. A group of the family is
 a group of operations (W, w) of N-dimensional space, its translation parts w taken modulo a lattice
-of rank r. The point groups are the groups with r = 0, the space groups those with r = N, and the
-subperiodic groups lie between them: the frieze groups of the plane, the rod and the layer groups
-of space.
+of rank r. The [point groups](point-groups.md) are the groups with r = 0, the space groups those
+with r = N, and the subperiodic groups lie between them: the frieze groups of the plane, the rod and
+the layer groups of space.
 
 | N \ r | 0                                        | 1                              | 2                             | 3                |
 | ----- | ---------------------------------------- | ------------------------------ | ----------------------------- | ---------------- |
@@ -31,7 +31,7 @@ groups, in which time reversal is combined with the operations of F outside a su
 symcrys has the 122 types of magnetic point groups of three dimensions, `MagneticPointGroup`: 32
 white groups, the crystal classes, 32 grey groups and 58 black-and-white groups. The black-and-white
 groups alone are the values of `BlackWhitePointGroup`, a key type of their own that turns into a
-magnetic point group.
+magnetic point group. [Magnetic point groups](magnetic-point-groups.md) shows them.
 
 The reference of the crate cites the print sources of each family, in the module of the family:
 <a href="rust/symcrys/crystal_classes/index.html">crystal classes</a>,
@@ -100,9 +100,9 @@ LaTeX (`\bar{3}`); the prime also as `′` or `’`; and, for a crystal class or
 group, the Schoenflies symbol of the group. Some names in common use that are not those of ITC are
 read as well: the short symbols of International Tables (1952) for the plane groups (`pmg` for
 `p2mg`) and `p2` for the frieze group `p211`; the symbol written is always that of ITC. The reading never changes the meaning of a symbol: a
-text that names no group of the family is refused, and no symbol of the catalogue names two groups
-of one family. The spellings that are read are listed in the conventions of the crate,
-[`docs/conventions.md`, "Symbols"](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md#symbols).
+text that names no group of the family is [refused](numbers.md#errors), and no symbol of the
+catalogue names two groups of one family. The spellings that are read are listed in the conventions
+of the crate, ["Symbols"](conventions.md#symbols).
 
 ```{example} reading_keys
 ```
@@ -145,18 +145,17 @@ groups share the symbol `p1`, which names a group of each family.
 ## What a key tells
 
 The keys of a family come in the order of the tables of ITC, those of the magnetic point groups
-in an order of the crate, white, grey, then black-and-white, and a key knows its position in that
-order. Of a point group, the
+in an order of the crate, white, grey, then black-and-white (the conventions,
+["Keys"](conventions.md#keys)), and a key knows its position in that order. Of a point group, the
 key gives its order and what its operations decide: whether it holds the inversion
-(centrosymmetric), whether a direction is fixed by every operation (polar), whether every
-operation is a rotation (enantiomorphic), and its Laue class, the group of its operations together
-with their products with the inversion; of a crystal class and a magnetic point group also the
-Schoenflies symbol. A magnetic point group is centrosymmetric where it holds the inversion without
-time reversal (`-1'` and `m'm'm'` are not), and is polar, enantiomorphic and of a Laue class as its
-crystal class is. Of a group with translations, the key gives its number. Of the 32 crystal
-classes, ITA Table 3.2.2.1 counts 10 polar (pyroelectric) and 11 enantiomorphic classes and the 11
-Laue classes; a class is centrosymmetric exactly where it is its own Laue class, so that 11 are
-centrosymmetric.
+(centrosymmetric), whether a direction is fixed by every operation (polar), whether every operation
+is a rotation (enantiomorphic), and its Laue class, the group of its operations together with their
+products with the inversion; of a crystal class and a magnetic point group also the Schoenflies
+symbol. A magnetic point group is centrosymmetric where it holds the inversion without time reversal
+(`-1'` and `m'm'm'` are not), and is polar, enantiomorphic and of a Laue class as its crystal class
+is. Of a group with translations, the key gives its number. Of the 32 crystal classes, ITA Table
+3.2.2.1 counts 10 polar (pyroelectric) and 11 enantiomorphic classes and the 11 Laue classes; a
+class is centrosymmetric exactly where it is its own Laue class, so that 11 are centrosymmetric.
 
 ```{example} key_properties
 ```

@@ -25,6 +25,45 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_settings_of_a_group"),
     ),
     ("symbol_positions", env!("CARGO_BIN_EXE_symbol_positions")),
+    // The chapter "Operations and changes of coordinates".
+    ("operation_parts", env!("CARGO_BIN_EXE_operation_parts")),
+    ("operation_text", env!("CARGO_BIN_EXE_operation_text")),
+    (
+        "operations_of_a_setting",
+        env!("CARGO_BIN_EXE_operations_of_a_setting"),
+    ),
+    (
+        "operation_products",
+        env!("CARGO_BIN_EXE_operation_products"),
+    ),
+    ("operation_images", env!("CARGO_BIN_EXE_operation_images")),
+    (
+        "point_operation_descriptions",
+        env!("CARGO_BIN_EXE_point_operation_descriptions"),
+    ),
+    (
+        "affine_operation_descriptions",
+        env!("CARGO_BIN_EXE_affine_operation_descriptions"),
+    ),
+    ("change_text", env!("CARGO_BIN_EXE_change_text")),
+    (
+        "change_composition",
+        env!("CARGO_BIN_EXE_change_composition"),
+    ),
+    (
+        "changed_quantities",
+        env!("CARGO_BIN_EXE_changed_quantities"),
+    ),
+    (
+        "changed_operations",
+        env!("CARGO_BIN_EXE_changed_operations"),
+    ),
+    ("change_refusals", env!("CARGO_BIN_EXE_change_refusals")),
+    (
+        "change_from_floating_point",
+        env!("CARGO_BIN_EXE_change_from_floating_point"),
+    ),
+    ("cartesian_frame", env!("CARGO_BIN_EXE_cartesian_frame")),
     // Point groups.
     (
         "point_group_operations",
@@ -113,30 +152,126 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("cell_restrictions", env!("CARGO_BIN_EXE_cell_restrictions")),
     ("lattice_basis", env!("CARGO_BIN_EXE_lattice_basis")),
     ("lattice_cells", env!("CARGO_BIN_EXE_lattice_cells")),
+    // The chapter "Numbers, tolerances and errors".
+    ("exact_numbers", env!("CARGO_BIN_EXE_exact_numbers")),
+    (
+        "exact_and_floating_points",
+        env!("CARGO_BIN_EXE_exact_and_floating_points"),
+    ),
+    (
+        "fractions_from_floating_point",
+        env!("CARGO_BIN_EXE_fractions_from_floating_point"),
+    ),
+    (
+        "tolerance_of_directions",
+        env!("CARGO_BIN_EXE_tolerance_of_directions"),
+    ),
+    (
+        "tolerance_of_operations",
+        env!("CARGO_BIN_EXE_tolerance_of_operations"),
+    ),
+    (
+        "tolerance_of_a_cell",
+        env!("CARGO_BIN_EXE_tolerance_of_a_cell"),
+    ),
+    (
+        "refused_tolerances",
+        env!("CARGO_BIN_EXE_refused_tolerances"),
+    ),
+    ("same_numbers", env!("CARGO_BIN_EXE_same_numbers")),
+    ("kinds_of_errors", env!("CARGO_BIN_EXE_kinds_of_errors")),
+    // The chapter "Magnetic point groups".
+    (
+        "magnetic_groups_of_a_class",
+        env!("CARGO_BIN_EXE_magnetic_groups_of_a_class"),
+    ),
+    (
+        "family_and_unitary_subgroup",
+        env!("CARGO_BIN_EXE_family_and_unitary_subgroup"),
+    ),
+    (
+        "magnetic_operations",
+        env!("CARGO_BIN_EXE_magnetic_operations"),
+    ),
+    (
+        "magnetic_operation_text",
+        env!("CARGO_BIN_EXE_magnetic_operation_text"),
+    ),
+    (
+        "black_white_settings",
+        env!("CARGO_BIN_EXE_black_white_settings"),
+    ),
+    (
+        "magnetic_site_symmetry",
+        env!("CARGO_BIN_EXE_magnetic_site_symmetry"),
+    ),
+    (
+        "magnetic_positions",
+        env!("CARGO_BIN_EXE_magnetic_positions"),
+    ),
+    (
+        "moments_on_the_axis",
+        env!("CARGO_BIN_EXE_moments_on_the_axis"),
+    ),
+    (
+        "magnetic_point_group_of_a_crystal",
+        env!("CARGO_BIN_EXE_magnetic_point_group_of_a_crystal"),
+    ),
+    // The chapter "Property tensors".
+    ("tensor_kinds", env!("CARGO_BIN_EXE_tensor_kinds")),
+    ("tensor_form", env!("CARGO_BIN_EXE_tensor_form")),
+    (
+        "form_in_two_settings",
+        env!("CARGO_BIN_EXE_form_in_two_settings"),
+    ),
+    (
+        "magnetoelectric_forms",
+        env!("CARGO_BIN_EXE_magnetoelectric_forms"),
+    ),
+    (
+        "second_harmonic_tensors",
+        env!("CARGO_BIN_EXE_second_harmonic_tensors"),
+    ),
+    (
+        "allowed_properties",
+        env!("CARGO_BIN_EXE_allowed_properties"),
+    ),
+    (
+        "properties_of_a_space_group",
+        env!("CARGO_BIN_EXE_properties_of_a_space_group"),
+    ),
+    (
+        "piezoelectric_tensor_of_quartz",
+        env!("CARGO_BIN_EXE_piezoelectric_tensor_of_quartz"),
+    ),
+    (
+        "stiffness_along_a_direction",
+        env!("CARGO_BIN_EXE_stiffness_along_a_direction"),
+    ),
     // The chapter "Groups of your own".
     (
         "general_position_of_a_list",
         env!("CARGO_BIN_EXE_general_position_of_a_list"),
     ),
     (
-        "generators_of_a_list",
-        env!("CARGO_BIN_EXE_generators_of_a_list"),
-    ),
-    (
         "forgotten_centring",
         env!("CARGO_BIN_EXE_forgotten_centring"),
     ),
     (
-        "operations_in_decimals",
-        env!("CARGO_BIN_EXE_operations_in_decimals"),
+        "generators_of_a_list",
+        env!("CARGO_BIN_EXE_generators_of_a_list"),
     ),
     (
-        "list_in_the_standard_setting",
-        env!("CARGO_BIN_EXE_list_in_the_standard_setting"),
+        "group_from_decimals",
+        env!("CARGO_BIN_EXE_group_from_decimals"),
     ),
     (
         "point_group_of_a_list",
         env!("CARGO_BIN_EXE_point_group_of_a_list"),
+    ),
+    (
+        "list_in_the_standard_setting",
+        env!("CARGO_BIN_EXE_list_in_the_standard_setting"),
     ),
     ("points_of_a_list", env!("CARGO_BIN_EXE_points_of_a_list")),
     (

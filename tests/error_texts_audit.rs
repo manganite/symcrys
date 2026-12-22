@@ -318,12 +318,12 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             read::<Hkil>("(100)"),
-            "Hkil::from_str: \"(100)\" is not four Miller–Bravais indices of a face in (), such as \
+            "Hkil::from_str: \"(100)\" is not four Bravais–Miller indices of a face in (), such as \
              (1-100) or (10,-10,0,0)",
         ),
         (
             read::<Uvtw>("[100]"),
-            "Uvtw::from_str: \"[100]\" is not four Miller–Bravais indices of a direction in [], \
+            "Uvtw::from_str: \"[100]\" is not four Bravais–Miller indices of a direction in [], \
              such as [2-1-10] or [20,-10,-10,0]",
         ),
         (
