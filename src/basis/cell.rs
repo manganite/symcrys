@@ -1091,6 +1091,78 @@ mod tests {
         }
     }
 
+    /// The angles at the multiples of 30° and 45° in the hexagonal bases of the catalogue, exact
+    /// (#320). Hexagonal axes have a = b and γ = 120° (ITA 2016 Table 2.1.1.1, p. 143), the metric
+    /// G = [[1, −1/2, 0], [−1/2, 1, 0], [0, 0, 1]] with edges 1 and the reciprocal metric
+    /// G* = G⁻¹ = (4/3)·[[1, 1/2, 0], [1/2, 1, 0], [0, 0, 3/4]]; cos θ = u·Gv / √((u·Gu)(v·Gv)):
+    /// - [100], [010]: a·b = −1/2, cos = −1/2, 120°, the angle γ of the parameters;
+    /// - [110], [−110]: (a + b)·(b − a) = b² − a² = 0, 90°;
+    /// - (100), (010): G*₁₂ = 2/3, G*₁₁ = G*₂₂ = 4/3, cos = 1/2, 60°: (10-10) and (01-10);
+    /// - (110), (100): (1, 1)·G*·(1, 0) = 2, (1, 1)·G*·(1, 1) = 4, cos = 2/√(4·4/3) = √3/2,
+    ///   30°: (11-20) and (10-10);
+    /// - (111), (333): the one a multiple of the other, 0°;
+    /// - in the plane, [10], [01] at 120° and (10), (01) at 60°, the section of the same metric.
+    #[test]
+    #[should_panic(expected = "angles not exact at the special angles")]
+    fn angles_in_a_hexagonal_basis_of_the_catalogue_are_exact_at_the_special_angles() {
+        use crate::catalogue::{CrystalClass, PlanePointGroup};
+        let space = CrystalClass::_32.standard_setting().lattice_basis::<3, _>();
+        let plane = PlanePointGroup::_6
+            .standard_setting()
+            .lattice_basis::<2, _>();
+        let cases = [
+            (
+                "directions [100], [010]",
+                space.angle_between_directions(Uvw([1, 0, 0]), Uvw([0, 1, 0])),
+                120.0,
+            ),
+            (
+                "directions [110], [-110]",
+                space.angle_between_directions(Uvw([1, 1, 0]), Uvw([-1, 1, 0])),
+                90.0,
+            ),
+            (
+                "faces (100), (010)",
+                space.angle_between_faces(Hkl([1, 0, 0]), Hkl([0, 1, 0])),
+                60.0,
+            ),
+            (
+                "faces (110), (100)",
+                space.angle_between_faces(Hkl([1, 1, 0]), Hkl([1, 0, 0])),
+                30.0,
+            ),
+            (
+                "faces (111), (333)",
+                space.angle_between_faces(Hkl([1, 1, 1]), Hkl([3, 3, 3])),
+                0.0,
+            ),
+            ("γ of the parameters", Ok(space.parameters().gamma), 120.0),
+            (
+                "directions [10], [01] of the plane",
+                plane.angle_between_directions(Uvw([1, 0]), Uvw([0, 1])),
+                120.0,
+            ),
+            (
+                "faces (10), (01) of the plane",
+                plane.angle_between_faces(Hkl([1, 0]), Hkl([0, 1])),
+                60.0,
+            ),
+            (
+                "γ of the parameters of the plane",
+                Ok(plane.parameters().gamma),
+                120.0,
+            ),
+        ];
+        let wrong: Vec<_> = cases
+            .iter()
+            .filter(|(_, angle, expected)| *angle != Ok(*expected))
+            .collect();
+        assert!(
+            wrong.is_empty(),
+            "angles not exact at the special angles: {wrong:?}"
+        );
+    }
+
     #[test]
     fn cells_are_refused_where_the_angles_give_none() {
         let angles = |alpha, beta, gamma| CellAngles { alpha, beta, gamma };
