@@ -94,3 +94,69 @@ name = "symbol_positions"
 path = "symbol_positions.rs"
 test = false
 doctest = false
+
+[[bin]]
+name = "point_group_operations"
+path = "point_group_operations.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "directions_and_faces"
+path = "directions_and_faces.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "face_site_symmetry"
+path = "face_site_symmetry.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "face_orbit"
+path = "face_orbit.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "polar_directions"
+path = "polar_directions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "crystal_forms"
+path = "crystal_forms.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "crystal_form_types"
+path = "crystal_form_types.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "edge_and_line_forms"
+path = "edge_and_line_forms.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "point_group_positions"
+path = "point_group_positions.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "angles_of_faces"
+path = "angles_of_faces.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "frieze_point_groups"
+path = "frieze_point_groups.rs"
+test = false
+doctest = false

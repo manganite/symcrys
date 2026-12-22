@@ -17,5 +17,6 @@ each language is made by the native tool of that language.
 getting-started
 families
 settings
+point-groups
 reference/index
 ```
