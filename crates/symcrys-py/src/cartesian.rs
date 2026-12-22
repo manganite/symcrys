@@ -1009,9 +1009,10 @@ impl CartesianGroup {
     /// The orbit of a direction in Cartesian coordinates: all directions that the group makes of
     /// it, as unit vectors, each with the operations that carry the direction onto it.
     ///
-    /// The `direction` and the `tolerance` are those of `site_symmetry`. The direction, first set
-    /// onto its symmetry element, comes first, the others in the order in which `exact_operations`
-    /// first reach them.
+    /// The `direction` and the `tolerance` are those of `site_symmetry`. The direction is first set
+    /// onto its symmetry element. The orbit is in the order in which `exact_operations` first reach
+    /// its directions, so that the direction given is the first where the identity is the first
+    /// operation.
     ///
     /// Raises the errors of `site_symmetry`.
     ///

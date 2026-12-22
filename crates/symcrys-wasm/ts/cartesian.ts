@@ -962,8 +962,9 @@ export class CartesianGroup<
    * as unit vectors, each with the operations that carry the direction onto it.
    *
    * The direction and the `tolerance` are those of {@link CartesianGroup.siteSymmetry}. The
-   * direction, first set onto its symmetry element, comes first, the others in the order in which
-   * {@link CartesianGroup.exactOperations} first reach them.
+   * direction is first set onto its symmetry element. The orbit is in the order in which
+   * {@link CartesianGroup.exactOperations} first reach its directions, so that the direction given
+   * is the first where the identity is the first operation.
    *
    * @throws The errors of {@link CartesianGroup.siteSymmetry}.
    * @example

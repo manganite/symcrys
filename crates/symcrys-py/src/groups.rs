@@ -489,8 +489,8 @@ impl PointGroupMap {
     /// The orbit of a lattice direction or a face, a `Uvw` or an `Hkl`, under the point group: all
     /// that the point group makes of it, each with the operations that carry it there.
     ///
-    /// The direction given comes first, the others in the order in which `operations` first reach
-    /// them.
+    /// They stand in the order in which `operations` first reach them, so that the direction given
+    /// is the first where the identity is the first operation.
     ///
     /// Raises the errors of `site_symmetry`, and `OverflowError` where an image does not fit.
     ///

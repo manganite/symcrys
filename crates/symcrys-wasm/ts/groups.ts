@@ -466,8 +466,8 @@ export class PointGroupMap {
    * The orbit of a lattice direction or a face under the point group: all that the point group
    * makes of it, each with the operations that carry it there.
    *
-   * The direction given comes first, the others in the order in which
-   * {@link PointGroupMap.operations} first reach them.
+   * They stand in the order in which {@link PointGroupMap.operations} first reach them, so that the
+   * direction given is the first where the identity is the first operation.
    *
    * @throws The errors of {@link PointGroupMap.siteSymmetry}, and a {@link SymcrysError} of the
    * kind `Overflow` where an image does not fit.

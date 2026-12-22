@@ -189,8 +189,9 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// it, as unit vectors, each with the operations that carry the direction onto it.
     ///
     /// The direction is first set onto its symmetry element within the tolerance, as
-    /// [`site_symmetry_with`](Self::site_symmetry_with) sets it; it comes first, the others in the
-    /// order in which [`exact_operations`](Self::exact_operations) first reach them.
+    /// [`site_symmetry_with`](Self::site_symmetry_with) sets it. The orbit is in the order in which
+    /// [`exact_operations`](Self::exact_operations) first reach its directions, so that the
+    /// direction given is the first where the identity is the first operation.
     ///
     /// # Errors
     ///
