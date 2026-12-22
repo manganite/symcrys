@@ -22,8 +22,8 @@ use super::voigt::VoigtFactor;
 pub enum TensorProperty {
     /// A spontaneous electric polarization, which changes with the temperature: a polar vector.
     Pyroelectric,
-    /// Ferroaxial order, a net rotation of structural units about an axis: an axial vector, the
-    /// axial toroidal moment.
+    /// Ferroaxial order, a net rotation of structural units about an axis, described by an axial
+    /// vector, the axial toroidal moment.
     Ferroaxial,
     /// Optical activity, the rotation of the plane of polarized light: the gyration tensor `g_ij`,
     /// axial, of rank 2 and symmetric.
