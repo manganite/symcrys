@@ -94,7 +94,7 @@ impl TensorSpec {
     /// The intrinsic symmetry, a member of `IntrinsicSymmetry`.
     ///
     /// >>> TensorProperty.Piezoelectric.spec().intrinsic_symmetry()
-    /// <IntrinsicSymmetry.SymmetricLastPair: 'symmetric-last-pair'>
+    /// <IntrinsicSymmetry.SymmetricLastPair: 'symmetric last pair'>
     fn intrinsic_symmetry<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.intrinsic_symmetry().object(py)
     }

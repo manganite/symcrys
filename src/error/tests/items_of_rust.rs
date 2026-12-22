@@ -97,7 +97,7 @@ fn the_patterns_find_items_of_rust_and_pass_values_and_notation() {
         "aP, mP, oS, hR, cF",
         "p2mg, p 2 m g, pm; P4/mmm, Fm-3m",
         "1.8·10³⁰⁸ and 0.25, not NaN",
-        "an intrinsic symmetry: general, symmetric-first-pair",
+        "an intrinsic symmetry: general, symmetric first pair",
         "pass i = −(h + k)",
     ] {
         assert_eq!(items_of_rust(value), Vec::<String>::new(), "{value}");

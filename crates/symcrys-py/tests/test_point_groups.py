@@ -557,6 +557,8 @@ def test_the_form_types_have_their_printed_names_faces_and_eigensymmetries() -> 
     assert len(rows) == 47
     for row, t in zip(rows, CrystalFormType):
         assert t.names() == names(row[1]), row[0]
+        assert str(t) == t.names()[0]
+        assert all(CrystalFormType(name) is t for name in names(row[1]))
         assert t.faces() == int(row[2])
         assert t.eigensymmetry() == Eigensymmetry.parse(row[3])
         assert CrystalFormType(str(t)) is t
@@ -589,6 +591,7 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
             assert f.letter() == row[3]
             assert f.is_basic() == (row[4] == "basic")
             assert names(row[5])[0] in f.form_type().names()
+            assert all(CrystalFormType(name) is f.form_type() for name in names(row[5]))
             assert str(f.miller_indices()) == row[6]
             assert f.multiplicity() == f.form_type().faces()
             # The face symmetry: the operations W with h·W = h for the printed first face at

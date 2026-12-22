@@ -1761,7 +1761,7 @@ fn every_kind_of_symmetry_element_reads_back_from_its_word_and_its_printed_names
         "screw point",
         "mirror axis",
         "inversion",
-        "glide-plane",
+        "glide_plane",
         "centres",
     ] {
         let error = text.parse::<SymmetryElementKind>().unwrap_err();

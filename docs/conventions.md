@@ -107,13 +107,14 @@ Schwarzenbach, _Kristallographie_ (2001), Bild 2.35, p. 88).
   groups share a lattice system (ITA § 1.3.4.4.4, p. 40). The hexagonal crystal family of space
   joins the trigonal crystal system, on hP and hR, and the hexagonal one, on hP; every other crystal
   family is one crystal system.
-- **Text forms.** A crystal system, crystal family or lattice system is written by the first
-  name that print gives it, in lower case (`trigonal`, `rhombohedral`, `oblique`), and read in any
-  case, as is the second name where print gives one to that classification: `anorthic` for the
-  triclinic crystal system (ITA Table 1.4.1.1, p. 45), crystal family (Table 2.1.1.1, p. 143) and
-  lattice system (Table 1.3.4.1, p. 39); for a crystal family of the plane the name of the family
-  of space, `monoclinic`, `orthorhombic`, `tetragonal` (Table 2.1.1.1). The crystal systems of the
-  plane and its lattice systems (Table 1.3.3.1, p. 29) have none in print and read none.
+- **Text forms.** A crystal system, crystal family or lattice system is written by the first name
+  that print gives it, in lower case (`trigonal`, `rhombohedral`, `oblique`). It is read as every
+  name is ("Names of the vocabulary"), and so is the second name where print gives one to that
+  classification: `anorthic` for the triclinic crystal system (ITA Table 1.4.1.1, p. 45), crystal
+  family (Table 2.1.1.1, p. 143) and lattice system (Table 1.3.4.1, p. 39); for a crystal family of
+  the plane the name of the family of space, `monoclinic`, `orthorhombic`, `tetragonal` (Table
+  2.1.1.1). The crystal systems of the plane and its lattice systems (Table 1.3.3.1, p. 29) have
+  none in print and read none.
 
 ITA also assigns a point group given in a basis to a lattice system: that of the lattice the basis
 spans. A point group of the class 3̄m thus belongs to the hexagonal or to the rhombohedral lattice
@@ -138,6 +139,34 @@ Examples, each a result of the crate:
   rhombohedral axes, has a = b = c, α = β = γ, the parameters a and α, and the directions `[111]`;
   `[1-10]`, `[01-1]`, `[-101]`. In both the crystal system is trigonal, and
   `CrystalClass::Bar3M.lattice_systems()` is hP and hR.
+
+## Names of the vocabulary
+
+A member of a classification is written by its name and read by one rule, whatever the
+classification: the crystal systems, crystal families, lattice systems and axial systems, the kinds
+of operations and of symmetry elements, the senses of rotation, the types of crystal forms, the
+unique axes, cell choices and cells of the lattices, the parameters of a cell, and the kinds, time
+parities, intrinsic symmetries and named properties of tensors.
+
+- **Written** is one name, in lower case, its words separated by a space (`screw rotation`,
+  `tetragonal prism`, `totally symmetric`). A hyphen that print writes within a name stays
+  (`rhomb-dodecahedron`, ITA Table 3.2.1.3, pp. 724–726). The symbol of a cell keeps its case
+  (`C1`).
+- **Read** is the name written and every other name that print gives the member in that
+  classification (`anorthic`, `mirror plane`, `hexahedron`): in any case, with any white space
+  around it, its words separated by any white space or joined by `-` (`Tetragonal prism`,
+  `tetragonal-prism`, `rhomb dodecahedron`), and with a subscript of print (`C₁`). A `-` that joins
+  no two words of the name (`-a`, `cubic-`) is read nowhere, and no text names two members of one
+  classification. The qualifier of a setting is read by the same rule ("Settings").
+- **Other texts than names** are read as their characters are meant. The symbol of a Bravais lattice
+  is read in its own case, since the case of its letters tells a lattice of space from one of the
+  plane (`mP`, `mp`); the `-` in the symbol of an orthorhombic setting (`ba-c`) is the overbar of
+  the letter after it, for which no space stands; an eigensymmetry is read as the symbol of a point
+  group ("Symbols"); and the condition on the indices of (hhl) (`|h|<|l|`) is a formula, with white
+  space anywhere and its letters as written.
+
+The rule is the crate's. The section on each classification says which name is written and whether
+it is one of print or of the crate.
 
 ## Symbols
 
@@ -242,13 +271,14 @@ ITC standard setting. It is selected by its ITC symbol, with its number as a sec
 symbol several settings share, read without a qualifier, names the standard setting, and the order
 of the further settings, are the crate's.
 
-- **The text of a setting** is its full symbol, followed after a comma by a qualifier exactly
-  where the full symbol read without one names another setting (`3 2, rhombohedral axes`, since
-  `3 2` reads as the standard setting `3 2 1`); the standard setting is written without one. The
+- **The text of a setting** is its full symbol, followed after a comma by a qualifier exactly where
+  the full symbol read without one names another setting (`3 2, rhombohedral axes`, since `3 2`
+  reads as the standard setting `3 2 1`); the standard setting is written without one. The
   qualifiers are those of ITA's headings, `unique axis b`, `unique axis c`, `hexagonal axes` and
   `rhombohedral axes` (ITA 2006 Part 7; ITA 2016 Table 3.2.3.2, pp. 745–769), and `unique axis a`
-  for the settings that ITA does not print, alike. Every qualifier is read; the text is read back as
-  the same setting. The comma and where a qualifier is written are the crate's.
+  for the settings that ITA does not print, alike. Every qualifier is read, as every name is ("Names
+  of the vocabulary"); the text is read back as the same setting. The comma and where a qualifier is
+  written are the crate's.
 
 | Groups                                   | Settings, in the order of their indices                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -536,7 +566,7 @@ of an index an integer; a basis vector has none.
   (`screw rotation`, `glide reflection`), the identity operation as `identity`, as Table 2.1.2.1
   (p. 145) prints it; it reads the other terms of that section as well (`identity operation`,
   `reflection through a plane`). A sense is written `positive` or `negative`, as § 1.2.1 (p. 12)
-  names the senses of rotation. All are read in any case.
+  names the senses of rotation. All are read as every name is ("Names of the vocabulary").
 - **One dimension.** The operation −1 is the reflection m ≡ 1̄ (ITA § 2.1.3.16, p. 172), with the
   normal [1]: its Seitz symbol is `m_1`, a rule of the crate, as print writes none on a line.
 - **Locations of operations with translations.** An operation (W, w) is described by the general
@@ -597,13 +627,13 @@ Part 7, "Symmetry operations").
   directions, by the constant compared from its last coordinate backwards, by the kind (mirror,
   glide, rotation, screw, rotoinversion, centre), and by the screw or glide vector and the
   inversion point compared alike. Locations, vectors and the order are the crate's.
-- **Text form of a kind.** A kind of element is written by a word of one of its printed names,
-  the same in every dimension, which the crate chooses: `mirror` (mirror plane, line or point),
-  `glide`, `rotation`, `screw`, `rotoinversion` and `inversion centre`. It reads, in any case, as
-  well the names of the kind that ITA Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print in
-  one, two and three dimensions (`mirror plane`, `reflection line`, `rotation point`, `centre of
-  symmetry`), without what tells elements of one kind apart: the adjective of a glide plane
-  ('Axial', 'Diamond') and the order n of an axis.
+- **Text form of a kind.** A kind of element is written by a word of one of its printed names, the
+  same in every dimension, which the crate chooses: `mirror` (mirror plane, line or point), `glide`,
+  `rotation`, `screw`, `rotoinversion` and `inversion centre`. It reads as well ("Names of the
+  vocabulary") the names of the kind that ITA Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print
+  in one, two and three dimensions (`mirror plane`, `reflection line`, `rotation point`,
+  `centre of symmetry`), without what tells elements of one kind apart: the adjective of a glide
+  plane ('Axial', 'Diamond') and the order n of an axis.
 
 ## Indices
 
@@ -645,13 +675,13 @@ Part 7, "Symmetry operations").
   centred alike, their unique axes the three twofold axes of the lattice (ITA Figs. 1.5.1.9,
   1.5.1.10, p. 82), where a cell choice of a monoclinic lattice keeps the unique axis and changes
   the centring. This naming is the crate's.
-- **Text form of a cell.** A cell that ITA Table 1.5.1.1 (pp. 77–79) names by a symbol is
-  written by that symbol in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`), the conventional and the
-  primitive cell by `conventional` and `primitive`; the symbol is read in any case and with the
-  subscript of print (`C₁`). The types that hold any cell of an `hR` lattice (`RhombohedralCell`),
-  of a centred orthorhombic lattice (`CentredOrthorhombicCell`), of a monoclinic lattice
-  (`MonoclinicCell`) or of every lattice (`LatticeCell`) have no text form: print gives no symbol
-  for all of their cells, and the crate makes up none.
+- **Text form of a cell.** A cell that ITA Table 1.5.1.1 (pp. 77–79) names by a symbol is written by
+  that symbol in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`), the conventional and the primitive cell by
+  `conventional` and `primitive`; both are read as every name is ("Names of the vocabulary"), a
+  symbol also with the subscript of print (`C₁`). The types that hold any cell of an `hR` lattice
+  (`RhombohedralCell`), of a centred orthorhombic lattice (`CentredOrthorhombicCell`), of a
+  monoclinic lattice (`MonoclinicCell`) or of every lattice (`LatticeCell`) have no text form: print
+  gives no symbol for all of their cells, and the crate makes up none.
 - **P read from floating point.** An entry of P is the fraction it is written to rounding
   ("Fractions written to rounding"), else the simplest fraction within the tolerance of
   `Operations`, whose denominator must be at most Q, the largest q with q³ · tolerance ≤ 1 (46 at
@@ -860,14 +890,16 @@ trigonal class acts on hexagonal and on rhombohedral lattices, and its holohedry
 one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry" (ITA
 § 3.2.1.2.2, p. 723).
 
-- **Types of crystal forms.** The types of each dimension are vocabulary: a key of the crate, the
-  first of the usual English names in lower case with its words joined by `-` (`pedion`,
-  `tetragonal-prism`, `rhomb-dodecahedron`, `pair-of-parallel-edges`), the names, the number of
-  faces and the eigensymmetry. In space the 47 types of ITA Table 3.2.1.3 (pp. 724–726), the
+- **Types of crystal forms.** The types of each dimension are vocabulary: the usual English names,
+  the number of faces and the eigensymmetry. A type is written by the first of its names in lower
+  case (`pedion`, `tetragonal prism`, `rhomb-dodecahedron`, `pair of parallel edges`) and read by
+  all of them ("Names of the vocabulary"); `pentagon-icositetrahedron`, the third name of the
+  pentagon-trioctahedron in ITA Table 3.2.3.2 (p. 767), which Table 3.2.1.3 lacks, is only read and
+  not listed among its names. In space the 47 types of ITA Table 3.2.1.3 (pp. 724–726), the
   eigensymmetry the crystal class it is, written as its key (`-6m2` where ITA prints `-62m`), and
   `∞m`, `∞/mm` for the pedion and the pinacoid; in the plane the ten types of ITA Table 3.2.3.1 (pp.
-  742–744), from `single-edge` to `dihexagon`, the eigensymmetry a plane point group (`single-edge`
-  and `pair-of-edges` `m`, `pair-of-parallel-edges` and `rhomb` `2mm`, `square` and `ditetragon`
+  742–744), from `single edge` to `dihexagon`, the eigensymmetry a plane point group (`single edge`
+  and `pair of edges` `m`, `pair of parallel edges` and `rhomb` `2mm`, `square` and `ditetragon`
   `4mm`, `trigon` and `ditrigon` `3m`, `hexagon` and `dihexagon` `6mm`), a rule of the crate, as
   print gives none; on the line `pedion` (one point, eigensymmetry `1`) and `pinacoid` (two points h
   and −h, eigensymmetry `m`), a rule of the crate ("Groups of one dimension").
@@ -1182,18 +1214,18 @@ for any of them"): the families have none, and their lattice letter is `p`.
   sign under an operation combined with time reversal); and its intrinsic symmetry, the symmetry
   under permutations of its own indices, named by what it is, with its Jahn symbol as Gallego et al.
   (_Acta Cryst._ A75, 438 (2019), pp. 439–440) write it. Their names in text, the crate's: `polar`,
-  `axial`; `even`, `odd`; `general` (no intrinsic symmetry), `symmetric-first-pair`,
-  `symmetric-last-pair` (rank 2 or more; at rank 2 both a symmetric tensor), `totally-symmetric`
-  (rank 2 or more), `antisymmetric` (rank 2), `symmetric-pairs` (rank 4, both pairs symmetric, not
-  exchangeable), `symmetric-pairs-exchangeable` (rank 4, the pairs exchangeable too). The crystal
+  `axial`; `even`, `odd`; `general` (no intrinsic symmetry), `symmetric first pair`,
+  `symmetric last pair` (rank 2 or more; at rank 2 both a symmetric tensor), `totally symmetric`
+  (rank 2 or more), `antisymmetric` (rank 2), `symmetric pairs` (rank 4, both pairs symmetric, not
+  exchangeable), `symmetric pairs exchangeable` (rank 4, the pairs exchangeable too). The crystal
   classes take time-even tensors only.
 - **Order of kinds of tensors**, a rule of the crate wherever kinds of tensors are listed: by time
   parity (even before odd), then by rank, then polar before axial, then by intrinsic symmetry.
   Intrinsic symmetries are ordered by the criteria that apply to them: by the least rank at which
-  they apply; within one rank a symmetry that implies another after it (`totally-symmetric` after
-  both `symmetric-*-pair`, `symmetric-pairs-exchangeable` after `symmetric-pairs`); where neither
-  implies the other, symmetric before antisymmetric and the first pair before the last. This gives
-  the order of the names above.
+  they apply; within one rank a symmetry that implies another after it (`totally symmetric` after
+  `symmetric first pair` and `symmetric last pair`, `symmetric pairs exchangeable` after
+  `symmetric pairs`); where neither implies the other, symmetric before antisymmetric and the first
+  pair before the last. This gives the order of the names above.
 - **Components** of a tensor of rank n in N dimensions are numbered by the flat index
   i₁·Nⁿ⁻¹ + … + iₙ in base N, with x, y, z = 0, 1, 2, the first index varying slowest (in three
   dimensions xyz of rank 3 is 5), a numbering of the crate.

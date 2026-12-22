@@ -12,6 +12,7 @@ use super::symmetry_elements::SymmetryElement;
 use crate::basis::Uvw;
 use crate::catalogue::{Cache, CatalogueKey, OrientedFamily, PointGroupKey, Setting};
 use crate::math::Matrix;
+use crate::notation::names::read_name;
 use crate::notation::symbols::SymbolFamily;
 use crate::op::{PointOp, TimeReversal};
 
@@ -82,7 +83,7 @@ impl std::str::FromStr for OperationKind {
 
     /// Reads the name as [`Display`](std::fmt::Display) writes it, and every other name that
     /// ITA 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection
-    /// through a plane`; its words separated by any white space and in any case.
+    /// through a plane`; its words separated by any white space or `-` and in any case.
     ///
     /// ```
     /// use symcrys::OperationKind;
@@ -96,7 +97,7 @@ impl std::str::FromStr for OperationKind {
     /// [`Error::Parse`](crate::Error::Parse) for any other text.
     fn from_str(text: &str) -> crate::error::Result<Self> {
         crate::error::named("OperationKind::from_str", || {
-            crate::catalogue::read_name(
+            read_name(
                 text,
                 &Self::ALL,
                 &[
@@ -169,7 +170,7 @@ impl std::str::FromStr for Sense {
     /// [`Error::Parse`](crate::Error::Parse) for any other text.
     fn from_str(text: &str) -> crate::error::Result<Self> {
         crate::error::named("Sense::from_str", || {
-            crate::catalogue::read_name(text, &Self::ALL, &[], "a sense of rotation")
+            read_name(text, &Self::ALL, &[], "a sense of rotation")
         })
     }
 }

@@ -299,7 +299,10 @@ fn bar_word(chars: &[char]) -> Option<(char, usize)> {
 /// What a family gives the reading of the symbols of its groups, beside the symbols it writes:
 /// implemented by the families of the catalogue (the module `symbols` of each family).
 pub(crate) trait ReadingFamily: SymbolFamily + Choices + fmt::Display {
-    /// What a symbol of the family is, for the message of an error.
+    /// What a symbol of the family is, for the message of an error: written for the family, no list
+    /// of its keys built from them ([`one_of`](crate::error::one_of)), since a group is read by more
+    /// than its key, and the text says how such a symbol is made or which other one names a group
+    /// (`m`, which is also written `-1`).
     const EXPECTED: &'static str;
 
     /// The names in common use for a group that are not, or no longer, its symbols in ITC, by

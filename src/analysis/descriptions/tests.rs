@@ -265,7 +265,7 @@ fn every_kind_of_operation_reads_back_from_its_name() {
         AffineOperationKind::GlideReflection.to_string(),
         "glide reflection"
     );
-    for text in ["screw-rotation", "screwrotation", "translation", "glide"] {
+    for text in ["screw_rotation", "screwrotation", "translation", "glide"] {
         let error = text.parse::<OperationKind>().unwrap_err();
         assert!(
             matches!(
@@ -279,7 +279,7 @@ fn every_kind_of_operation_reads_back_from_its_name() {
         );
     }
     for text in [
-        "screw-rotation",
+        "screw_rotation",
         "",
         "glide plane",
         "reflection through a line",

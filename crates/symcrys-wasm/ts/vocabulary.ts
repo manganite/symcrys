@@ -593,8 +593,7 @@ export const Eigensymmetry: {
 
 /**
  * One of the 47 types of crystal form of three dimensions (ITA 2016 Table 3.2.1.3, pp. 724–726),
- * by the name of its variant; its text form is its key, the first name with its words joined by
- * `-`.
+ * by the name of its variant; its text form is the first of its names in the table, in lower case.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/crystal_classes/enum.CrystalFormType.html |
  * CrystalFormType} of the crate.
@@ -603,7 +602,7 @@ export const Eigensymmetry: {
  * import { CrystalFormType } from 'symcrys';
  *
  * const formType: CrystalFormType = 'TetragonalPrism';
- * CrystalFormType.format(formType); // => 'tetragonal-prism'
+ * CrystalFormType.format(formType); // => 'tetragonal prism'
  * CrystalFormType.faces(formType); // => 4
  * ```
  */
@@ -699,8 +698,10 @@ export const CrystalFormType: {
    */
   format(x: CrystalFormType): string;
   /**
-   * The type of its key, in any case and with spaces for the `-`; the further names of a type
-   * (`hexahedron`) are no keys.
+   * The type of one of its names ({@link CrystalFormType.names}), and the pentagon-trioctahedron
+   * also of `pentagon-icositetrahedron`, its third name in ITA 2016 Table 3.2.3.2 (p. 767), which
+   * is only read; in any case and with any spaces or a `-` between its words, spaces around it
+   * allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -709,6 +710,7 @@ export const CrystalFormType: {
    * import { CrystalFormType } from 'symcrys';
    *
    * CrystalFormType.parse('Tetragonal prism'); // => 'TetragonalPrism'
+   * CrystalFormType.parse('hexahedron'); // => 'Cube'
    * ```
    */
   parse(text: string): CrystalFormType;
@@ -740,7 +742,7 @@ export const CrystalFormType: {
 
 /**
  * One of the 10 types of edge form of the plane (ITA 2016 Table 3.2.3.1, pp. 742–744), by the
- * name of its variant; its text form is its key, the name with its words joined by `-`.
+ * name of its variant; its text form is its name in the table, in lower case.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/plane_point_groups/enum.PlaneCrystalFormType.html |
  * PlaneCrystalFormType} of the crate.
@@ -806,19 +808,20 @@ export const PlaneCrystalFormType: {
    */
   eigensymmetry(x: PlaneCrystalFormType): PlanePointGroup;
   /**
-   * The text form, the key, which {@link PlaneCrystalFormType.parse} reads.
+   * The text form, the name, which {@link PlaneCrystalFormType.parse} reads.
    *
    * @throws TypeError where `x` is no `PlaneCrystalFormType`.
    * @example
    * ```ts
    * import { PlaneCrystalFormType } from 'symcrys';
    *
-   * PlaneCrystalFormType.format('SingleEdge'); // => 'single-edge'
+   * PlaneCrystalFormType.format('SingleEdge'); // => 'single edge'
    * ```
    */
   format(x: PlaneCrystalFormType): string;
   /**
-   * The type of its key, in any case and with spaces for the `-`.
+   * The type of its name, in any case and with any spaces or a `-` between its words, spaces around
+   * it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -858,7 +861,7 @@ export const PlaneCrystalFormType: {
 
 /**
  * A type of crystal form of the line, by the name of its variant: the pedion, one point, or the
- * pinacoid, two; its text form is its key, the name.
+ * pinacoid, two; its text form is its name.
  *
  * @see {@link https://docs.rs/symcrys/latest/symcrys/line_point_groups/enum.LineCrystalFormType.html |
  * LineCrystalFormType} of the crate.
@@ -934,7 +937,7 @@ export const LineCrystalFormType: {
    */
   format(x: LineCrystalFormType): string;
   /**
-   * The type of its key, in any case.
+   * The type of its name, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -1016,7 +1019,7 @@ export const TensorProperty: {
    */
   format(x: TensorProperty): string;
   /**
-   * The property of its name.
+   * The property of its name, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.

@@ -4,12 +4,9 @@
 use std::fmt;
 use std::str::FromStr;
 
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, one_of};
 use crate::math::Matrix;
-
-/// The operation of an error made in this module, which the public method that the caller
-/// called names after itself.
-const OPERATION: &str = "restrictions of a cell";
+use crate::notation::names::{find_name, not_read};
 
 /// A parameter of a cell: an edge length or an angle, in the order of ITA 2016 Table 2.1.1.1
 /// (p. 143). Its text form is ITA's symbol: `a`, `b`, `c`, `α`, `β`, `γ`.
@@ -130,6 +127,15 @@ impl CellAngle {
     pub const fn symbol(self) -> &'static str {
         CellParameter::from_angle(self).symbol()
     }
+
+    /// The name of its letter: `alpha`, `beta`, `gamma`.
+    const fn letter(self) -> &'static str {
+        match self {
+            Self::Alpha => "alpha",
+            Self::Beta => "beta",
+            Self::Gamma => "gamma",
+        }
+    }
 }
 
 impl fmt::Display for CellParameter {
@@ -147,20 +153,30 @@ impl fmt::Display for CellAngle {
 impl FromStr for CellParameter {
     type Err = Error;
 
-    /// Reads ITA's symbol `a`, `b`, `c`, `α`, `β` or `γ`, an angle also by its name `alpha`,
-    /// `beta` or `gamma`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
-        crate::error::named("CellParameter::from_str", || match s.trim() {
-            "a" => Ok(Self::A),
-            "b" => Ok(Self::B),
-            "c" => Ok(Self::C),
-            other => angle(other)
-                .map(Self::from_angle)
-                .ok_or_else(|| Error::Parse {
-                    operation: OPERATION,
-                    input: s.to_string(),
-                    expected: "a cell parameter: a, b, c, α (alpha), β (beta) or γ (gamma)".into(),
-                }),
+    /// Reads the symbol as [`Display`](fmt::Display) writes it, `a`, `b`, `c`, `α`, `β` or `γ`, and
+    /// an angle also by the name of its letter, `alpha`, `beta` or `gamma`, in any case and with any
+    /// white space around it.
+    ///
+    /// ```
+    /// use symcrys::lattices::CellParameter;
+    ///
+    /// assert_eq!("a".parse::<CellParameter>()?, CellParameter::A);
+    /// assert_eq!("β".parse::<CellParameter>()?, CellParameter::Beta);
+    /// assert_eq!("Gamma".parse::<CellParameter>()?, CellParameter::Gamma);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("CellParameter::from_str", || {
+            read_parameter(
+                text,
+                &Self::ALL,
+                &CellAngle::ALL.map(|angle| (angle.letter(), Self::from_angle(angle))),
+                "a cell parameter",
+            )
         })
     }
 }
@@ -168,27 +184,50 @@ impl FromStr for CellParameter {
 impl FromStr for CellAngle {
     type Err = Error;
 
-    /// Reads ITA's symbol `α`, `β` or `γ`, or the name `alpha`, `beta` or `gamma`, spaces around
-    /// it allowed.
-    fn from_str(s: &str) -> Result<Self> {
+    /// Reads the symbol as [`Display`](fmt::Display) writes it, `α`, `β` or `γ`, and the name of its
+    /// letter, `alpha`, `beta` or `gamma`, in any case and with any white space around it.
+    ///
+    /// ```
+    /// use symcrys::lattices::CellAngle;
+    ///
+    /// assert_eq!("α".parse::<CellAngle>()?, CellAngle::Alpha);
+    /// assert_eq!("Gamma".parse::<CellAngle>()?, CellAngle::Gamma);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CellAngle::from_str", || {
-            angle(s.trim()).ok_or_else(|| Error::Parse {
-                operation: OPERATION,
-                input: s.to_string(),
-                expected: "an angle of a cell: α (alpha), β (beta) or γ (gamma)".into(),
-            })
+            read_parameter(
+                text,
+                &Self::ALL,
+                &Self::ALL.map(|angle| (angle.letter(), angle)),
+                "an angle of a cell",
+            )
         })
     }
 }
 
-/// The angle of a symbol or a name.
-fn angle(s: &str) -> Option<CellAngle> {
-    match s {
-        "α" | "alpha" => Some(CellAngle::Alpha),
-        "β" | "beta" => Some(CellAngle::Beta),
-        "γ" | "gamma" => Some(CellAngle::Gamma),
-        _ => None,
-    }
+/// The member of `all` that `text` names, an angle also by the name of its letter in `letters`.
+/// The error lists these names beside the symbols, `α (alpha)`, since a keyboard may lack the
+/// symbols.
+fn read_parameter<T: Copy + PartialEq + fmt::Display>(
+    text: &str,
+    all: &[T],
+    letters: &[(&str, T)],
+    what: &str,
+) -> Result<T> {
+    find_name(text, all, letters.iter().copied()).ok_or_else(|| {
+        let listed = all.iter().map(|&parameter| {
+            match letters.iter().find(|&&(_, angle)| angle == parameter) {
+                Some((letter, _)) => format!("{parameter} ({letter})"),
+                None => parameter.to_string(),
+            }
+        });
+        not_read(text, one_of(what, listed))
+    })
 }
 
 /// The edge length of the basis vector `i` (0 for a), for the dimensions up to 3.
@@ -425,7 +464,13 @@ mod tests {
 
     #[test]
     fn an_angle_is_read_by_its_name_too() {
-        for (name, a) in [("alpha", 0), ("beta", 1), ("gamma", 2)] {
+        for (name, a) in [
+            ("alpha", 0),
+            ("beta", 1),
+            ("gamma", 2),
+            ("Gamma", 2),
+            ("Γ", 2),
+        ] {
             assert_eq!(name.parse::<CellAngle>().unwrap(), ANGLES[a]);
             assert_eq!(
                 name.parse::<CellParameter>().unwrap(),
@@ -436,13 +481,13 @@ mod tests {
 
     #[test]
     fn other_texts_are_refused() {
-        for text in ["", "A", "Gamma", "δ", "a b", "aa", "ab"] {
+        for text in ["", "-a", "d", "alpha-", "δ", "a b", "aa", "ab"] {
             assert!(
                 matches!(text.parse::<CellParameter>(), Err(Error::Parse { input, .. }) if input == text),
                 "{text:?}"
             );
         }
-        for text in ["a", "c", "", "GAMMA"] {
+        for text in ["a", "c", "", "-γ", "delta"] {
             assert!(
                 matches!(text.parse::<CellAngle>(), Err(Error::Parse { input, .. }) if input == text),
                 "{text:?}"

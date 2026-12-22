@@ -1039,8 +1039,8 @@ fn every_kind_of_operation_and_of_symmetry_element_is_written_in_its_text_form()
     let read: SymmetryElementKind = serde_json::from_value(json!("Mirror Plane")).expect("read");
     assert_eq!(read, SymmetryElementKind::Mirror);
     refused::<AffineOperationKind>(
-        "AffineOperationKind::deserialize: \"screw-rotation\" is not a kind of operation",
-        json!("screw-rotation"),
+        "AffineOperationKind::deserialize: \"screw_rotation\" is not a kind of operation",
+        json!("screw_rotation"),
     );
 }
 
