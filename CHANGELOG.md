@@ -199,6 +199,26 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   `"negative"` for `"plus"` and `"minus"`, and the symbols of the cells in upper case (`"C1"` for
   `"c1"`), also inside a `LatticeCell` and a `RhombohedralCell`.
 
+- One rule for writing and reading the names of the vocabulary (`docs/conventions.md`, "Names of the
+  vocabulary"):
+  - The types of crystal forms (`CrystalFormType`, `PlaneCrystalFormType`) and the intrinsic
+    symmetries of tensors (`IntrinsicSymmetry`) are written with their words separated by a space,
+    as every other name is: `tetragonal prism` for `tetragonal-prism`, `pair of parallel edges` for
+    `pair-of-parallel-edges`, `totally symmetric` for `totally-symmetric`; a hyphen of print stays
+    (`rhomb-dodecahedron`). So are the values of their members and `str()` in Python, `format` in
+    TypeScript and the forms with the feature `serde`. The former text is still read.
+  - Every name is read in any case, with any white space around it and with any white space or a `-`
+    between its words; the types that read less until now read more: the names of tensors
+    (`Polar`), `UniqueAxis` (`B`), `RhombohedralSetting` (`Obverse`), `OrthorhombicSetting`
+    (`BA-C`), `CellParameter` and `CellAngle` (`Gamma`), and with a `-` the kinds of operations and
+    of symmetry elements, the axial systems and the qualifier of a setting (`screw-rotation`,
+    `3 2, rhombohedral-axes`).
+  - A `CrystalFormType` is read by every name that ITA 2016 Table 3.2.1.3 prints for it
+    (`hexahedron` and `cube` alike), as the other types read their second names.
+  - The symbols of the Bravais lattices keep their case (`mP`, `mp`), and the `-` of an
+    orthorhombic setting is a sign, for which no space stands.
+  - The error of a text that is no `PlaneCrystalFormType` lists the ten names.
+
 - The npm package `symcrys`, the crate in WebAssembly with an API in TypeScript, for browsers,
   bundlers and Node: it computes nothing of its own, and every result is the crate's.
   - Loading: in browsers, bundlers and from a CDN the module initialises itself before its import

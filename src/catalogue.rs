@@ -52,6 +52,7 @@ const OPERATION: &str = "selection of a setting";
 
 pub(crate) mod sealed {
     use super::Setting;
+    use crate::notation::names::{normal, writes};
 
     pub trait Key {}
 
@@ -121,11 +122,12 @@ pub(crate) mod sealed {
         /// (`unique axis c`).
         fn qualifier(self) -> Option<Self::Qualifier>;
 
-        /// The choice a qualifier names, its words separated by any white space, in any case: the
-        /// one of [`qualified`](Self::qualified) whose [`qualifier`](Self::qualifier) it is.
+        /// The choice a qualifier names, read as every name of the vocabulary is
+        /// ([`names`](crate::notation::names)): the one of [`qualified`](Self::qualified) whose
+        /// [`qualifier`](Self::qualifier) it is.
         fn read(qualifier: &str) -> Option<Self> {
-            let normal = super::normal(qualifier);
-            Self::qualified().find(|c| c.qualifier().is_some_and(|q| super::writes(q, &normal)))
+            let normal = normal(qualifier);
+            Self::qualified().find(|c| c.qualifier().is_some_and(|q| writes(q, &normal)))
         }
     }
 
@@ -446,102 +448,6 @@ impl<K: sealed::Choices> Default for SettingQuery<'_, K> {
             choice: K::Choice::default(),
         }
     }
-}
-
-/// `text` as a qualifier is compared: its words separated by one space, in lower case. Where it is
-/// so already, as every qualifier the crate writes is, it is `text` without the white space around
-/// it, and no string is made.
-fn normal(text: &str) -> std::borrow::Cow<'_, str> {
-    let trimmed = text.trim();
-    // ASCII without upper case, a space the only white space and never two in a row.
-    let mut after_space = false;
-    let is_normal = trimmed.bytes().all(|b| {
-        let space = b == b' ';
-        let kept = b.is_ascii()
-            && !b.is_ascii_uppercase()
-            && (space || !char::from(b).is_whitespace())
-            && !(space && after_space);
-        after_space = space;
-        kept
-    });
-    if is_normal {
-        std::borrow::Cow::Borrowed(trimmed)
-    } else {
-        let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
-        std::borrow::Cow::Owned(words.join(" "))
-    }
-}
-
-/// Whether `written` writes `text`, its ASCII letters in any case: compared piece by piece as it is
-/// written, without making a string. A text in its normal form, which is in lower case, is so
-/// compared with a text written in upper case (`C1`).
-fn writes(written: impl std::fmt::Display, text: &str) -> bool {
-    /// The text that remains to be written.
-    struct Rest<'a>(&'a str);
-
-    impl std::fmt::Write for Rest<'_> {
-        fn write_str(&mut self, s: &str) -> std::fmt::Result {
-            let (head, rest) = self.0.split_at_checked(s.len()).ok_or(std::fmt::Error)?;
-            if !head.eq_ignore_ascii_case(s) {
-                return Err(std::fmt::Error);
-            }
-            self.0 = rest;
-            Ok(())
-        }
-    }
-
-    let mut rest = Rest(text);
-    std::fmt::write(&mut rest, format_args!("{written}")).is_ok() && rest.0.is_empty()
-}
-
-/// `text` with each subscript digit (`₁`) as its digit (`1`), as print writes the indices of the
-/// cells of ITA 2016 Table 1.5.1.1 (C₁, F₂, R₃); no string is made where it has none.
-fn without_subscripts(text: &str) -> std::borrow::Cow<'_, str> {
-    let digit = |c: char| match c {
-        '₀'..='₉' => char::from_u32(u32::from(c) - u32::from('₀') + u32::from('0')),
-        _ => None,
-    };
-    if text.chars().any(|c| digit(c).is_some()) {
-        std::borrow::Cow::Owned(text.chars().map(|c| digit(c).unwrap_or(c)).collect())
-    } else {
-        std::borrow::Cow::Borrowed(text)
-    }
-}
-
-/// The member of `all` that `text` names, read as a qualifier of a setting is read (its words
-/// separated by any white space, in any case) and with the subscript digits of print as digits
-/// (`C₁`): the one whose `Display` writes the name, or the one of a name of `others`, another name
-/// that print gives the member (`anorthic` beside `triclinic`, `mirror plane` beside `mirror`),
-/// written in lower case. No string is made where the text is in its normal form.
-///
-/// # Errors
-///
-/// [`Error::Parse`] for any other text, which expects `what` and the names that `Display` writes.
-pub(crate) fn read_name<T: Copy + std::fmt::Display>(
-    text: &str,
-    all: &[T],
-    others: &[(&str, T)],
-    what: &str,
-) -> Result<T> {
-    /// The operation of the error, which the public method that reads the name names after
-    /// itself.
-    const OPERATION: &str = "reading of a name";
-    let ascii = without_subscripts(text);
-    let normal = normal(&ascii);
-    all.iter()
-        .copied()
-        .find(|&member| writes(member, &normal))
-        .or_else(|| {
-            others
-                .iter()
-                .find(|&&(name, _)| name == normal)
-                .map(|&(_, member)| member)
-        })
-        .ok_or_else(|| Error::Parse {
-            operation: OPERATION,
-            input: text.to_string(),
-            expected: crate::error::one_of(what, all).into(),
-        })
 }
 
 impl<'a, K: sealed::Choices> SettingQuery<'a, K> {

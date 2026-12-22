@@ -59,7 +59,7 @@ export const TensorKind: {
    */
   format(x: TensorKind): string;
   /**
-   * The kind of its name.
+   * The kind of its name, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -203,12 +203,13 @@ export const IntrinsicSymmetry: {
    * ```ts
    * import { IntrinsicSymmetry } from 'symcrys';
    *
-   * IntrinsicSymmetry.format('SymmetricLastPair'); // => 'symmetric-last-pair'
+   * IntrinsicSymmetry.format('SymmetricLastPair'); // => 'symmetric last pair'
    * ```
    */
   format(x: IntrinsicSymmetry): string;
   /**
-   * The intrinsic symmetry of its text form.
+   * The intrinsic symmetry of its text form, in any case and with any spaces or a `-` between its
+   * words, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -216,7 +217,7 @@ export const IntrinsicSymmetry: {
    * ```ts
    * import { IntrinsicSymmetry } from 'symcrys';
    *
-   * IntrinsicSymmetry.parse('totally-symmetric'); // => 'TotallySymmetric'
+   * IntrinsicSymmetry.parse('totally symmetric'); // => 'TotallySymmetric'
    * ```
    */
   parse(text: string): IntrinsicSymmetry;
@@ -271,7 +272,7 @@ export const TimeParity: {
    */
   format(x: TimeParity): string;
   /**
-   * The time parity of its name.
+   * The time parity of its name, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.
@@ -364,7 +365,7 @@ export const MagneticTensorProperty: {
    */
   format(x: MagneticTensorProperty): string;
   /**
-   * The property of its name.
+   * The property of its name, in any case, spaces around it allowed.
    *
    * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
    * any other text.

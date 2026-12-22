@@ -258,7 +258,7 @@ s_ij(M, H) = s_ji(−M, −H) (S. Haussühl, _Physical Properties of Crystals_ (
 field the relation divides the conductivity of a magnetic crystal into two tensors of the kinds
 above: its symmetric part is time-even, and its antisymmetric part, the spontaneous Hall effect, is
 time-odd (Gallego _et al._, p. 441). symcrys gives the form of each, that of a polar tensor of rank
-2 with the intrinsic symmetry `symmetric-first-pair`, even, and with `antisymmetric`, odd; the
+2 with the intrinsic symmetry `symmetric first pair`, even, and with `antisymmetric`, odd; the
 second is allowed under the 31 groups that allow ferromagnetism, since it has the components of an
 axial time-odd vector. The dielectric permittivity at optical frequencies follows the same relation,
 its antisymmetric part the spontaneous Faraday effect (Gallego _et al._, pp. 442–443). The

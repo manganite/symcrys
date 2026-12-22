@@ -38,7 +38,8 @@ class AffineOperationKind(_Written, _Read):
     the inversion, a rotoinversion, a reflection or a glide reflection. On a line the reflection
     through a point is a reflection; in the plane the inversion is the rotation 2. Its value is
     its name as ITA 2016 § 1.2.1 (pp. 12–13) names the type of isometry, in lower case and with
-    its words separated by a space, which the class reads in any case.
+    its words separated by a space, which the class reads in any case and with any spaces or a
+    ``-`` between its words.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -70,9 +71,10 @@ class SymmetryElementKind(_Written, _Read, _Ordered):
     1.2.3.1, pp. 20–21): a mirror, a glide line or plane, a rotation point or axis, a screw axis,
     a rotoinversion axis or a centre of inversion, in this order. Its value is a word of one of
     the printed names of the kind, the same in every dimension (``mirror``, ``inversion
-    centre``); the class reads it in any case, and the names of the kind that ITA 2016 Tables
-    1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print (``mirror plane``, ``mirror line``, ``rotation
-    point``, …), without the adjective of a glide plane and the order of an axis.
+    centre``); the class reads it in any case and with any spaces or a ``-`` between its words,
+    and the names of the kind that ITA 2016 Tables 1.2.3.1 (p. 20) and 2.1.2.1 (p. 145) print
+    (``mirror plane``, ``mirror line``, ``rotation point``, …), without the adjective of a glide
+    plane and the order of an axis.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -155,7 +157,8 @@ class Sense(_Written, _Read):
 class TensorProperty(_Written, _Read):
     """A property of a crystal class that is the question whether a time-even tensor is allowed:
     pyroelectricity, ferroaxiality, gyrotropy (optical activity) and piezoelectricity; the classes
-    that allow them: ITA 2016 Table 3.2.2.1, p. 738. Its value is the crate's text.
+    that allow them: ITA 2016 Table 3.2.2.1, p. 738. Its value is the crate's text, which
+    the class reads in any case.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -189,8 +192,8 @@ class MagneticTensorProperty(_Written, _Read):
     """A property of a magnetic point group that is the question whether a tensor is allowed: the
     four of `TensorProperty`, time-even, and the time-odd ferrotoroidicity, ferromagnetism, the
     linear magnetoelectric effect and piezomagnetism (ITC Vol. D § 1.5, pp. 105–149). Its value is
-    the crate's text; the class makes the member from it and from a member of `TensorProperty`,
-    the same property.
+    the crate's text; the class makes the member from it, in any case, and from a member of
+    `TensorProperty`, the same property.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is neither a `str` nor a member of `TensorProperty`.
@@ -250,7 +253,8 @@ class MagneticTensorProperty(_Written, _Read):
 
 class TensorKind(_Written, _Read):
     """The kind of a property tensor: polar, or axial, which changes sign under an improper
-    operation (ITC Vol. D § 1.1.4.5.3.3, p. 14). Its value is the crate's text.
+    operation (ITC Vol. D § 1.1.4.5.3.3, p. 14). Its value is the crate's text, which
+    the class reads in any case.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
@@ -311,27 +315,28 @@ class IntrinsicSymmetry(_Written, _Read):
     """The intrinsic symmetry of a property tensor, the permutations of its indices that leave it
     unchanged: none, the first or the last pair symmetric, all indices, the first pair
     antisymmetric, both pairs symmetric, and both pairs symmetric and exchangeable. Its value is
-    the crate's text.
+    the crate's text, which the class reads in any case and with any spaces or a ``-`` between its
+    words.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.
 
     The crate's ``IntrinsicSymmetry``: <https://docs.rs/symcrys/latest/symcrys/enum.IntrinsicSymmetry.html>.
 
-    >>> IntrinsicSymmetry("symmetric-pairs-exchangeable")
-    <IntrinsicSymmetry.SymmetricPairsExchangeable: 'symmetric-pairs-exchangeable'>
+    >>> IntrinsicSymmetry("symmetric pairs exchangeable")
+    <IntrinsicSymmetry.SymmetricPairsExchangeable: 'symmetric pairs exchangeable'>
     """
 
     _value_: str
 
     # The members, written by scripts/members.py from crates/members.txt.
     General = "general"
-    SymmetricFirstPair = "symmetric-first-pair"
-    SymmetricLastPair = "symmetric-last-pair"
-    TotallySymmetric = "totally-symmetric"
+    SymmetricFirstPair = "symmetric first pair"
+    SymmetricLastPair = "symmetric last pair"
+    TotallySymmetric = "totally symmetric"
     Antisymmetric = "antisymmetric"
-    SymmetricPairs = "symmetric-pairs"
-    SymmetricPairsExchangeable = "symmetric-pairs-exchangeable"
+    SymmetricPairs = "symmetric pairs"
+    SymmetricPairsExchangeable = "symmetric pairs exchangeable"
 
     def applies_at(self, rank: TensorRank) -> bool:
         """Whether the intrinsic symmetry applies at the rank `rank`, a member of `TensorRank`:
@@ -349,7 +354,7 @@ class IntrinsicSymmetry(_Written, _Read):
 
 class TimeParity(_Written, _Read):
     """The time parity of a property tensor of a magnetic point group: even, or odd, which changes
-    sign under time reversal. Its value is the crate's text.
+    sign under time reversal. Its value is the crate's text, which the class reads in any case.
 
     Raises `ParseError` for a text that the crate does not read as one, and `TypeError` for a
     value that is no `str`.

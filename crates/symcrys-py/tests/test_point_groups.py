@@ -557,6 +557,8 @@ def test_the_form_types_have_their_printed_names_faces_and_eigensymmetries() -> 
     assert len(rows) == 47
     for row, t in zip(rows, CrystalFormType):
         assert t.names() == names(row[1]), row[0]
+        assert str(t) == t.names()[0]
+        assert all(CrystalFormType(name) is t for name in names(row[1]))
         assert t.faces() == int(row[2])
         assert t.eigensymmetry() == Eigensymmetry.parse(row[3])
         assert CrystalFormType(str(t)) is t

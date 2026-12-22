@@ -269,7 +269,7 @@ def test_the_specifications_are_values_checked_by_the_crate() -> None:
         (TensorRank.Three, TensorKind.Polar, IntrinsicSymmetry.SymmetricLastPair)
     assert pickle.loads(pickle.dumps(spec)) == spec and copy.deepcopy(spec) == spec
     assert repr(spec) == ("TensorSpec(<TensorRank.Three: 'Three'>, <TensorKind.Polar: 'polar'>, "
-                          "<IntrinsicSymmetry.SymmetricLastPair: 'symmetric-last-pair'>)")
+                          "<IntrinsicSymmetry.SymmetricLastPair: 'symmetric last pair'>)")
     with pytest.raises(symcrys.InvalidInputError) as raised:
         TensorSpec(TensorRank.Three, TensorKind.Polar, IntrinsicSymmetry.Antisymmetric)
     assert raised.value.operation == "TensorSpec"

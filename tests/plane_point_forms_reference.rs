@@ -120,7 +120,7 @@ fn the_kinds_of_edge_forms_are_in_the_order_of_their_first_printing() {
     }
     let ours: Vec<String> = PlaneCrystalFormType::ALL
         .iter()
-        .map(|t| t.names()[0].to_string())
+        .map(ToString::to_string)
         .collect();
     assert_eq!(ours, printed);
 }

@@ -309,7 +309,7 @@ fn a_limiting_edge_form_needs_a_mirror_of_the_lattice_and_another_kind() {
     };
     assert_eq!(limiting(PlanePointGroup::_4), Vec::<String>::new());
     assert_eq!(limiting(PlanePointGroup::_2Mm), Vec::<String>::new());
-    assert_eq!(limiting(PlanePointGroup::M), ["pair-of-parallel-edges 1,0"]);
+    assert_eq!(limiting(PlanePointGroup::M), ["pair of parallel edges 1,0"]);
 }
 
 /// On the line a face is a point h ≠ 0, all on one line of faces and so written with the number

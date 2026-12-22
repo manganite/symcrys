@@ -28,8 +28,9 @@ use std::fmt;
 use std::str::FromStr;
 
 use super::change::CoordinateChange;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, one_of};
 use crate::math::{Matrix, Rational, Vector};
+use crate::notation::names::{not_read, read_name};
 
 /// The operation of an error made in this module, which the public method that the caller
 /// called names after itself.
@@ -163,22 +164,37 @@ impl fmt::Display for BravaisLattice {
 impl FromStr for BravaisLattice {
     type Err = Error;
 
-    /// Reads a symbol such as `hR`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
+    /// Reads a symbol such as `hR`, in the case [`Display`](fmt::Display) writes it and with any
+    /// white space around it: `mP` is a lattice of space, `mp` one of the plane.
+    ///
+    /// ```
+    /// use symcrys::lattices::BravaisLattice;
+    ///
+    /// assert_eq!(" hR ".parse::<BravaisLattice>()?, BravaisLattice::HR);
+    /// assert!("hr".parse::<BravaisLattice>().is_err());
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
         crate::error::named("BravaisLattice::from_str", || {
-            let t = s.trim();
-            Self::ALL
-                .into_iter()
-                .find(|l| l.symbol() == t)
-                .ok_or_else(|| Error::Parse {
-                    operation: OPERATION,
-                    input: s.to_string(),
-                    expected: "a Bravais lattice: aP, mP, mS, oP, oS, oI, oF, tP, tI, hP, hR, cP, \
-                               cI or cF"
-                        .into(),
-                })
+            read_lattice(text, &Self::ALL, "a Bravais lattice")
         })
     }
+}
+
+/// The Bravais lattice of `all` whose symbol `text` is, with any white space around it. Not by
+/// `read_name`, since the case of its letters has a meaning: the letter of the centring is upper
+/// case for a lattice of space (`mP`, `oP`) and lower case for one of the plane (`mp`, `op`; ITA
+/// 2016 Table 2.1.1.1, p. 143).
+fn read_lattice<L: Copy + fmt::Display>(text: &str, all: &[L], what: &str) -> Result<L> {
+    let symbol = text.trim();
+    all.iter()
+        .copied()
+        .find(|lattice| lattice.to_string() == symbol)
+        .ok_or_else(|| not_read(text, one_of(what, all)))
 }
 
 /// The 5 Bravais lattices of the plane, by their symbols (ITA 2016 Table 2.1.1.1, p. 143): the
@@ -240,18 +256,23 @@ impl fmt::Display for PlaneBravaisLattice {
 impl FromStr for PlaneBravaisLattice {
     type Err = Error;
 
-    /// Reads a symbol such as `oc`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
+    /// Reads a symbol such as `oc`, in the case [`Display`](fmt::Display) writes it and with any
+    /// white space around it: `mp` is a lattice of the plane, `mP` one of space.
+    ///
+    /// ```
+    /// use symcrys::lattices::PlaneBravaisLattice;
+    ///
+    /// assert_eq!(" oc ".parse::<PlaneBravaisLattice>()?, PlaneBravaisLattice::Oc);
+    /// assert!("oP".parse::<PlaneBravaisLattice>().is_err());
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneBravaisLattice::from_str", || {
-            let t = s.trim();
-            Self::ALL
-                .into_iter()
-                .find(|l| l.symbol() == t)
-                .ok_or_else(|| Error::Parse {
-                    operation: OPERATION,
-                    input: s.to_string(),
-                    expected: "a Bravais lattice of the plane: mp, op, oc, tp or hp".into(),
-                })
+            read_lattice(text, &Self::ALL, "a Bravais lattice of the plane")
         })
     }
 }
@@ -300,17 +321,23 @@ impl fmt::Display for UniqueAxis {
 impl FromStr for UniqueAxis {
     type Err = Error;
 
-    /// Reads `a`, `b` or `c`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
-        crate::error::named("UniqueAxis::from_str", || match s.trim() {
-            "a" => Ok(Self::A),
-            "b" => Ok(Self::B),
-            "c" => Ok(Self::C),
-            _ => Err(Error::Parse {
-                operation: OPERATION,
-                input: s.to_string(),
-                expected: crate::error::one_of("a unique axis", Self::ALL).into(),
-            }),
+    /// Reads the letter as [`Display`](fmt::Display) writes it, in any case and with any white
+    /// space around it, as the qualifier of a setting is read (`unique axis B`).
+    ///
+    /// ```
+    /// use symcrys::lattices::UniqueAxis;
+    ///
+    /// assert_eq!("c".parse::<UniqueAxis>()?, UniqueAxis::C);
+    /// assert_eq!(" B ".parse::<UniqueAxis>()?, UniqueAxis::B);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("UniqueAxis::from_str", || {
+            read_name(text, &Self::ALL, &[], "a unique axis")
         })
     }
 }
@@ -360,17 +387,21 @@ impl fmt::Display for CellChoice {
 impl FromStr for CellChoice {
     type Err = Error;
 
-    /// Reads `1`, `2` or `3`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
-        crate::error::named("CellChoice::from_str", || match s.trim() {
-            "1" => Ok(Self::One),
-            "2" => Ok(Self::Two),
-            "3" => Ok(Self::Three),
-            _ => Err(Error::Parse {
-                operation: OPERATION,
-                input: s.to_string(),
-                expected: "a cell choice: 1, 2 or 3".into(),
-            }),
+    /// Reads the number as [`Display`](fmt::Display) writes it, with any white space around it.
+    ///
+    /// ```
+    /// use symcrys::lattices::CellChoice;
+    ///
+    /// assert_eq!(" 2 ".parse::<CellChoice>()?, CellChoice::Two);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("CellChoice::from_str", || {
+            read_name(text, &Self::ALL, &[], "a cell choice")
         })
     }
 }
@@ -380,14 +411,15 @@ impl TryFrom<u8> for CellChoice {
 
     /// The cell choice of a number 1, 2 or 3.
     fn try_from(n: u8) -> Result<Self> {
-        crate::error::named("CellChoice::try_from", || match n {
-            1 => Ok(Self::One),
-            2 => Ok(Self::Two),
-            3 => Ok(Self::Three),
-            _ => Err(Error::InvalidInput {
-                operation: OPERATION,
-                reason: "the number is no cell choice: pass 1, 2 or 3",
-            }),
+        crate::error::named("CellChoice::try_from", || {
+            Self::ALL
+                .into_iter()
+                .find(|choice| choice.number() == n)
+                .ok_or(Error::InvalidInput {
+                    operation: OPERATION,
+                    // The numbers are written out: the reason of this variant is a constant text.
+                    reason: "the number is no cell choice: pass 1, 2 or 3",
+                })
         })
     }
 }
@@ -486,18 +518,29 @@ impl fmt::Display for OrthorhombicSetting {
 impl FromStr for OrthorhombicSetting {
     type Err = Error;
 
-    /// Reads a symbol such as `ba-c`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
+    /// Reads a symbol such as `ba-c`, in any case and with any white space around it; its `-` is a
+    /// sign, for which no space stands.
+    ///
+    /// ```
+    /// use symcrys::lattices::OrthorhombicSetting;
+    ///
+    /// assert_eq!("ba-c".parse::<OrthorhombicSetting>()?, OrthorhombicSetting::BaMinusC);
+    /// assert!("ba c".parse::<OrthorhombicSetting>().is_err());
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
         crate::error::named("OrthorhombicSetting::from_str", || {
-            let t = s.trim();
+            // Not by `read_name`: the `-` of a symbol is the overbar of the letter after it, no
+            // join of two words, so that `ba c` is not `ba-c`.
+            let symbol = text.trim();
             Self::ALL
                 .into_iter()
-                .find(|x| x.symbol() == t)
-                .ok_or_else(|| Error::Parse {
-                    operation: OPERATION,
-                    input: s.to_string(),
-                    expected: "an orthorhombic setting: abc, ba-c, cab, -cba, bca or a-cb".into(),
-                })
+                .find(|setting| setting.symbol().eq_ignore_ascii_case(symbol))
+                .ok_or_else(|| not_read(text, one_of("an orthorhombic setting", Self::ALL)))
         })
     }
 }
@@ -588,7 +631,7 @@ impl FromStr for PrimitiveTetragonalCell {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PrimitiveTetragonalCell::from_str", || {
-            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of a tP lattice")
+            read_name(text, &Self::ALL, &[], "a cell of a tP lattice")
         })
     }
 }
@@ -658,7 +701,7 @@ impl FromStr for BodyCentredTetragonalCell {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("BodyCentredTetragonalCell::from_str", || {
-            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of a tI lattice")
+            read_name(text, &Self::ALL, &[], "a cell of a tI lattice")
         })
     }
 }
@@ -754,7 +797,7 @@ impl FromStr for HexagonalCell {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("HexagonalCell::from_str", || {
-            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of an hP lattice")
+            read_name(text, &Self::ALL, &[], "a cell of an hP lattice")
         })
     }
 }
@@ -794,16 +837,22 @@ impl fmt::Display for RhombohedralSetting {
 impl FromStr for RhombohedralSetting {
     type Err = Error;
 
-    /// Reads `obverse` or `reverse`, spaces around it allowed.
-    fn from_str(s: &str) -> Result<Self> {
-        crate::error::named("RhombohedralSetting::from_str", || match s.trim() {
-            "obverse" => Ok(Self::Obverse),
-            "reverse" => Ok(Self::Reverse),
-            _ => Err(Error::Parse {
-                operation: OPERATION,
-                input: s.to_string(),
-                expected: "a setting of a rhombohedral lattice: obverse or reverse".into(),
-            }),
+    /// Reads the name as [`Display`](fmt::Display) writes it, in any case and with any white space
+    /// around it.
+    ///
+    /// ```
+    /// use symcrys::lattices::RhombohedralSetting;
+    ///
+    /// assert_eq!("Reverse".parse::<RhombohedralSetting>()?, RhombohedralSetting::Reverse);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("RhombohedralSetting::from_str", || {
+            read_name(text, &Self::ALL, &[], "a setting of a rhombohedral lattice")
         })
     }
 }
@@ -870,7 +919,7 @@ impl FromStr for TripleHexagonalCell {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("TripleHexagonalCell::from_str", || {
-            crate::catalogue::read_name(text, &Self::ALL, &[], "a triple hexagonal cell")
+            read_name(text, &Self::ALL, &[], "a triple hexagonal cell")
         })
     }
 }
@@ -971,7 +1020,7 @@ impl FromStr for CentredCubicCell {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CentredCubicCell::from_str", || {
-            crate::catalogue::read_name(text, &Self::ALL, &[], "a cell of a cI or cF lattice")
+            read_name(text, &Self::ALL, &[], "a cell of a cI or cF lattice")
         })
     }
 }

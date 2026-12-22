@@ -20,6 +20,7 @@ use crate::basis::{BravaisLattice, CoordinateChange, UniqueAxis};
 use crate::error::{Error, Result};
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
+use crate::notation::names::read_name;
 use crate::op::{NonMagnetic, PointOp};
 use crate::tolerances::CRYSTAL_CLASS_ORDER;
 use data::Source;
@@ -360,7 +361,7 @@ impl FromStr for CrystalSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CrystalSystem::from_str", || {
-            super::read_name(
+            read_name(
                 text,
                 &Self::ALL,
                 &[("anorthic", Self::Triclinic)],
@@ -488,7 +489,7 @@ impl FromStr for CrystalFamily {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CrystalFamily::from_str", || {
-            super::read_name(
+            read_name(
                 text,
                 &Self::ALL,
                 &[("anorthic", Self::Triclinic)],
@@ -630,7 +631,7 @@ impl FromStr for LatticeSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("LatticeSystem::from_str", || {
-            super::read_name(
+            read_name(
                 text,
                 &Self::ALL,
                 &[("anorthic", Self::Triclinic)],
@@ -697,7 +698,7 @@ impl FromStr for AxialSystem {
     type Err = Error;
 
     /// Reads the text as [`Display`](fmt::Display) writes it, its words separated by any white
-    /// space and in any case: the qualifier of the text of a setting, read by its reader.
+    /// space or `-` and in any case, as the qualifier of the text of a setting is read.
     ///
     /// ```
     /// use symcrys::lattices::AxialSystem;
@@ -713,15 +714,7 @@ impl FromStr for AxialSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("AxialSystem::from_str", || {
-            /// The operation of the error, which `named` replaces by this method.
-            const OPERATION: &str = "reading of an axial system";
-            <AxesChoice as sealed::Choice<CrystalClass>>::read(text)
-                .and_then(|choice| choice.axes)
-                .ok_or_else(|| Error::Parse {
-                    operation: OPERATION,
-                    input: text.to_string(),
-                    expected: crate::error::one_of("an axial system", Self::ALL).into(),
-                })
+            read_name(text, &Self::ALL, &[], "an axial system")
         })
     }
 }

@@ -864,7 +864,7 @@ impl Setting {
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> forms = CrystalClass.FourMm.standard_setting().crystal_forms()
     /// >>> forms[0].form_type(), str(forms[0].miller_indices())
-    /// (<CrystalFormType.DitetragonalPyramid: 'ditetragonal-pyramid'>, 'h,k,l')
+    /// (<CrystalFormType.DitetragonalPyramid: 'ditetragonal pyramid'>, 'h,k,l')
     fn crystal_forms<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         on_setting!(&self.0, "crystal_forms", plain_point, |s, K, N| list(
             py,

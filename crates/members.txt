@@ -13,12 +13,12 @@ AffineOperationKind	Rotoinversion	rotoinversion
 AffineOperationKind	Reflection	reflection
 AffineOperationKind	GlideReflection	glide reflection
 IntrinsicSymmetry	General	general
-IntrinsicSymmetry	SymmetricFirstPair	symmetric-first-pair
-IntrinsicSymmetry	SymmetricLastPair	symmetric-last-pair
-IntrinsicSymmetry	TotallySymmetric	totally-symmetric
+IntrinsicSymmetry	SymmetricFirstPair	symmetric first pair
+IntrinsicSymmetry	SymmetricLastPair	symmetric last pair
+IntrinsicSymmetry	TotallySymmetric	totally symmetric
 IntrinsicSymmetry	Antisymmetric	antisymmetric
-IntrinsicSymmetry	SymmetricPairs	symmetric-pairs
-IntrinsicSymmetry	SymmetricPairsExchangeable	symmetric-pairs-exchangeable
+IntrinsicSymmetry	SymmetricPairs	symmetric pairs
+IntrinsicSymmetry	SymmetricPairsExchangeable	symmetric pairs exchangeable
 MagneticTensorProperty	Pyroelectric	pyroelectric
 MagneticTensorProperty	Ferroaxial	ferroaxial
 MagneticTensorProperty	Gyrotropic	gyrotropic
@@ -96,35 +96,35 @@ crystal_classes::CrystalFamily	Cubic	cubic
 crystal_classes::CrystalFormType	Pedion	pedion
 crystal_classes::CrystalFormType	Pinacoid	pinacoid
 crystal_classes::CrystalFormType	Sphenoid	sphenoid
-crystal_classes::CrystalFormType	RhombicDisphenoid	rhombic-disphenoid
-crystal_classes::CrystalFormType	RhombicPyramid	rhombic-pyramid
-crystal_classes::CrystalFormType	RhombicPrism	rhombic-prism
-crystal_classes::CrystalFormType	RhombicDipyramid	rhombic-dipyramid
-crystal_classes::CrystalFormType	TetragonalPyramid	tetragonal-pyramid
-crystal_classes::CrystalFormType	TetragonalDisphenoid	tetragonal-disphenoid
-crystal_classes::CrystalFormType	TetragonalPrism	tetragonal-prism
-crystal_classes::CrystalFormType	TetragonalTrapezohedron	tetragonal-trapezohedron
-crystal_classes::CrystalFormType	DitetragonalPyramid	ditetragonal-pyramid
-crystal_classes::CrystalFormType	TetragonalScalenohedron	tetragonal-scalenohedron
-crystal_classes::CrystalFormType	TetragonalDipyramid	tetragonal-dipyramid
-crystal_classes::CrystalFormType	DitetragonalPrism	ditetragonal-prism
-crystal_classes::CrystalFormType	DitetragonalDipyramid	ditetragonal-dipyramid
-crystal_classes::CrystalFormType	TrigonalPyramid	trigonal-pyramid
-crystal_classes::CrystalFormType	TrigonalPrism	trigonal-prism
-crystal_classes::CrystalFormType	TrigonalTrapezohedron	trigonal-trapezohedron
-crystal_classes::CrystalFormType	DitrigonalPyramid	ditrigonal-pyramid
+crystal_classes::CrystalFormType	RhombicDisphenoid	rhombic disphenoid
+crystal_classes::CrystalFormType	RhombicPyramid	rhombic pyramid
+crystal_classes::CrystalFormType	RhombicPrism	rhombic prism
+crystal_classes::CrystalFormType	RhombicDipyramid	rhombic dipyramid
+crystal_classes::CrystalFormType	TetragonalPyramid	tetragonal pyramid
+crystal_classes::CrystalFormType	TetragonalDisphenoid	tetragonal disphenoid
+crystal_classes::CrystalFormType	TetragonalPrism	tetragonal prism
+crystal_classes::CrystalFormType	TetragonalTrapezohedron	tetragonal trapezohedron
+crystal_classes::CrystalFormType	DitetragonalPyramid	ditetragonal pyramid
+crystal_classes::CrystalFormType	TetragonalScalenohedron	tetragonal scalenohedron
+crystal_classes::CrystalFormType	TetragonalDipyramid	tetragonal dipyramid
+crystal_classes::CrystalFormType	DitetragonalPrism	ditetragonal prism
+crystal_classes::CrystalFormType	DitetragonalDipyramid	ditetragonal dipyramid
+crystal_classes::CrystalFormType	TrigonalPyramid	trigonal pyramid
+crystal_classes::CrystalFormType	TrigonalPrism	trigonal prism
+crystal_classes::CrystalFormType	TrigonalTrapezohedron	trigonal trapezohedron
+crystal_classes::CrystalFormType	DitrigonalPyramid	ditrigonal pyramid
 crystal_classes::CrystalFormType	Rhombohedron	rhombohedron
-crystal_classes::CrystalFormType	DitrigonalPrism	ditrigonal-prism
-crystal_classes::CrystalFormType	HexagonalPyramid	hexagonal-pyramid
-crystal_classes::CrystalFormType	TrigonalDipyramid	trigonal-dipyramid
-crystal_classes::CrystalFormType	HexagonalPrism	hexagonal-prism
-crystal_classes::CrystalFormType	DitrigonalScalenohedron	ditrigonal-scalenohedron
-crystal_classes::CrystalFormType	HexagonalTrapezohedron	hexagonal-trapezohedron
-crystal_classes::CrystalFormType	DihexagonalPyramid	dihexagonal-pyramid
-crystal_classes::CrystalFormType	DitrigonalDipyramid	ditrigonal-dipyramid
-crystal_classes::CrystalFormType	DihexagonalPrism	dihexagonal-prism
-crystal_classes::CrystalFormType	HexagonalDipyramid	hexagonal-dipyramid
-crystal_classes::CrystalFormType	DihexagonalDipyramid	dihexagonal-dipyramid
+crystal_classes::CrystalFormType	DitrigonalPrism	ditrigonal prism
+crystal_classes::CrystalFormType	HexagonalPyramid	hexagonal pyramid
+crystal_classes::CrystalFormType	TrigonalDipyramid	trigonal dipyramid
+crystal_classes::CrystalFormType	HexagonalPrism	hexagonal prism
+crystal_classes::CrystalFormType	DitrigonalScalenohedron	ditrigonal scalenohedron
+crystal_classes::CrystalFormType	HexagonalTrapezohedron	hexagonal trapezohedron
+crystal_classes::CrystalFormType	DihexagonalPyramid	dihexagonal pyramid
+crystal_classes::CrystalFormType	DitrigonalDipyramid	ditrigonal dipyramid
+crystal_classes::CrystalFormType	DihexagonalPrism	dihexagonal prism
+crystal_classes::CrystalFormType	HexagonalDipyramid	hexagonal dipyramid
+crystal_classes::CrystalFormType	DihexagonalDipyramid	dihexagonal dipyramid
 crystal_classes::CrystalFormType	Tetrahedron	tetrahedron
 crystal_classes::CrystalFormType	Cube	cube
 crystal_classes::CrystalFormType	Octahedron	octahedron
@@ -439,9 +439,9 @@ plane_point_groups::PlaneCrystalFamily	Oblique	oblique
 plane_point_groups::PlaneCrystalFamily	Rectangular	rectangular
 plane_point_groups::PlaneCrystalFamily	Square	square
 plane_point_groups::PlaneCrystalFamily	Hexagonal	hexagonal
-plane_point_groups::PlaneCrystalFormType	SingleEdge	single-edge
-plane_point_groups::PlaneCrystalFormType	PairOfParallelEdges	pair-of-parallel-edges
-plane_point_groups::PlaneCrystalFormType	PairOfEdges	pair-of-edges
+plane_point_groups::PlaneCrystalFormType	SingleEdge	single edge
+plane_point_groups::PlaneCrystalFormType	PairOfParallelEdges	pair of parallel edges
+plane_point_groups::PlaneCrystalFormType	PairOfEdges	pair of edges
 plane_point_groups::PlaneCrystalFormType	Rhomb	rhomb
 plane_point_groups::PlaneCrystalFormType	Square	square
 plane_point_groups::PlaneCrystalFormType	Ditetragon	ditetragon

@@ -118,7 +118,8 @@ test('the types of crystal form are the 47 of ITA with their faces and eigensymm
     const [faces, eigensymmetry] = FORMS[i];
     assert.equal(CrystalFormType.faces(kind), Number(faces), kind);
     assert.deepEqual(CrystalFormType.eigensymmetry(kind), Eigensymmetry.parse(eigensymmetry), kind);
-    assert.equal(CrystalFormType.parse(CrystalFormType.format(kind)), kind);
+    assert.equal(CrystalFormType.format(kind), CrystalFormType.names(kind)[0]);
+    for (const name of CrystalFormType.names(kind)) assert.equal(CrystalFormType.parse(name), kind);
     assert.ok(Object.isFrozen(CrystalFormType.names(kind)));
   }
   // The names, the first the one the kind is named after (Table 3.2.1.3, No. 34 and 42).
@@ -130,7 +131,9 @@ test('the types of crystal form are the 47 of ITA with their faces and eigensymm
   assert.equal(CrystalFormType.hhlCondition('TetragonTrioctahedron'), 'HSmaller');
   assert.equal(CrystalFormType.hhlCondition('Octahedron'), undefined);
   assert.equal(CrystalFormType.compare('Pedion', 'Hexaoctahedron'), -1);
-  throwsKind(() => CrystalFormType.parse('hexahedron'), 'Parse');
+  assert.equal(CrystalFormType.format('TetragonalPrism'), 'tetragonal prism');
+  assert.equal(CrystalFormType.parse('tetragonal-prism'), 'TetragonalPrism');
+  throwsKind(() => CrystalFormType.parse('prism'), 'Parse');
   throwsError(() => CrystalFormType.faces('Hexahedron'), TypeError);
 });
 

@@ -34,6 +34,7 @@ use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
 use crate::math::{Rational, Vector};
+use crate::notation::names::read_name;
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use crate::tolerances::{PLANE_GROUP_ORDER, PLANE_POINT_GROUP_ORDER};
 
@@ -365,7 +366,7 @@ impl FromStr for PlaneCrystalSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneCrystalSystem::from_str", || {
-            super::read_name(text, &Self::ALL, &[], "a crystal system of the plane")
+            read_name(text, &Self::ALL, &[], "a crystal system of the plane")
         })
     }
 }
@@ -495,7 +496,7 @@ impl FromStr for PlaneCrystalFamily {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneCrystalFamily::from_str", || {
-            super::read_name(
+            read_name(
                 text,
                 &Self::ALL,
                 &[
@@ -622,7 +623,7 @@ impl FromStr for PlaneLatticeSystem {
     /// [`Error::Parse`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("PlaneLatticeSystem::from_str", || {
-            super::read_name(text, &Self::ALL, &[], "a lattice system of the plane")
+            read_name(text, &Self::ALL, &[], "a lattice system of the plane")
         })
     }
 }

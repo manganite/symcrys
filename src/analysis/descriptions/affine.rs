@@ -17,6 +17,7 @@ use crate::group::AffineGroup;
 use crate::math::exact::{self, BigFraction};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
+use crate::notation::names::read_name;
 use crate::op::{AffineOp, PointOp};
 
 /// The kind of an operation with a translation part, as ITA names the symmetry operations (ITA
@@ -95,7 +96,7 @@ impl std::str::FromStr for AffineOperationKind {
 
     /// Reads the name as [`Display`](std::fmt::Display) writes it, and every other name that
     /// ITA 2016 § 1.2.1 (pp. 12–13) prints for the type: `identity operation` and `reflection
-    /// through a plane`; its words separated by any white space and in any case.
+    /// through a plane`; its words separated by any white space or `-` and in any case.
     ///
     /// ```
     /// use symcrys::AffineOperationKind;
@@ -112,7 +113,7 @@ impl std::str::FromStr for AffineOperationKind {
     /// [`Error::Parse`](crate::Error::Parse) for any other text.
     fn from_str(text: &str) -> crate::error::Result<Self> {
         crate::error::named("AffineOperationKind::from_str", || {
-            crate::catalogue::read_name(
+            read_name(
                 text,
                 &Self::ALL,
                 &[
