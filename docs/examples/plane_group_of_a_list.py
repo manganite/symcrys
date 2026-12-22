@@ -1,6 +1,6 @@
 """The plane group of a pattern described with a mirror line along a through the origin: p2mg in
-other axes and with another origin than its standard setting, the change of coordinates between
-them, and the Wyckoff positions of points of the pattern."""
+other axes and with another origin than in its standard setting, the change of coordinates between
+the two, and the Wyckoff positions of points of the pattern."""
 
 from fractions import Fraction
 

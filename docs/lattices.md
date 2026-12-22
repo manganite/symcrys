@@ -40,8 +40,8 @@ system and Bravais lattice; they need no name, and symcrys has no type for them.
 
 The example lists, for each crystal system of space and of the plane, its classes. Each class is
 written by its key ([Families and keys, "Keys"](families.md#keys)), which names the class and not a
-setting: `-3m` is the class, in any of its settings, and `-6m2` the class that print also names by
-its other setting, `-62m`.
+setting: `-3m` is the class, in any of its settings, and `-6m2` the class that ITA also names by its
+other setting, `-62m`.
 
 ```{example} crystal_systems
 ```
@@ -212,10 +212,10 @@ is a lattice system, of the lattices hR, and a kind of axes, which some settings
 classes have and others do not. A lattice hR is thus rhombohedral by its lattice system and
 hexagonal by its crystal family.
 
-The class shows why lattice systems classify lattices and not point groups: by its hexagonal axes
-`-3m` would belong to the hexagonal lattice system, by its rhombohedral axes to the rhombohedral
-one. ITA counts a point group given in a basis to the lattice that this basis spans; symcrys asks a
-setting for its axes instead, which come to the same for a point group.
+Counted by the lattice that its basis spans, as ITA counts a point group given in a basis, `-3m`
+belongs to the hexagonal lattice system on hexagonal axes and to the rhombohedral one on
+rhombohedral axes: lattice systems classify lattices, not point groups. symcrys asks a setting for
+its axes instead, which come to the same for a point group.
 
 ```{example} classifications_of_a_class
 ```
@@ -263,9 +263,9 @@ example gives them for every setting of each holohedry, with its crystal system 
 
 The two settings of `-3m` on hexagonal axes, `-3 2/m 1` and `-3 1 2/m`, have the same restrictions,
 but only the first occurs with a lattice hR described on hexagonal axes, in its triple obverse cell.
-All twelve operations of `-3 2/m 1` map the centring of the obverse cell onto a centring, but only
-six of the twelve of `-3 1 2/m` do. The space groups of this orientation, P3̄1m and P3̄1c, therefore
-have the lattice hP only.
+All twelve operations of `-3 2/m 1` map the centring translations of the obverse cell onto one
+another, but only six of the twelve of `-3 1 2/m` do; the other six lead to the reverse cell. The
+space groups of this orientation, P3̄1m and P3̄1c, therefore have the lattice hP only.
 
 ```{example} cell_restrictions
 ```
@@ -371,21 +371,22 @@ direction or a face is a `Uvw` or an `Hkl`, or an array of `Rational` or of `num
 
 ## The cells of the Bravais lattices
 
-The lattices aP and cP have their conventional cell only. Every other Bravais lattice of space has,
-besides its conventional cell, the further cells in use: the primitive cells of the lattices I and F
-and of hR, the cells of the other settings of the orthorhombic lattices, the cell choices and unique
-axes of the monoclinic ones, and further cells of the tetragonal, hexagonal and rhombohedral
-lattices, among them the C-centred orthohexagonal cells C₁–C₃ and the triple hexagonal cells H₁–H₃
-of hP, and the triple hexagonal cells R₁–R₃ of hR in the obverse and the reverse setting. The basis
-of a cell is given in the conventional cell of the standard setting, and the change from one cell of
-a lattice to another is computed exactly, as a [change of
-coordinates](operations.md#changes-of-coordinates) (P, 0) written by its basis vectors and origin.
-How the cells are named and written is stated in the conventions, ["Changes of
-coordinates"](conventions.md#changes-of-coordinates), and the text of a change in ["Text form of
-changes of coordinates"](conventions.md#text-form-of-changes-of-coordinates). The example gives the
-changes from the primitive rhombohedral cell to the triple hexagonal cell R₁ in the obverse and in
-the reverse setting, from the hexagonal cell P to C₁ and to H₁, and from I to P, to be compared with
-ITA 2016 Table 1.5.1.1 (pp. 77–79).
+A lattice can be described in infinitely many cells. For the Bravais lattices of space symcrys has
+the conventional cell and those that ITA 2016 lists beside it in Table 1.5.1.1 (pp. 77–80): none for
+aP and cP, and for the others the primitive cells of the lattices I and F and of hR, the cells of
+the other settings of the orthorhombic lattices, the cell choices and unique axes of the monoclinic
+ones, and further cells of the tetragonal, hexagonal and rhombohedral lattices, among them the
+C-centred orthohexagonal cells C₁–C₃ and the triple hexagonal cells H₁–H₃ of hP, and the triple
+hexagonal cells R₁–R₃ of hR in the obverse and the reverse setting. The basis of a cell is given in
+the conventional cell of the standard setting, and the change from one cell of a lattice to another
+is computed exactly, as a [change of coordinates](operations.md#changes-of-coordinates) (P, 0)
+written by its basis vectors and origin. How the cells are named and written is stated in the
+conventions, ["Changes of coordinates"](conventions.md#changes-of-coordinates), and the text of a
+change in ["Text form of changes of
+coordinates"](conventions.md#text-form-of-changes-of-coordinates). The example gives the changes
+from the primitive rhombohedral cell to the triple hexagonal cell R₁ in the obverse and in the
+reverse setting, from the hexagonal cell P to C₁ and to H₁, and from I to P, which can be compared
+with that table.
 
 ```{example} lattice_cells
 ```

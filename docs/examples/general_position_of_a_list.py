@@ -1,5 +1,5 @@
-"""The general position of P4₂/mnm typed in from print, as a group: whether the list is complete,
-and its point group; and the same list with one coordinate of (3) mistyped."""
+"""The general position of P4₂/mnm typed in from the printed tables, as a group: whether the list is
+complete, and its point group; and the same list with one coordinate of (3) mistyped."""
 
 from symcrys import AffineGroup, SymOp
 

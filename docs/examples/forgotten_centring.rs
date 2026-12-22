@@ -1,4 +1,4 @@
-//! The general position of c2mm typed in as it is printed, without its centring translation, and
+//! The triplets of c2mm typed in without the centring translation that is printed above them, and
 //! with it: both lists make a group, but the first one is p2mm.
 
 use symcrys::{AffineGroup, AffineOp};

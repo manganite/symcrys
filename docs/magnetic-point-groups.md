@@ -29,7 +29,7 @@ A magnetic point group has a Schoenflies symbol and a Shubnikov symbol as well. 
 symbol of a black-and-white group names the class of the operations without time reversal in
 parentheses; the Shubnikov symbol underlines an element combined with time reversal, and its `6̅` is
 the rotoreflection axis that the Hermann–Mauguin symbol writes as the rotoinversion axis 3̄. How a
-grey group is written, for which print has no uniform form, is stated at
+grey group is written, for which the literature has no uniform form, is stated at
 <a href="rust/symcrys/magnetic_point_groups/enum.MagneticPointGroup.html#method.shubnikov_symbol">the
 Shubnikov symbol of a magnetic point group</a>.
 
@@ -127,17 +127,17 @@ reversal.
 The operations of `-3'm'` in its standard setting are the identity, the two threefold rotations and
 the three twofold rotations without time reversal, and the inversion, the two threefold
 rotoinversions and the three reflections with it. They and their moments can be compared with the
-general position of the magnetic space group P3̄′m′1 in D. B. Litvin, _Magnetic Space Groups_
-(2007), No. 164.4.1318.
+general position of the magnetic space group P3̄′m′1 in Litvin's tables (2007, No. 164.4.1318).
 
 ```{example} magnetic_operations
 ```
 
-An operation of a magnetic space group is read from the same text. The next example reads three
-operations of the space group P₂bmma′: a screw rotation and a rotation with time reversal and a
-reflection without it; the product of the last two is the inversion combined with time reversal. A
-text without a moment does not state whether the operation reverses time, and is refused. How the
-magnetic point group of such a space group is found is shown in ["The magnetic point group of a
+An operation of a magnetic space group is read from the same text. The next example reads the
+operations (4), (3) and (7) of the magnetic space group P₂bmma′ (ITA 2016 Table 3.6.3.2, p. 862): a
+screw rotation and a rotation with time reversal and a reflection without it; the product of the
+last two is the inversion combined with time reversal, the operation (5). A text without a moment
+does not state whether the operation reverses time, and is refused. How the magnetic point group of
+such a space group is found is shown in ["The magnetic point group of a
 crystal"](#the-magnetic-point-group-of-a-crystal).
 
 ```{example} magnetic_operation_text
@@ -313,13 +313,13 @@ symcrys has no magnetic space groups as keys. For a group that is given by its o
 linear parts with their time reversal make a group of Cartesian operations, which symcrys identifies
 ([Groups of your own, "Matrices in a Cartesian
 frame"](own-groups.md#matrices-in-a-cartesian-frame)). The example takes the magnetic space group
-P₂bmma′ (ITA 2016 Tables 3.6.3.1 and 3.6.3.2, pp. 861–862), the eight operations of its first set
-and the anti-translation (0, 1, 0)′. Its magnetic point group is `mmm1'`. If the anti-translation is
-left out, the other eight operations give `mmm'`, a group that allows a magnetoelectric effect which
-the crystal does not have. The symbol P₂bmma′ is that of Opechowski and Guccione, which ITA uses; in
-the notation of Belov, Neronova and Smirnova (BNS), the other one in use, the group is Pₐmmn. The
-axes of this group are orthogonal, so that the matrices W are Cartesian as they stand; in another
-basis the Cartesian matrix is B·W·B⁻¹, the columns of B the basis vectors.
+P₂bmma′ again, the eight operations of the first set of its table and the anti-translation (0, 1,
+0)′. Its magnetic point group is `mmm1'`. If the anti-translation is left out, the other eight
+operations give `mmm'`, a group that allows a magnetoelectric effect which the crystal does not
+have. The symbol P₂bmma′ is that of Opechowski and Guccione, which ITA uses; in the notation of
+Belov, Neronova and Smirnova (BNS), the other one in use, the group is Pₐmmn. The axes of this group
+are orthogonal, so that the matrices W are Cartesian as they stand; in another basis the Cartesian
+matrix is B·W·B⁻¹, the columns of B the basis vectors.
 
 The key names the group and not its orientation in the crystal. A crystal whose magnetic point group
 is m′mm along its own axes has the key `mmm'`, and its magnetoelectric tensor has the components yz
@@ -379,5 +379,7 @@ The results in the reference of each language:
 - **The corundum-type oxides:** ITC Vol. D § 1.5.3.1 (pp. 118–120).
 - **What anti-translations exclude:** ITC Vol. D §§ 1.5.2.1, 1.5.7.1, 1.5.8.1 and 1.5.8.2 (pp. 113,
   134, 140, 142).
-- **Magnetic space groups, their operations and symbols:** ITA 2016 §§ 3.6.3 and 3.6.4; Litvin
-  (2007), Nos. 51.14.400 (P₂bmma′) and 164.4.1318 (P3̄′m′1), the BNS symbols in Table 1.4.
+- **Magnetic space groups, their operations and symbols:** ITA 2016 §§ 3.6.3 and 3.6.4
+  (pp. 857–863), with P₂bmma′ in Tables 3.6.3.1 and 3.6.3.2 (pp. 861–862); D. B. Litvin, _Magnetic
+  Space Groups_ (2007), Nos. 51.14.400 (P₂bmma′) and 164.4.1318 (P3̄′m′1), the BNS symbols in
+  Table 1.4.

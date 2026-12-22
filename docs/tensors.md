@@ -118,9 +118,9 @@ order, and a printed table at times others of the same form
 
 Under `321`, the point group of quartz with its twofold axis along x, the piezoelectric tensor has
 two independent components, d_xxx and d_xyz, and 25 relations between its 27 components. The example
-writes each row by its components that are not zero: d_xyy = d_yxy = d_yyx = −d_xxx and d_yxz
-= d_yzx = −d_xyz. These are the five coefficients d₁₁, d₁₂, d₁₄, d₂₅ and d₂₆ of the matrix that
-R. E. Newnham, _Properties of Materials_ (2005), prints for the class 32 (Table 12.2, p. 92).
+writes each row by its components that are not zero: d_xyy = d_yxy = d_yyx = −d_xxx and d_yxz =
+d_yzx = −d_xyz. These are the five coefficients d₁₁, d₁₂, d₁₄, d₂₅ and d₂₆ of the matrix that
+Newnham (2005, Table 12.2, p. 92) gives for the class 32.
 
 ```{example} tensor_form
 ```
@@ -235,10 +235,9 @@ polarization P; under the unitary subgroup, which gives both of them together; a
 susceptibility of the magnetic-dipole contribution, the magnetization M_i = χ_ijk E_j E_k. The
 time-odd polar susceptibility appears with the magnetic order, and the axial one is allowed in both
 states. The other components follow as for quartz, χ_xyy = χ_yxy = χ_yyx = −χ_xxx and χ_yxz = χ_yzx
-= −χ_xyz. In the literature on Cr₂O₃ y is along the twofold axis, where the frame of `321` has x,
-and χ_yyy stands in place of χ_xxx (M. Fiebig, V. V. Pavlov and R. V. Pisarev, _J. Opt. Soc. Am. B_
-**22**, 96 (2005), p. 100). The source terms of a light wave and the geometry of an experiment are
-no part of symcrys.
+= −χ_xyz. In the literature on second-harmonic generation in Cr₂O₃ y is along the twofold axis,
+where the frame of `321` has x, and χ_yyy stands in place of χ_xxx (Fiebig, Pavlov and Pisarev 2005,
+p. 100). The source terms of a light wave and the geometry of an experiment are no part of symcrys.
 
 ```{example} second_harmonic_tensors
 ```
@@ -478,11 +477,12 @@ The types of this chapter in the reference of each language:
   piezoelectricity; ITC Vol. D Table 1.5.2.4 (p. 113) for the spontaneous magnetization,
   Table 1.5.7.1 (p. 135) for piezomagnetism, and Table 1.5.8.1 (pp. 139–140) for the magnetoelectric
   effect, its forms and the toroidal moment.
-- **Second-harmonic generation:** ITC Vol. D § 1.7.2.2.1.3 (p. 185); Fiebig, Pavlov and Pisarev
-  (2005), pp. 97–100; R. R. Birss, _Symmetry and Magnetism_ (1966), Tables 4e (pp. 60–61) and 7
-  (pp. 103–108).
+- **Second-harmonic generation:** ITC Vol. D § 1.7.2.2.1.3 (p. 185); M. Fiebig, V. V. Pavlov and R.
+  V. Pisarev, _J. Opt. Soc. Am. B_ **22**, 96 (2005), pp. 97–100; R. R. Birss, _Symmetry and
+  Magnetism_ (1966), Tables 4e (pp. 60–61) and 7 (pp. 103–108); S. V. Gallego _et al._, _Acta
+  Cryst._ A**75**, 438 (2019), p. 444.
 - **Transport and time reversal:** ITC Vol. D § 1.1.1.5 (p. 5); S. Haussühl, _Physical Properties of
-  Crystals_ (2007), p. 307; S. V. Gallego _et al._, _Acta Cryst._ A**75**, 438 (2019), pp. 441–444.
-- **Quartz, silicon and Cr₂O₃:** Newnham (2005), pp. 92, 101, 111, 139; for left-handed quartz,
-  W. Kleber, J. Bohm _et al._, _Einführung in die Kristallographie_, 20th ed. (2021), § 5.6.1
-  (p. 426).
+  Crystals_ (2007), p. 307; Gallego _et al._ (2019), pp. 441–443.
+- **Quartz, silicon and Cr₂O₃:** R. E. Newnham, _Properties of Materials_ (2005), pp. 92, 101, 111,
+  139; for left-handed quartz, W. Kleber, J. Bohm _et al._, _Einführung in die Kristallographie_,
+  20th ed. (2021), § 5.6.1 (p. 426).

@@ -39,23 +39,23 @@ the mistake: the linear parts are the same.
 ```
 
 A complete list is a group, but not necessarily the group that was meant. The printed tables give
-the triplets of a centred group without its centring translations, which the reader has to add, and
-the triplets as printed are often a group of their own: the four of c2mm are complete, and are the
-group p2mm. In space, where the space group is not identified, nothing but the number of operations
-tells: the four triplets of C2/m make a complete group of four. The centring translation is an
-operation of the list, `x+1/2,y+1/2` for c2mm. The list is then right, but not complete: it is a
-list of generators, since the products of the centring translation with the triplets are not listed.
-The check is the number of operations of the group: it is the multiplicity of the general position,
-eight in both groups.
+the centring translations of a centred group once, above its triplets, and leave it to the reader to
+add them to each; the triplets by themselves are often a group of their own: the four of c2mm are
+complete, and are the group p2mm. In space, where the space group is not identified, nothing but the
+number of operations tells: the four triplets of C2/m make a complete group of four. The centring
+translation is an operation of the list, `x+1/2,y+1/2` for c2mm. The list is then right, but not
+complete: it is a list of generators, since the products of the centring translation with the
+triplets are not listed. The check is the number of operations of the group: it is the multiplicity
+of the general position, eight in both groups.
 
 ```{example} forgotten_centring
 ```
 
-The generators that the tables select are a shorter list. The translations by the basis vectors,
-printed among them, are left out, the centring translation is not. The operations that a list
-generates begin with the identity and the operations of the list; the products follow. The example
-closes P4₂/mnm from (2), (3), (5) and (9), and Ia3̄d from t(1/2,1/2,1/2), (2), (3), (5), (13) and
-(25). In the centred group each linear part belongs to two operations, which differ by the centring
+The generators that ITA selects are a shorter list. The translations by the basis vectors, printed
+among them, are left out, the centring translation is not. The operations that a list generates
+begin with the identity and the operations of the list; the products follow. The example closes
+P4₂/mnm from (2), (3), (5) and (9), and Ia3̄d from t(1/2,1/2,1/2), (2), (3), (5), (13) and (25). In
+the centred group each linear part belongs to two operations, which differ by the centring
 translation: the inversion is the linear part of the inversions through 0,0,0 and 1/4,1/4,1/4. The
 map onto the linear parts is that of a setting, shown in [Groups with translations, "The point group
 as a map"](groups-with-translations.md#the-point-group-as-a-map).

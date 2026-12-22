@@ -336,10 +336,10 @@ The asymmetric unit of a group with translations is the tabulated one, given by 
 (m,n)·(x,y) ≤ c in the plane and m·x ≤ c on the line, with integers m, n and c; the region they
 bound is computed from them: its vertices, its facets and, where it is unbounded, its directions. A
 double inequality is two of them, so that 0 ≤ x ≤ 1/2 is (−1,0)·(x,y) ≤ 0 and (2,0)·(x,y) ≤ 1 in the
-plane. A point group has no asymmetric unit. The example prints the units of `p4gm` (0 ≤ x ≤ 1/2; 0
-≤ y ≤ 1/2; y ≤ 1/2 − x), of `p6mm` and of the frieze group `p11m` (0 ≤ x ≤ 1; 0 ≤ y), unbounded
-along b. The order of the inequalities and of the vertices, and the vertices of an unbounded unit
-are stated in the conventions, ["Asymmetric units"](conventions.md#asymmetric-units).
+plane. A point group has no asymmetric unit. The example prints the units of the plane groups `p4gm`
+and `p6mm` (ITA 2016, pp. 187, 192) and of the frieze group `p11m` (ITC Vol. E, p. 35), the last
+unbounded along b. The order of the inequalities and of the vertices, and the vertices of an
+unbounded unit are stated in the conventions, ["Asymmetric units"](conventions.md#asymmetric-units).
 
 ```{example} asymmetric_units
 ```

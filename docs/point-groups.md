@@ -172,9 +172,9 @@ setting carried onto it. A zero vector throws a `SymcrysError` of the kind `'Zer
 The orbit of a direction or a face is the set of its images under the operations of the group: one
 image for each coset g·H of its site symmetry H, the given one first, in the order of the operations
 g, each with the operations that map the given one onto it. Its length is the multiplicity. The six
-faces of the orbit of (10-11) in `321` come in the order of the general faces of the class, (hkil),
-(ihkl), (kihl), (khi−l), (hik−l), (ikh−l); each of the three faces of the orbit of (11-20) is
-reached by two operations, a coset of its site symmetry `2`.
+faces of the orbit of (10-11) in `321` come in the order in which ITA lists the general faces of the
+class, (hkil), (ihkl), (kihl), (khi−l), (hik−l), (ikh−l); each of the three faces of the orbit of
+(11-20) is reached by two operations, a coset of its site symmetry `2`.
 
 ```{example} face_orbit
 ```
@@ -228,8 +228,8 @@ which occur for restricted values of the indices and have the multiplicity and t
 symmetry of the basic form but a higher eigensymmetry. Each form gives the letter and the
 multiplicity of its position, its oriented face-symmetry symbol and the operations of its face
 symmetry, its type, and the Miller indices of its first face, with letters for the indices that are
-free. Print states no rule for the order of the limiting forms of a position or for the first face
-of a form; that of symcrys and the exceptions it takes from print are stated in the conventions,
+free. ITA states no rule for the order of the limiting forms of a position or for the first face of
+a form; that of symcrys and the exceptions it takes from ITA are stated in the conventions,
 ["Crystal forms"](conventions.md#crystal-forms). The origin, which ITA lists as the position `o` of
 point forms, is no position of faces.
 
@@ -277,11 +277,12 @@ gives an array of `CrystalForm`, whose methods are `letter()`, `multiplicity()`,
 
 ### Types of crystal forms
 
-The type of a form is one of the 47 types of crystal form, with its names, its number of faces and
-its eigensymmetry, the symmetry of the form as a polyhedron of its own. A form whose eigensymmetry
-is higher than the point group is noncharacteristic: the hexagonal prism of 32 has six faces of face
-symmetry 1 and the eigensymmetry `6/mmm`. The example prints `-6m2` where ITA prints `-62m`; the
-text forms of the types and of their eigensymmetries are stated in the conventions, ["Crystal
+The type of a form is one of the 47 types of crystal form that ITA counts (others count 48, the
+sphenoid and the dome as two), with its names, its number of faces and its eigensymmetry, the
+symmetry of the form as a polyhedron of its own. A form whose eigensymmetry is higher than the point
+group is noncharacteristic: the hexagonal prism of 32 has six faces of face symmetry 1 and the
+eigensymmetry `6/mmm`. The example prints `-6m2` where ITA prints `-62m`; the text forms of the
+types and of their eigensymmetries are stated in the conventions, ["Crystal
 forms"](conventions.md#crystal-forms).
 
 ```{example} crystal_form_types
@@ -531,7 +532,7 @@ The results in the reference of each language:
 ## Sources
 
 - **Crystal forms, face symmetry and eigensymmetry:** ITA 2016 § 3.2.1.2.2 (pp. 722–723); the types
-  of crystal forms, Table 3.2.1.3 (pp. 724–726).
+  of crystal forms, Table 3.2.1.3 (pp. 724–726), and their number, p. 728.
 - **The forms and Wyckoff positions of each group:** ITA 2016 Tables 3.2.3.1 (the plane,
   pp. 742–744) and 3.2.3.2 (space, pp. 745–769).
 - **Polar directions:** ITA 2016 § 3.2.2.1.4 and Table 3.2.2.2 (p. 739).

@@ -63,9 +63,9 @@ and with a translation part.
 
 An operation is written as the triplet of a general position, the coordinates of the image of the
 point x, y, z: `-y,x-y,z+1/3`, in the plane of x, y, on the line of x. It is read in this form and
-in the spellings of print and typesetting, with an overbar over its letter, with spaces, and with
-the terms of a coordinate in any order. An operation of a magnetic group adds the image of the
-magnetic moment `[u,v,w]` after its coordinates ([Magnetic point groups, "Operations with time
+in the spellings of printed tables and of typesetting, with an overbar over its letter, with spaces,
+and with the terms of a coordinate in any order. An operation of a magnetic group adds the image of
+the magnetic moment `[u,v,w]` after its coordinates ([Magnetic point groups, "Operations with time
 reversal"](magnetic-point-groups.md#operations-with-time-reversal)). The forms that are written and
 read are stated in the conventions, ["Text form of
 operations"](conventions.md#text-form-of-operations).
@@ -128,11 +128,13 @@ A [setting](settings.md) gives its operations and its generators as such operati
 group all of them, of a [group with translations](groups-with-translations.md) one for each class
 modulo the lattice translations of its axes, a centred group with its centring translations. Both
 lists have a fixed order. For a setting that ITC prints, the operations keep the numbers (1), (2), …
-of the general position there, and the generators are those selected there, without the identity and
-the lattice translations of the axes: (2), (3) and (5) for the crystal class `-42m` and for the
-plane group `p4gm`. The rules are stated in the conventions, of the order in ["Operations and their
-order"](conventions.md#operations-and-their-order), of the generators, also for a setting that is
-not printed, in ["Settings"](conventions.md#settings).
+of the general position there, and the generators are those that ITC selects, without the identity
+and the lattice translations of the axes: (2), (3) and (5) for the plane group `p4gm`. A crystal
+class has no selected generators of its own; it takes the linear parts of those of its symmorphic
+space group with a primitive cell in the axes of the setting: `-42m` from P4̄2m, again (2), (3) and
+(5), and `32` with rhombohedral axes from R32. The rules are stated in the conventions, of the order
+in ["Operations and their order"](conventions.md#operations-and-their-order), of the generators,
+also for a setting that is not printed, in ["Settings"](conventions.md#settings).
 
 ```{example} operations_of_a_setting
 ```
@@ -248,7 +250,7 @@ reflection. Its description holds the description of its linear part, the locati
 element, written in the coordinates of the points of the element (`0,1/2,z` for an axis along c,
 `x,1/4,z` for a plane normal to b), and, where the kind has it, the screw or glide vector, the
 inversion point of a rotoinversion or the vector of a translation. Of the operations of the example,
-the first seven are (2), (3), (5), (9), (11), (13) and (16) of P4₂/mnm, where print has
+the first seven are (2), (3), (5), (9), (11), (13) and (16) of P4₂/mnm, where ITA writes
 `4⁺(0,0,1/2) 0,1/2,z` for (3); the eighth is the translation by a.
 
 The location is that of the operation as it is given. Followed by a lattice translation, an
@@ -261,10 +263,10 @@ of operations with translations".
 The settings of the plane, frieze and line groups describe their operations as well. The example
 describes operations by themselves, without a setting. No symmetry direction then tells the sign of
 an axis or a normal: it is the one with its first non-zero component positive. In the plane this
-gives the Seitz symbol of print, in space at times the opposite axis with the opposite sense:
-`z,-x,-y` is `3-_1-11` described by itself, and `3+_-11-1`, the symbol of print, described by the
-setting of `m-3m`. The axes and normals of the seven operations of P4₂/mnm have a positive first
-non-zero component in print as well, so that their symbols agree.
+gives the Seitz symbol of ITA, in space at times the opposite axis with the opposite sense:
+`z,-x,-y` is `3-_1-11` described by itself, and `3+_-11-1`, as in ITA, described by the setting of
+`m-3m`. The axes and normals of the seven operations of P4₂/mnm have a positive first non-zero
+component in ITA as well, so that their symbols agree.
 
 ```{example} affine_operation_descriptions
 ```
@@ -322,7 +324,7 @@ matrix of fractions whose determinant is not zero, and p a column of fractions.
 
 A change is written in the concise notation of ITA: the new basis vectors in the old ones, then the
 origin shift, `a-b,a+b,2c;0,0,1/2`. The basis vectors are the columns of P, whereas the coordinates
-of an operation are the rows of W. A change is read in this form, and also as print varies it:
+of an operation are the rows of W. A change is read in this form, and also in its printed variants:
 without the shift, which is then 0, in parentheses, with overbars, and with a fraction before each
 term. The shift is also read from decimals, `a,b,c;0,0,0.25`, nearly as from [floating-point
 numbers](#reading-floating-point-numbers) below; how the two differ is stated under ["Fractions
@@ -562,7 +564,8 @@ The types of this chapter in the reference of each language:
 
 ## Sources
 
-- **Kinds of operations and Seitz symbols:** ITA 2016 § 1.4.2 (pp. 50–53).
-- **The selected generators of the examples:** ITA 2006, p. 407 (P4̄2m); ITA 2016, p. 187 (p4gm).
+- **Kinds of operations:** ITA 2016 § 1.2.1 (pp. 12–13); their Seitz symbols, § 1.4.2 (pp. 50–53).
+- **The selected generators of the examples:** ITA 2006, pp. 407 (P4̄2m) and 519 (R32); ITA 2016,
+  p. 187 (p4gm).
 - **Changes of coordinates:** ITA 2016 §§ 1.5.1 and 1.5.2 (pp. 75–87), with the concise notation on
   p. 83; the cells of the lattices, Table 1.5.1.1 (pp. 77–80).

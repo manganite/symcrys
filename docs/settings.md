@@ -135,11 +135,11 @@ full symbol alone names another setting: `3 2, rhombohedral axes`, since `3 2` r
 standard setting `3 2 1`; `-3 2/m` needs none, as no other setting of `-3m` has that full symbol.
 The qualifiers are `hexagonal axes` and `rhombohedral axes`, `unique axis a`, `unique axis b` and
 `unique axis c`. A text is the key, the short or the full symbol of a setting in the Hermann–Mauguin
-[spellings that a key is read in](families.md#reading-a-symbol) (the overbar and the prime as print
-and typesetting write them, `m3m`, names in common use such as `pmg` for the plane group `p2mg`),
-with or without spaces, and its qualifier in any case and with any white space. A Schoenflies symbol
-names a group but none of its settings, and is refused as the text of a setting. Every setting is
-read back from its text as the same setting.
+[spellings that a key is read in](families.md#reading-a-symbol) (the overbar and the prime as
+printed tables and typesetting write them, `m3m`, names in common use such as `pmg` for the plane
+group `p2mg`), with or without spaces, and its qualifier in any case and with any white space. A
+Schoenflies symbol names a group but none of its settings, and is refused as the text of a setting.
+Every setting is read back from its text as the same setting.
 
 ```{example} setting_text
 ```
@@ -255,3 +255,11 @@ The setting in the reference of each language:
 <a href="rust/symcrys/struct.Setting.html">`Setting`</a> (Rust),
 {py:class}`~symcrys.Setting` (Python),
 <a href="ts/classes/Setting.html">`Setting`</a> (TypeScript).
+
+## Sources
+
+- **Settings and the changes between them:** ITA 2016 § 1.5.1 (p. 75), Tables 1.5.1.1 (pp. 77–80)
+  and 1.5.4.4 (pp. 97–98).
+- **The settings of the groups:** ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes; ITC
+  Vol. D Table 1.5.2.3 (pp. 111–112) for the black-and-white groups.
+- **The symmetry directions of a symbol:** ITA 2016 Table 2.1.3.1 (p. 151).

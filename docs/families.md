@@ -83,14 +83,14 @@ magnetic point group of its parts, and its property `kind` tells them apart.
 
 ### Reading a symbol
 
-A symbol is read in the spellings that print and typesetting give it: the short or the full symbol,
-with or without spaces; a cubic symbol without the overbar on its 3 (`m3m`); the overbar also as a
-minus sign, as a combining overline after its digit, or in LaTeX (`\bar{3}`); the prime also as `′`
-or `’`; and, for a crystal class or a magnetic point group, the Schoenflies symbol of the group.
-Some names in common use that are not those of ITC are read as well: older short symbols of the
-plane groups (`pmg` for `p2mg`) and `p2` for the frieze group `p211`; the symbol written is always
-that of ITC. The reading never changes the meaning of a symbol: a text that names no group of the
-family is [refused](numbers.md#errors), and no symbol of the catalogue names two groups of one
+A symbol is read in the spellings of printed tables and of typesetting: the short or the full
+symbol, with or without spaces; a cubic symbol without the overbar on its 3 (`m3m`); the overbar
+also as a minus sign, as a combining overline after its digit, or in LaTeX (`\bar{3}`); the prime
+also as `′` or `’`; and, for a crystal class or a magnetic point group, the Schoenflies symbol of
+the group. Some names in common use that are not those of ITC are read as well: older short symbols
+of the plane groups (`pmg` for `p2mg`) and `p2` for the frieze group `p211`; the symbol written is
+always that of ITC. The reading never changes the meaning of a symbol: a text that names no group of
+the family is [refused](numbers.md#errors), and no symbol of the catalogue names two groups of one
 family. The spellings that are read are listed in the conventions of the crate,
 ["Symbols"](conventions.md#symbols).
 
@@ -144,8 +144,8 @@ products with the inversion; of a crystal class and a magnetic point group also 
 symbol. A magnetic point group is centrosymmetric where it holds the inversion without time reversal
 (`-1'` and `m'm'm'` are not), and is polar, enantiomorphic and of a Laue class as its crystal class
 is. Of a group with translations, the key gives its number. Of the 32 crystal classes, 10 are polar
-(pyroelectric), 11 enantiomorphic and 11 centrosymmetric; the last are the Laue classes, each its
-own.
+(pyroelectric), 11 enantiomorphic and 11 centrosymmetric. The centrosymmetric ones are the 11 Laue
+classes: each is its own Laue class.
 
 ```{example} key_properties
 ```
