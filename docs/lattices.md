@@ -1,22 +1,21 @@
 # Lattices and the classifications
 
-Lattices are the second building block of the groups with translations, beside the point groups;
-"the Bravais groups of lattices provide a link between lattices and point groups, the two building
-blocks of space groups" (ITA 2016 § 1.3.4.3, p. 36). What describes a basis, a cell or a lattice
-in every dimension belongs to the lattices: the basis of a lattice, the parameters of a cell and
-the restrictions on them, the Bravais lattices and their cells, the lattice systems with their
+Lattices are the second building block of the groups with translations, beside the point groups. The
+two are linked by the symmetry of the lattices themselves: the point group of a lattice, its
+holohedry, is again a point group of the catalogue. What describes a basis, a cell or a lattice in
+every dimension belongs to the lattices: the basis of a lattice, the parameters of a cell and the
+restrictions on them, the Bravais lattices and their cells, the lattice systems with their
 holohedries, and the axial systems. What classifies point groups, the crystal systems and crystal
-families, belongs to the point groups. In Rust and in Python, the lattices are the module
-`lattices` and the crystal systems and crystal families are in the modules of the point groups; the
-TypeScript package exports all of them at its top level.
+families, belongs to the point groups. In Rust and in Python, the lattices are the module `lattices`
+and the crystal systems and crystal families are in the modules of the point groups; the TypeScript
+package exports all of them at its top level.
 
-ITA classifies groups and lattices in several ways, and symcrys keeps four of them apart: the
-crystal system of a point group, the lattice system of a lattice, the crystal family that joins
-the two, and the conventional coordinate system of a setting. What each is of, what it decides and
-its print sources are stated in the conventions,
-["Classifications"](conventions.md#classifications). They are easily confused, because their names
-overlap: "hexagonal" names a crystal system, a crystal family, a lattice system and a kind of axes.
-The section ["The class -3m in the four
+Groups and lattices are classified in several ways, and symcrys keeps four of them apart: the
+crystal system of a point group, the lattice system of a lattice, the crystal family that joins the
+two, and the conventional coordinate system of a setting. What each is of and what it decides is
+stated in the conventions, ["Classifications"](conventions.md#classifications). They are easily
+confused, because their names overlap: "hexagonal" names a crystal system, a crystal family, a
+lattice system and a kind of axes. The section ["The class -3m in the four
 classifications"](#the-class--3m-in-the-four-classifications) below reads them for one class.
 
 ## Crystal systems and crystal families
@@ -24,27 +23,25 @@ classifications"](#the-class--3m-in-the-four-classifications) below reads them f
 A point group acts on a lattice where each of its operations maps the lattice onto itself. Lattices
 whose shape is more special than the point group asks for do not count, as a cubic one for a point
 group with a single threefold axis. Such a point group, if it has no sixfold rotation or
-rotoinversion, acts both on hexagonal and on rhombohedral lattices; one with a sixfold rotation
-acts on hexagonal lattices only (ITA 2016, p. 40). The lattices themselves are classified in the
-next section, by their own symmetry.
+rotoinversion, acts both on hexagonal and on rhombohedral lattices; one that has such an operation
+acts on hexagonal lattices only, since a rhombohedral lattice does not have that symmetry. The
+lattices themselves are classified in the next section, by their own symmetry.
 
-A crystal system joins the crystal classes that act on the same Bravais types of lattices; it is
-the same in every setting of a group. A crystal family is the smallest classification made of
-whole crystal systems and whole lattice systems: the trigonal and the hexagonal crystal systems of
-space form the hexagonal crystal family, and every other crystal family is one crystal system. A
-crystal system gives its crystal family and the lattice systems on whose lattices its classes act,
-two for the trigonal system; a crystal family has the symbol of ITA Table 2.1.1.1 (p. 143), the
-first letter of the symbols of its Bravais lattices. In the plane, the crystal families coincide
-with the crystal systems; the oblique, rectangular and square families have the symbols m, o and t
-of their second names in the table, monoclinic, orthorhombic and tetragonal. On the line there is
-one crystal family, one crystal system and one Bravais lattice, which need no name (ITA § 2.1.3.16,
-p. 172), and so one lattice system; symcrys has no type for them.
+A crystal system joins the crystal classes that act on the same Bravais types of lattices; it is the
+same in every setting of a group. A crystal family is the smallest classification made of whole
+crystal systems and whole lattice systems: the trigonal and the hexagonal crystal systems of space
+form the hexagonal crystal family, and every other crystal family is one crystal system. A crystal
+system gives its crystal family and the lattice systems on whose lattices its classes act, two for
+the trigonal system; a crystal family has as its symbol the first letter of the symbols of its
+Bravais lattices. In the plane, the crystal families coincide with the crystal systems; the oblique,
+rectangular and square families have the symbols m, o and t, from their second names monoclinic,
+orthorhombic and tetragonal. On the line there is only one crystal family, crystal system, lattice
+system and Bravais lattice; they need no name, and symcrys has no type for them.
 
-The example lists, for each crystal system of space and of the plane, its classes, which are
-those of ITA Table 2.1.1.1. Each class is written by its key ([Families and keys,
-"Keys"](families.md#keys)), which names the class and not a setting: `-3m` is the class,
-in any of its settings. The table prints the class `-6m2` by the symbol of its other setting,
-`-62m`.
+The example lists, for each crystal system of space and of the plane, its classes. Each class is
+written by its key ([Families and keys, "Keys"](families.md#keys)), which names the class and not a
+setting: `-3m` is the class, in any of its settings, and `-6m2` the class that ITA also names by its
+other setting, `-62m`.
 
 ```{example} crystal_systems
 ```
@@ -89,14 +86,13 @@ groups, the plane groups and the frieze groups answer `crystalSystem()`.
 
 ## Lattice systems and Bravais lattices
 
-A lattice system joins the Bravais lattices of one holohedry, the point symmetry of its lattices.
-It is a property of a lattice, the same on whatever axes the lattice is described: a lattice hR
+A lattice system joins the Bravais lattices of one holohedry, the point symmetry of its lattices. It
+is a property of a lattice, the same on whatever axes the lattice is described: a lattice hR
 described on hexagonal axes is rhombohedral. The Bravais lattices are named by their symbols, the
-symbol of the crystal family and a letter of the centring (ITA Table 1.3.4.1, p. 39; for the
-plane, Table 2.1.1.1, p. 143). A Bravais lattice is centred where its conventional cell holds
-lattice points besides its corners; the conventional cell of hR is the triple obverse cell on
-hexagonal axes, so that hR is centred. Each holohedry is a crystal class or a plane point group,
-the key of [Families and keys, "Keys"](families.md#keys).
+symbol of the crystal family and a letter of the centring. A Bravais lattice is centred where its
+conventional cell holds lattice points besides its corners; the conventional cell of hR is the
+triple obverse cell on hexagonal axes, so that hR is centred. Each holohedry is a crystal class or a
+plane point group, the key of [Families and keys, "Keys"](families.md#keys).
 
 ```{example} lattice_systems
 ```
@@ -142,8 +138,8 @@ of a setting name. Every setting of a hexagonal class has hexagonal axes; only t
 have settings on rhombohedral axes as well. On the coordinate system depend the symmetry directions
 along which the symbol of the setting reads, the restrictions on the parameters of its cell, its
 Cartesian basis and, on hexagonal axes, the Bravais–Miller [indices of directions and
-faces](point-groups.md#directions-and-faces). The conventions state the rule and its print sources
-and work through the examples shown here, `-3m` on its two axes and `321` beside `312`,
+faces](point-groups.md#directions-and-faces). The conventions state the rule and work through the
+examples shown here, `-3m` on its two axes and `321` beside `312`,
 ["Classifications"](conventions.md#classifications).
 
 The setting `-3 2/m 1` of `-3m` has hexagonal axes, the setting `-3 2/m` rhombohedral axes: the
@@ -216,11 +212,10 @@ is a lattice system, of the lattices hR, and a kind of axes, which some settings
 classes have and others do not. A lattice hR is thus rhombohedral by its lattice system and
 hexagonal by its crystal family.
 
-ITA takes `-3m` as its example as well: it "shows that lattice systems do not classify point
-groups, because depending on the chosen basis a point group in this geometric crystal class belongs
-to either the hexagonal or the rhombohedral lattice system" (§ 1.3.4.4.2, p. 39). ITA counts a point
-group given in a basis to the lattice that this basis spans; symcrys asks a setting for its axes
-instead, which come to the same for a point group.
+Counted by the lattice that its basis spans, as ITA counts a point group given in a basis, `-3m`
+belongs to the hexagonal lattice system on hexagonal axes and to the rhombohedral one on
+rhombohedral axes: lattice systems classify lattices, not point groups. symcrys asks a setting for
+its axes instead, which come to the same for a point group.
 
 ```{example} classifications_of_a_class
 ```
@@ -259,19 +254,18 @@ and an array of `PlaneLatticeSystem`, each written by the `format` of its namesp
 
 The parameters of a cell are its edge lengths a, b, c and its angles α, β, γ in degrees, in the
 plane a, b and γ. The operations of a point group in a setting restrict them: they give the
-parameters to be determined, the parameters that are equal, the angles they fix and the angles
-that are conventionally taken non-acute, as ITA Table 2.1.1.1 (p. 143) gives them. symcrys
-computes them from the metric tensors that the operations keep. They belong to the coordinate
-system of the setting, not to a lattice system: the example gives them for every setting of each
-holohedry, with its crystal system and its axes. Of `2/m`, the setting with the unique axis a is one
-that the conventions, ["Settings"](conventions.md#settings), derive from those ITA prints.
+parameters to be determined, the parameters that are equal, the angles they fix and the angles that
+are conventionally taken non-acute. symcrys computes them from the metric tensors that the
+operations keep. They belong to the coordinate system of the setting, not to a lattice system: the
+example gives them for every setting of each holohedry, with its crystal system and its axes. Of
+`2/m`, the setting with the unique axis a is one that the conventions,
+["Settings"](conventions.md#settings), derive from those ITA prints.
 
 The two settings of `-3m` on hexagonal axes, `-3 2/m 1` and `-3 1 2/m`, have the same restrictions,
-but only the first occurs with a lattice hR described on hexagonal axes, in its triple obverse
-cell. ITA gives the lattice hR on hexagonal axes no tertiary symmetry directions (Table 2.1.3.1,
-p. 151), and the space groups P3̄1m and P3̄1c, of the orientation `-3 1 2/m`, have the lattice hP
-only (Table 1.3.4.3, p. 40): of the twelve operations of `-3 1 2/m`, only six map the centring of
-the obverse cell onto a centring, while all twelve of `-3 2/m 1` do.
+but only the first occurs with a lattice hR described on hexagonal axes, in its triple obverse cell.
+All twelve operations of `-3 2/m 1` map the centring translations of the obverse cell onto one
+another, but only six of the twelve of `-3 1 2/m` do; the other six lead to the reverse cell. The
+space groups of this orientation, P3̄1m and P3̄1c, therefore have the lattice hP only.
 
 ```{example} cell_restrictions
 ```
@@ -284,17 +278,16 @@ the obverse cell onto a centring, while all twelve of `-3 2/m 1` do.
 
 `CellRestrictions` (`symcrys::lattices`) has the fields `parameters`, a `Vec<CellParameter>`,
 `equal_parameters`, `fixed_angles`, pairs of a `CellAngle` and its value in degrees, and
-`non_acute_angles`. `CellParameter` and `CellAngle` are written by `Display` as ITA writes them:
-`a`, `b`, `c`, `α`, `β`, `γ`.
+`non_acute_angles`. `CellParameter` and `CellAngle` are written by `Display`: `a`, `b`, `c`, `α`,
+`β`, `γ`.
 ````
 
 ````{tab-item} Python
 :sync: python
 
-`CellRestrictions` (`symcrys.lattices`) has the attributes `parameters`, a list of
-`CellParameter`, `equal_parameters`, `fixed_angles`, pairs of a `CellAngle` and its value in
-degrees, and `non_acute_angles`. `str()` writes a `CellParameter` or a `CellAngle` as ITA writes it:
-`a`, `b`, `c`, `α`, `β`, `γ`.
+`CellRestrictions` (`symcrys.lattices`) has the attributes `parameters`, a list of `CellParameter`,
+`equal_parameters`, `fixed_angles`, pairs of a `CellAngle` and its value in degrees, and
+`non_acute_angles`. `str()` writes a `CellParameter` or a `CellAngle`: `a`, `b`, `c`, `α`, `β`, `γ`.
 ````
 
 ````{tab-item} TypeScript
@@ -302,24 +295,23 @@ degrees, and `non_acute_angles`. `str()` writes a `CellParameter` or a `CellAngl
 
 `CellRestrictions` is a readonly object with the properties `parameters`, `equalParameters`,
 `fixedAngles`, pairs of a `CellAngle` and its value in degrees, and `nonAcuteAngles`.
-`CellParameter.format` and `CellAngle.format` write a parameter or an angle as ITA writes it: `a`,
-`b`, `c`, `α`, `β`, `γ`.
+`CellParameter.format` and `CellAngle.format` write a parameter or an angle: `a`, `b`, `c`, `α`,
+`β`, `γ`.
 ````
 `````
 
 ## The basis of a lattice
 
-A lattice of two or three dimensions has infinitely many bases (ITA § 1.3.2.1, p. 22). A basis of
-a lattice of N dimensions, 1 ≤ N ≤ 3, is one of them: N vectors in Cartesian coordinates, the
-columns of its matrix. It is made from the parameters of a cell, in the Cartesian system of the
-conventions, ["Cartesian frame"](conventions.md#cartesian-frame), from its matrix, or for a setting
-of a point group in the [Cartesian frame of the
-setting](operations.md#the-cartesian-frame-of-a-setting). A basis gives its metric tensor, its
-reciprocal basis (a_i · a*_j = δ_ij, without the factor 2π of physics), the Cartesian vectors of
-directions and of the normals of faces, the angles between them, and its parameters. It also tells
-which operations of a list lie in the Bravais group of the lattice it spans, the integer matrices W
-that keep its metric G, WᵀGW = G (ITA § 1.3.3.1, p. 29), within a tolerance whose measure the
-conventions state, ["Metric of a cell"](conventions.md#metric-of-a-cell); how it is chosen for a
+A lattice of two or three dimensions has infinitely many bases. A basis of a lattice of N
+dimensions, 1 ≤ N ≤ 3, is one of them: N vectors in Cartesian coordinates, the columns of its
+matrix. It is made from the parameters of a cell, in the Cartesian system of the conventions,
+["Cartesian frame"](conventions.md#cartesian-frame), from its matrix, or for a setting of a point
+group in the [Cartesian frame of the setting](operations.md#the-cartesian-frame-of-a-setting). A
+basis gives its metric tensor, its reciprocal basis (a_i · a*_j = δ_ij, without the factor 2π of
+physics), the Cartesian vectors of directions and of the normals of faces, the angles between them,
+and its parameters. It also tells which operations of a list lie in the Bravais group of the lattice
+it spans, the integer matrices W that keep its metric G, WᵀGW = G, within a tolerance whose measure
+the conventions state, ["Metric of a cell"](conventions.md#metric-of-a-cell); how it is chosen for a
 measured cell is shown in [Numbers, tolerances and errors, "Choosing a
 tolerance"](numbers.md#choosing-a-tolerance). That is the lattice the basis spans, not a centred
 lattice described in the same cell: the triple hexagonal cell of a lattice hR, taken as a basis,
@@ -327,9 +319,9 @@ spans a lattice hP, whose metric all 24 operations of `6/mmm` keep, while only t
 holohedry `-3m` map the lattice hR onto itself.
 
 In the example all 24 operations of `6/mmm` keep the metric of a hexagonal cell, and only four keep
-that of a cell with a ≠ b. The last basis is the primitive cell of the lattice cF that ITA Table
-1.5.1.1 (p. 77) gives, (b + c)/2, (a + c)/2, (a + b)/2 of a cubic cell of edge 1: its parameters
-are those of a rhombohedral cell with α = 60°, while its lattice is cubic.
+that of a cell with a ≠ b. The last basis is the primitive cell of the lattice cF, (b + c)/2, (a +
+c)/2, (a + b)/2 of a cubic cell of edge 1: its parameters are those of a rhombohedral cell with α =
+60°, while its lattice is cubic.
 
 ```{example} lattice_basis
 ```
@@ -379,21 +371,22 @@ direction or a face is a `Uvw` or an `Hkl`, or an array of `Rational` or of `num
 
 ## The cells of the Bravais lattices
 
-The lattices aP and cP have their conventional cell only. Every other Bravais lattice of space
-has, besides its conventional cell, the cells that ITA Table 1.5.1.1 (pp. 77–80) gives: the
-primitive cells of the lattices I and F and of hR, the cells of the other settings of the
-orthorhombic lattices, the cell choices and unique axes of the monoclinic ones, and further cells
-of the tetragonal, hexagonal and rhombohedral lattices, among them the C-centred orthohexagonal
-cells C₁–C₃ and the triple hexagonal cells H₁–H₃ of hP, and the triple hexagonal cells R₁–R₃ of hR
-in the obverse and the reverse setting. The basis of a cell is given in the conventional cell of
-the standard setting, and the change from one cell of a lattice to another is computed exactly, as
-a [change of coordinates](operations.md#changes-of-coordinates) (P, 0) written by its basis vectors
-and origin. How the cells are named and written is stated in the conventions, ["Changes of
-coordinates"](conventions.md#changes-of-coordinates), and the text of a change in ["Text form of
-changes of coordinates"](conventions.md#text-form-of-changes-of-coordinates). In the example, the
-changes are those that Table 1.5.1.1 (pp. 77–79) prints from the primitive rhombohedral cell to the
-triple hexagonal cell R₁ in the obverse and in the reverse setting, from the hexagonal cell P to C₁
-and to H₁, and from I to P.
+A lattice can be described in infinitely many cells. For the Bravais lattices of space symcrys has
+the conventional cell and those that ITA 2016 lists beside it in Table 1.5.1.1 (pp. 77–80): none for
+aP and cP, and for the others the primitive cells of the lattices I and F and of hR, the cells of
+the other settings of the orthorhombic lattices, the cell choices and unique axes of the monoclinic
+ones, and further cells of the tetragonal, hexagonal and rhombohedral lattices, among them the
+C-centred orthohexagonal cells C₁–C₃ and the triple hexagonal cells H₁–H₃ of hP, and the triple
+hexagonal cells R₁–R₃ of hR in the obverse and the reverse setting. The basis of a cell is given in
+the conventional cell of the standard setting, and the change from one cell of a lattice to another
+is computed exactly, as a [change of coordinates](operations.md#changes-of-coordinates) (P, 0)
+written by its basis vectors and origin. How the cells are named and written is stated in the
+conventions, ["Changes of coordinates"](conventions.md#changes-of-coordinates), and the text of a
+change in ["Text form of changes of
+coordinates"](conventions.md#text-form-of-changes-of-coordinates). The example gives the changes
+from the primitive rhombohedral cell to the triple hexagonal cell R₁ in the obverse and in the
+reverse setting, from the hexagonal cell P to C₁ and to H₁, and from I to P, which can be compared
+with that table.
 
 ```{example} lattice_cells
 ```
@@ -433,10 +426,9 @@ the standard setting.
 ````
 `````
 
-The main types of this chapter in the reference of each language, where the reference of the crate
-cites the print source of each; the module of the lattices holds the others, among them the kinds
-of cells (<a href="rust/symcrys/lattices/index.html">`lattices`</a> in Rust,
-{py:mod}`symcrys.lattices` in Python):
+The main types of this chapter in the reference of each language; the module of the lattices holds
+the others, among them the kinds of cells (<a href="rust/symcrys/lattices/index.html">`lattices`</a>
+in Rust, {py:mod}`symcrys.lattices` in Python):
 
 | Type                   | Rust                                                                                                                                                                                | Python                                                                                                         | TypeScript                                                                                                                             |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -450,3 +442,16 @@ of cells (<a href="rust/symcrys/lattices/index.html">`lattices`</a> in Rust,
 | Restrictions of a cell | <a href="rust/symcrys/lattices/struct.CellRestrictions.html">`CellRestrictions`</a>                                                                                                 | {py:class}`~symcrys.lattices.CellRestrictions`                                                                 | <a href="ts/interfaces/CellRestrictions.html">`CellRestrictions`</a>                                                                   |
 | Basis of a lattice     | <a href="rust/symcrys/lattices/struct.LatticeBasis.html">`LatticeBasis`</a>                                                                                                         | {py:class}`~symcrys.lattices.LatticeBasis`                                                                     | <a href="ts/classes/LatticeBasis.html">`LatticeBasis`</a>                                                                              |
 | Cell of a lattice      | <a href="rust/symcrys/lattices/enum.LatticeCell.html">`LatticeCell`</a>                                                                                                             | {py:class}`~symcrys.lattices.LatticeCell`                                                                      | <a href="ts/types/LatticeCell.html">`LatticeCell`</a>                                                                                  |
+
+## Sources
+
+- **Lattices, their bases and their Bravais groups:** ITA 2016 §§ 1.3.2.1, 1.3.3.1 and 1.3.4.3
+  (pp. 22, 29, 36).
+- **Crystal systems, lattice systems and crystal families:** ITA 2016 § 1.3.4.4 (pp. 39–40), which
+  takes the class -3m as an example as well, and Table 2.1.1.1 (p. 143); on the line, § 2.1.3.16
+  (p. 172).
+- **The Bravais lattices and their cells:** ITA 2016 Tables 1.3.4.1 (p. 39) and 1.5.1.1
+  (pp. 77–80).
+- **The restrictions on the parameters of a cell:** ITA 2016 Table 2.1.1.1 (p. 143).
+- **The orientations and lattices of the trigonal groups:** ITA 2016 Tables 1.3.4.3 (p. 40) and
+  2.1.3.1 (p. 151).

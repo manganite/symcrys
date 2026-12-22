@@ -1,5 +1,5 @@
-// Operations of a magnetic space group read from the text that ITA prints, with and without time
-// reversal, a product of two of them, and a text that does not state the time reversal.
+// Operations of a magnetic space group read from their text, with and without time reversal, a
+// product of two of them, and a text that does not state the time reversal.
 
 import { SymcrysError, SymOp } from 'symcrys';
 

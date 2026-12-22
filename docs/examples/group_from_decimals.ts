@@ -1,5 +1,5 @@
-// The operations of P3₁21 (ITA 2006 p. 511) as another program writes them: integer matrices with
-// translations in floating point, and triplets with rounded decimals. Each list is the whole group.
+// The operations of P3₁21 as another program writes them: integer matrices with translations in
+// floating point, and triplets with rounded decimals. Each list is the whole group.
 
 import { AffineGroup, SymcrysError, SymOp } from 'symcrys';
 

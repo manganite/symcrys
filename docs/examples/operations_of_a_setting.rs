@@ -1,4 +1,4 @@
-//! The operations of a setting in their order, numbered from 1 as ITA numbers them, and the
+//! The operations of a setting in their order, numbered from 1 as in a general position, and the
 //! numbers of its generators: of the crystal class -42m and of the plane group p4gm.
 
 use std::fmt::Display;

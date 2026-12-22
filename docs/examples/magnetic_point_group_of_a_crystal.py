@@ -1,6 +1,6 @@
-"""The magnetic point group of a magnetic space group of ITA that is given by its operations,
-with the translation that is combined with time reversal and, wrongly, without it; and the
-properties that each of the two groups allows."""
+"""The magnetic point group of a magnetic space group that is given by its operations, with the
+translation that is combined with time reversal and, wrongly, without it; and the properties that
+each of the two groups allows."""
 
 from symcrys import CartesianGroup, CartesianOp, SymOp
 

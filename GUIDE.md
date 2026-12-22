@@ -82,9 +82,9 @@ bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
   results (`x,-y,z`, `h,0,l`, symbols) is formatted output of computed structures.
 - **`references/` is only the anchor of the tests**, never the source of an API result.
 - **Names say what a thing is in crystallographic terms.** The usual notation of the field (symbols,
-  Wyckoff letters, Miller indices, group numbers) is used as it is. A print source is cited in a
-  comment or in rustdoc, never in a name of library code; test-only code may be named after the
-  anchor it checks.
+  Wyckoff letters, Miller indices, group numbers) is used as it is. A print source is cited in
+  `docs/conventions.md`, in a comment or in rustdoc (§7), never in a name of library code;
+  test-only code may be named after the anchor it checks.
 - **Equivalent things are named by one recognisable scheme**, so that the name of one tells the
   names of the others.
 
@@ -263,7 +263,8 @@ bug, which an issue or the epic of a plan lists.
   `docs/conventions.md` and a test that measures its margin over every group of the catalogue in
   random orientations. Public are `EPSILON`,
   `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
-  are `pub(crate)` in the same module.
+  are `pub(crate)` in the same module. The derivation of a bound stays in its
+  rustdoc (§7 names the place of every other anchor).
 - **One cache per kind of result.** An expensive result that the crate computes again for the same
   input is cached once: the resolved settings and the other results of the catalogue in the caches
   of the catalogue, one per kind of result and keyed by its keys, a result of another kind (the
@@ -547,14 +548,15 @@ say how the API is carried over.
   sentence on it (`pass magnetic=True`, `pass { magnetic: true }`).
 - **Types.** Python ships complete stubs and `py.typed`, checked by `mypy --strict` and `stubtest`;
   TypeScript ships declarations under `strict`, without `any`.
-- **Documentation.** The doc comment of an item of a binding is written in the binding's source,
-  for the users of its language, with an example in that language that runs and states its
-  results, which a test of the binding checks, for the members of classes as well; it names the
-  concept as the crate's rustdoc does and links the guide of the documentation site for the
-  concept and the crate's rustdoc for its print sources. A doc comment, a message and a comment a
-  user reads speak the terms of the binding's language: no item, type or spelling of Rust
-  (`SymOp::parse`, `Option`, `i64`, `Vec`), which a test of each binding looks for in its
-  declarations or stubs and in its messages.
+- **Documentation.** The doc comment of an item of a binding is written in the binding's source, for
+  the users of its language, with an example in that language that runs and states its results,
+  which a test of the binding checks, for the members of classes as well. Its first sentence says
+  what the item is or answers, in the words of the crate's rustdoc, and stands alone; it names a
+  print source where the crate's rustdoc does (§7), as the citation itself, and links the guide of
+  the documentation site for the concept. A doc comment, a message and a comment a user reads speak
+  the terms of the binding's language: no item, type or spelling of Rust (`SymOp::parse`, `Option`,
+  `i64`, `Vec`), which a test of each binding looks for in its declarations or stubs and in its
+  messages.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
   whose result the crate's tests anchor in print, with the printed values as expected values, and
   the boundary on each of its failures and every kind of error.
@@ -611,9 +613,15 @@ say how the API is carried over.
   of persons, no dates of decisions, no quotations from conversations, no issue numbers in what
   users read. A rule may carry a one-line reason where that prevents reopening a question.
   `tests/wording.rs` enforces this.
-- **One description of every public item of the crate: its rustdoc comment**, where print sources
-  are cited; the doc comment of an item of a binding describes it for its language and links there
-  (§5, "Bindings").
+- **One description of every public item of the crate: its rustdoc comment.** It says what the user
+  gets, and names a print source, last, only where the user needs it to compare or to choose. Every
+  other anchor is in `docs/conventions.md` or at the data, in a comment or in the rustdoc of a
+  private item. The doc comment of an item of a binding describes it for its language (§5,
+  "Bindings").
+- **The guide of the site speaks for itself**: it names the standards it follows once, at the front,
+  and explains in its own words. A citation with its page stands in the text only where the reader
+  compares an output with print, for a fact of experiment or history, or where the literature
+  differs; what a chapter rests on is listed in its section "Sources".
 - **Everything shown runs**: examples in rustdoc and in the README are doctests; so are the examples
   of the bindings and of the documentation site, each in its language.
 - **The README is short**: what the crate is, how to add it, one example, how to develop.
