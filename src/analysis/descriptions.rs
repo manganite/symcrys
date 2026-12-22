@@ -24,8 +24,6 @@ pub use affine::{AffineOperationDescription, AffineOperationKind};
 /// the identity, a rotation or a reflection in a line: the inversion of the plane is the
 /// rotation 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum OperationKind {
     /// The identity 1.
@@ -58,9 +56,63 @@ impl OperationKind {
     ];
 }
 
+impl std::fmt::Display for OperationKind {
+    /// Writes the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
+    /// case: `identity` (the "identity operation", printed `Identity` in Table 2.1.2.1, p. 145),
+    /// `inversion`, `rotation`, `rotoinversion` or `reflection`.
+    ///
+    /// ```
+    /// use symcrys::OperationKind;
+    ///
+    /// assert_eq!(OperationKind::Rotoinversion.to_string(), "rotoinversion");
+    /// ```
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Identity => "identity",
+            Self::Inversion => "inversion",
+            Self::Rotation => "rotation",
+            Self::Rotoinversion => "rotoinversion",
+            Self::Reflection => "reflection",
+        })
+    }
+}
+
+impl std::str::FromStr for OperationKind {
+    type Err = crate::error::Error;
+
+    /// Reads the name as [`Display`](std::fmt::Display) writes it, its words separated by any
+    /// white space and in any case.
+    ///
+    /// ```
+    /// use symcrys::OperationKind;
+    ///
+    /// assert_eq!("Reflection".parse::<OperationKind>()?, OperationKind::Reflection);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for any other text.
+    fn from_str(text: &str) -> crate::error::Result<Self> {
+        crate::error::named("OperationKind::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a kind of operation";
+            crate::catalogue::read_name(text, &Self::ALL, &[]).ok_or_else(|| {
+                crate::error::Error::Parse {
+                    operation: OPERATION,
+                    input: text.to_string(),
+                    expected: crate::error::one_of("a kind of point operation", Self::ALL).into(),
+                }
+            })
+        })
+    }
+}
+
 /// The sense of a rotation or rotoinversion of order 3, 4 or 6 (ITA 2016 § 1.4.2.1, p. 50): `+`
 /// for a rotation by +360°/n, counter-clockwise seen from the tip of the axis towards the origin;
 /// for a rotoinversion that of its rotation. In the plane `+` is the sense that turns a towards b.
+/// It has no text form, unlike the other kinds of a description: print names no sense, it writes
+/// only the superscript of a symbol (`3⁺`), which the text of an [`OperationDescription`] writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]

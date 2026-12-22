@@ -73,8 +73,37 @@ export const SymmetryElementKind: {
    * ```
    */
   compare(a: SymmetryElementKind, b: SymmetryElementKind): -1 | 0 | 1;
+  /**
+   * The text form, the word that the printed names of the kind share in every dimension: `mirror`,
+   * `glide`, `rotation`, `screw`, `rotoinversion` or `inversion centre`, which {@link SymmetryElementKind.parse} reads.
+   *
+   * @throws TypeError where `x` is no `SymmetryElementKind`.
+   * @example
+   * ```ts
+   * import { SymmetryElementKind } from 'symcrys';
+   *
+   * SymmetryElementKind.format('Centre'); // => 'inversion centre'
+   * ```
+   */
+  format(x: SymmetryElementKind): string;
+  /**
+   * The member whose text form {@link SymmetryElementKind.format} writes, read in any case, and every name of the kind that ITA 2016 Tables 1.2.3.1 (p. 20) and
+   * 2.1.2.1 (p. 145) print (`mirror plane`, `mirror line`, `rotation point`, `centre of symmetry`, …).
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { SymmetryElementKind } from 'symcrys';
+   *
+   * SymmetryElementKind.parse('Mirror Line'); // => 'Mirror'
+   * ```
+   */
+  parse(text: string): SymmetryElementKind;
 } = Object.freeze({
   ALL: members.SymmetryElementKind,
+  format: (x: SymmetryElementKind) => call(() => native.symmetry_element_kind_format(x)),
+  parse: (text: string) => call(() => native.symmetry_element_kind_parse(text)) as SymmetryElementKind,
   compare: (a: SymmetryElementKind, b: SymmetryElementKind) =>
     call(() => native.symmetry_element_kind_compare(a, b)),
 });

@@ -241,3 +241,44 @@ fn no_direction_of_the_line_has_a_rotation_or_a_rotoinversion() {
         }
     }
 }
+
+#[test]
+fn every_kind_of_operation_reads_back_from_its_name() {
+    use crate::analysis::AffineOperationKind;
+    use crate::error::Error;
+    for kind in AffineOperationKind::ALL {
+        let name = kind.to_string();
+        assert_eq!(name, name.to_lowercase());
+        let shouted = format!(" {} ", name.to_uppercase().replace(' ', " \t "));
+        assert_eq!(shouted.parse(), Ok(kind), "{shouted:?}");
+    }
+    for kind in OperationKind::ALL {
+        assert_eq!(kind.to_string().parse(), Ok(kind));
+        assert_eq!(
+            kind.to_string()
+                .parse::<AffineOperationKind>()
+                .map(|k| k.to_string()),
+            Ok(kind.to_string())
+        );
+    }
+    assert_eq!(
+        AffineOperationKind::GlideReflection.to_string(),
+        "glide reflection"
+    );
+    for text in ["screw-rotation", "screwrotation", "translation", "glide"] {
+        let error = text.parse::<OperationKind>().unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                Error::Parse {
+                    operation: "OperationKind::from_str",
+                    ..
+                }
+            ),
+            "{text}: {error}"
+        );
+    }
+    for text in ["screw-rotation", "", "glide plane"] {
+        assert!(text.parse::<AffineOperationKind>().is_err(), "{text}");
+    }
+}

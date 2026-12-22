@@ -4,14 +4,14 @@
 # where the type has it, else the name), separated by tabs, in the order of `ALL`. The tests of
 # the bindings read this file; tests/api_mapping_audit.rs holds it to the crate and writes
 # it with SYMCRYS_WRITE_MEMBERS=1.
-AffineOperationKind	Identity	Identity
-AffineOperationKind	Translation	Translation
-AffineOperationKind	Rotation	Rotation
-AffineOperationKind	ScrewRotation	ScrewRotation
-AffineOperationKind	Inversion	Inversion
-AffineOperationKind	Rotoinversion	Rotoinversion
-AffineOperationKind	Reflection	Reflection
-AffineOperationKind	GlideReflection	GlideReflection
+AffineOperationKind	Identity	identity
+AffineOperationKind	Translation	translation
+AffineOperationKind	Rotation	rotation
+AffineOperationKind	ScrewRotation	screw rotation
+AffineOperationKind	Inversion	inversion
+AffineOperationKind	Rotoinversion	rotoinversion
+AffineOperationKind	Reflection	reflection
+AffineOperationKind	GlideReflection	glide reflection
 IntrinsicSymmetry	General	general
 IntrinsicSymmetry	SymmetricFirstPair	symmetric-first-pair
 IntrinsicSymmetry	SymmetricLastPair	symmetric-last-pair
@@ -27,19 +27,19 @@ MagneticTensorProperty	Ferrotoroidic	ferrotoroidic
 MagneticTensorProperty	Ferromagnetic	ferromagnetic
 MagneticTensorProperty	Magnetoelectric	magnetoelectric
 MagneticTensorProperty	Piezomagnetic	piezomagnetic
-OperationKind	Identity	Identity
-OperationKind	Inversion	Inversion
-OperationKind	Rotation	Rotation
-OperationKind	Rotoinversion	Rotoinversion
-OperationKind	Reflection	Reflection
+OperationKind	Identity	identity
+OperationKind	Inversion	inversion
+OperationKind	Rotation	rotation
+OperationKind	Rotoinversion	rotoinversion
+OperationKind	Reflection	reflection
 Sense	Plus	Plus
 Sense	Minus	Minus
-SymmetryElementKind	Mirror	Mirror
-SymmetryElementKind	Glide	Glide
-SymmetryElementKind	Rotation	Rotation
-SymmetryElementKind	Screw	Screw
-SymmetryElementKind	Rotoinversion	Rotoinversion
-SymmetryElementKind	Centre	Centre
+SymmetryElementKind	Mirror	mirror
+SymmetryElementKind	Glide	glide
+SymmetryElementKind	Rotation	rotation
+SymmetryElementKind	Screw	screw
+SymmetryElementKind	Rotoinversion	rotoinversion
+SymmetryElementKind	Centre	inversion centre
 TensorKind	Polar	polar
 TensorKind	Axial	axial
 TensorProperty	Pyroelectric	pyroelectric

@@ -40,7 +40,7 @@ import { GIVEN, describe, given, instance, jsonObject, onlyOf, optional, sameOpt
  */
 export type OperationKind = 'Identity' | 'Inversion' | 'Rotation' | 'Rotoinversion' | 'Reflection';
 
-/** The constants of {@link OperationKind}, each the crate's. */
+/** The functions of {@link OperationKind}, each the crate's. */
 export const OperationKind: {
   /**
    * The five kinds of a point operation, in the order of the variants.
@@ -53,8 +53,36 @@ export const OperationKind: {
    * ```
    */
   readonly ALL: readonly OperationKind[];
+  /**
+   * The text form, `identity`, `inversion`, `rotation`, `rotoinversion` or `reflection`, the name
+   * that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower case, which {@link OperationKind.parse} reads.
+   *
+   * @throws TypeError where `x` is no `OperationKind`.
+   * @example
+   * ```ts
+   * import { OperationKind } from 'symcrys';
+   *
+   * OperationKind.format('Rotoinversion'); // => 'rotoinversion'
+   * ```
+   */
+  format(x: OperationKind): string;
+  /**
+   * The member whose text form {@link OperationKind.format} writes, read its words separated by any spaces, in any case.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { OperationKind } from 'symcrys';
+   *
+   * OperationKind.parse('Reflection'); // => 'Reflection'
+   * ```
+   */
+  parse(text: string): OperationKind;
 } = Object.freeze({
   ALL: members.OperationKind,
+  format: (x: OperationKind) => call(() => native.operation_kind_format(x)),
+  parse: (text: string) => call(() => native.operation_kind_parse(text)) as OperationKind,
 });
 
 /**
@@ -791,7 +819,7 @@ export type AffineOperationKind =
   | 'Identity' | 'Translation' | 'Rotation' | 'ScrewRotation' | 'Inversion' | 'Rotoinversion'
   | 'Reflection' | 'GlideReflection';
 
-/** The constants of {@link AffineOperationKind}, each the crate's. */
+/** The functions of {@link AffineOperationKind}, each the crate's. */
 export const AffineOperationKind: {
   /**
    * The eight kinds of an operation with a translation part, in the order of the
@@ -805,8 +833,36 @@ export const AffineOperationKind: {
    * ```
    */
   readonly ALL: readonly AffineOperationKind[];
+  /**
+   * The text form, the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
+   * case and with its words separated by a space (`screw rotation`, `glide reflection`), which {@link AffineOperationKind.parse} reads.
+   *
+   * @throws TypeError where `x` is no `AffineOperationKind`.
+   * @example
+   * ```ts
+   * import { AffineOperationKind } from 'symcrys';
+   *
+   * AffineOperationKind.format('GlideReflection'); // => 'glide reflection'
+   * ```
+   */
+  format(x: AffineOperationKind): string;
+  /**
+   * The member whose text form {@link AffineOperationKind.format} writes, read its words separated by any spaces, in any case.
+   *
+   * @throws TypeError where `text` is no string; a {@link SymcrysError} of the kind `Parse` for
+   * any other text.
+   * @example
+   * ```ts
+   * import { AffineOperationKind } from 'symcrys';
+   *
+   * AffineOperationKind.parse(' Screw  Rotation '); // => 'ScrewRotation'
+   * ```
+   */
+  parse(text: string): AffineOperationKind;
 } = Object.freeze({
   ALL: members.AffineOperationKind,
+  format: (x: AffineOperationKind) => call(() => native.affine_operation_kind_format(x)),
+  parse: (text: string) => call(() => native.affine_operation_kind_parse(text)) as AffineOperationKind,
 });
 
 /** The description of an affine operation that the crate wrote next. */

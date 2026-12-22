@@ -492,8 +492,9 @@ fn writes(written: impl std::fmt::Display, text: &str) -> bool {
 
 /// The member of `all` that `text` names, read as a qualifier of a setting is read (its words
 /// separated by any white space, in any case): the one whose `Display` writes the name, or the one
-/// of a name of `others`, the second name that print gives beside the first (`anorthic` beside
-/// `triclinic`), written in lower case. No string is made where the text is in its normal form.
+/// of a name of `others`, another name that print gives the member (`anorthic` beside `triclinic`,
+/// `mirror plane` beside `mirror`), written in lower case. No string is made where the text is in
+/// its normal form.
 pub(crate) fn read_name<T: Copy + std::fmt::Display>(
     text: &str,
     all: &[T],

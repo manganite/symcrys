@@ -258,7 +258,7 @@ impl CartesianOp {
     ///
     /// >>> three = CartesianOp([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]).describe()
     /// >>> three.kind, three.n, three.sense
-    /// (<OperationKind.Rotation: 'Rotation'>, 3, <Sense.Plus: 'Plus'>)
+    /// (<OperationKind.Rotation: 'rotation'>, 3, <Sense.Plus: 'Plus'>)
     /// >>> CartesianOp([[0.0, -1.00001], [1.0, 0.0]]).describe(tolerance=1e-4).n
     /// 4
     #[pyo3(signature = (*, tolerance = Keyword::default()))]
@@ -342,7 +342,7 @@ dimensional!(
 ///
 /// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]], time_reversal=True).describe()
 /// >>> mirror.kind, mirror.n, mirror.axis, mirror.has_time_reversal
-/// (<OperationKind.Reflection: 'Reflection'>, 2, array([0., 1.]), True)
+/// (<OperationKind.Reflection: 'reflection'>, 2, array([0., 1.]), True)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
@@ -356,7 +356,7 @@ impl CartesianOperationDescription {
     /// The kind of the operation, a member of `OperationKind`.
     ///
     /// >>> CartesianOp([[-1.0, 0.0], [0.0, -1.0]]).describe().kind
-    /// <OperationKind.Rotation: 'Rotation'>
+    /// <OperationKind.Rotation: 'rotation'>
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyDescription, |d| d.kind.object(py))

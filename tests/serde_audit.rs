@@ -706,7 +706,7 @@ fn the_description_of_an_operation_of_space_is_written_with_its_intrinsic_transl
     )
     .expect("an operation");
     let json = round_trip(&screw.describe().expect("described"));
-    assert_eq!(json["kind"], json!("screw-rotation"), "{json}");
+    assert_eq!(json["kind"], json!("screw rotation"), "{json}");
     assert_eq!(
         json["intrinsic_translation"],
         serde_json::to_value(Vector::new([zero, zero, half])).expect("written"),
@@ -955,25 +955,12 @@ fn options_read_from_what_is_given_and_default_the_rest() {
 
 #[test]
 fn every_derived_enum_writes_its_variants_in_kebab_case() {
-    use symcrys::SymmetryElementKind;
     use symcrys::lattices::{
         BodyCentredTetragonalCell, CentredCubicCell, CentredOrthorhombicCell, HexagonalCell,
         PrimitiveTetragonalCell, RhombohedralCell, TripleHexagonalCell,
     };
-    use symcrys::{AffineOperationKind, OperationKind, Sense, VoigtFactor};
-    assert_eq!(
-        round_trip(&OperationKind::Rotoinversion),
-        json!("rotoinversion")
-    );
+    use symcrys::{Sense, VoigtFactor};
     assert_eq!(round_trip(&Sense::Minus), json!("minus"));
-    assert_eq!(
-        round_trip(&AffineOperationKind::ScrewRotation),
-        json!("screw-rotation")
-    );
-    assert_eq!(
-        round_trip(&SymmetryElementKind::Rotoinversion),
-        json!("rotoinversion")
-    );
     assert_eq!(round_trip(&VoigtFactor::Two), json!("two"));
     assert_eq!(
         round_trip(&CentredOrthorhombicCell::Primitive),
@@ -990,6 +977,37 @@ fn every_derived_enum_writes_its_variants_in_kebab_case() {
     assert_eq!(
         round_trip(&CentredCubicCell::Conventional),
         json!("conventional")
+    );
+}
+
+#[test]
+fn every_kind_of_operation_and_of_symmetry_element_is_written_in_its_text_form() {
+    use symcrys::{AffineOperationKind, OperationKind, SymmetryElementKind};
+    fn every<T>(all: &[T])
+    where
+        T: Serialize + DeserializeOwned + PartialEq + Debug + std::fmt::Display,
+    {
+        for x in all {
+            assert_eq!(round_trip(x), json!(x.to_string()), "{x:?}");
+        }
+    }
+    every(&OperationKind::ALL);
+    every(&AffineOperationKind::ALL);
+    every(&SymmetryElementKind::ALL);
+    assert_eq!(
+        round_trip(&AffineOperationKind::GlideReflection),
+        json!("glide reflection")
+    );
+    assert_eq!(
+        round_trip(&SymmetryElementKind::Centre),
+        json!("inversion centre")
+    );
+    // Read as `FromStr` reads it: a printed name of the element.
+    let read: SymmetryElementKind = serde_json::from_value(json!("Mirror Plane")).expect("read");
+    assert_eq!(read, SymmetryElementKind::Mirror);
+    refused::<AffineOperationKind>(
+        "AffineOperationKind::deserialize: \"screw-rotation\" is not a kind of operation",
+        json!("screw-rotation"),
     );
 }
 

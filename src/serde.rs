@@ -33,7 +33,10 @@ use crate::tensor::{
     IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorKind,
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
-use crate::{Hkil, OperationDescription, SymbolicIndex, SymbolicIndices, Uvtw};
+use crate::{
+    AffineOperationKind, Hkil, OperationDescription, OperationKind, SymbolicIndex, SymbolicIndices,
+    SymmetryElementKind, Uvtw,
+};
 use crate::{Operations, Tolerance, ToleranceKind};
 
 /// The value that `make` makes for the deserialization of a type, an error of the crate named
@@ -113,6 +116,9 @@ text!(
     PlaneCrystalFamily,
     LatticeSystem,
     PlaneLatticeSystem,
+    OperationKind,
+    AffineOperationKind,
+    SymmetryElementKind,
     Rational,
     TensorKind,
     TimeParity,

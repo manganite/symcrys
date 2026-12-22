@@ -28,7 +28,7 @@ use crate::boundary::{
 use crate::cartesian::magnetic_refused;
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::SymbolicParts;
-use crate::names::{Member, Named, member, member_named, named};
+use crate::names::{Member, Named, format_function, member, member_named, named, parse_function};
 use crate::operations::{Given, Reversal, Translation};
 use crate::settings::{Family, by_setting, setting_of};
 use crate::vectors::{Coefficients, Fixed};
@@ -41,6 +41,8 @@ named!(OperationKind {
     Reflection
 });
 named!(Sense { Plus, Minus });
+format_function!(operation_kind_format, OperationKind, "OperationKind.format");
+parse_function!(operation_kind_parse, OperationKind, "OperationKind.parse");
 
 /// The indices of a list of 0-based indices of the crate, a result of `operation`.
 pub(crate) fn indices_result(

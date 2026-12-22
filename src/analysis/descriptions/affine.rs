@@ -24,8 +24,6 @@ use crate::op::{AffineOp, PointOp};
 /// inversion, a rotoinversion, a reflection or a glide reflection. On a line the reflection
 /// through a point is a reflection; in the plane the inversion is the rotation 2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum AffineOperationKind {
     /// The identity 1.
@@ -65,6 +63,65 @@ impl AffineOperationKind {
         Self::Reflection,
         Self::GlideReflection,
     ];
+}
+
+impl std::fmt::Display for AffineOperationKind {
+    /// Writes the name that ITA 2016 § 1.2.1 (pp. 12–13) gives the type of isometry, in lower
+    /// case and with its words separated by a space: `identity` (the "identity operation",
+    /// printed `Identity` in Table 2.1.2.1, p. 145), `translation`, `rotation`, `screw rotation`,
+    /// `inversion`, `rotoinversion`, `reflection` or `glide reflection`.
+    ///
+    /// ```
+    /// use symcrys::AffineOperationKind;
+    ///
+    /// assert_eq!(AffineOperationKind::ScrewRotation.to_string(), "screw rotation");
+    /// ```
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Identity => "identity",
+            Self::Translation => "translation",
+            Self::Rotation => "rotation",
+            Self::ScrewRotation => "screw rotation",
+            Self::Inversion => "inversion",
+            Self::Rotoinversion => "rotoinversion",
+            Self::Reflection => "reflection",
+            Self::GlideReflection => "glide reflection",
+        })
+    }
+}
+
+impl std::str::FromStr for AffineOperationKind {
+    type Err = crate::error::Error;
+
+    /// Reads the name as [`Display`](std::fmt::Display) writes it, its words separated by any
+    /// white space and in any case.
+    ///
+    /// ```
+    /// use symcrys::AffineOperationKind;
+    ///
+    /// assert_eq!(
+    ///     " Glide  Reflection ".parse::<AffineOperationKind>()?,
+    ///     AffineOperationKind::GlideReflection
+    /// );
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`](crate::Error::Parse) for any other text.
+    fn from_str(text: &str) -> crate::error::Result<Self> {
+        crate::error::named("AffineOperationKind::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a kind of affine operation";
+            crate::catalogue::read_name(text, &Self::ALL, &[]).ok_or_else(|| {
+                crate::error::Error::Parse {
+                    operation: OPERATION,
+                    input: text.to_string(),
+                    expected: crate::error::one_of("a kind of operation", Self::ALL).into(),
+                }
+            })
+        })
+    }
 }
 
 /// An operation (W, w) described as ITA describes it under "Symmetry operations" (ITA 2016

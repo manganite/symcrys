@@ -970,18 +970,18 @@ fn member_table() -> Vec<Listed> {
     vec![
         listed(
             "AffineOperationKind",
-            named(&symcrys::AffineOperationKind::ALL),
+            shown(&symcrys::AffineOperationKind::ALL),
         ),
         listed("IntrinsicSymmetry", shown(&symcrys::IntrinsicSymmetry::ALL)),
         listed(
             "MagneticTensorProperty",
             shown(&symcrys::MagneticTensorProperty::ALL),
         ),
-        listed("OperationKind", named(&symcrys::OperationKind::ALL)),
+        listed("OperationKind", shown(&symcrys::OperationKind::ALL)),
         listed("Sense", named(&symcrys::Sense::ALL)),
         listed(
             "SymmetryElementKind",
-            named(&symcrys::SymmetryElementKind::ALL),
+            shown(&symcrys::SymmetryElementKind::ALL),
         ),
         listed("TensorKind", shown(&symcrys::TensorKind::ALL)),
         listed("TensorProperty", shown(&symcrys::TensorProperty::ALL)),

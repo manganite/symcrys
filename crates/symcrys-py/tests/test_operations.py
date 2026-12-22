@@ -21,6 +21,7 @@ import symcrys
 from printed import indices, table
 from symcrys import (
     AffineOp,
+    AffineOperationKind,
     CoordinateChange,
     DirectionElements,
     Hkl,
@@ -31,6 +32,7 @@ from symcrys import (
     Setting,
     SymbolicIndex,
     SymbolicIndices,
+    SymmetryElementKind,
     SymOp,
     Uvw,
 )
@@ -461,6 +463,21 @@ def test_the_vocabulary_reads_and_writes_the_crate_s_texts() -> None:
         PlaneCrystalSystem("monoclinic")
     with pytest.raises(symcrys.ParseError, match="^PlaneLatticeSystem: "):
         PlaneLatticeSystem("tetragonal")
+    # The kinds of operations and of elements by the names of ITA 2016 § 1.2.1 and Tables 1.2.3.1
+    # and 2.1.2.1.
+    assert str(AffineOperationKind.GlideReflection) == "glide reflection"
+    assert AffineOperationKind(" SCREW  rotation ") is AffineOperationKind.ScrewRotation
+    assert OperationKind("Rotoinversion") is OperationKind.Rotoinversion
+    assert str(SymmetryElementKind.Centre) == "inversion centre"
+    assert SymmetryElementKind("Mirror Line") is SymmetryElementKind.Mirror
+    assert SymmetryElementKind("centre of symmetry") is SymmetryElementKind.Centre
+    with pytest.raises(
+        symcrys.ParseError,
+        match='^AffineOperationKind: "screw-rotation" is not a kind of operation: identity, '
+        "translation, rotation, screw rotation, inversion, rotoinversion, reflection or glide "
+        "reflection$",
+    ):
+        AffineOperationKind("screw-rotation")
     assert hash(Eigensymmetry.Cone()) == hash(Eigensymmetry.Cone())
     assert pickle.loads(pickle.dumps(Eigensymmetry.Cylinder())) == Eigensymmetry.Cylinder()
     with pytest.raises(symcrys.ParseError):
@@ -539,7 +556,7 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
         and issubclass(value, (_Read, _Ordered))
         and not value.__name__.startswith("_")
     }
-    assert len(classes) == 26
+    assert len(classes) == 28
     for cls in classes:
         members = list(cls)
         if issubclass(cls, _Read):

@@ -256,6 +256,18 @@ macro_rules! by_read_type {
                 type $T = PlaneLatticeSystem;
                 $body
             }
+            "OperationKind" => {
+                type $T = OperationKind;
+                $body
+            }
+            "AffineOperationKind" => {
+                type $T = AffineOperationKind;
+                $body
+            }
+            "SymmetryElementKind" => {
+                type $T = SymmetryElementKind;
+                $body
+            }
             "AxialSystem" => {
                 type $T = AxialSystem;
                 $body

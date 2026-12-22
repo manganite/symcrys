@@ -43,8 +43,6 @@ use crate::tolerances::{LARGEST_EXACT_COUNT, SYMMETRY_ELEMENT_COUNT};
 /// The kind of a symmetry element, named after its defining operation (ITA 2016 Table 1.2.3.1,
 /// pp. 20–21).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 #[must_use]
 pub enum SymmetryElementKind {
     /// A mirror: a point of a line, a line of the plane or a plane of space whose element set
@@ -80,6 +78,85 @@ impl SymmetryElementKind {
         Self::Rotoinversion,
         Self::Centre,
     ];
+}
+
+impl std::fmt::Display for SymmetryElementKind {
+    /// Writes the word that the printed names of the kind share in every dimension, the name of
+    /// its defining operation: `mirror` (mirror plane, line or point), `glide` (glide plane or
+    /// line), `rotation` (rotation axis or point), `screw` (screw axis), `rotoinversion`
+    /// (rotoinversion axis) or `inversion centre`, as ITA 2016 Table 1.2.3.1 (p. 20) names the
+    /// elements of space and Table 2.1.2.1 (p. 145) those of one, two and three dimensions.
+    ///
+    /// ```
+    /// use symcrys::SymmetryElementKind;
+    ///
+    /// assert_eq!(SymmetryElementKind::Centre.to_string(), "inversion centre");
+    /// ```
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Mirror => "mirror",
+            Self::Glide => "glide",
+            Self::Rotation => "rotation",
+            Self::Screw => "screw",
+            Self::Rotoinversion => "rotoinversion",
+            Self::Centre => "inversion centre",
+        })
+    }
+}
+
+impl std::str::FromStr for SymmetryElementKind {
+    type Err = Error;
+
+    /// Reads the word as [`Display`](std::fmt::Display) writes it, and every name of the kind
+    /// that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145) print: `mirror plane` or
+    /// `reflection plane`, `mirror line` or `reflection line`, `mirror point` or `reflection
+    /// point`, `glide plane`, `glide line`, `rotation axis`, `rotation point`, `screw axis`,
+    /// `rotoinversion axis`, `centre` and `centre of symmetry`; its words separated by any white
+    /// space and in any case.
+    ///
+    /// ```
+    /// use symcrys::SymmetryElementKind;
+    ///
+    /// assert_eq!("mirror".parse::<SymmetryElementKind>()?, SymmetryElementKind::Mirror);
+    /// assert_eq!("Mirror Line".parse::<SymmetryElementKind>()?, SymmetryElementKind::Mirror);
+    /// assert_eq!("rotation point".parse::<SymmetryElementKind>()?, SymmetryElementKind::Rotation);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for any other text.
+    fn from_str(text: &str) -> Result<Self> {
+        crate::error::named("SymmetryElementKind::from_str", || {
+            /// The operation of the error, which `named` replaces by this method.
+            const OPERATION: &str = "reading of a kind of symmetry element";
+            crate::catalogue::read_name(
+                text,
+                &Self::ALL,
+                &[
+                    ("mirror plane", Self::Mirror),
+                    ("reflection plane", Self::Mirror),
+                    ("mirror line", Self::Mirror),
+                    ("reflection line", Self::Mirror),
+                    ("mirror point", Self::Mirror),
+                    ("reflection point", Self::Mirror),
+                    ("glide plane", Self::Glide),
+                    ("glide line", Self::Glide),
+                    ("rotation axis", Self::Rotation),
+                    ("rotation point", Self::Rotation),
+                    ("screw axis", Self::Screw),
+                    ("rotoinversion axis", Self::Rotoinversion),
+                    ("centre", Self::Centre),
+                    ("centre of symmetry", Self::Centre),
+                ],
+            )
+            .ok_or_else(|| Error::Parse {
+                operation: OPERATION,
+                input: text.to_string(),
+                expected: crate::error::one_of("a kind of symmetry element", Self::ALL).into(),
+            })
+        })
+    }
 }
 
 /// A symmetry element of a group with translations or of a point group (ITA 2016 § 1.2.3, Table

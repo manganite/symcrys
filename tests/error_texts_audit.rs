@@ -910,3 +910,27 @@ fn an_error_names_the_method_the_caller_called_not_one_it_calls_inside() {
     .unwrap();
     assert_eq!(operation(big.then(&big)), "CoordinateChange::then");
 }
+
+#[test]
+fn the_texts_of_the_kinds_of_operations_and_of_symmetry_elements_list_what_is_read() {
+    use symcrys::{AffineOperationKind, OperationKind, SymmetryElementKind};
+    let cases = [
+        (
+            read::<OperationKind>("translation"),
+            "OperationKind::from_str: \"translation\" is not a kind of point operation: identity, \
+             inversion, rotation, rotoinversion or reflection",
+        ),
+        (
+            read::<AffineOperationKind>("screw-rotation"),
+            "AffineOperationKind::from_str: \"screw-rotation\" is not a kind of operation: \
+             identity, translation, rotation, screw rotation, inversion, rotoinversion, \
+             reflection or glide reflection",
+        ),
+        (
+            read::<SymmetryElementKind>("mirror axis"),
+            "SymmetryElementKind::from_str: \"mirror axis\" is not a kind of symmetry element: \
+             mirror, glide, rotation, screw, rotoinversion or inversion centre",
+        ),
+    ];
+    check(&cases);
+}
