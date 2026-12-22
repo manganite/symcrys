@@ -7,7 +7,7 @@ use symcrys::{CoordinateChange as Change, Hkl as CrateHkl, Rational, Tolerance, 
 
 use crate::boundary::{
     GivenAs, Keyword, Kind, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput,
-    by_dimension, count, dimension, matrix_result, tolerance_of, type_name, vector_result,
+    by_dimension, count, dimension, matrix_result, text, tolerance_of, type_name, vector_result,
 };
 use crate::dimensions::Pick;
 use crate::indices::{AnyHkl, AnyUvw};
@@ -112,11 +112,38 @@ where
     Change::<N>::identity().into_any()
 }
 
+/// The change of the dimension `N` that the crate reads from `text`.
+fn parsed<const N: usize>(text: &str) -> symcrys::Result<Any>
+where
+    Change<N>: OfDimension,
+{
+    text.parse::<Change<N>>().map(OfDimension::into_any)
+}
+
+/// The dimension in which the crate is asked for its refusal of a text that it reads in none:
+/// the number of the basis vectors, the entries separated by commas before a `;`, three where that
+/// number is not 1, 2 or 3 (`crates/MAPPING.md`, decision 4). It decides only the dimension of the
+/// error.
+fn vectors_of(text: &str) -> usize {
+    let basis = text.split(';').next().unwrap_or(text);
+    match basis.split(',').count() {
+        n @ 1..=3 => n,
+        _ => 3,
+    }
+}
+
+/// The text of the change of the dimension `N`.
+fn written<const N: usize>(c: &Change<N>) -> String {
+    c.to_string()
+}
+
 /// A change of coordinates (P, p): the new basis is (a′, b′, c′) = (a, b, c)·P, the columns of P
 /// being the new basis vectors in the old basis, and p is the new origin in the old coordinate
 /// system (ITA 2016 eq. (1.5.1.4), p. 76; § 1.5.1.3, p. 83). P, its inverse Q and p are exact:
 /// fractions, read from an array-like of `int` and `Fraction`, or with `read` from one of
-/// `float`. Its dimension, 1, 2 or 3, is that of P. The crate's `CoordinateChange`, with its print
+/// `float`. Its dimension, 1, 2 or 3, is that of P. ``str()`` writes the crate's text, the new
+/// basis vectors in the old ones, then after a semicolon the origin shift, as ITA writes (P, p)
+/// (``a-b,a+b,2c;0,0,1/2``), which `parse` reads. The crate's `CoordinateChange`, with its print
 /// sources: <https://docs.rs/symcrys/latest/symcrys/struct.CoordinateChange.html>.
 ///
 /// >>> from fractions import Fraction
@@ -125,6 +152,8 @@ where
 /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
 /// >>> change == CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
 /// True
+/// >>> str(change)
+/// 'b,-a;1/2,0'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
@@ -207,6 +236,41 @@ impl CoordinateChange {
         let place = Place::argument("CoordinateChange.identity", "dimension");
         let n = self::dimension(count(dimension, place)?, place, GivenAs::Argument)?;
         Ok(Self(by_dimension!(n, identity())))
+    }
+
+    /// The change that the crate reads from `text`, the new basis vectors in the old ones a, b, c,
+    /// then after a semicolon the origin shift (``a-b,a+b,2c;0,0,1/2``), also as print writes it
+    /// (``(a − b, a + b, 2c; 0, 0, 1/2)``, ``1/3(2a+b+c)``, ``(b+c)/2``, an overbar over a letter)
+    /// and without the shift for the shift 0; of the dimension of the text: the first of the
+    /// dimensions 1, 2 and 3 in which the crate reads it.
+    ///
+    /// Every number is read as the value it denotes: an integer written in a basis vector below
+    /// 2²⁵⁶, above every number that `str()` writes, and a component of the shift as a fraction,
+    /// each part as written below 2¹²⁷.
+    ///
+    /// Raises `ParseError` for a text of another form, `SingularError` where the basis vectors
+    /// read are linearly dependent, `OverflowError` for a number written beyond these bounds,
+    /// whatever its value, and where a value does not fit (a coefficient of a basis vector, a
+    /// component of the shift, an entry of Q = P⁻¹), and `TypeError` for a text that is no `str`.
+    ///
+    /// >>> CoordinateChange.parse("(a - b, a + b, 2c; 0, 0, 1/2)").linear_part()
+    /// array([[Fraction(1, 1), Fraction(1, 1), Fraction(0, 1)],
+    ///        [Fraction(-1, 1), Fraction(1, 1), Fraction(0, 1)],
+    ///        [Fraction(0, 1), Fraction(0, 1), Fraction(2, 1)]], dtype=object)
+    /// >>> str(CoordinateChange.parse("(b+c)/2,a,b"))
+    /// '1/2(b+c),a,b;0,0,0'
+    #[staticmethod]
+    fn parse(text: &Bound<'_, PyAny>) -> Result<Self> {
+        const OPERATION: &str = "CoordinateChange.parse";
+        let text = self::text(text, Place::argument(OPERATION, "text"))?;
+        for n in 1..=3 {
+            if let Ok(c) = by_dimension!(n, parsed(&text)) {
+                return Ok(Self(c));
+            }
+        }
+        by_dimension!(vectors_of(&text), parsed(&text))
+            .of(OPERATION)
+            .map(Self)
     }
 
     /// P, the new basis vectors in the old basis as columns.
@@ -411,6 +475,10 @@ impl CoordinateChange {
         }
         let g = MatrixInput::read(g, Place::argument(OPERATION, "g"), Takes::Real)?;
         with_change!(&self.0, of(py, g))
+    }
+
+    fn __str__(&self) -> String {
+        with_change!(&self.0, written())
     }
 
     /// The fields P and p, as the constructor takes them.

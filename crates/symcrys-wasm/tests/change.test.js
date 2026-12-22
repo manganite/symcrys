@@ -170,6 +170,52 @@ test('the changes are refused where they are none', () => {
   assert.ok(!CoordinateChange.identity(2).equals(CoordinateChange.identity(3)));
 });
 
+// The concise notation of (P, p) of ITA 2016 eq. (1.5.1.8), its example on p. 83 (Example 8 of the
+// transcription), with the P and p it stands for.
+const CONCISE = '(a - b, a + b, 2c; 0, 0, 1/2)';
+const CONCISE_P = '1 1 0; -1 1 0; 0 0 2';
+const CONCISE_SHIFT = '0 0 1/2';
+
+test('the text form is that of ITA and reads back in the dimension of the text', () => {
+  const printed = change(CONCISE_P, CONCISE_SHIFT);
+  assert.ok(CoordinateChange.parse(CONCISE).equals(printed));
+  assert.ok(CoordinateChange.parse(CONCISE.replace('-', '−')).equals(printed));
+  assert.equal(printed.toString(), 'a-b,a+b,2c;0,0,1/2');
+  assert.equal(CoordinateChange.identity(1).toString(), 'a;0');
+  assert.equal(CoordinateChange.identity(2).toString(), 'a,b;0,0');
+  assert.equal(change(F_TO_P).toString(), '1/2(b+c),1/2(a+c),1/2(a+b);0,0,0');
+  assert.equal(change(GE_TE, '-1/4 -1/4 -1/4').toString(), '1/2(-a+b),1/2(-b+c),a+b+c;-1/4,-1/4,-1/4');
+  for (const c of [printed, change(GE_TE, '-1/4 -1/4 -1/4'), change(F_TO_P).inverse(), CoordinateChange.identity(1)]) {
+    assert.ok(CoordinateChange.parse(c.toString()).equals(c), c.toString());
+  }
+  // The spellings of print: an overbar, a fraction after the vector or on each term, no shift.
+  assert.ok(CoordinateChange.parse('(b, a, c̅)').equals(change('0 1 0; 1 0 0; 0 0 -1')));
+  assert.ok(CoordinateChange.parse('(b+c)/2,1/2a+1/2c,1/2(a+b)').equals(change(F_TO_P)));
+});
+
+test('a text that is no change is refused with the errors of the crate', () => {
+  throwsError(() => CoordinateChange.parse(1), TypeError, 'CoordinateChange.parse: the text must be a string, not number');
+  assert.throws(
+    () => CoordinateChange.parse('a+1/2,b'),
+    (e) => {
+      assert.ok(e instanceof SymcrysError && e.kind === 'Parse', String(e));
+      assert.equal(
+        e.message,
+        'CoordinateChange.parse: "a+1/2,b" is not a change of coordinates: the new basis vectors, one for each of a, b, '
+          + 'each a sum of terms in them with integers or fractions as coefficients, or a fraction before such a sum in '
+          + 'parentheses, separated by commas where there are several, then a semicolon and the origin shift, a fraction '
+          + 'for each, such as 1/2(a+b),b;0,1/2; a+1/2 has a constant term, which a basis vector does not have: the '
+          + 'origin shift follows the semicolon',
+      );
+      return true;
+    },
+  );
+  // A text read in no dimension is refused in that of its basis vectors, or in three.
+  assert.throws(() => CoordinateChange.parse('a,b,c,a'), (e) => e.kind === 'Parse' && e.message.includes('one for each of a, b, c,'));
+  throwsKind(() => CoordinateChange.parse('a+b,2a+2b;0,0'), 'Singular', { operation: 'CoordinateChange.parse' });
+  throwsKind(() => CoordinateChange.parse('9223372036854775808a'), 'Overflow', { operation: 'CoordinateChange.parse' });
+});
+
 test('the JSON form is P and p and reads back as the change', () => {
   const geTe = change(GE_TE, '-1/4 -1/4 -1/4');
   const json = JSON.parse(JSON.stringify(geTe));
