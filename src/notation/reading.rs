@@ -71,12 +71,15 @@ pub(crate) fn normalised(text: &str, letters: &[&str]) -> Option<String> {
             negate_last_term(&mut out, letters)?;
         } else if let Some(letter) = match c {
             // The letters with a macron, canonically equivalent to the letter followed by the
-            // combining macron U+0304.
+            // combining macron U+0304; only those of the reader, so that another one stays the
+            // character it is and is refused as the reader refuses it.
             '\u{101}' => Some('a'),
             '\u{233}' => Some('y'),
             '\u{16b}' => Some('u'),
             _ => None,
-        } {
+        }
+        .filter(|&l| letters.iter().any(|ls| ls.contains(l)))
+        {
             out.push(letter);
             negate_last_term(&mut out, letters)?;
         } else {

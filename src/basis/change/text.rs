@@ -23,7 +23,7 @@ impl<const N: usize> fmt::Display for CoordinateChange<N> {
     /// as sums of the old ones a, b, c (in the plane a, b; on the line a), separated by commas,
     /// then a semicolon and the components of the origin shift p, always written, without spaces:
     /// `a-b,a+b,2c;0,0,1/2`. A basis vector with integer coefficients is written as it is
-    /// (`2a+2b`); otherwise as Vol. A1 writes it (p. 283), with one fraction before it, the
+    /// (`2a+2b`); otherwise as Vol. A1 (2006) writes it (p. 283), with one fraction before it, the
     /// greatest common divisor of the numerators over the least common multiple of the
     /// denominators, and the sum of integer multiples in parentheses where it has more than one
     /// term: `1/3(2a+b+c),1/3(-a+b+c),1/3(-a-2b+c);0,0,0`, `2/3a`. Every change is written
@@ -115,12 +115,14 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     /// normalisation of the spelling (`docs/conventions.md`, "Text form of changes of
     /// coordinates"): the text in parentheses, as ITA 2016 p. 83 prints (P, p)
     /// (`(a-b,a+b,2c;0,0,1/2)`); without the semicolon and the shift for the shift 0, as an
-    /// empty column of the shift means in Vol. A1; a fraction on each term of a basis vector
-    /// (`1/2a+b`), or after it, `(b+c)/2`; white space anywhere but between a digit and a digit
-    /// or a letter and before an overbar; a minus sign `−` or a hyphen `‐`, `‑` for `-`; an
-    /// overbar over a letter for a minus sign before its term, as print writes it (`b,a,c̄`): a
-    /// combining overline or macron or a spacing macron right after the letter, or `ā`; and the
-    /// terms of a basis vector in any order. The basis vectors are the first N of a, b, c.
+    /// empty column of the shift means in Vol. A1 (2006, p. 47); a fraction on each term of a
+    /// basis vector (`1/2a+b`); a basis vector in parentheses with a factor, before them a number,
+    /// a sign or nothing and after them a divisor or nothing (`1/3(2a+b+c)`, `-(a+b)`, `(b+c)/2`);
+    /// white space anywhere but between a digit and a digit or a letter and before an overbar; a
+    /// minus sign `−` or a hyphen `‐`, `‑` for `-`; an overbar over a letter for a minus sign
+    /// before its term, as print writes it (`b,a,c̄`): a combining overline or macron or a spacing
+    /// macron right after the letter, or `ā`; and the terms of a basis vector in any order. The
+    /// basis vectors are the first N of a, b, c.
     ///
     /// ```
     /// use symcrys::CoordinateChange;
@@ -137,10 +139,12 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     /// [`Error::Parse`] for any other text, with what is wrong where a letter stands twice in a
     /// basis vector, a term is zero, a basis vector has a constant term or a letter is a basis
     /// vector of another dimension. [`Error::Singular`] where the basis vectors read are linearly
-    /// dependent, det P = 0. Every number is read as the value it denotes, a fraction as
-    /// [`Rational`] reads it; [`Error::Overflow`] where a value does not fit a [`Rational`]: a
-    /// written number, a coefficient of a basis vector, a component of the shift, or an entry of
-    /// Q = P⁻¹.
+    /// dependent, det P = 0. Every number is read as the value it denotes: an integer written in
+    /// a basis vector below 2²⁵⁶, above every number that [`Display`](fmt::Display) writes, which
+    /// is below 2¹⁸⁹, and a component of the shift as [`Rational`] reads a fraction, each part as
+    /// written below 2¹²⁷; [`Error::Overflow`] beyond these bounds, which bound the cost of
+    /// reading, and where a value does not fit a [`Rational`]: a coefficient of a basis vector, a
+    /// component of the shift, or an entry of Q = P⁻¹.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CoordinateChange::from_str", || read(text))
     }

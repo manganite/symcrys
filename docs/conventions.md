@@ -389,7 +389,7 @@ of an index an integer; a basis vector has none.
 ## Text form of changes of coordinates
 
 - **Written** as ITA 2016 eq. (1.5.1.8) (p. 83) writes a change (P, p) in its concise notation,
-  that of the tables of maximal subgroups of Vol. A1 (2010): the new basis vectors, the columns of
+  that of the tables of maximal subgroups of Vol. A1 (2006): the new basis vectors, the columns of
   P, as linear forms in the old ones ("Linear forms"), a, b, c (in the plane a, b; on the line a),
   in the order of the letters and separated by commas, then `;` and the components of the origin
   shift p separated by commas, without spaces: `a-b,a+b,2c;0,0,1/2` for ITA's
@@ -406,18 +406,30 @@ of an index an integer; a basis vector has none.
   denominator of a basis vector exceeds the range of 64-bit integers.
 - **Read** in this form, and tolerantly, a pure normalisation of the spelling (`GUIDE.md` §5): the
   whole in parentheses, as ITA prints it on p. 83; without the semicolon and the shift for the
-  shift 0, as an empty column "shift" means in Vol. A1 (§ 2.1.3.3, Example 2.1.3.3.1, p. 47); a
-  fraction on each term (`1/2a+b`), or after a sum in parentheses (`(b+c)/2`), or a number with its
-  sign before one (`-1/2(a+b)`, `2(a+b)`); white space, the minus signs, the hyphens and the overbar
-  as for operations ("Text form of operations"), the overbar over a, b or c (`(b, a, c̄)`, ITA 2016
-  Table 1.5.1.1, p. 78), also `ā` (U+0101); and the terms of a basis vector in any order. Every
-  number of the text is read in full as the value it denotes, and every coefficient of P and
-  component of p computed exactly from them, so that the text the crate writes is read back as the
-  same change; a coefficient or a component that is no fraction of the crate is an overflow.
-  Refused, with what is wrong: what "Linear forms" refuses, a constant term in a basis vector, a
-  sum in parentheses without a number before it or a divisor after it, a fraction 0 before it, and
-  a component of the shift other than `0` that is zero (`-0`, `0/2`); a basis whose vectors are
-  linearly dependent, det P = 0, is singular.
+  shift 0, as an empty column "shift" means in Vol. A1 (2006, § 2.1.3.3, Example 2.1.3.3.1, p. 47);
+  a fraction on each term (`1/2a+b`, ITA 2016 Table 3.5.2.1, p. 829: ½a + b); a basis vector in
+  parentheses with a factor, one scheme: before the parentheses a number with its sign or without,
+  a sign alone or nothing, after them a divisor or nothing, and inside a sum whose coefficients
+  are integers or fractions: `1/3(2a+b+c)`, `-1/2(a+b)`, `2(a+b)`, `-(a+b)` (the factor −1),
+  `(a+b)` (the factor 1), `(b+c)/2` (ITA 2016 p. 717: [(b + c)/2, (c − b)/2, a]), `2(a+b)/3`;
+  white space, the minus signs, the hyphens and the overbar as for operations ("Text form of
+  operations"), the overbar over a, b or c (`(b, a, c̄)`, ITA 2016 Table 1.5.1.1, p. 78), also `ā`
+  (U+0101); and the terms of a basis vector in any order. Every coefficient of P and component of
+  p is computed exactly from the numbers of the text, so that the text the crate writes is read
+  back as the same change; a coefficient or a component that is no fraction of the crate is an
+  overflow.
+- **The numbers read** are bounded, so that every text the crate writes reads back and the cost of
+  reading a text stays bounded: an integer written in a basis vector (a numerator, a denominator,
+  a divisor) is read as the value it denotes below 2²⁵⁶, and an overflow from 2²⁵⁶ on, decided from
+  the number of its digits where they are many. The text of a change writes each basis vector
+  with its content, whose denominator, the least common multiple of N denominators below 2⁶³, and
+  whose integers, a numerator below 2⁶³ times N − 1 denominators, lie below 2^(63·N), at most 2¹⁸⁹;
+  2²⁵⁶ is the width of the wide integers in which the crate computes the content. A component of
+  the shift, which the crate writes as a fraction, is read as a fraction is read: each part as
+  written below 2¹²⁷, the value reduced.
+- **Refused**, with what is wrong: what "Linear forms" refuses, a constant term in a basis vector,
+  a factor 0, and a component of the shift other than `0` that is zero (`-0`, `0/2`); a basis whose
+  vectors are linearly dependent, det P = 0, is singular.
 
 ## Cartesian frame
 

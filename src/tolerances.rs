@@ -52,6 +52,21 @@ pub(crate) const DENOMINATOR_CAP: i64 = 1 << 62;
 /// of a [`Rational`](crate::math::Rational); the Fibonacci numbers are checked by a test.
 pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
 
+/// The bits below which an integer written in a basis vector of the text of a change of
+/// coordinates lies, a numerator or denominator of a fraction or a divisor (`2²⁵⁶`); a larger one
+/// is an overflow, decided from the number of its digits before it is read where they are many,
+/// so that the cost of reading stays bounded. Derived from the representation of numbers: the
+/// text of a change writes each basis vector with its content, whose denominator is the least
+/// common multiple of N denominators below 2⁶³ and whose integers are a numerator below 2⁶³ times
+/// the other N − 1 denominators, all below 2^(63·N), at most 2¹⁸⁹ for N up to
+/// [`LARGEST_DIMENSION`]; the bound is the width of the wide integers in which the content is
+/// computed, above that, so that every text the crate writes reads back (`docs/conventions.md`,
+/// "Text form of changes of coordinates"). Checked when the crate is compiled, and by a test at
+/// both sides.
+pub(crate) const BASIS_VECTOR_NUMBER_BITS: u64 = 256;
+
+const _: () = assert!(63 * LARGEST_DIMENSION as u64 <= BASIS_VECTOR_NUMBER_BITS);
+
 /// The largest dimension of a family of groups, that of space: the families have one, two or three
 /// dimensions (`GUIDE.md` §4), and every computation of the crate is in one of them. Derived from
 /// the families, against whose catalogue a test checks it; the dimension that a computation

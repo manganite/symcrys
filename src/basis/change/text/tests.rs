@@ -176,6 +176,11 @@ fn the_spellings_of_print_are_read_as_the_change() {
     }
     assert_eq!(read::<1>("-1/2(a);1/4"), read::<1>("-1/2a;1/4"));
     assert_eq!(read::<2>("2(a+b),b"), read::<2>("2a+2b,b"));
+    // Before the parentheses a number, a sign or nothing; after them a divisor or nothing.
+    assert_eq!(read::<3>("(a+b),b,c"), read::<3>("a+b,b,c"));
+    assert_eq!(read::<3>("-(a+b),b,c"), read::<3>("-a-b,b,c"));
+    assert_eq!(read::<3>("-(a+b)/2,b,c"), read::<3>("1/2(-a-b),b,c"));
+    assert_eq!(read::<3>("2(a+b)/3,b,c"), read::<3>("2/3(a+b),b,c"));
 }
 
 #[test]
@@ -193,7 +198,6 @@ fn other_texts_are_refused_with_what_is_wrong() {
         "a,b,c;1/,0,0",
         "a,b,c;1 2,0,0",
         "a,b,2 c",
-        "(a+b),b,c",
         "1/2((a+b)),b,c",
         "1/2(a+b)c,b,c",
         "(a+b)/2b,b,c",
@@ -296,6 +300,29 @@ fn a_singular_basis_and_values_that_do_not_fit_are_refused() {
         read::<1>("18446744073709551616/4a").map(|c| c.to_string()),
         Ok("4611686018427387904a;0".to_string())
     );
+}
+
+#[test]
+fn a_number_of_any_length_is_read_or_refused_in_time_linear_in_its_length() {
+    let overflow = Err(Error::Overflow {
+        operation: "CoordinateChange::from_str",
+    });
+    // A megabyte of digits, in a basis vector and in the shift: beyond the bounds, refused from
+    // the number of the digits; a megabyte of leading zeros, read as the value.
+    let digits = "9".repeat(1 << 20);
+    let zeros = "0".repeat(1 << 20);
+    let start = std::time::Instant::now();
+    assert_eq!(read::<1>(&format!("{digits}a")), overflow);
+    assert_eq!(read::<1>(&format!("1/{digits}(a)")), overflow);
+    assert_eq!(read::<1>(&format!("(a)/{digits}")), overflow);
+    assert_eq!(read::<1>(&format!("a;{digits}")), overflow);
+    assert_eq!(read::<1>(&format!("a;1/{digits}")), overflow);
+    assert_eq!(
+        read::<1>(&format!("{zeros}2a;{zeros}1/{zeros}4")),
+        read::<1>("2a;1/4")
+    );
+    let elapsed = start.elapsed();
+    assert!(elapsed.as_secs_f64() < 5.0, "{elapsed:?}");
 }
 
 /// Whether the change is written without spaces and read back as itself.

@@ -251,6 +251,8 @@ fn other_texts_and_operations_of_another_kind_are_refused() {
         );
     }
     assert!(refusal::<PointOp<2>>("x,y,+1").contains("which has no magnetic moment"));
+    // Also where the moment holds a letter with a macron that is no letter of an operation.
+    assert!(refusal::<AffineOp<3>>("x,y,z[u,v,\u{101}]").contains("which has no magnetic moment"));
     // A point operation has no translation.
     assert!(refusal::<PointOp<3>>("x+1/2,y,z").contains("which has no translation"));
     assert!(refusal::<PointOp<1, Magnetic>>("x+1 [u]").contains("which has no translation"));

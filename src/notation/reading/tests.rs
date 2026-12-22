@@ -210,3 +210,27 @@ fn no_symbol_names_two_groups_or_two_settings_none_of_them_the_standard_setting(
         Err(Error::Ambiguous { .. })
     ));
 }
+
+#[test]
+fn an_overbar_negates_a_term_of_the_letters_of_the_reader_only() {
+    let points: &[&str] = &["xyz", "uvw"];
+    let basis: &[&str] = &["abc"];
+    assert_eq!(
+        normalised("x\u{305}, \u{233}", points).as_deref(),
+        Some("-x,-y")
+    );
+    assert_eq!(normalised("b,a,c\u{305}", basis).as_deref(), Some("b,a,-c"));
+    assert_eq!(normalised("\u{101}+b", basis).as_deref(), Some("-a+b"));
+    assert_eq!(
+        normalised("1/2a\u{305}+(b\u{305}", basis).as_deref(),
+        Some("-1/2a+(-b")
+    );
+    // A letter with a macron of another reader stays the character it is, which the reader
+    // refuses as it refuses it; a mark after a letter of another reader negates no term.
+    assert_eq!(
+        normalised("u,v,\u{101}", points).as_deref(),
+        Some("u,v,\u{101}")
+    );
+    assert_eq!(normalised("\u{233}", basis).as_deref(), Some("\u{233}"));
+    assert_eq!(normalised("a\u{305}", points), None);
+}

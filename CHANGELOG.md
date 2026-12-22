@@ -109,8 +109,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   (`a-b,a+b,2c;0,0,1/2`), a basis vector with fractions as Vol. A1 writes it, with its content
   before it (`1/3(-a-2b+c)`, `2/3a`), exactly for every change. Read also in parentheses, with
   spaces, the minus sign and the overbars of print (`(b, a, c̄)`), without the shift for the shift
-  0, with a fraction on each term or after the vector (`1/2a+b`, `(b+c)/2`) and with the terms in
-  any order. In Python `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and
+  0, with a fraction on each term (`1/2a+b`), with a number, a sign or nothing before a vector in
+  parentheses and a divisor or nothing after it (`-(a+b)`, `(b+c)/2`) and with the terms in any
+  order; an integer of a basis vector is read below 2²⁵⁶, a component of the shift as a fraction
+  is read. In Python `str()` and `CoordinateChange.parse`, in TypeScript `toString()` and
   `CoordinateChange.parse`.
 
 - The lattice systems of the plane, `PlaneLatticeSystem`, the counterpart of `LatticeSystem`: the

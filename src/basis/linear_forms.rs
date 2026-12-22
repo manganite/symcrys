@@ -13,10 +13,11 @@
 //! fit the type of the form is an overflow: each written coefficient as the coefficient of its
 //! letter, each coefficient and the constant of the result.
 //!
-//! A vector with fractions as coefficients is written as Vol. A1 writes the basis vectors of a
-//! change (Vol. A1, p. 283): with integer coefficients as it is, else with one fraction, the
-//! content of the vector, before the form of integers it multiplies (`1/3(-a-2b+c)`, `2/3a`); and
-//! read in that form, with the fraction after the form (`(b+c)/2`) or on each term (`1/2a+b`).
+//! A vector with fractions as coefficients is written as Vol. A1 (2006, p. 283) writes the basis
+//! vectors of a change: with integer coefficients as it is, else with one fraction, the content of
+//! the vector, before the form of integers it multiplies (`1/3(-a-2b+c)`, `2/3a`); and read in
+//! that form, with a sign or nothing before the parentheses, a divisor after them (`(b+c)/2`) or a
+//! fraction on each term (`1/2a+b`).
 
 use std::fmt;
 
@@ -25,6 +26,7 @@ use crate::math::exact::BigFraction;
 use crate::math::matrix::assert_small;
 use crate::math::wide::{BigInt, Wide256};
 use crate::math::{Matrix, Rational, Vector};
+use crate::tolerances::BASIS_VECTOR_NUMBER_BITS;
 
 /// The letters of the parameters of a point, in their order: those of a dimension N are the first N
 /// (ITA 2016 § 2.1.3.16 writes x alone on a line).
@@ -328,12 +330,12 @@ impl Constant for Rational {
 
 impl Number for BigFraction {
     fn read(text: &str, negative: bool, _least: i64) -> Result<Self, FormRefusal> {
-        // The text is digits, or digits, a bar and digits: each part read in full, so that
-        // every number is the value it denotes.
+        // The text is digits, or digits, a bar and digits: each part read as the value it
+        // denotes, below 2^BASIS_VECTOR_NUMBER_BITS.
         let (numerator, denominator) = text.split_once('/').unwrap_or((text, "1"));
-        let numerator = BigInt::from_decimal(numerator);
+        let numerator = bounded_integer(numerator)?;
         let numerator = if negative { numerator.neg() } else { numerator };
-        BigFraction::new(numerator, BigInt::from_decimal(denominator)).ok_or(FormRefusal::Malformed)
+        BigFraction::new(numerator, bounded_integer(denominator)?).ok_or(FormRefusal::Malformed)
     }
 
     fn is_zero(&self) -> bool {
@@ -500,7 +502,7 @@ pub(crate) fn write_forms<const N: usize>(
 }
 
 /// Writes the vector with the fractions `vector` as coefficients of `letters`, in the order of the
-/// letters and without a constant, as Vol. A1 writes a basis vector (p. 283): with
+/// letters and without a constant, as Vol. A1 (2006) writes a basis vector (p. 283): with
 /// integer coefficients as it is (`a-b`, `2a+2b`); otherwise its content, the greatest common
 /// divisor of the numerators over the least common multiple of the denominators, as a fraction
 /// before the form of integers that it multiplies, which stands in parentheses where it has more
@@ -674,9 +676,27 @@ pub(crate) fn read_forms<const N: usize>(
     Ok((Matrix::new(rows), Vector::new(constants)))
 }
 
-/// The number written `text` alone, with a sign or without: digits, and for a fraction a bar and
-/// the digits of its denominator, read in full as the value it denotes.
-fn read_number(text: &str) -> Result<BigFraction, FormRefusal> {
+/// The integer written in the decimal digits `digits`, leading zeros allowed, where it lies below
+/// 2^[`BASIS_VECTOR_NUMBER_BITS`]; else an overflow, decided from the number of its digits before
+/// it is read where they are more than its bits over 3 and one (a number of d digits is at least
+/// 10^(d − 1), above 2^(3(d − 1))), so that a text of any length costs time linear in its length.
+fn bounded_integer(digits: &str) -> Result<BigInt, FormRefusal> {
+    let significant = digits.trim_start_matches('0');
+    let many =
+        u64::try_from(significant.len()).map_or(true, |d| d > BASIS_VECTOR_NUMBER_BITS / 3 + 1);
+    if many {
+        return Err(FormRefusal::Overflow);
+    }
+    let value = BigInt::from_decimal(significant);
+    if value.bits() > BASIS_VECTOR_NUMBER_BITS {
+        return Err(FormRefusal::Overflow);
+    }
+    Ok(value)
+}
+
+/// The number written `text` alone, with a sign or without, split into the sign and the number:
+/// digits, and for a fraction a bar and the digits of its denominator.
+fn signed_number(text: &str) -> Result<(bool, &str), FormRefusal> {
     let (negative, number) = match text.strip_prefix('-') {
         Some(number) => (true, number),
         None => (false, text),
@@ -684,7 +704,7 @@ fn read_number(text: &str) -> Result<BigFraction, FormRefusal> {
     if number.is_empty() || number_end(number.as_bytes(), 0)? != number.len() {
         return Err(FormRefusal::Malformed);
     }
-    BigFraction::read(number, negative, i64::MIN)
+    Ok((negative, number))
 }
 
 /// The operation of an overflow on the way, which [`FormRefusal::Overflow`] replaces.
@@ -697,32 +717,43 @@ fn rational(x: &BigFraction) -> Result<Rational, FormRefusal> {
 
 /// The vector written `text` in `letters` with fractions as coefficients and without a constant,
 /// as [`write_vector`] writes it and in the other spellings of print: a form whose coefficients
-/// are integers or fractions (`a-b`, `1/2a+b`), a number with its sign before a
-/// form in parentheses (`1/3(2a+b+c)`, Vol. A1 p. 283), or a form in parentheses divided by a
-/// positive integer (`(b+c)/2`). Every number is read in full as the value it
-/// denotes and each coefficient computed exactly, the product of the number before or after the
-/// parentheses and the sum of the coefficients of its letter, so that only a coefficient that is
-/// no [`Rational`] is an overflow: the content that [`write_vector`] writes, whose denominator may
-/// exceed 2⁶³, is read back.
+/// are integers or fractions (`a-b`, `1/2a+b`), or a form in parentheses with a factor, one
+/// scheme: before the parentheses a number with its sign or without, a sign alone or nothing
+/// (`1/3(2a+b+c)`, Vol. A1 (2006) p. 283; `-(a+b)`, the factor −1; `(a+b)`, the factor 1), and after
+/// them a divisor `/d` or nothing (`(b+c)/2`); the form inside has integers or fractions as
+/// coefficients. Each written integer is read as the value it denotes below
+/// 2^[`BASIS_VECTOR_NUMBER_BITS`], which every number [`write_vector`] writes is (an overflow
+/// beyond), and each coefficient is computed exactly, the product of the factor and the sum of
+/// the coefficients of its letter, an overflow where it is no [`Rational`]: the content that
+/// [`write_vector`] writes, whose denominator may exceed 2⁶³, is read back.
 pub(crate) fn read_vector<const N: usize>(
     text: &str,
     letters: &FormLetters<N>,
 ) -> Result<Vector<Rational, N>, FormRefusal> {
+    let one = BigFraction::of(Rational::ONE);
     let (factor, inner) = match text.split_once('(') {
-        None => (BigFraction::of(Rational::ONE), text),
+        None => (one, text),
         Some((before, rest)) => {
-            if let Some(inner) = rest.strip_suffix(')') {
-                (read_number(before)?, inner)
+            let (inner, after) = rest.rsplit_once(')').ok_or(FormRefusal::Malformed)?;
+            let before = match before {
+                "" => one.clone(),
+                "-" => BigFraction::of(-Rational::ONE),
+                number => {
+                    let (negative, number) = signed_number(number)?;
+                    BigFraction::read(number, negative, i64::MIN)?
+                }
+            };
+            let after = if after.is_empty() {
+                one
             } else {
-                let (inner, divisor) = rest.rsplit_once(")/").ok_or(FormRefusal::Malformed)?;
-                if !before.is_empty()
-                    || divisor.is_empty()
-                    || !divisor.bytes().all(|b| b.is_ascii_digit())
-                {
+                let divisor = after.strip_prefix('/').ok_or(FormRefusal::Malformed)?;
+                if divisor.is_empty() || !divisor.bytes().all(|b| b.is_ascii_digit()) {
                     return Err(FormRefusal::Malformed);
                 }
-                (read_number(&format!("1/{divisor}"))?, inner)
-            }
+                let divisor = BigFraction::read(divisor, false, i64::MIN)?;
+                one.div(&divisor).ok_or(FormRefusal::Malformed)?
+            };
+            (before.mul(&after), inner)
         }
     };
     if factor.is_zero() {
@@ -741,8 +772,9 @@ pub(crate) fn read_vector<const N: usize>(
 
 /// The `N` fractions written `text`, separated by commas, as [`Rational`] writes them: each `0`, or
 /// digits with a sign or without, and for a fraction a bar and the digits of its denominator; a
-/// fraction other than `0` that is zero is refused, as a term that is zero is. Each is read in
-/// full as the value it denotes; one that is no [`Rational`] is an overflow.
+/// fraction other than `0` that is zero is refused, as a term that is zero is. Each is read as a
+/// fraction is read: each part as written below 2¹²⁷, the value reduced; an overflow beyond, or
+/// where the value is no [`Rational`].
 pub(crate) fn read_fractions<const N: usize>(
     text: &str,
 ) -> Result<Vector<Rational, N>, FormRefusal> {
@@ -755,13 +787,13 @@ pub(crate) fn read_fractions<const N: usize>(
         if part == "0" {
             continue;
         }
-        let number = read_number(part)?;
-        if number.is_zero() {
+        let (negative, number) = signed_number(part)?;
+        *value = Rational::read(number, negative, i64::MIN)?;
+        if value.is_zero() {
             return Err(FormRefusal::ZeroTerm {
                 form: part.to_string(),
             });
         }
-        *value = rational(&number)?;
     }
     Ok(Vector::new(values))
 }
@@ -968,12 +1000,20 @@ mod tests {
             "1/2b+1/2a",
             "2/4(b+a)",
             "-1/2(-a-b)",
+            "-(-a-b)/2",
+            "(1/2a+1/2b)",
+            "3(a+b)/6",
         ] {
             assert_eq!(read_vector(text, &BASIS).unwrap(), expected, "{text}");
         }
+        // Before the parentheses a number, a sign or nothing: the factor 1 and −1.
+        let sum = Vector::new([r(1, 1), r(1, 1), Rational::ZERO]);
+        assert_eq!(read_vector("(a+b)", &BASIS).unwrap(), sum);
+        assert_eq!(read_vector("-(a+b)", &BASIS).unwrap(), -sum);
         let refusal = |t: &str| read_vector(t, &BASIS).unwrap_err();
         for bad in [
-            "(a+b)", "1/2(a+b", "1/2a+b)", "(a+b)/", "(a+b)/0", "b/2", "x",
+            "+(a+b)", "--(a+b)", "1/2(a+b", "1/2a+b)", "(a+b)/", "(a+b)/0", "(a+b)2", "(a+b)/-2",
+            "((a+b))", "b/2", "x",
         ] {
             assert!(
                 matches!(refusal(bad), FormRefusal::Malformed),
@@ -984,7 +1024,8 @@ mod tests {
         assert!(matches!(refusal("a+1"), FormRefusal::Constant { .. }));
         assert!(matches!(refusal("0(a+b)"), FormRefusal::ZeroTerm { .. }));
         assert!(matches!(refusal("d"), FormRefusal::Malformed));
-        // Every number is read in full: a factor beyond 2⁶³ whose products fit.
+        // A written integer is read as the value it denotes below 2²⁵⁶: a factor beyond 2⁶³ whose
+        // products fit.
         let big = "36893488147419103232";
         assert_eq!(
             read_vector(&format!("1/{big}({big}a)"), &BASIS).unwrap(),
@@ -994,6 +1035,61 @@ mod tests {
             refusal(&format!("1/{big}a")),
             FormRefusal::Overflow
         ));
+    }
+
+    /// The decimal digits of 2ⁿ, by long multiplication, independently of the crate.
+    fn power_of_two(n: u32) -> String {
+        let mut digits = vec![1_u8];
+        for _ in 0..n {
+            let mut carry = 0;
+            for d in &mut digits {
+                let x = *d * 2 + carry;
+                *d = x % 10;
+                carry = x / 10;
+            }
+            if carry > 0 {
+                digits.push(carry);
+            }
+        }
+        digits.iter().rev().map(|d| char::from(b'0' + d)).collect()
+    }
+
+    /// The decimal digits of `digits` minus one, for a number that does not end in 0.
+    fn less_one(digits: &str) -> String {
+        let mut bytes = digits.as_bytes().to_vec();
+        let last = bytes.len() - 1;
+        bytes[last] -= 1;
+        String::from_utf8(bytes).unwrap()
+    }
+
+    #[test]
+    fn a_written_integer_of_a_basis_vector_lies_below_two_to_the_256() {
+        let top = power_of_two(256);
+        let below = less_one(&top);
+        assert_eq!(below.len(), 78);
+        // On both sides of the bound, as a numerator, a denominator and a divisor; the value
+        // reads where every part lies below the bound, whatever their size beyond 2⁶³.
+        let unit = Vector::new([Rational::ONE, Rational::ZERO, Rational::ZERO]);
+        for text in [
+            format!("{below}/{below}a"),
+            format!("{below}/{below}(a)"),
+            format!("{below}(a)/{below}"),
+            format!("(0000{below}a)/{below}"),
+        ] {
+            assert_eq!(read_vector(&text, &BASIS).unwrap(), unit, "{text}");
+        }
+        for text in [
+            format!("{top}/{top}a"),
+            format!("{top}/{below}(a)"),
+            format!("{below}(a)/{top}"),
+            format!("1/2({top}a)"),
+        ] {
+            assert!(
+                matches!(read_vector(&text, &BASIS), Err(FormRefusal::Overflow)),
+                "{text}"
+            );
+        }
+        assert_eq!(BASIS_VECTOR_NUMBER_BITS, 256);
     }
 
     #[test]
@@ -1017,5 +1113,22 @@ mod tests {
             read_fractions::<1>("36893488147419103232"),
             Err(FormRefusal::Overflow)
         ));
+        // As a fraction is read: each part as written below 2¹²⁷, the value reduced.
+        let top = power_of_two(127);
+        let below = less_one(&top);
+        assert_eq!(
+            read_fractions::<1>(&format!("-{below}/{below}")).unwrap(),
+            Vector::new([r(-1, 1)])
+        );
+        for beyond in [
+            format!("{top}/{top}"),
+            format!("1/{top}"),
+            format!("-{top}"),
+        ] {
+            assert!(
+                matches!(read_fractions::<1>(&beyond), Err(FormRefusal::Overflow)),
+                "{beyond}"
+            );
+        }
     }
 }
