@@ -19,6 +19,28 @@ from test_package import documented
 #: The classes and modules whose docstrings have the form, a class with its members, by the name
 #: under which the package exports them.
 CONVERTED = {
+    # The groups of a caller and the tensors.
+    "symcrys.AffineGroup",
+    "symcrys.AffineIdentified",
+    "symcrys.CartesianGroup",
+    "symcrys.CartesianIdentified",
+    "symcrys.CartesianOp",
+    "symcrys.CartesianOperationDescription",
+    "symcrys.Identified",
+    "symcrys.IntrinsicSymmetry",
+    "symcrys.MagneticTensorProperty",
+    "symcrys.MagneticTensorSpec",
+    "symcrys.OrthogonalMatrix",
+    "symcrys.PointGroupMap",
+    "symcrys.Tensor",
+    "symcrys.TensorForm",
+    "symcrys.TensorKind",
+    "symcrys.TensorProperty",
+    "symcrys.TensorRank",
+    "symcrys.TensorSpec",
+    "symcrys.TimeParity",
+    "symcrys.VoigtFactor",
+    # The settings and what is asked of them.
     "symcrys.Setting",
     "symcrys.SiteSymmetry",
     "symcrys.OrbitEntry",

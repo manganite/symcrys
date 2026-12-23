@@ -172,19 +172,46 @@ class TensorProperty(_Written, _Read):
       of rank 3, symmetric in j and k. The susceptibility of second-harmonic generation is a tensor
       of the same kind, so that the same classes allow it, with a tensor of the same form.
 
-    `CrystalClass.allows_property` answers whether a crystal class has it; how large the effect is,
-    symmetry does not say. The tensors of all four are time-even. Made from its name,
-    ``TensorProperty("piezoelectric")``, in any case and with white space around it.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``piezoelectric``, in any case and with white space around it.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
 
-    Printed source: ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity,
-    piezoelectricity and optical activity.
+    See Also
+    --------
+    symcrys.crystal_classes.CrystalClass.allows_property : Whether a class allows one.
+    MagneticTensorProperty : The properties of a crystal with magnetic order.
+
+    Notes
+    -----
+    How large the effect is, symmetry does not say. The tensors of all four are time-even.
 
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#named-properties>.
 
-    >>> TensorProperty("piezoelectric")
+    Examples
+    --------
+    The properties that the classes of quartz, tetragonal BaTiO₃ and rock salt allow:
+
+    >>> from symcrys import TensorProperty
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> for symbol in ("32", "4mm", "m-3m"):
+    ...     c = CrystalClass(symbol)
+    ...     print(c, [str(p) for p in TensorProperty if c.allows_property(p)])
+    32 ['gyrotropic', 'piezoelectric']
+    4mm ['pyroelectric', 'piezoelectric']
+    m-3m []
+
+    A member from its name:
+
+    >>> TensorProperty("Piezoelectric")
     <TensorProperty.Piezoelectric: 'piezoelectric'>
     """
 
@@ -201,8 +228,28 @@ class TensorProperty(_Written, _Read):
         vector for ferroaxial order, an axial tensor of rank 2, symmetric, for gyrotropy, and a
         polar tensor of rank 3, symmetric in its last two indices, for piezoelectricity.
 
-        >>> TensorProperty.Pyroelectric.spec()
-        TensorSpec(<TensorRank.One: 'One'>, <TensorKind.Polar: 'polar'>, <IntrinsicSymmetry.General: 'general'>)
+        Returns
+        -------
+        TensorSpec
+            The rank, the kind and the intrinsic symmetry of the tensor.
+
+        See Also
+        --------
+        Setting.tensor_form : The form of such a tensor under a group.
+
+        Examples
+        --------
+        The kinds of the four tensors:
+
+        >>> from symcrys import TensorProperty
+        >>> for p in TensorProperty:
+        ...     spec = p.spec()
+        ...     symmetry = spec.intrinsic_symmetry()
+        ...     print(p, spec.rank().number(), spec.kind(), symmetry, sep=", ")
+        pyroelectric, 1, polar, general
+        ferroaxial, 1, axial, general
+        gyrotropic, 2, axial, symmetric first pair
+        piezoelectric, 3, polar, symmetric last pair
         """
         return cast("TensorSpec", _native.tensor_property_spec(self.name))
 
@@ -225,22 +272,60 @@ class MagneticTensorProperty(_Written, _Read):
     - ``Piezomagnetic``: a magnetization linear in the stress, ``M_i = Λ_ijk T_jk``, an axial tensor
       of rank 3, symmetric in j and k.
 
-    `MagneticPointGroup.allows_property` answers whether a group has the property. Made from its
-    name, ``MagneticTensorProperty("ferromagnetic")``, in any case and with white space around it,
-    or from a `TensorProperty`.
+    Parameters
+    ----------
+    value : str or TensorProperty
+        The name, such as ``ferromagnetic``, in any case and with white space around it, or the
+        property of a crystal class.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is
-    neither a `str` nor a `TensorProperty`.
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is neither a `str` nor a `TensorProperty`.
 
-    Printed source: ITC Vol. D, 2nd ed. (2013), the groups that allow the time-odd properties,
-    Table 1.5.2.4 (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric
-    effect, with footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for
-    piezomagnetism.
+    See Also
+    --------
+    symcrys.magnetic_point_groups.MagneticPointGroup.allows_property : Whether a group
+        allows one.
+    TensorProperty : The four properties of a crystal class.
 
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#named-properties>.
 
-    >>> MagneticTensorProperty("ferromagnetic")
-    <MagneticTensorProperty.Ferromagnetic: 'ferromagnetic'>
+    Examples
+    --------
+    Antiferromagnetic Cr₂O₃, group ``-3'm'``, allows the linear magnetoelectric effect. Above its
+    Néel temperature, with the grey group ``-3m1'``, it does not:
+
+    >>> from symcrys import MagneticTensorProperty
+    >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    >>> magnetoelectric = MagneticTensorProperty("magnetoelectric")
+    >>> MagneticPointGroup("-3'm'").allows_property(magnetoelectric)
+    True
+    >>> MagneticPointGroup("-3m1'").allows_property(magnetoelectric)
+    False
+
+    The number of the 122 magnetic point groups that allow each property:
+
+    >>> for p in MagneticTensorProperty:
+    ...     print(p, sum(g.allows_property(p) for g in MagneticPointGroup))
+    pyroelectric 31
+    ferroaxial 43
+    gyrotropic 47
+    piezoelectric 66
+    ferrotoroidic 31
+    ferromagnetic 31
+    magnetoelectric 58
+    piezomagnetic 66
+
+    A magnetic point group is asked with a member of this class, also for a property of a crystal
+    class:
+
+    >>> from symcrys import TensorProperty
     >>> MagneticTensorProperty(TensorProperty.Piezoelectric)
     <MagneticTensorProperty.Piezoelectric: 'piezoelectric'>
     """
@@ -269,8 +354,28 @@ class MagneticTensorProperty(_Written, _Read):
         rank 2 for the magnetoelectric effect and an axial tensor of rank 3, symmetric in its last
         two indices, for piezomagnetism, all time-odd; those of a `TensorProperty` are time-even.
 
-        >>> MagneticTensorProperty.Ferromagnetic.spec().time_parity()
-        <TimeParity.Odd: 'odd'>
+        Returns
+        -------
+        MagneticTensorSpec
+            The specification of the tensor with its time parity.
+
+        See Also
+        --------
+        Setting.tensor_form : The form of such a tensor under a group.
+
+        Examples
+        --------
+        The four time-odd tensors:
+
+        >>> from symcrys import MagneticTensorProperty, TimeParity
+        >>> for p in MagneticTensorProperty:
+        ...     if p.spec().time_parity() is TimeParity.Odd:
+        ...         spec = p.spec().spec()
+        ...         print(p, spec.rank().number(), spec.kind(), sep=", ")
+        ferrotoroidic, 1, polar
+        ferromagnetic, 1, axial
+        magnetoelectric, 2, axial
+        piezomagnetic, 3, axial
         """
         return cast("MagneticTensorSpec", _native.magnetic_tensor_property_spec(self.name))
 
@@ -283,9 +388,26 @@ class MagneticTensorProperty(_Written, _Read):
         of second-harmonic generation, so that the caller chooses; the tensors of the others have
         rank 1 or 2 and are written with their own indices.
 
+        Returns
+        -------
+        list of VoigtFactor or None
+            The factors, as `Tensor.to_voigt` and `Tensor.read_voigt` take them.
+
+        See Also
+        --------
+        VoigtFactor : Which quantity has which factor.
+
+        Examples
+        --------
+        The piezomagnetic tensor has one pair of indices, with the factor 2:
+
+        >>> from symcrys import MagneticTensorProperty
         >>> MagneticTensorProperty.Piezomagnetic.voigt_factors()
         [<VoigtFactor.Two: 'Two'>]
-        >>> MagneticTensorProperty.Magnetoelectric.voigt_factors() is None
+
+        For the piezoelectric tensor the caller chooses:
+
+        >>> MagneticTensorProperty.Piezoelectric.voigt_factors() is None
         True
         """
         return cast(
@@ -298,13 +420,45 @@ class TensorKind(_Written, _Read):
     """Whether a property tensor is polar or axial: an axial one changes its sign against a polar
     one under the inversion, a reflection or a rotoinversion.
 
-    An electric polarization is a polar vector, a magnetization an axial one. Made from its name,
-    ``TensorKind("axial")``, in any case and with white space around it.
+    An electric polarization is a polar vector, a magnetization an axial one.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, ``polar`` or ``axial``, in any case and with white space around it.
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    TensorSpec : The specification of which it is a part.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
+
+    Examples
+    --------
+    Under the class ``m``, with its mirror plane normal to y, a polar vector lies in the mirror
+    plane and an axial one normal to it:
+
+    >>> from symcrys import IntrinsicSymmetry, TensorKind
+    >>> from symcrys import TensorRank, TensorSpec
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> setting = CrystalClass("m").standard_setting()
+    >>> for kind in TensorKind:
+    ...     spec = TensorSpec(TensorRank.One, kind, IntrinsicSymmetry.General)
+    ...     print(kind, setting.tensor_form(spec).basis().tolist())
+    polar [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]
+    axial [[0.0, 1.0, 0.0]]
+
+    A member from its name:
 
     >>> TensorKind("axial")
     <TensorKind.Axial: 'axial'>
@@ -320,19 +474,52 @@ class TensorKind(_Written, _Read):
 class TensorRank(_Ordered):
     """The rank of a property tensor, its number of indices, from 0 for a scalar to 4.
 
-    Made from the number, ``TensorRank(3)``, or from the name of a member, ``TensorRank("Three")``;
+    Parameters
+    ----------
+    value : int or str
+        The number, 0 to 4, or the name of a member, ``Three``.
+
+    Raises
+    ------
+    InvalidInputError
+        For a number above 4.
+    OverflowError
+        For a number beyond the 64-bit integers.
+    ValueError
+        For a negative number or an array-like.
+    TypeError
+        For any other value.
+
+    See Also
+    --------
+    TensorSpec : The specification of which it is a part.
+
+    Notes
+    -----
     ``<`` orders the ranks by the number.
 
-    Raises `InvalidInputError` for a number above 4, `ValueError` for a negative one or an
-    array-like, `OverflowError` for one beyond the 64-bit integers, and `TypeError` for any other
-    value.
-
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
 
+    Examples
+    --------
+    The rank of a tensor d_ijk with three indices, such as the piezoelectric one:
+
+    >>> from symcrys import TensorProperty, TensorRank
     >>> TensorRank(3)
     <TensorRank.Three: 'Three'>
-    >>> TensorRank.Two < TensorRank.Four
+    >>> TensorProperty.Piezoelectric.spec().rank() is TensorRank(3)
     True
+
+    A tensor of rank n has 3ⁿ components in space:
+
+    >>> for rank in TensorRank:
+    ...     print(rank.name, 3 ** rank.number())
+    Zero 1
+    One 3
+    Two 9
+    Three 27
+    Four 81
     """
 
     _value_: str
@@ -352,6 +539,16 @@ class TensorRank(_Ordered):
     def number(self) -> int:
         """The number of indices, 0 to 4.
 
+        Returns
+        -------
+        int
+            The rank as a number.
+
+        Examples
+        --------
+        The elastic stiffnesses c_ijkl have the rank 4:
+
+        >>> from symcrys import TensorRank
         >>> TensorRank.Four.number()
         4
         """
@@ -380,16 +577,55 @@ class IntrinsicSymmetry(_Written, _Read):
     - ``SymmetricPairsExchangeable``: the indices of each pair can be exchanged and the pairs as
       well, ``[[V²][V²]]``, as of the elastic stiffnesses, ``c_ijkl = c_jikl = c_klij``; rank 4.
 
-    Made from its name, ``IntrinsicSymmetry("symmetric last pair")``, in any case and with white
-    space around it, its words also joined by ``-``.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``symmetric last pair``, in any case and with white space around it, its
+        words also joined by ``-``.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    TensorSpec : The specification of which it is a part.
+
+    Notes
+    -----
+    At rank 2 the first and the last pair give the same form, but two specifications that are not
+    equal.
 
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
 
-    >>> IntrinsicSymmetry("symmetric pairs exchangeable")
-    <IntrinsicSymmetry.SymmetricPairsExchangeable: 'symmetric pairs exchangeable'>
+    Examples
+    --------
+    The independent components of a tensor of rank 3 in a crystal without any symmetry, 18 of 27 for
+    the piezoelectric tensor, which is symmetric in its last pair:
+
+    >>> from symcrys import IntrinsicSymmetry, TensorKind
+    >>> from symcrys import TensorRank, TensorSpec
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> triclinic = CrystalClass("1").standard_setting()
+    >>> rank = TensorRank.Three
+    >>> for symmetry in IntrinsicSymmetry:
+    ...     if symmetry.applies_at(rank):
+    ...         spec = TensorSpec(rank, TensorKind.Polar, symmetry)
+    ...         form = triclinic.tensor_form(spec)
+    ...         print(symmetry, len(form.parameters()))
+    general 27
+    symmetric first pair 18
+    symmetric last pair 18
+    totally symmetric 10
+
+    A member from its name:
+
+    >>> IntrinsicSymmetry("Symmetric-Last-Pair")
+    <IntrinsicSymmetry.SymmetricLastPair: 'symmetric last pair'>
     """
 
     _value_: str
@@ -408,8 +644,26 @@ class IntrinsicSymmetry(_Written, _Read):
         exchanges: a symmetric pair and total symmetry need rank 2 or more, antisymmetry rank 2, two
         pairs rank 4.
 
-        Raises `TypeError` for a rank that is no `TensorRank`.
+        Parameters
+        ----------
+        rank : TensorRank
+            The rank of the tensor.
 
+        Returns
+        -------
+        bool
+            `True` where a `TensorSpec` can be made of the two; ``General`` applies at every rank.
+
+        Raises
+        ------
+        TypeError
+            For a rank that is no `TensorRank`.
+
+        Examples
+        --------
+        Antisymmetry is a symmetry of two indices only:
+
+        >>> from symcrys import IntrinsicSymmetry, TensorRank
         >>> IntrinsicSymmetry.Antisymmetric.applies_at(TensorRank.Two)
         True
         >>> IntrinsicSymmetry.Antisymmetric.applies_at(TensorRank.Three)
@@ -421,15 +675,41 @@ class IntrinsicSymmetry(_Written, _Read):
 class TimeParity(_Written, _Read):
     """Whether time reversal leaves a property tensor unchanged, even, or changes its sign, odd.
 
-    Made from its name, ``TimeParity("odd")``, in any case and with white space around it.
+    Parameters
+    ----------
+    value : str
+        The name, ``even`` or ``odd``, in any case and with white space around it.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
 
+    See Also
+    --------
+    MagneticTensorSpec : The specification of which it is a part.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
 
-    >>> TimeParity("odd")
-    <TimeParity.Odd: 'odd'>
+    Examples
+    --------
+    The named properties whose tensors time reversal reverses, which only a crystal with magnetic
+    order can have:
+
+    >>> from symcrys import MagneticTensorProperty, TimeParity
+    >>> odd = TimeParity("odd")
+    >>> for p in MagneticTensorProperty:
+    ...     if p.spec().time_parity() is odd:
+    ...         print(p)
+    ferrotoroidic
+    ferromagnetic
+    magnetoelectric
+    piezomagnetic
     """
 
     _value_: str
@@ -443,19 +723,48 @@ class VoigtFactor(enum.Enum):
     """The factor between a component in Voigt's notation and the component of the tensor, for the
     indices 4, 5 and 6 of a pair: one or two.
 
-    It depends on the quantity. It is two where the component stands for the sum of the two equal
-    ones, as for the strain, ``S₄ = 2S₂₃``, the piezoelectric d and the elastic compliances s, one
-    where it is the component itself, as for the stress, ``T₄ = T₂₃``, the piezoelectric e, the
-    elastic stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one
-    per pair of indices, two at rank 4.
+    It depends on the quantity. The caller gives one per pair of indices, two at rank 4.
 
-    Printed source: ITC Vol. D, 2nd ed. (2013), § 1.1.4.10 (pp. 24–27); for the susceptibility
-    § 1.7.2.2.1.3 (p. 185).
+    - ``Two``, where the component stands for the sum of the two equal ones: the strain,
+      ``S₄ = 2S₂₃``, the piezoelectric d and the elastic compliances s;
+    - ``One``, where it is the component itself: the stress, ``T₄ = T₂₃``, the piezoelectric e, the
+      elastic stiffnesses c and the susceptibility of second-harmonic generation.
 
+    Parameters
+    ----------
+    value : str
+        The name of a member, ``One`` or ``Two``.
+
+    Raises
+    ------
+    ValueError
+        For any other value, the number 2 included.
+
+    See Also
+    --------
+    Tensor.to_voigt : A tensor in Voigt's notation.
+    Tensor.read_voigt : A tensor from its array in Voigt's notation.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/tensors.html#voigts-notation>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
 
-    >>> VoigtFactor.Two.factor()
-    2.0
+    Examples
+    --------
+    A shear strain of 0.001 in yz, with the factor 2, and a shear stress of 100 MPa, with the factor
+    1:
+
+    >>> from symcrys import IntrinsicSymmetry, Tensor, VoigtFactor
+    >>> from symcrys import TensorKind, TensorRank, TensorSpec
+    >>> symmetric = IntrinsicSymmetry.SymmetricFirstPair
+    >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, symmetric)
+    >>> strain = Tensor(spec, [0, 0, 0, 0, 0, 0.001, 0, 0.001, 0])
+    >>> strain.to_voigt([VoigtFactor.Two])
+    array([0.   , 0.   , 0.   , 0.002, 0.   , 0.   ])
+    >>> stress = Tensor(spec, [0, 0, 0, 0, 0, 100, 0, 100, 0])
+    >>> stress.to_voigt([VoigtFactor.One])
+    array([  0.,   0.,   0., 100.,   0.,   0.])
     """
 
     _value_: str
@@ -467,7 +776,17 @@ class VoigtFactor(enum.Enum):
     def factor(self) -> float:
         """The factor as a number, 1 or 2.
 
-        >>> VoigtFactor.One.factor()
-        1.0
+        Returns
+        -------
+        float
+            1.0 or 2.0.
+
+        Examples
+        --------
+        The component d₁₄ of a piezoelectric tensor is twice the component d_xyz:
+
+        >>> from symcrys import VoigtFactor
+        >>> VoigtFactor.Two.factor()
+        2.0
         """
         return _native.voigt_factor_factor(self.name)
