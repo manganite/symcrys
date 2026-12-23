@@ -1,6 +1,7 @@
-"""The form of the docstrings (GUIDE.md §5, "Bindings"): the sections of numpydoc in their
-order, the parameters of the signature, the errors by their classes, a sentence before each example,
-and no citation. That the items which a docstring names exist is checked by the build of the
+"""The form of the docstrings (GUIDE.md §5, "Bindings") of everything that the package documents:
+the sections of numpydoc in their order, the parameters of the signature, the attributes of an
+error, the constants of a module, the errors by their classes, a sentence before each example, and
+no citation. That the items which a docstring names exist is checked by the build of the
 reference (`docs/_ext/docstring_names.py`).
 """
 
@@ -13,114 +14,9 @@ import inspect
 import re
 
 import symcrys
+from symcrys import _arrays, _types
 from docstrings import SECTIONS, entries, sections
 from test_package import documented
-
-#: The classes and modules whose docstrings have the form, a class with its members, by the name
-#: under which the package exports them.
-CONVERTED = {
-    # The groups of a caller and the tensors.
-    "symcrys.AffineGroup",
-    "symcrys.AffineIdentified",
-    "symcrys.CartesianGroup",
-    "symcrys.CartesianIdentified",
-    "symcrys.CartesianOp",
-    "symcrys.CartesianOperationDescription",
-    "symcrys.Identified",
-    "symcrys.IntrinsicSymmetry",
-    "symcrys.MagneticTensorProperty",
-    "symcrys.MagneticTensorSpec",
-    "symcrys.OrthogonalMatrix",
-    "symcrys.PointGroupMap",
-    "symcrys.Tensor",
-    "symcrys.TensorForm",
-    "symcrys.TensorKind",
-    "symcrys.TensorProperty",
-    "symcrys.TensorRank",
-    "symcrys.TensorSpec",
-    "symcrys.TimeParity",
-    "symcrys.VoigtFactor",
-    # The settings and what is asked of them.
-    "symcrys.Setting",
-    "symcrys.SiteSymmetry",
-    "symcrys.OrbitEntry",
-    "symcrys.WyckoffPosition",
-    "symcrys.MagneticWyckoffPosition",
-    "symcrys.WyckoffDistance",
-    "symcrys.FamilyGroupMap",
-    "symcrys.crystal_classes",
-    "symcrys.crystal_classes.CrystalClass",
-    "symcrys.crystal_classes.CrystalFamily",
-    "symcrys.crystal_classes.CrystalFormType",
-    "symcrys.crystal_classes.CrystalSystem",
-    "symcrys.crystal_classes.Eigensymmetry",
-    "symcrys.crystal_classes.HhlCondition",
-    "symcrys.magnetic_point_groups",
-    "symcrys.magnetic_point_groups.BlackWhitePointGroup",
-    "symcrys.magnetic_point_groups.MagneticPointGroup",
-    "symcrys.plane_point_groups",
-    "symcrys.plane_point_groups.PlaneCrystalFamily",
-    "symcrys.plane_point_groups.PlaneCrystalFormType",
-    "symcrys.plane_point_groups.PlaneCrystalSystem",
-    "symcrys.plane_point_groups.PlanePointGroup",
-    "symcrys.plane_groups",
-    "symcrys.plane_groups.PlaneGroup",
-    "symcrys.frieze_groups",
-    "symcrys.frieze_groups.FriezeGroup",
-    "symcrys.line_point_groups",
-    "symcrys.line_point_groups.LineCrystalFormType",
-    "symcrys.line_point_groups.LinePointGroup",
-    "symcrys.line_groups",
-    "symcrys.line_groups.LineGroup",
-    "symcrys.SymOp",
-    "symcrys.OperationDescription",
-    "symcrys.AffineOperationDescription",
-    "symcrys.OperationKind",
-    "symcrys.AffineOperationKind",
-    "symcrys.Sense",
-    "symcrys.CoordinateChange",
-    "symcrys.Coordinates",
-    "symcrys.Uvw",
-    "symcrys.Hkl",
-    "symcrys.Uvtw",
-    "symcrys.Hkil",
-    "symcrys.SymbolicIndex",
-    "symcrys.SymbolicIndices",
-    "symcrys.CrystalForm",
-    "symcrys.SymmetryElement",
-    "symcrys.SymmetryElementKind",
-    "symcrys.AsymmetricUnit",
-    "symcrys.Inequality",
-    "symcrys.Facet",
-    "symcrys.SymbolPosition",
-    "symcrys.DirectionElements",
-    "symcrys.lattices",
-    "symcrys.lattices.AxialSystem",
-    "symcrys.lattices.BodyCentredTetragonalCell",
-    "symcrys.lattices.BravaisLattice",
-    "symcrys.lattices.CellAngle",
-    "symcrys.lattices.CellAngles",
-    "symcrys.lattices.CellChoice",
-    "symcrys.lattices.CellParameter",
-    "symcrys.lattices.CellParameters",
-    "symcrys.lattices.CellRestrictions",
-    "symcrys.lattices.CentredCubicCell",
-    "symcrys.lattices.CentredOrthorhombicCell",
-    "symcrys.lattices.HexagonalCell",
-    "symcrys.lattices.LatticeBasis",
-    "symcrys.lattices.LatticeCell",
-    "symcrys.lattices.LatticeSystem",
-    "symcrys.lattices.MonoclinicCell",
-    "symcrys.lattices.OrthorhombicSetting",
-    "symcrys.lattices.PlaneBravaisLattice",
-    "symcrys.lattices.PlaneCellParameters",
-    "symcrys.lattices.PlaneLatticeSystem",
-    "symcrys.lattices.PrimitiveTetragonalCell",
-    "symcrys.lattices.RhombohedralCell",
-    "symcrys.lattices.RhombohedralSetting",
-    "symcrys.lattices.TripleHexagonalCell",
-    "symcrys.lattices.UniqueAxis",
-}
 
 # A place in print: a table, a page, a chapter, a part, a figure or a section with its number.
 CITATION = re.compile(
@@ -131,31 +27,25 @@ CITATION = re.compile(
 )
 
 
-def converted() -> list[tuple[str, object, dict[str, str]]]:
-    """The items whose docstrings have the form, `CONVERTED`, the members of its classes and the
-    variants nested in them, each with its name and its sections."""
-    found = [
-        (name, item, dict(sections(item, name)))
-        for name, item, _ in documented()
-        if name in CONVERTED
-        or (name.rpartition(".")[0] in CONVERTED and not isinstance(item, type))
-    ]
-    assert CONVERTED <= {name for name, _, _ in found}
-    variants = [
+def items() -> list[tuple[str, object, dict[str, str]]]:
+    """What the package documents, with the variants nested in its classes, each with its name and
+    its sections."""
+    found = [(name, item) for name, item, _ in documented()]
+    found += [
         (f"{name}.{variant.__name__}", variant)
-        for name, item, _ in found
+        for name, item in found
         if isinstance(item, type)
         for variant in vars(item).values()
         if isinstance(variant, type) and variant.__qualname__.startswith(f"{item.__qualname__}.")
     ]
-    return found + [(name, item, dict(sections(item, name))) for name, item in variants]
+    return [(name, item, dict(sections(item, name))) for name, item in found]
 
 
 def signature_of(item: object) -> list[inspect.Parameter] | None:
     """What a caller passes to a method or a class, nothing to an attribute, a module or a class
-    that only the package makes; `None` where the signature does not name it: ``*args``, and that of
-    `enum`, which is another in each version of Python."""
-    if not callable(item):
+    that only the package makes, as the errors are; `None` where the signature does not name it:
+    ``*args``, and that of `enum`, which is another in each version of Python."""
+    if not callable(item) or (isinstance(item, type) and issubclass(item, Exception)):
         return []
     if isinstance(item, type) and issubclass(item, enum.Enum):
         return None
@@ -168,7 +58,7 @@ def signature_of(item: object) -> list[inspect.Parameter] | None:
 
 
 def test_the_sections_are_those_of_numpydoc_in_their_order() -> None:
-    for name, item, found in converted():
+    for name, item, found in items():
         names = [section for section, _ in sections(item, name)[1:]]
         assert names == [s for s in SECTIONS if s in names], f"{name}: {names}"
         assert all(text.strip() for text in found.values()), f"{name}: an empty section"
@@ -180,7 +70,7 @@ def test_the_sections_are_those_of_numpydoc_in_their_order() -> None:
 
 def test_the_parameters_are_those_of_the_signature() -> None:
     checked = 0
-    for name, item, found in converted():
+    for name, item, found in items():
         described = {}
         for line, text in entries(found.get("Parameters", ""), name):
             names, colon, kind = line.partition(" : ")
@@ -203,8 +93,39 @@ def test_the_parameters_are_those_of_the_signature() -> None:
     assert checked
 
 
+def test_the_attributes_are_those_of_an_error_and_the_constants_of_a_module() -> None:
+    # The constants and type aliases of the package are described where they are defined.
+    modules = {"symcrys": (symcrys, _types, _arrays)}
+    documented_names = {name for name, _, _ in items()}
+    checked = 0
+    for name, item, found in items():
+        described = [
+            line.partition(" : ")
+            for source in modules.get(name, (item,))
+            for line, text in entries(dict(sections(source, name)).get("Attributes", ""), name)
+            if text
+        ]
+        names = [n for n, _, _ in described]
+        assert all(kind for _, _, kind in described), f"{name}: a type"
+        if isinstance(item, type) and issubclass(item, symcrys.SymcrysError):
+            assert names == list(item._fields), f"{name}: {names}"
+        elif inspect.ismodule(item):
+            source = inspect.getsource(item)
+            # The union of the symbols of a family has a comment before it instead.
+            data = [
+                n for n in item.__all__
+                if f"{name}.{n}" not in documented_names
+                and not re.search(rf"^#: .+\n{n}: ", source, re.M)
+            ]
+            assert sorted(names) == sorted(data), f"{name}: {set(names) ^ set(data)}"
+        else:
+            assert "Attributes" not in found, name
+        checked += len(names)
+    assert checked > 100
+
+
 def test_the_errors_are_classes_and_have_a_section() -> None:
-    for name, _, found in converted():
+    for name, _, found in items():
         raised = entries(found.get("Raises", ""), name)
         for error, text in raised:
             value = getattr(symcrys, error, getattr(builtins, error, None))
@@ -215,14 +136,14 @@ def test_the_errors_are_classes_and_have_a_section() -> None:
 
 
 def test_what_is_returned_and_seen_also_is_described() -> None:
-    for name, _, found in converted():
+    for name, _, found in items():
         assert len(entries(found.get("Returns", ""), name)) == ("Returns" in found), name
         for line, text in entries(found.get("See Also", ""), name):
             assert re.match(r"[\w.]+ : \S", f"{line} {text}"), f"{name}: {line}: a word on it"
 
 
 def test_a_sentence_stands_before_every_example() -> None:
-    for name, _, found in converted():
+    for name, _, found in items():
         examples = found["Examples"]
         before = "\n".join(text for section, text in found.items() if section != "Examples")
         assert ">>> " not in before, f"{name}: the examples come last"
@@ -243,7 +164,7 @@ def test_no_docstring_cites_a_place_in_print() -> None:
     # The sources are in the conventions, which a class or module links.
     cited = [
         f"{name}: {citation[0]}"
-        for name, _, found in converted()
+        for name, _, found in items()
         for citation in CITATION.finditer(" ".join("\n".join(found.values()).split()))
     ]
     assert not cited, "\n".join(cited)
@@ -252,7 +173,7 @@ def test_no_docstring_cites_a_place_in_print() -> None:
 def test_the_examples_of_an_item_run_by_themselves() -> None:
     # Copied into a notebook: what an example uses is imported in the docstring.
     runner = doctest.DocTestRunner()
-    for name, _, found in converted():
+    for name, _, found in items():
         runner.run(doctest.DocTestParser().get_doctest(found["Examples"], {}, name, None, None))
     result = runner.summarize(verbose=False)
     assert result.attempted and not result.failed

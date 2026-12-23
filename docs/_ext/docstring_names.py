@@ -23,19 +23,15 @@ from typing import TYPE_CHECKING
 from sphinx.util import logging
 
 from project_site import ADDRESS, DOCS
-from python_pages import MODULES
+from python_pages import MODULES, names_of
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
 
 _logger = logging.getLogger(__name__)
 
-#: The full name of each item that a public module exports, by its name.
-_EXPORTED = {
-    item: f"{module}.{item}"
-    for module in MODULES
-    for item in getattr(importlib.import_module(module), "__all__", ())
-}
+#: The full name of each item of a public module, by its name.
+_EXPORTED = {item: f"{module}.{item}" for module in MODULES for item in names_of(module)}
 
 #: The types that the sections *Parameters*, *Returns* and *Raises* link besides those that numpydoc
 #: knows (`numpydoc_xref_aliases`).
@@ -65,6 +61,15 @@ _PLACE = re.compile(
 )
 
 
+# Lines that link several sections of the conventions, one below the other.
+_PLACES = re.compile(r"^Conventions: .+\.$(?:\nConventions: .+\.$)+", re.M)
+
+
+def _in_one_line(found: re.Match[str]) -> str:
+    places = [line.removeprefix("Conventions: ")[:-1] for line in found[0].split("\n")]
+    return f"Conventions: {', '.join(places)}."
+
+
 def _titled_link(found: re.Match[str]) -> str:
     """The link to a place, named by its page and its section, of the conventions by its section."""
     begins, address, page, section = found.groups()
@@ -75,6 +80,9 @@ def _titled_link(found: re.Match[str]) -> str:
         anchors = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-"): h for h in headings}
         quoted = f'"{anchors[section]}"'
         title = quoted if begins == title else f"{title}, {quoted}"
+    elif page is None or begins == title:
+        # The guide or the conventions as a whole.
+        return f"`{begins} <{address}>`__."
     return f"{begins}: `{title} <{address}>`__."
 
 
@@ -94,7 +102,12 @@ def _is_item(full: str) -> bool:
         item, _, member = full.removeprefix(f"{module}.").partition(".")
         if full.startswith(f"{module}.") and _EXPORTED.get(item) == f"{module}.{item}":
             value = getattr(importlib.import_module(module), item)
-            return not member or inspect.getattr_static(value, member, None) is not None
+            return (
+                not member
+                or inspect.getattr_static(value, member, None) is not None
+                # An attribute of an error.
+                or member in getattr(value, "_fields", ())
+            )
     return False
 
 
@@ -114,7 +127,8 @@ def _full_name(name: str, documented: str) -> str | None:
 def _link_names(
     app: Sphinx, what: str, name: str, item: object, options: object, lines: list[str]
 ) -> None:
-    arguments = _parameters(item)
+    # Only the package makes an error: its text speaks of the attributes.
+    arguments = _parameters(item) if what != "exception" else set()
 
     def marked(found: re.Match[str]) -> str:
         written = found[1]
@@ -131,8 +145,8 @@ def _link_names(
             _logger.warning("the docstring of %s names `%s`, which is no item", name, written)
         return f"``{written}``"
 
-    text = _NAME.sub(marked, "\n".join(lines))
-    lines[:] = _PLACE.sub(_titled_link, text).split("\n")
+    text = _PLACE.sub(_titled_link, _NAME.sub(marked, "\n".join(lines)))
+    lines[:] = _PLACES.sub(_in_one_line, text).split("\n")
 
 
 def setup(app: Sphinx) -> dict[str, object]:

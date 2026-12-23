@@ -90,6 +90,7 @@ where
 /// corners alone.
 ///
 /// Guide: <https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-frame>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#metric-of-a-cell>.
 ///
 /// Examples

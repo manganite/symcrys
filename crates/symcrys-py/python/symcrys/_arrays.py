@@ -1,5 +1,23 @@
 """The types of the arrays of the package, for the annotations of a caller.
-The docstring of the package says what each is.
+
+Attributes
+----------
+IntArray : type
+    A matrix or vector of integers in a result, an array of ``int64`` that is not writeable.
+FloatArray : type
+    A matrix or vector in floating point in a result, an array of ``float64`` that is not writeable.
+FractionArray : type
+    A matrix or vector of exact fractions in a result, an array of ``object`` with
+    `fractions.Fraction` entries that is not writeable.
+IntArrayLike : type
+    A matrix or vector of `int` as an input, an array or nested sequences.
+FloatArrayLike : type
+    A matrix or vector of `float` as an input, an array or nested sequences; `int` entries are
+    allowed.
+FractionArrayLike : type
+    A matrix or vector of `int` and `Fraction` as an input, an array or nested sequences. Where a
+    function takes exact input or input in floating point, `int` and `Fraction` are exact; `float`,
+    also with `int` beside it, is floating point, and `Fraction` beside `float` is refused.
 """
 
 # The rule of these types: `crates/MAPPING.md`, rule N.

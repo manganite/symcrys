@@ -41,11 +41,6 @@ nitpick_ignore = [
     # aliases below, which serve the signatures.
     ("py:class", "Fraction"),
 ]
-nitpick_ignore_regex = [
-    # The type variables for the class of the receiver (`self: _S`) in the methods that the keys and
-    # the enumerations have alike, private to the package.
-    ("py:class", r"(symcrys\._(keys|enumerations)\.)?_[A-Z]"),
-]
 
 autodoc_typehints = "signature"
 # An annotation of a class that the package documents at its root, where `Fraction` is not

@@ -1,11 +1,12 @@
 """The pages of the reference of the Python package, written from the package as installed.
 
-The items are those of the ``__all__`` of each public module (`MODULES`), so that no page lists
-them by hand. A module has a page with its docstring, its classes by topic (`TOPICS`), and its
-constants and type aliases with their values; a class has a page with its docstring, a table of its
-methods, its attributes, and the members of an enumeration or the variants of one with data; a
-method has a page of its own. The pages are reStructuredText for autodoc and autosummary, written
-into the source directory of the build before Sphinx reads it, and are no part of the repository.
+The items are those of the ``__all__`` of each public module (`MODULES`), and `OverflowError`, which
+it leaves out, so that no page lists them by hand. A module has a page with its docstring, its
+classes by topic (`TOPICS`), and its constants and type aliases with their values; a class has a
+page with its docstring, a table of its methods, its attributes, and the members of an enumeration
+or the variants of one with data; a method has a page of its own. The pages are reStructuredText for
+autodoc and autosummary, written into the source directory of the build before Sphinx reads it, and
+are no part of the repository.
 
 The build fails where `MODULES` are not the public modules of the package, where a class of a module
 with topics belongs to none or to two, where a topic names a class that the module does not have,
@@ -19,10 +20,12 @@ import enum
 import importlib
 import inspect
 import pkgutil
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from numpydoc.docscrape_sphinx import get_doc_object  # type: ignore[import-untyped]
 from sphinx.errors import ExtensionError
 
 if TYPE_CHECKING:
@@ -148,6 +151,14 @@ TOPICS: dict[str, dict[str, tuple[str, ...]]] = {
 }
 ERRORS = "Errors"
 
+#: The names that a module has beside its ``__all__``: the one that would hide Python's own under
+#: ``from symcrys import *``.
+_BESIDE_ALL = {"symcrys": ("OverflowError",)}
+
+#: The metadata of a page without the column "On this page", whose one entry would be the item of
+#: its title.
+NO_CONTENTS = ":html_theme.sidebar_secondary.remove: true\n"
+
 INDEX = """\
 API reference
 =============
@@ -215,6 +226,11 @@ class _Class:
         )
 
 
+def names_of(module: str) -> list[str]:
+    """The names of the items of a public module."""
+    return [*importlib.import_module(module).__all__, *_BESIDE_ALL.get(module, ())]
+
+
 def _is_own_class(module: str, name: str, value: object) -> bool:
     """Whether the item is a class under its own name, not a constant or a type alias, that of one
     class included."""
@@ -222,10 +238,10 @@ def _is_own_class(module: str, name: str, value: object) -> bool:
 
 
 def _exported(module: ModuleType) -> tuple[dict[str, type], list[str]]:
-    """The classes of the ``__all__`` of a module, and its constants and type aliases."""
+    """The classes of a module, and its constants and type aliases."""
     classes: dict[str, type] = {}
     data = []
-    for name in module.__all__:
+    for name in names_of(module.__name__):
         value = getattr(module, name)
         if _is_own_class(module.__name__, name, value):
             classes[name] = value
@@ -250,7 +266,8 @@ def _by_topic(module: str, classes: dict[str, type]) -> dict[str, list[str]]:
         return {"": list(classes)}
     topics = {title: list(names) for title, names in TOPICS[module].items()}
     if errors:
-        topics[ERRORS] = errors
+        # Their base first, then in the order of the alphabet.
+        topics[ERRORS] = sorted(errors, key=lambda name: (name != "SymcrysError", name))
     placed = [name for names in topics.values() for name in names]
     wrong = {name for name in placed if placed.count(name) > 1} | set(placed) ^ set(classes)
     if wrong:
@@ -288,14 +305,18 @@ def _module_page(name: str, module: ModuleType) -> str:
     if data:
         parts.append(_title("Constants and type aliases" if classes else "Constants", "-"))
         for member in data:
-            alias = isinstance(getattr(module, member), type)
-            parts.append(f".. {'autoclass' if alias else 'autodata'}:: {name}.{member}\n")
+            # An alias of one class has no value to show: its text names the class.
+            value = "   :no-value:\n" if isinstance(getattr(module, member), type) else ""
+            parts.append(f".. autodata:: {name}.{member}\n{value}")
     return "\n".join(parts)
 
 
 def _class_page(full: str, item: type) -> str:
     own = _Class.of(item)
+    # The column lists the attributes and the variants.
+    contents = own.attributes or own.properties or own.variants
     parts = [
+        *([] if contents else [NO_CONTENTS]),
         _title(item.__name__),
         f".. currentmodule:: {item.__module__}\n",
         f".. {'autoexception' if issubclass(item, Exception) else 'autoclass'}:: {full}\n",
@@ -304,7 +325,8 @@ def _class_page(full: str, item: type) -> str:
         parts.append(".. rubric:: Methods\n")
         parts.append(_table((f"{item.__name__}.{n}" for n in own.methods), signatures=True))
         parts.append(_menu(f"{full}.{n}" for n in own.methods))
-    if own.attributes or own.properties:
+    # Those of an error stand in its docstring (`exported_data.py`).
+    if (own.attributes or own.properties) and not issubclass(item, Exception):
         parts.append(".. rubric:: Attributes\n")
         for name in sorted((*own.attributes, *own.properties)):
             kind = "autoproperty" if name in own.properties else "autoattribute"
@@ -326,7 +348,8 @@ def _class_page(full: str, item: type) -> str:
 
 
 def _method_page(full: str, item: type, name: str) -> str:
-    return f"{_title(f'{item.__name__}.{name}')}\n.. automethod:: {full}.{name}\n"
+    title = _title(f"{item.__name__}.{name}")
+    return f"{NO_CONTENTS}\n{title}\n.. automethod:: {full}.{name}\n"
 
 
 def _check_modules() -> None:
@@ -373,13 +396,31 @@ def _documented(app: Sphinx, env: BuildEnvironment) -> None:
     public: list[str] = []
     for name in MODULES:
         module = importlib.import_module(name)
-        public += [name, *(f"{name}.{member}" for member in module.__all__)]
+        public += [name, *(f"{name}.{member}" for member in names_of(name))]
         for member, item in _exported(module)[0].items():
             public += [f"{name}.{member}.{n}" for n in _Class.of(item).names()]
     domain = env.domains.python_domain
     missing = sorted(set(public) - set(domain.objects) - set(domain.modules))
     if missing:
         raise ExtensionError("items missing in the reference:\n" + "\n".join(missing))
+
+
+def _module_sections(
+    app: Sphinx, what: str, name: str, obj: object, options: object, lines: list[str]
+) -> None:
+    """Shows the sections in the docstring of a module as numpydoc shows those of a class: left to
+    itself it would make headings of them, beside the topics of the page."""
+    if what == "module":
+        read = get_doc_object(obj, "object", "\n".join(lines), builder=app.builder)
+        lines[:] = str(read).split("\n")
+
+
+def _title_breaks(
+    app: Sphinx, page: str, template: str, context: dict[str, Any], doctree: object
+) -> None:
+    """Lets a long title ``Class.method`` break after the class."""
+    if "body" in context:
+        context["body"] = re.sub(r"(<h1>\w+\.)(?=\w)", r"\1<wbr>", context["body"], count=1)
 
 
 def _write(app: Sphinx) -> None:
@@ -389,5 +430,8 @@ def _write(app: Sphinx) -> None:
 def setup(app: Sphinx) -> dict[str, object]:
     app.add_config_value("guide_address", "", "env", types=frozenset({str}))
     app.connect("builder-inited", _write)
+    # Before numpydoc and what reads the names in its sections (`docstring_names.py`).
+    app.connect("autodoc-process-docstring", _module_sections, priority=450)
+    app.connect("html-page-context", _title_breaks)
     app.connect("env-check-consistency", _documented)
     return {"version": "1", "parallel_read_safe": True, "parallel_write_safe": True}

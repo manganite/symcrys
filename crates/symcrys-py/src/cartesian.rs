@@ -916,7 +916,8 @@ no_group_tensors!(
 ///     below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`); 10⁻⁵ (`EPSILON`) where
 ///     it is not given. That takes matrices written to six decimals in every orientation; those
 ///     written to three need 10⁻². For the operations of a distorted crystal it lies somewhat above
-///     twice the relative difference of the lengths that they exchange.
+///     twice the relative difference of the lengths that they exchange, or above twice the
+///     deviation of an angle from 90° or 120°, in radians: 0.0175 for half a degree.
 ///
 /// Raises
 /// ------
@@ -2030,15 +2031,16 @@ impl CartesianIdentified {
     /// onto it, and for a group in the standard setting itself it need not be the identity, but is
     /// one of the rotations that carry the group onto itself.
     ///
-    /// A column gives the line of an axis. Its sign is no polar direction of the crystal: a
-    /// rotation by 180° that turns the axis of a polar class over does not change the group. The
-    /// sense of a polarization is not known from the operations.
+    /// The column of a symmetry axis gives its line; for the class ``4`` the two others are
+    /// arbitrary. The sign of a column is no polar direction of the crystal: a rotation by 180°
+    /// that turns the axis of a polar class over does not change the group. The sense of a
+    /// polarization is not known from the operations.
     ///
     /// Examples
     /// --------
     /// A threefold rotation about x. The threefold axis of the class ``3`` lies along z in its
     /// standard setting. The last column of R gives its line here, the axis x; the sign has no
-    /// meaning:
+    /// meaning for the crystal:
     ///
     /// >>> from symcrys import CartesianGroup, CartesianOp
     /// >>> group = CartesianGroup([
