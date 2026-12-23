@@ -2337,12 +2337,37 @@ where
 /// That of a magnetic point group is its crystal class: ``4/mmm`` of ``4'/mmm'``, ``4`` of the grey
 /// group ``41'``. Given by `Setting.family_group_map`.
 ///
+/// See Also
+/// --------
+/// Setting.unitary_subgroup : The subgroup of the operations without time reversal.
+/// symcrys.magnetic_point_groups.MagneticPointGroup.crystal_class : The key of the family group
+///     alone.
+///
+/// Notes
+/// -----
+/// For annotations the class is generic over the class of the keys of the family group:
+/// ``FamilyGroupMap[CrystalClass]``.
+///
 /// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#magnetic-groups>.
+///
+/// Examples
+/// --------
+/// The family group of ``4'`` is ``4``. Each operation, here the identity, the twofold and the two
+/// fourfold rotations, becomes the same one without time reversal:
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-/// >>> map = MagneticPointGroup("4'").standard_setting().family_group_map()
-/// >>> map.setting().key(), map.correspondence()
-/// (<CrystalClass.Four: '4'>, [0, 1, 2, 3])
+/// >>> setting = MagneticPointGroup("4'").standard_setting()
+/// >>> family = setting.family_group_map()
+/// >>> family.setting().symbol()
+/// '4'
+/// >>> without = family.setting().operations()
+/// >>> for op, k in zip(setting.operations(), family.correspondence()):
+/// ...     print(op, "becomes", without[k])
+/// x,y,z [u,v,w] becomes x,y,z
+/// -x,-y,z [-u,-v,w] becomes -x,-y,z
+/// -y,x,z [v,-u,-w] becomes -y,x,z
+/// y,-x,z [-v,u,-w] becomes y,-x,z
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -2354,9 +2379,23 @@ pub(crate) struct FamilyGroupMap(Box<dyn FamilyMapData>);
 impl FamilyGroupMap {
     /// The setting of the family group on the axes of the magnetic group.
     ///
+    /// Returns
+    /// -------
+    /// Setting
+    ///     The setting of a `CrystalClass`, not always the standard one.
+    ///
+    /// Examples
+    /// --------
+    /// The magnetic point group ``m'm2'`` has its twofold axis along c, and so has its family group, in
+    /// the standard setting of ``mm2``. In the setting ``2'm'm`` the axis lies along a:
+    ///
+    /// >>> from symcrys import Setting
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> str(MagneticPointGroup("m'm2'").standard_setting().family_group_map().setting())
-    /// '2 m m'
+    /// >>> for symbol in ("m'm2'", "2'm'm"):
+    /// ...     setting = Setting(MagneticPointGroup, symbol)
+    /// ...     print(symbol, "has", setting.family_group_map().setting().symbol())
+    /// m'm2' has mm2
+    /// 2'm'm has 2mm
     fn setting<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.setting(py)
     }
@@ -2368,9 +2407,26 @@ impl FamilyGroupMap {
     /// operations without time reversal first and then the same ones with it, so that two of its
     /// operations become one.
     ///
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices in the list `Setting.operations` of the family group.
+    ///
+    /// Examples
+    /// --------
+    /// The grey group ``-11'`` holds the identity and the inversion, then both with time reversal:
+    ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> MagneticPointGroup("-11'").standard_setting().family_group_map().correspondence()
+    /// >>> grey = MagneticPointGroup("-11'").standard_setting()
+    /// >>> grey.family_group_map().correspondence()
     /// [0, 1, 0, 1]
+    ///
+    /// In the black-and-white group ``-1'`` the inversion is combined with time reversal. Its two
+    /// operations become the two different ones of ``-1``, the identity and the inversion:
+    ///
+    /// >>> black_white = MagneticPointGroup("-1'").standard_setting()
+    /// >>> black_white.family_group_map().correspondence()
+    /// [0, 1]
     fn correspondence(&self) -> Vec<usize> {
         self.0.correspondence()
     }

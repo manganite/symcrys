@@ -47,6 +47,31 @@ CONVERTED = {
     "symcrys.WyckoffPosition",
     "symcrys.MagneticWyckoffPosition",
     "symcrys.WyckoffDistance",
+    "symcrys.FamilyGroupMap",
+    "symcrys.crystal_classes",
+    "symcrys.crystal_classes.CrystalClass",
+    "symcrys.crystal_classes.CrystalFamily",
+    "symcrys.crystal_classes.CrystalFormType",
+    "symcrys.crystal_classes.CrystalSystem",
+    "symcrys.crystal_classes.Eigensymmetry",
+    "symcrys.crystal_classes.HhlCondition",
+    "symcrys.magnetic_point_groups",
+    "symcrys.magnetic_point_groups.BlackWhitePointGroup",
+    "symcrys.magnetic_point_groups.MagneticPointGroup",
+    "symcrys.plane_point_groups",
+    "symcrys.plane_point_groups.PlaneCrystalFamily",
+    "symcrys.plane_point_groups.PlaneCrystalFormType",
+    "symcrys.plane_point_groups.PlaneCrystalSystem",
+    "symcrys.plane_point_groups.PlanePointGroup",
+    "symcrys.plane_groups",
+    "symcrys.plane_groups.PlaneGroup",
+    "symcrys.frieze_groups",
+    "symcrys.frieze_groups.FriezeGroup",
+    "symcrys.line_point_groups",
+    "symcrys.line_point_groups.LineCrystalFormType",
+    "symcrys.line_point_groups.LinePointGroup",
+    "symcrys.line_groups",
+    "symcrys.line_groups.LineGroup",
 }
 
 # A place in print: a table, a page, a chapter, a part, a figure or a section with its number.
@@ -59,8 +84,8 @@ CITATION = re.compile(
 
 
 def converted() -> list[tuple[str, object, dict[str, str]]]:
-    """The items whose docstrings have the form, `CONVERTED` and the members of its classes, each
-    with its name and its sections."""
+    """The items whose docstrings have the form, `CONVERTED`, the members of its classes and the
+    variants nested in them, each with its name and its sections."""
     found = [
         (name, item, dict(sections(item, name)))
         for name, item, _ in documented()
@@ -68,7 +93,14 @@ def converted() -> list[tuple[str, object, dict[str, str]]]:
         or (name.rpartition(".")[0] in CONVERTED and not isinstance(item, type))
     ]
     assert CONVERTED <= {name for name, _, _ in found}
-    return found
+    variants = [
+        (f"{name}.{variant.__name__}", variant)
+        for name, item, _ in found
+        if isinstance(item, type)
+        for variant in vars(item).values()
+        if isinstance(variant, type) and variant.__qualname__.startswith(f"{item.__qualname__}.")
+    ]
+    return found + [(name, item, dict(sections(item, name))) for name, item in variants]
 
 
 def signature_of(item: object) -> list[inspect.Parameter] | None:

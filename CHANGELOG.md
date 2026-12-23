@@ -9,7 +9,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 ### Changed
 
 - Python: the docstrings of `Setting`, `SiteSymmetry`, `OrbitEntry`, `WyckoffPosition`,
-  `MagneticWyckoffPosition` and `WyckoffDistance` have the sections of numpydoc (parameters, returned
+  `MagneticWyckoffPosition`, `WyckoffDistance` and `FamilyGroupMap` and of the modules of the
+  families of groups with their classes have the sections of numpydoc (parameters, returned
   value, errors, related items, notes, examples), and every example says what it shows. So have those
   of the groups of a caller (`AffineGroup`, `CartesianGroup`, `CartesianOp` and their results) and
   of the tensors (`Tensor`, `TensorForm`, `OrthogonalMatrix`, the specifications and their
