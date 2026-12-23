@@ -27,9 +27,10 @@
   .bd-header-article .project-links {
     display: flex;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.5rem;
     max-width: 30rem;
-    font-size: 0.92rem;
+    /* Smaller where the four links would not fit in one line. */
+    font-size: min(0.92rem, 4vw);
     white-space: nowrap;
   }
 }
@@ -98,8 +99,18 @@ dl.field-list > dt {
   display: none;
 }
 
-/* The tables of classes and methods on a narrow screen: the text of an item below its name. */
+/* On a narrow screen a long name, in the title and the signature, breaks where it does not fit, and in
+   the tables of classes and methods the text of an item stands below its name. */
 @media (max-width: 599.98px) {
+  .bd-article h1 {
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+  }
+  dl.py > dt.sig,
+  dl.py > dt.sig .pre {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
   table.autosummary,
   table.autosummary :is(tbody, tr, td) {
     display: block;

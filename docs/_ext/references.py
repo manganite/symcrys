@@ -6,7 +6,8 @@ from this checkout under ``ts/``.
 
 The Python reference is built first, anew each time, so that it is that of the package installed
 now; the pages name its items by the roles of Sphinx (``{py:class}``), which the inventory of that
-build resolves. The addresses that the reference had within the guide lead to its pages.
+build resolves. The addresses that the reference had within the guide lead to its pages, an item
+that they name by a fragment to the page of the item.
 
 Once all parts are there, each link to the published site by its address becomes relative, so that a
 local build and the artefact of CI stay on their own pages; then every link of a page to a file of
@@ -40,15 +41,24 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.config import Config
 
-#: A page at an address that has none of its own, which leads to the page in its place.
+#: A page at an address that has none of its own, which leads to the page in its place. A fragment
+#: that names an item, `#symcrys.Setting.orbit`, leads to the page of the item among `{items}`, or
+#: to that of the class it belongs to; without scripts the page leads to the page in its place.
 REDIRECT = """\
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url={target}">
 <meta name="robots" content="noindex">
 <title>symcrys</title>
+<script>
+const items = new Set({items});
+let item = location.hash.slice(1);
+while (item && !items.has(item)) item = item.slice(0, Math.max(item.lastIndexOf('.'), 0));
+const page = item ? `../../python/api/${{item}}.html` : '{target}';
+location.replace(page + location.hash);
+</script>
+<noscript><meta http-equiv="refresh" content="0; url={target}"></noscript>
 </head>
 <body><p>This page is <a href="{target}">{target}</a>.</p></body>
 </html>
@@ -82,13 +92,15 @@ def _python(site: Path, out: Path) -> None:
 def _redirects(outdir: Path) -> None:
     """The addresses of the Python reference within the guide, one page for each module; and the
     front page of rustdoc, which it links from its pages of settings and help and does not make."""
-    targets = {"rust/index.html": "symcrys/index.html"}
+    items = sorted(page.stem for page in (outdir / "python" / "api").glob("*.html"))
+    targets: dict[str, tuple[str, list[str]]] = {"rust/index.html": ("symcrys/index.html", [])}
     for page in ("index", *MODULES):
-        targets[f"reference/python/{page}.html"] = f"../../python/{page}.html"
-    for address, target in targets.items():
+        own = [item for item in items if item.startswith(f"{page}.")]
+        targets[f"reference/python/{page}.html"] = (f"../../python/{page}.html", own)
+    for address, (target, own) in targets.items():
         path = outdir / address
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(REDIRECT.format(target=target), encoding="utf-8")
+        path.write_text(REDIRECT.format(target=target, items=json.dumps(own)), encoding="utf-8")
 
 
 def _rustdoc(site: Path, out: Path) -> None:

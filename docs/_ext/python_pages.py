@@ -7,9 +7,10 @@ methods, its attributes, and the members of an enumeration or the variants of on
 method has a page of its own. The pages are reStructuredText for autodoc and autosummary, written
 into the source directory of the build before Sphinx reads it, and are no part of the repository.
 
-The build fails where a class of a module with topics belongs to none or to two, where a topic
-names a class that the module does not have, and where an item, a method, an attribute, a member or
-a variant is missing in the reference as built.
+The build fails where `MODULES` are not the public modules of the package, where a class of a module
+with topics belongs to none or to two, where a topic names a class that the module does not have,
+and where an item, a method, an attribute, a member or a variant is missing in the reference as
+built.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import enum
 import importlib
 import inspect
+import pkgutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -327,8 +329,25 @@ def _method_page(full: str, item: type, name: str) -> str:
     return f"{_title(f'{item.__name__}.{name}')}\n.. automethod:: {full}.{name}\n"
 
 
+def _check_modules() -> None:
+    """`MODULES` are the package and its modules without a leading underscore."""
+    package = importlib.import_module(PACKAGE)
+    public = {PACKAGE} | {
+        module.name
+        for module in pkgutil.walk_packages(package.__path__, f"{PACKAGE}.")
+        if not any(part.startswith("_") for part in module.name.split("."))
+    }
+    wrong = public ^ set(MODULES)
+    if wrong:
+        raise ExtensionError(
+            "each public module of the package has its page (`MODULES` in `python_pages.py`): "
+            + ", ".join(sorted(wrong))
+        )
+
+
 def write_pages(directory: Path, address: str) -> None:
     """Writes the pages of the reference into `directory`; `address` is that of the guide."""
+    _check_modules()
     pages = {
         "index": INDEX.format(
             address=address,

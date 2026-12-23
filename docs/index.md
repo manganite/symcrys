@@ -38,15 +38,16 @@ symmetry of the direction [110] in `m-3m`.
 ## What it gives
 
 - **Groups by their symbols:** the 32 crystal classes and 122 magnetic point groups, the 10 plane
-  point groups, 17 plane groups and 7 frieze groups, and the groups of one dimension, each with the
-  settings, operations and symbols as printed.
+  point groups, 17 plane groups and 7 frieze groups, and the 2 point groups and 2 space groups of one
+  dimension, each with its settings, operations and symbols.
 - **What follows from them:** Wyckoff positions, site symmetry and orbits, symmetry elements, crystal
-  forms, and the forms of property tensors.
-- **Groups of your own,** given by their operations: identified, with the change of basis to the
-  standard setting.
+  forms, changes of coordinates, and the forms of property tensors.
+- **Groups of your own,** given by their operations: their point group identified, and in one and two
+  dimensions the line or plane group, with the change of coordinates from the standard setting.
 
 New here? Begin with [Getting started](getting-started.md). The [conventions](conventions.md) state
-every choice with its printed source.
+each convention with its printed source, and say where the literature gives no rule and the rule is
+one of symcrys.
 
 ```{toctree}
 :caption: Guide
