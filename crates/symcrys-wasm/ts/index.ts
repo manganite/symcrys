@@ -46,12 +46,9 @@ initialise();
  * symcrys refuses throws a {@link SymcrysError}, its `kind` the reason. Once the import has
  * resolved, every function is synchronous.
  *
- * The conventions, each with its source, are stated in {@link
- * https://github.com/manganite/symcrys/blob/main/docs/conventions.md | the conventions of the
- * package}; those of the lattices and cells in its sections "Classifications", "Changes of
- * coordinates", "Cartesian frame" and "Metric of a cell".
- *
  * Guide: {@link https://manganite.github.io/symcrys/ | symcrys}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html | Conventions}.
  *
  * @example
  * ```ts

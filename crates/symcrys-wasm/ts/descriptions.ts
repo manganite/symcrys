@@ -38,6 +38,8 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameOptional, sam
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ *
  * @example
  * ```ts
  * import { OperationDescription } from 'symcrys';
@@ -105,6 +107,8 @@ export const OperationKind: {
  * {@link Sense.parse} makes it from its name, `positive` or `negative`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
  *
  * @example
  * ```ts
@@ -230,10 +234,9 @@ function descriptionInput(d: OperationDescription, operation: string): Float64Ar
  * {@link Setting.describeOperations}, or made from its symbol by
  * {@link OperationDescription.parse}. Immutable.
  *
- * Printed source: ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53), the Seitz symbols with the
- * coordinates of their operations.
- *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
  *
  * @example
  * ```ts
@@ -697,9 +700,12 @@ export class DirectionElements {
  * The full symbol `4/m 2/m 2/m` has the positions of [001], of [100] and [010], and of [1-10] and
  * [110]. Given by {@link Setting.symbolPositions}. Immutable.
  *
- * Printed source: ITA 2016 Table 2.1.3.1 (p. 151), the symmetry directions of every position.
+ * The symmetry directions follow the International Tables; those of a monoclinic symbol are a, b and
+ * c, one for each position.
  *
  * Guide: {@link https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol | The positions of a symbol}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#symbols | Symbols}.
  *
  * @example
  * ```ts
@@ -873,6 +879,8 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part | Operations with a translation part}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -974,10 +982,9 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
  * by {@link Setting.describeOperations}, {@link SymOp.describe} and
  * {@link AffineGroup.describeOperations}. Immutable.
  *
- * Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2
- * (pp. 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
- *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part | Operations with a translation part}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
  *
  * @example
  * ```ts

@@ -1125,12 +1125,12 @@ point is taken modulo the lattice: its periodic coordinates modulo 1, the others
 
 ## Asymmetric units
 
-The asymmetric unit of a group with translations is the one its family prints: the plane groups
-ITA 2016 Chapter 2.2 (§ 2.1.3.8, pp. 159–160), the frieze groups ITC Vol. E (2010) Part 2
-(§ 1.2.8.1, p. 15), the line groups D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. Its
-inequalities are convention data, in their printed order: a double inequality gives one per bound,
-the lower first, a `min` or `max` one per argument. The region they bound is computed from them in
-every dimension.
+The asymmetric unit of a group with translations is the one its family prints: the plane groups ITA
+2016 Chapter 2.2 (pp. 176–192; § 2.1.3.8, pp. 159–160), the frieze groups ITC Vol. E (2010) Part 2
+(pp. 32–38; § 1.2.8.1, p. 15), the line groups D. B. Litvin, _Magnetic Space Groups_ (2007), Table
+3-1D. Its inequalities are convention data, in their printed order: a double inequality gives one
+per bound, the lower first, a `min` or `max` one per argument. The region they bound is computed
+from them in every dimension.
 
 - **Vertices and directions.** The region is the convex hull of its vertices plus the cone of its
   directions (Minkowski and Weyl). A region that holds whole lines (the strip 0 ≤ x ≤ 1 of a

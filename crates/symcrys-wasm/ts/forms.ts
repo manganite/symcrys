@@ -47,10 +47,13 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
  * {@link Setting.crystalForms}. `F` is the union of the types of forms of its dimension,
  * {@link CrystalFormType}, {@link PlaneCrystalFormType} or {@link LineCrystalFormType}.
  *
- * Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes and
- * Table 3.2.3.1 (pp. 742–744) for the plane point groups.
+ * For the crystal classes and the plane point groups the forms are those of the International
+ * Tables. For the settings with unique axis a, `2mm` and `m2m` of `mm2` and `11m` of the plane
+ * point group `m` they list no forms; these are those of the listed settings on the changed axes.
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#crystal-forms | Crystal forms}.
  *
  * @example
  * ```ts

@@ -27,6 +27,8 @@ import { GIVEN, counted, describe, given, instance, jsonObject, optional, sameNu
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
+ *
  * @example
  * ```ts
  * import { TensorKind } from 'symcrys';
@@ -87,6 +89,8 @@ export const TensorKind: {
  * A string, `'Zero'` to `'Four'`; {@link TensorRank.from} makes it from the number.
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts
@@ -180,6 +184,8 @@ export const TensorRank: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
+ *
  * @example
  * ```ts
  * import { IntrinsicSymmetry } from 'symcrys';
@@ -261,6 +267,8 @@ export const IntrinsicSymmetry: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
+ *
  * @example
  * ```ts
  * import { TimeParity } from 'symcrys';
@@ -336,11 +344,9 @@ export const TimeParity: {
  * {@link MagneticPointGroup.allowsProperty} answers whether a group has the property. A string;
  * {@link MagneticTensorProperty.parse} makes it from its name, `ferromagnetic`.
  *
- * Printed source: ITC Vol. D, 2nd ed. (2013), the groups that allow the time-odd properties,
- * Table 1.5.2.4 (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect,
- * with footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
- *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows | The properties that a group allows}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#named-properties | Named properties}.
  *
  * @example
  * ```ts
@@ -453,10 +459,9 @@ export const MagneticTensorProperty: {
  * stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one per pair
  * of indices, two at rank 4. A string, `'One'` or `'Two'`.
  *
- * Printed source: ITC Vol. D, 2nd ed. (2013), § 1.1.4.10 (pp. 24–27); for the susceptibility
- * § 1.7.2.2.1.3 (p. 185).
- *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#voigts-notation | Voigt's notation}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts
@@ -540,6 +545,8 @@ export function specArgument(
  * ({@link TensorProperty.spec}). Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts
@@ -675,6 +682,8 @@ export class TensorSpec {
  * whether the tensor is time-even or time-odd. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts
@@ -858,6 +867,8 @@ function componentRows(value: unknown, name: string, length: number, operation: 
  * by {@link Setting.tensorForm} and {@link CartesianGroup.tensorForm}. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-form-of-a-tensor | The form of a tensor}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts
@@ -1074,6 +1085,8 @@ function voigtOf(data: Float64Array): readonly number[] | readonly (readonly num
  * it is time-even or time-odd plays no role for its values. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#tensors-with-values | Tensors with values}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts

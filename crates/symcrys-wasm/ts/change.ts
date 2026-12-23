@@ -70,6 +70,8 @@ export function readChange(r: Flat): CoordinateChange {
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#changes-of-coordinates | Changes of coordinates}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import { CoordinateChange, Rational } from 'symcrys';

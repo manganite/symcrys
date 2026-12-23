@@ -111,6 +111,8 @@ function operationsArgument(value: unknown, name: string, operation: string): re
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-frame | Cartesian frame}.
+ *
  * @example
  * ```ts
  * import { CartesianOp } from 'symcrys';
@@ -342,6 +344,8 @@ function readCartesianDescription(r: Flat): CartesianOperationDescription {
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ *
  * @example
  * ```ts
  * import { CartesianOp } from 'symcrys';
@@ -399,6 +403,8 @@ export function heldMatrixOf(value: unknown, name: string, operation: string): u
  * Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#a-tensor-in-another-frame | A tensor in another frame}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tolerances | Tolerances}.
  *
  * @example
  * ```ts
@@ -545,6 +551,8 @@ export class OrthogonalMatrix {
  * given by {@link Setting.cartesianGroup}. Immutable; two groups are not compared.
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tolerances | Tolerances}.
  *
  * @example
  * ```ts
@@ -1051,6 +1059,8 @@ export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<P
  * by {@link SiteSymmetry.pointGroup}. `K` is the class of the point group. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations | Groups of a list of operations}.
  *
  * @example
  * ```ts

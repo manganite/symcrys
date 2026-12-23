@@ -37,6 +37,8 @@ export interface SymbolicParts {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
+ *
  * @example
  * ```ts
  * import { Hkl } from 'symcrys';
@@ -252,6 +254,8 @@ export class Hkl {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
+ *
  * @example
  * ```ts
  * import { Uvw } from 'symcrys';
@@ -439,6 +443,8 @@ export class Uvw {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
+ *
  * @example
  * ```ts
  * import { Hkil } from 'symcrys';
@@ -606,6 +612,8 @@ export class Hkil {
  * it. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
  *
  * @example
  * ```ts
@@ -825,6 +833,8 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#linear-forms | Linear forms}.
+ *
  * @example
  * ```ts
  * import { Hkl, SymbolicIndex } from 'symcrys';
@@ -1033,6 +1043,8 @@ export class SymbolicIndex {
  * crystal form, or made from a text by {@link SymbolicIndices.parse}. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#linear-forms | Linear forms}.
  *
  * @example
  * ```ts

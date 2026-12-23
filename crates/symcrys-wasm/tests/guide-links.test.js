@@ -1,8 +1,9 @@
-// The links of the doc comments to the guide of the documentation site (GUIDE.md §5,
-// "Documentation"): each is a line `Guide: {@link … | …}.` before the examples, to a page and a
-// section that `docs/` of the checkout has, whose heading it shows; `npm run test:package` runs
-// this against a copy of the pages. That the items of the package have their links, those of the
-// Python package, is checked there (`crates/symcrys-py/tests/test_guide_links.py`).
+// The links of the doc comments to the documentation site (GUIDE.md §5, "Documentation"): each to the
+// guide is a line `Guide: {@link … | …}.` before the examples, and each to the conventions one of a
+// line `Conventions: {@link … | …}, {@link … | …}.` after it; both name a page and a section that
+// `docs/` of the checkout has and show its heading. `npm run test:package` runs this against a copy
+// of the pages. That the items of the package have their links, those of the Python package, is
+// checked there (`crates/symcrys-py/tests/test_guide_links.py`).
 
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -15,7 +16,9 @@ const declarations = new URL('./', new URL(manifest.exports['.'].types, packageD
 
 const DOCS = new URL('../../../docs/', import.meta.url);
 const SITE = 'https://manganite.github.io/symcrys/';
-const LINK = /^\s*\* Guide: \{@link https:\/\/manganite\.github\.io\/symcrys\/(\S*) \| ([^}]+)\}\.$/gm;
+const LINK = /\{@link https:\/\/manganite\.github\.io\/symcrys\/(\S*) \| ([^}\n]+)\}/g;
+const GUIDE = new RegExp(`^\\s*\\* Guide: ${LINK.source}\\.$`, 'gm');
+const CONVENTIONS = new RegExp(`^\\s*\\* Conventions: ${LINK.source}(?:, ${LINK.source})*\\.$`, 'gm');
 
 /** The heading of a place of the guide, a page or a section of it, named by the anchor that the site
  * makes of the heading (`docs/conf.py`, `myst_heading_anchors`); `undefined` where the guide has no
@@ -31,20 +34,34 @@ async function headingOf(place) {
   return section === undefined ? headings[0] : headings.find((h) => anchor(h) === section);
 }
 
-test('every link to the guide names a place that it has, by its heading', async () => {
-  let read = 0;
+test('every link to the site names a place that it has, by its heading', async () => {
+  let guide = 0;
+  let conventions = 0;
   for (const name of (await readdir(declarations)).filter((n) => n.endsWith('.d.ts')).sort()) {
     const text = await readFile(new URL(name, declarations), 'utf8');
     for (const comment of text.match(/\/\*\*[\s\S]*?\*\//g) ?? []) {
-      const links = [...comment.matchAll(LINK)];
+      const guides = [...comment.matchAll(GUIDE)];
+      const stated = [...comment.matchAll(CONVENTIONS)];
+      const links = [...guides, ...stated].flatMap(([line]) => [...line.matchAll(LINK)]);
       assert.equal(links.length, comment.split(SITE).length - 1, `${name}: a line of its own: ${comment}`);
-      assert.ok(links.length <= 1, `${name}: one link: ${comment}`);
-      for (const { 1: place, 2: heading, index } of links) {
-        read++;
-        assert.equal(await headingOf(place), heading, `${name}: ${place}`);
+      assert.ok(guides.length <= 1 && stated.length <= 1, `${name}: one line of each: ${comment}`);
+      if (stated.length === 1) {
+        assert.ok(guides[0]?.index < stated[0].index, `${name}: the conventions after the guide: ${comment}`);
+      }
+      for (const { index } of [...guides, ...stated]) {
         assert.ok(index < comment.indexOf('@example'), `${name}: before the examples: ${comment}`);
       }
+      for (const [, place, heading] of links) {
+        assert.equal(await headingOf(place), heading, `${name}: ${place}`);
+      }
+      for (const [line] of stated) {
+        const places = [...line.matchAll(LINK)].map(([, place]) => place);
+        assert.ok(places.every((p) => /^conventions\.html(?:#|$)/.test(p)), `${name}: ${places}`);
+        assert.equal(new Set(places).size, places.length, `${name}: each once: ${places}`);
+      }
+      guide += guides.length;
+      conventions += stated.length;
     }
   }
-  assert.ok(read > 0, 'the declarations link the guide');
+  assert.ok(guide > 0 && conventions > 0, 'the declarations link the guide and the conventions');
 });

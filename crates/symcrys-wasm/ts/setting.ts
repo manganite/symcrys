@@ -119,13 +119,15 @@ function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(da
  * family, such as {@link Setting.asymmetricUnit} to a point group, throws a `TypeError`. Immutable;
  * two settings are compared by {@link Setting.equals}.
  *
- * Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
- * Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
- * frieze groups. They give the operations in the order used here, the tables of the plane and
- * frieze groups with numbers from 1. The settings with unique axis a, `2mm` and `m2m` of `mm2` and
- * `11m` of the plane point group `m` stand in no table.
+ * The operations of the crystal classes, the plane point groups and the plane and frieze groups
+ * stand in the order of the International Tables, whose numbers, where they print them, count from
+ * 1. For the settings with unique axis a, `2mm` and `m2m` of `mm2` and `11m` of the plane point
+ * group `m` they list no operations; symcrys derives these from those of the listed settings by a
+ * change of axes.
  *
  * Guide: {@link https://manganite.github.io/symcrys/settings.html | Settings}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#settings | Settings}.
  *
  * @example
  * ```ts
@@ -1431,6 +1433,8 @@ function familyGroupMapOf(data: Float64Array): FamilyGroupMap<Exclude<CatalogueK
  * `41'`. Given by {@link Setting.familyGroupMap}.
  *
  * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup | The family group and the unitary subgroup}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#magnetic-groups | Magnetic groups}.
  *
  * @example
  * ```ts

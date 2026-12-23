@@ -154,10 +154,9 @@ export function keyArgument<K>(
  * {@link CrystalClass.settings}). Made by {@link CrystalClass.of} from its symbol; there is one
  * object for each class, so that `===` compares.
  *
- * Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769), with the Wyckoff positions and crystal
- * forms of each class.
- *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -646,6 +645,8 @@ export type MagneticPointGroupSymbol =
  * symbol; there is one object for each group, so that `===` compares.
  *
  * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class | The magnetic groups of a crystal class}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -1224,10 +1225,9 @@ export type BlackWhitePointGroupSymbol =
  * ({@link MagneticPointGroup.blackWhite}). Made by {@link BlackWhitePointGroup.of} from its symbol;
  * there is one object for each group, so that `===` compares.
  *
- * Printed source: ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), with the Schoenflies and
- * the Shubnikov symbol of each group.
- *
  * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class | The magnetic groups of a crystal class}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -1413,10 +1413,9 @@ export class BlackWhitePointGroup {
  * {@link PlanePointGroup.of} from its symbol; there is one object for each group, so that `===`
  * compares.
  *
- * Printed source: ITA 2016 Table 3.2.3.1 (pp. 742–744), with the Wyckoff positions and edge forms
- * of each group.
- *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -1778,6 +1777,8 @@ export class PlanePointGroup {
  *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension | Groups of one dimension}.
+ *
  * @example
  * ```ts
  * import { LinePointGroup } from 'symcrys';
@@ -2087,9 +2088,9 @@ export class LinePointGroup {
  * setting ({@link PlaneGroup.standardSetting}). Made by {@link PlaneGroup.of} from its symbol;
  * there is one object for each group, so that `===` compares.
  *
- * Printed source: ITA 2016 Chapter 2.2 (pp. 176–192), the tables of the 17 groups.
- *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -2412,9 +2413,9 @@ export class PlaneGroup {
  * setting ({@link FriezeGroup.standardSetting}). Made by {@link FriezeGroup.of} from its symbol;
  * there is one object for each group, so that `===` compares.
  *
- * Printed source: ITC Vol. E, 2nd ed. (2010), Part 2 (pp. 32–38), the tables of the 7 groups.
- *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#frieze-groups | Frieze groups}.
  *
  * @example
  * ```ts
@@ -2698,9 +2699,9 @@ export class FriezeGroup {
  * ({@link LineGroup.standardSetting}). Made by {@link LineGroup.of} from its symbol; there is one
  * object for each group, so that `===` compares.
  *
- * Printed source: D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D.
- *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension | Groups of one dimension}.
  *
  * @example
  * ```ts

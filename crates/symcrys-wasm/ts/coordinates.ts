@@ -59,6 +59,8 @@ export function writeCoordinates(w: Input, c: Coordinates): void {
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions | Wyckoff positions}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#linear-forms | Linear forms}.
+ *
  * @example
  * ```ts
  * import { Coordinates } from 'symcrys';

@@ -10,6 +10,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
+- npm: the doc comments cite no tables and pages; those of the classes link the conventions, which
+  hold the sources.
 
 ### Fixed
 

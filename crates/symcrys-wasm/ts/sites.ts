@@ -817,6 +817,8 @@ export function identifiedOf<T>(type: Function & { readonly prototype: T }, data
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#the-point-group-of-a-list | The point group of a list}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations | Groups of a list of operations}.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
