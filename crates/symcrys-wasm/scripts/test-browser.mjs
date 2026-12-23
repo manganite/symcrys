@@ -161,6 +161,7 @@ process.once('exit', () => {
   endBrowser();
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
+process.once('SIGHUP', () => process.exit(129));
 process.once('SIGINT', () => process.exit(130));
 process.once('SIGTERM', () => process.exit(143));
 
