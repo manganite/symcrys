@@ -243,7 +243,8 @@ impl TensorSpec {
 /// --------
 /// Magnetic order can add a time-odd part to the susceptibility of second-harmonic generation, a
 /// tensor of the kind of the piezoelectric one. In antiferromagnetic Cr₂O₃, group ``-3'm'``, the
-/// time-odd part does not vanish, while the time-even one does:
+/// time-odd part does not vanish, while the time-even one does. Here x lies along the twofold axis;
+/// much of the literature takes y there and writes yyy for xxx:
 ///
 /// >>> from symcrys import MagneticTensorSpec, TensorProperty, TimeParity
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
@@ -522,8 +523,8 @@ impl TensorForm {
     /// array([[0., 0., 1.]])
     ///
     /// The product of the values of the independent components with the basis gives all components.
-    /// Right-handed quartz, class ``32``, has d₁₁ = 2.27 pC/N and d₁₄ = −0.67 pC/N, so that d_xxx =
-    /// d₁₁ and d_xyz = d₁₄/2:
+    /// Right-handed quartz, class ``32``, has d₁₁ = 2.27 pC/N, for one of the two senses of x along
+    /// the polar twofold axis, and d₁₄ = −0.67 pC/N, so that d_xxx = d₁₁ and d_xyz = d₁₄/2:
     ///
     /// >>> quartz = CrystalClass("32").standard_setting()
     /// >>> form = quartz.tensor_form(TensorProperty.Piezoelectric.spec())
@@ -754,7 +755,8 @@ dimensional!(
 /// --------
 /// The piezoelectric tensor of right-handed quartz, class ``32``, from its two independent
 /// components, d_xxx = d₁₁ = 2.27 pC/N and d_xyz = d₁₄/2 with d₁₄ = −0.67 pC/N. In Voigt's notation
-/// it is the matrix of a handbook:
+/// it is the matrix of a handbook. The sign of d₁₁ depends on the sense in which x is taken along
+/// the twofold axis, which is polar, and authors differ in it:
 ///
 /// >>> from symcrys import Tensor, TensorProperty, VoigtFactor
 /// >>> from symcrys.crystal_classes import CrystalClass
@@ -990,9 +992,9 @@ impl Tensor {
     ///
     /// Examples
     /// --------
-    /// The piezoelectric matrix of right-handed quartz in pC/N, as a handbook gives it, with d₁₄ =
-    /// −0.67. The coefficients d have the factor 2, so that the component of the tensor is d_xyz =
-    /// d₁₄/2:
+    /// The piezoelectric matrix of right-handed quartz in pC/N, as a handbook gives it, with d₁₁ =
+    /// 2.27 and d₁₄ = −0.67; with the opposite sense of x along the twofold axis, d₁₁ is negative.
+    /// The coefficients d have the factor 2, so that the component of the tensor is d_xyz = d₁₄/2:
     ///
     /// >>> from symcrys import Tensor, TensorProperty, VoigtFactor
     /// >>> quartz = Tensor.read_voigt(
@@ -1007,7 +1009,8 @@ impl Tensor {
     /// -0.335
     ///
     /// The elastic stiffnesses of silicon in 10¹¹ N/m², a cubic crystal with c₁₁ = 1.66, c₁₂ = 0.64
-    /// and c₄₄ = 0.80. They have the factor 1 for both pairs:
+    /// and c₄₄ = 0.80. They have the factor 1 for both pairs. In a frame with x along [111] the
+    /// component c₁₁ is larger than along [100], and silicon is stiffer in this direction:
     ///
     /// >>> from symcrys import IntrinsicSymmetry, TensorKind
     /// >>> from symcrys import TensorRank, TensorSpec
@@ -1024,8 +1027,13 @@ impl Tensor {
     /// ...                [0, 0, 0, 0, 0, 0.80]]
     /// >>> factors = [VoigtFactor.One, VoigtFactor.One]
     /// >>> silicon = Tensor.read_voigt(elastic, stiffnesses, factors)
-    /// >>> len(silicon.components())
-    /// 81
+    /// >>> from math import sqrt
+    /// >>> from symcrys import OrthogonalMatrix
+    /// >>> a, b, c = sqrt(1 / 3), sqrt(1 / 2), sqrt(1 / 6)
+    /// >>> along_111 = OrthogonalMatrix([[a, a, a], [b, -b, 0], [c, c, -2 * c]])
+    /// >>> matrix = silicon.rotated(along_111).to_voigt(factors)
+    /// >>> float(matrix[0, 0].round(3))
+    /// 2.047
     #[staticmethod]
     #[pyo3(signature = (spec, voigt, factors, *, tolerance = Keyword::default()))]
     fn read_voigt(
@@ -1211,7 +1219,8 @@ impl Tensor {
     /// Raises
     /// ------
     /// InvalidInputError
-    ///     For a specification that has no such pair, or another number of factors.
+    ///     For a specification that Voigt's notation does not write: one without a symmetric pair,
+    ///     or of rank 4 symmetric in one pair only; or for another number of factors.
     /// OutOfRangeError
     ///     For a component that its factors take beyond the largest `float`.
     /// ValueError
