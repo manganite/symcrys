@@ -184,7 +184,10 @@ test('the symbolic Miller indices are those that ITA prints', () => {
   assert.ok(SymbolicIndices.parse('h,k,-h-k,l', 3).equals(SymbolicIndices.parse('h,k,i,l', 3)));
   assert.ok(!SymbolicIndices.parse('h,k', 2).equals(SymbolicIndices.parse('h,k,l', 3)));
   assert.equal(SymbolicIndices.parse('h', 1).toString(), 'h');
-  throwsKind(() => SymbolicIndices.parse('h,k,-2h,l', 3).substitute(new Hkl(1, 2, 3)), 'InvalidInput');
+  throwsKind(() => SymbolicIndices.parse('h,k,-2h,l', 3), 'InvalidInput', { operation: 'SymbolicIndices.parse' });
+  throwsKind(() => SymbolicIndices.fromJSON({ text: 'h,k,l,0', dimension: 3 }), 'InvalidInput', {
+    operation: 'SymbolicIndices.fromJSON',
+  });
   throwsKind(() => SymbolicIndices.parse('h,0,l', 3).substitute(new Hkl(0, 1, 0)), 'InvalidInput');
   throwsError(() => prism.substitute(new Hkl(1, 0)), RangeError);
   throwsKind(() => SymbolicIndices.parse('h,k,l', 2), 'Parse');

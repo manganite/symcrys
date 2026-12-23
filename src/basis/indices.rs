@@ -604,7 +604,7 @@ pub struct SymbolicIndex<const N: usize> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SymbolicIndices<const N: usize> {
     indices: [SymbolicIndex<N>; N],
-    /// The third index of hexagonal axes, i = −(h + k): as read, or computed from h and k.
+    /// The third index of hexagonal axes, the negative sum of the forms h and k.
     i: Option<SymbolicIndex<N>>,
 }
 
@@ -686,6 +686,15 @@ impl<const N: usize> SymbolicIndex<N> {
             *c = minus_sum(a, b)?;
         }
         Self::new(coefficients, minus_sum(self.constant, other.constant)?)
+    }
+
+    /// Whether the form is −(h + k) of the forms `h` and `k`, exactly.
+    fn is_negated_sum(&self, h: &Self, k: &Self) -> bool {
+        let is_minus_sum =
+            |i: i64, h: i64, k: i64| i128::from(i) == -(i128::from(h) + i128::from(k));
+        is_minus_sum(self.constant, h.constant, k.constant)
+            && (0..N)
+                .all(|n| is_minus_sum(self.coefficients[n], h.coefficients[n], k.coefficients[n]))
     }
 
     /// The exact value for the values h, k, l of `values`; `operation` names the method in its
@@ -829,26 +838,15 @@ impl<const N: usize> SymbolicIndices<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for values with which every index is zero, which is no face, and for
-    /// indices with an i that is not −(h + k) with these values; [`Error::Overflow`] where an index
-    /// does not fit, or for a value `i64::MIN` of a letter that occurs in it.
+    /// [`Error::InvalidInput`] for values with which every index is zero, which is no face;
+    /// [`Error::Overflow`] where an index does not fit, or for a value `i64::MIN` of a letter that
+    /// occurs in it.
     pub fn substitute(&self, values: Hkl<N>) -> Result<Hkl<N>> {
         crate::error::named("SymbolicIndices::substitute", || {
             let operation = OPERATION;
             let mut hkl = [0; N];
             for (o, form) in hkl.iter_mut().zip(&self.indices) {
                 *o = fit(form.value_i128(values, operation)?, operation)?;
-            }
-            // h and k fit in i64, so −(h + k) is exact in i128; i is read only where there are h
-            // and k.
-            if let (Some(i), [h, k, ..]) = (self.i, hkl.as_slice())
-                && i.value_i128(values, operation)? != -(i128::from(*h) + i128::from(*k))
-            {
-                return Err(Error::InvalidInput {
-                    operation,
-                    reason: "with these values the index i, the third of hexagonal axes, is not \
-                             −(h + k): pass values for which it is",
-                });
             }
             if hkl.iter().all(|&x| x == 0) {
                 return Err(Error::InvalidInput {
@@ -919,8 +917,8 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
     /// Reads the indices separated by commas, `h,0,l`, with white space around the commas: as many
     /// as the dimension, or one more, i third, for hexagonal axes, `h,k,i,l` or `h,h,-2h,l`.
     ///
-    /// The letter `i` stands only where the index i is given. Whether i is −(h + k) is checked
-    /// where values are put in ([`substitute`](Self::substitute)). `N` is 1, 2 or 3; reading
+    /// The third index of hexagonal axes is the negative sum of the first two, `-2h` after `h,h`;
+    /// the letter `i`, which is −h−k, stands only where it is given. `N` is 1, 2 or 3; reading
     /// indices of another dimension is refused at compile time:
     ///
     /// ```compile_fail,E0080
@@ -931,7 +929,9 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Parse`] for any other text; [`Error::Overflow`] for a number that does not fit.
+    /// [`Error::Parse`] for any other text; [`Error::InvalidInput`] for indices of hexagonal axes
+    /// whose third is not the negative sum of the first two; [`Error::Overflow`] for a number that
+    /// does not fit.
     fn from_str(s: &str) -> Result<Self> {
         crate::error::named("SymbolicIndices::from_str", || {
             let letters = index_letters::<N>();
@@ -954,6 +954,14 @@ impl<const N: usize> FromStr for SymbolicIndices<N> {
             let (forms, i) = if hexagonal && forms.len() == N + 1 {
                 let mut rest = forms;
                 let i = rest.remove(2);
+                if !i.is_negated_sum(&rest[0], &rest[1]) {
+                    return Err(Error::InvalidInput {
+                        operation: OPERATION,
+                        reason: "the third index, i of hexagonal axes, is not the negative sum of \
+                                 the first two: pass that sum, such as -2h after h,h, or i after \
+                                 h,k",
+                    });
+                }
                 (rest, Some(i))
             } else if forms.len() == N && !parts.iter().any(|p| p.contains(BRAVAIS_MILLER_LETTER)) {
                 (forms, None)
@@ -1216,13 +1224,55 @@ mod tests {
                 .substitute(zero),
             Err(Error::InvalidInput { .. })
         ));
-        assert!(matches!(
-            "h,k,h,l"
-                .parse::<SymbolicIndices<3>>()
-                .unwrap()
-                .substitute(all),
-            Err(Error::InvalidInput { .. })
-        ));
+    }
+
+    #[test]
+    fn a_third_index_that_is_not_the_negative_sum_of_the_first_two_is_refused() {
+        let refused = |e: Result<String>| {
+            assert!(
+                matches!(
+                    e,
+                    Err(Error::InvalidInput {
+                        operation: "SymbolicIndices::from_str",
+                        ..
+                    })
+                ),
+                "{e:?}"
+            );
+        };
+        let space = |text: &str| text.parse::<SymbolicIndices<3>>().map(|i| i.to_string());
+        let plane = |text: &str| text.parse::<SymbolicIndices<2>>().map(|i| i.to_string());
+        // In each coefficient and in the constant; i is −h−k, not the third of h,h or of 1,1.
+        for text in [
+            "h,k,l,0",
+            "h,k,h,l",
+            "h,k,-h,l",
+            "h,k,-i,l",
+            "h,h,i,l",
+            "1,1,i,0",
+            "h,k,1-h-k,l",
+            "h,k,l-h-k,l",
+            "1,0,0,0",
+        ] {
+            refused(space(text));
+        }
+        for text in ["1,1,-1", "h,k,k", "h,0,i", "h,k,-i"] {
+            refused(plane(text));
+        }
+        for (text, written) in [
+            ("h+1,k-1,-h-k,l", "h+1,k-1,i,l"),
+            ("h+1,k,-1-h-k,l", "h+1,k,-h-k-1,l"),
+            ("l,-l,0,h", "l,-l,0,h"),
+        ] {
+            assert_eq!(space(text), Ok(written.to_string()));
+        }
+        // Compared exactly: a sum that does not fit in an i64 is no index that is written, also not
+        // the one it would wrap to.
+        let n = i64::MAX;
+        refused(space(&format!("{n}h,{n}h,2h,l")));
+        refused(space(&format!("{n},1,-{n},0")));
+        assert!(space(&format!("{n}h,-{n}h,0,l")).is_ok());
+        assert!(space(&format!("{n}h,-h,-{}h,l", n - 1)).is_ok());
     }
 
     #[test]
@@ -1241,13 +1291,6 @@ mod tests {
         let numbers: SymbolicIndices<2> = "1,1,-2".parse().unwrap();
         assert_eq!(numbers.substitute(Hkl([0, 0])), Ok(Hkl([1, 1])));
         assert_eq!(numbers.to_string(), "1,1,-2");
-        assert!(matches!(
-            "1,1,-1"
-                .parse::<SymbolicIndices<2>>()
-                .unwrap()
-                .substitute(values),
-            Err(Error::InvalidInput { .. })
-        ));
         // On a line one index, h, and no i, which needs h and k; no letters beyond l.
         assert_eq!(
             "-2h".parse::<SymbolicIndices<1>>().map(|i| i.to_string()),
@@ -1322,12 +1365,6 @@ mod tests {
         assert!(refusal("h+1-1,k,l").contains("; h+1-1 has two constants"));
         assert!(refusal("h,0k,l").contains("; 0k has a coefficient that is zero"));
         assert_eq!("h+0,0-k,l".parse::<SymbolicIndices<3>>(), "h,-k,l".parse());
-        assert_eq!(
-            "h,k,1-h-k,l"
-                .parse::<SymbolicIndices<3>>()
-                .map(|i| i.to_string()),
-            Ok("h,k,1-h-k,l".to_string())
-        );
         // i is written as ITA writes it wherever it is −h−k, and -i where it is h+k.
         let i: SymbolicIndices<3> = "h,k,i,l".parse().unwrap();
         assert_eq!(i.to_string(), "h,k,i,l");
@@ -1469,16 +1506,10 @@ mod tests {
             SymbolicIndex::new([i64::MIN, 0, 0], 0),
             Err(Error::Overflow { .. })
         ));
-        // i is compared exactly: h = k = 2⁶² give a face that fits.
+        // h = k = 2⁶² give a face that fits, though its i does not.
         let four: SymbolicIndices<3> = "h,k,i,l".parse().unwrap();
         let large = Hkl([1 << 62, 1 << 62, 1]);
         assert_eq!(four.substitute(large), Ok(large));
         assert!(four.has_i() && four.i().is_some());
-        // Two indices near 2¹²⁶ are refused as out of range before i is compared with their sum.
-        let near: SymbolicIndices<3> = format!("-{n}h,-{n}h-4l-2,i,0").parse().unwrap();
-        assert!(matches!(
-            near.substitute(Hkl([n, 0, n])),
-            Err(Error::Overflow { .. })
-        ));
     }
 }

@@ -808,13 +808,14 @@ impl SymbolicIndex {
 /// the plane an edge has two, ``h,k``, or three, ``h,k,i``, and on a line there is one, ``h``.
 ///
 /// Made from a `text` and its `dimension`, 1, 2 or 3, with the terms of an index in any order and
-/// with white space around the commas; whether i is −(h + k) is checked where values are put in
-/// (`substitute`). ``str()`` writes the indices separated by commas, i third, as the letter i where
-/// it is −h−k.
+/// with white space around the commas; the third index of hexagonal axes is the negative sum of the
+/// first two, ``-2h`` after ``h,h``. ``str()`` writes the indices separated by commas, i third, as
+/// the letter i where it is −h−k.
 ///
-/// Raises `ParseError` for a text that is no indices of the dimension, `ValueError` for a dimension
-/// other than 1, 2 and 3, `TypeError` for a text that is no `str` or one without its dimension, and
-/// `OverflowError` for a number that does not fit.
+/// Raises `ParseError` for a text that is no indices of the dimension, `InvalidInputError` for
+/// indices of hexagonal axes whose third is not the negative sum of the first two, `ValueError` for
+/// a dimension other than 1, 2 and 3, `TypeError` for a text that is no `str` or one without its
+/// dimension, and `OverflowError` for a number that does not fit.
 ///
 /// >>> indices = SymbolicIndices("h,k,-h-k,l", dimension=3)
 /// >>> indices.has_i()
@@ -885,10 +886,9 @@ impl SymbolicIndices {
     /// some values, such as h = k, the face can lie on a more special position than the letters
     /// say; this is not checked.
     ///
-    /// Raises `InvalidInputError` for values with which every index is zero, which is no face, and
-    /// for indices with an i that is not −(h + k) with these values, `TypeError` for a value that
-    /// is no `Hkl`, `ValueError` for one of another dimension, and `OverflowError` where an index
-    /// does not fit.
+    /// Raises `InvalidInputError` for values with which every index is zero, which is no face,
+    /// `TypeError` for a value that is no `Hkl`, `ValueError` for one of another dimension, and
+    /// `OverflowError` where an index does not fit.
     ///
     /// >>> SymbolicIndices("h,h,l", dimension=3).substitute(Hkl(1, 2, 3))
     /// Hkl(1, 1, 3)
