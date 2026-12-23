@@ -1,7 +1,8 @@
 """The links of the docstrings to the guide of the documentation site (GUIDE.md §5,
 "Documentation"): every class and module of the package but the kinds of errors has one, a line
-``Guide: <…>.`` before the examples, to a page and a section that `docs/` of the checkout has; the
-npm package links the same place for the same item.
+``Guide: <…>.`` in the section *Notes*, or before the examples in a docstring without sections, to a
+page and a section that `docs/` of the checkout has; the npm package links the same place for the
+same item.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import re
 from pathlib import Path
 
 import symcrys
+from docstrings import sections
 from test_package import documented
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -51,7 +53,9 @@ def linked() -> dict[str, set[str]]:
         places = LINK.findall(doc)
         assert len(places) == doc.count(SITE) <= 1, f"{name}: one link, in the form of a line"
         if places:
-            assert LINK.search(doc.split("\n>>> ")[0]), f"{name}: the link before the examples"
+            found_in = dict(sections(item))
+            notes = found_in["Notes"] if "Examples" in found_in else doc.split("\n>>> ")[0]
+            assert LINK.search(notes), f"{name}: the link in the notes, before the examples"
             found.setdefault(name.rsplit(".", 1)[-1], set()).update(places)
     return found
 

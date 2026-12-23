@@ -558,6 +558,19 @@ say how the API is carried over.
   the terms of the binding's language: no item, type or spelling of Rust (`SymOp::parse`, `Option`,
   `i64`, `Vec`), which a test of each binding looks for in its declarations or stubs and in its
   messages. A message, of the crate as well, calls the library symcrys, not the crate.
+- **The sections of a docstring.** A docstring of the Python package has the form of
+  [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html). After the first sentence and
+  what a reader needs to know next come the sections in this order, each only where it has
+  something to say: *Parameters*, each argument with its type, its meaning, its bounds and, for an
+  optional one, when it may be given and what holds where it is not; *Returns*, of an attribute
+  too, the type and what it holds; *Raises*, each error once with its cases; *See Also*, each item
+  with a word on it; *Notes*, the rest, the print source and the link to the guide; *Examples*,
+  each after a sentence that says what it shows, on crystallography that a reader knows or can
+  compare with print, with operations and components written out rather than as indices. The
+  examples of a docstring import what they use. A name of Python stands in single backticks, which
+  the reference links, anything else in double ones. A test holds the classes that it lists to this
+  form (`crates/symcrys-py/tests/test_docstring_sections.py`); a class brought into it is added to
+  the list.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
   whose result the crate's tests anchor in print, with the printed values as expected values, and
   the boundary on each of its failures and every kind of error.

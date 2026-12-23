@@ -5,6 +5,10 @@
 //! numbers, arrays and errors are in `boundary` and `errors`; each other module binds a part of
 //! the API of the crate.
 
+// The doc comments of the classes and methods are docstrings of Python, whose sections name types
+// without backticks, as numpydoc reads them (GUIDE.md §5, "Bindings").
+#![allow(clippy::doc_markdown)]
+
 mod boundary;
 mod cartesian;
 mod cells;
