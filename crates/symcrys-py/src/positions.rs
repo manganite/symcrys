@@ -226,17 +226,31 @@ dimensional!(
 /// Given by `Setting.wyckoff_positions`, all of a group, and `Setting.wyckoff_position`, that of a
 /// point.
 ///
-/// Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
-/// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
-/// frieze groups. The settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of
-/// the plane point group ``m`` stand in no table.
+/// See Also
+/// --------
+/// MagneticWyckoffPosition : A position of a magnetic point group, with the magnetic moments.
+/// WyckoffDistance : How far a point lies from a position.
+///
+/// Notes
+/// -----
+/// The letters and the coordinates of the crystal classes, the plane point groups and the plane and
+/// frieze groups are those of the International Tables. For the settings with unique axis a,
+/// ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of the plane point group ``m`` they list no
+/// positions; these are those of the listed settings on the changed axes, with the same letters.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#wyckoff-positions>.
+///
+/// Examples
+/// --------
+/// The position 4c of the plane group ``p4gm``, on the mirror lines:
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> c = PlaneGroup.P4gm.standard_setting().wyckoff_positions()[1]
-/// >>> c.letter(), c.multiplicity(), c.site_symmetry_symbol(), str(c.coordinates()[0])
-/// ('c', 4, '..m', 'x,x+1/2')
+/// >>> c = PlaneGroup("p4gm").standard_setting().wyckoff_positions()[1]
+/// >>> f"{c.multiplicity()}{c.letter()}", c.site_symmetry_symbol()
+/// ('4c', '..m')
+/// >>> [str(point) for point in c.coordinates()]
+/// ['x,x+1/2', '-x,-x+1/2', '-x+1/2,x', 'x+1/2,-x']
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
@@ -250,9 +264,27 @@ impl WyckoffPosition {
     /// The Wyckoff letter: ``a``, ``b`` and so on, from the most special position to the general
     /// one; ``o`` for the origin of a point group where it is a position of its own.
     ///
+    /// Returns
+    /// -------
+    /// str
+    ///     One character.
+    ///
+    /// Examples
+    /// --------
+    /// The line group ``pm`` has the two mirror points a and b, and the general position c:
+    ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> [p.letter() for p in LineGroup.Pm.standard_setting().wyckoff_positions()]
+    /// >>> pm = LineGroup("pm").standard_setting()
+    /// >>> [position.letter() for position in pm.wyckoff_positions()]
     /// ['c', 'b', 'a']
+    ///
+    /// In the crystal class ``222`` the origin, where the three axes meet, is a position of its
+    /// own:
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> orthorhombic = CrystalClass("222").standard_setting()
+    /// >>> [position.letter() for position in orthorhombic.wyckoff_positions()]
+    /// ['d', 'c', 'b', 'a', 'o']
     fn letter(&self) -> String {
         with_dimension!(&self.0, AnyPosition, |p| p.letter().to_string())
     }
@@ -260,9 +292,20 @@ impl WyckoffPosition {
     /// The multiplicity: the number of equivalent points, in a group with translations those in the
     /// conventional cell, in a frieze group those in one period a.
     ///
+    /// Returns
+    /// -------
+    /// int
+    ///     The number of points, those by the centring included.
+    ///
+    /// Examples
+    /// --------
+    /// The general position of the plane group ``c2mm`` has eight points in the cell, four for each
+    /// of the two lattice points of the centred cell:
+    ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.C2mm.standard_setting().wyckoff_positions()[0].multiplicity()
-    /// 8
+    /// >>> general = PlaneGroup("c2mm").standard_setting().wyckoff_positions()[0]
+    /// >>> general.multiplicity(), len(general.coordinates())
+    /// (8, 4)
     fn multiplicity(&self) -> usize {
         with_dimension!(&self.0, AnyPosition, |p| p.multiplicity())
     }
@@ -270,15 +313,26 @@ impl WyckoffPosition {
     /// The site symmetry as an oriented symbol, such as ``..m``, ``2.mm`` or ``4mm``; ``1`` for the
     /// general position.
     ///
-    /// It has an entry for each set of symmetry directions, in the order of the Hermann–Mauguin
-    /// symbol of the group, and in the plane one for the rotation point before them: the symmetry
-    /// elements through the point along the directions of the set, or a dot where there are none.
-    /// In a monoclinic group, whose symmetry has one direction, it is written without dots (``2``,
-    /// ``m``).
+    /// Returns
+    /// -------
+    /// str
+    ///     The symbol. It has an entry for each set of symmetry directions, in the order of the
+    ///     Hermann–Mauguin symbol of the group, and in the plane one for the rotation point before
+    ///     them: the symmetry elements through the point along the directions of the set, or a dot
+    ///     where there are none. In a monoclinic group, whose symmetry has one direction, it is
+    ///     written without dots (``2``, ``m``).
+    ///
+    /// Examples
+    /// --------
+    /// The positions of the frieze group ``p2mg``. At ``.m.`` the mirror line belongs to the first
+    /// set of directions, at ``2..`` there is a rotation point alone:
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1].site_symmetry_symbol()
-    /// '.m.'
+    /// >>> for p in FriezeGroup("p2mg").standard_setting().wyckoff_positions():
+    /// ...     print(p.letter(), p.site_symmetry_symbol(), p.coordinates()[0])
+    /// c 1 x,y
+    /// b .m. 1/4,y
+    /// a 2.. 0,0
     fn site_symmetry_symbol(&self) -> String {
         with_dimension!(&self.0, AnyPosition, |p| p
             .site_symmetry_symbol()
@@ -288,11 +342,19 @@ impl WyckoffPosition {
     /// The coordinates of the points, such as ``x,x+1/2`` and ``-x,-x+1/2``: those of the first
     /// point, then its images under the operations, in their order.
     ///
-    /// In a centred group they are given without the centring: together with their translates by
-    /// the centring they are all the points.
+    /// Returns
+    /// -------
+    /// list of Coordinates
+    ///     ``str()`` writes the coordinates of one as text. In a centred group they are given
+    ///     without the centring: together with their translates by the centring they are all the
+    ///     points.
+    ///
+    /// Examples
+    /// --------
+    /// The points on the mirror lines of the frieze group ``p2mg``:
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> b = FriezeGroup.P2mg.standard_setting().wyckoff_positions()[1]
+    /// >>> b = FriezeGroup("p2mg").standard_setting().wyckoff_positions()[1]
     /// >>> [str(c) for c in b.coordinates()]
     /// ['1/4,y', '3/4,-y']
     fn coordinates<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -306,12 +368,28 @@ impl WyckoffPosition {
     /// The operations of the site symmetry of the first coordinates: their indices in
     /// `Setting.operations`, counted from 0 and ascending.
     ///
-    /// They leave a point with these coordinates unchanged for every value of the parameters, in a
-    /// group with translations up to a lattice translation.
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices of the operations that leave a point with these coordinates unchanged for
+    ///     every value of the parameters, in a group with translations up to a lattice translation.
+    ///
+    /// See Also
+    /// --------
+    /// Setting.site_symmetry : The site symmetry of a point given by numbers.
+    ///
+    /// Examples
+    /// --------
+    /// The first point of the position 4c of the plane group ``p4gm``, x,x+1/2, is left unchanged
+    /// by the identity and a reflection:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P2mm.standard_setting().wyckoff_positions()[-1].site_symmetry_operations()
-    /// [0, 1, 2, 3]
+    /// >>> p4gm = PlaneGroup("p4gm").standard_setting()
+    /// >>> c = p4gm.wyckoff_positions()[1]
+    /// >>> c.site_symmetry_operations()
+    /// [0, 6]
+    /// >>> [str(p4gm.operations()[k]) for k in c.site_symmetry_operations()]
+    /// ['x,y', 'y+1/2,x+1/2']
     fn site_symmetry_operations(&self) -> Vec<usize> {
         with_dimension!(&self.0, AnyPosition, |p| p
             .site_symmetry_operations()
@@ -367,13 +445,33 @@ dimensional!(
 /// Time reversal moves no point, so that the letter, the multiplicity and the coordinates are those
 /// of the family group. Given by `Setting.wyckoff_positions` and `Setting.wyckoff_position`.
 ///
+/// See Also
+/// --------
+/// WyckoffPosition : A position of a group without time reversal.
+///
+/// Notes
+/// -----
 /// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#magnetic-moments-at-the-wyckoff-positions>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#magnetic-groups>.
+///
+/// Examples
+/// --------
+/// Antiferromagnetic Cr₂O₃ has the magnetic point group ``-3'm'``, with the Cr ions on its
+/// threefold axes. The position on the threefold axis, a, and its magnetic site symmetry:
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-/// >>> setting = Setting(MagneticPointGroup, "6'm'm")
-/// >>> b = next(p for p in setting.wyckoff_positions() if str(p.coordinates()[0]) == "x,0,z")
-/// >>> b.letter(), b.site_symmetry_symbol(), b.moments()[0].tolist()
-/// ('b', '..m', [[1, 0, 0], [2, 0, 0], [0, 0, 0]])
+/// >>> setting = MagneticPointGroup("-3'm'").standard_setting()
+/// >>> a = next(p for p in setting.wyckoff_positions() if p.letter() == "a")
+/// >>> a.site_symmetry_symbol()
+/// "3m'."
+///
+/// Its site symmetry allows a moment along the axis. The matrices M, for the moment M·(u, v, w),
+/// say that the moments at 0,0,z and 0,0,−z are opposite:
+///
+/// >>> for point, moment in zip(a.coordinates(), a.moments()):
+/// ...     print(point, moment.tolist())
+/// 0,0,z [[0, 0, 0], [0, 0, 0], [0, 0, 1]]
+/// 0,0,-z [[0, 0, 0], [0, 0, 0], [0, 0, -1]]
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
@@ -386,8 +484,18 @@ pub(crate) struct MagneticWyckoffPosition(AnyMagneticPosition);
 impl MagneticWyckoffPosition {
     /// The Wyckoff letter, that of the position of the family group.
     ///
+    /// Returns
+    /// -------
+    /// str
+    ///     One character, as `WyckoffPosition.letter` gives it.
+    ///
+    /// Examples
+    /// --------
+    /// The magnetic point group ``4'`` has the general position b and the fourfold axis, a:
+    ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> [p.letter() for p in Setting(MagneticPointGroup, "4'").wyckoff_positions()]
+    /// >>> setting = MagneticPointGroup("4'").standard_setting()
+    /// >>> [position.letter() for position in setting.wyckoff_positions()]
     /// ['b', 'a']
     fn letter(&self) -> String {
         with_dimension!(&self.0, AnyMagneticPosition, |p| p.letter().to_string())
@@ -395,8 +503,18 @@ impl MagneticWyckoffPosition {
 
     /// The multiplicity: the number of equivalent points, that of the position of the family group.
     ///
+    /// Returns
+    /// -------
+    /// int
+    ///     The number of points.
+    ///
+    /// Examples
+    /// --------
+    /// The general position of the magnetic point group ``4'`` has four points, as that of ``4``:
+    ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[0].multiplicity()
+    /// >>> setting = MagneticPointGroup("4'").standard_setting()
+    /// >>> setting.wyckoff_positions()[0].multiplicity()
     /// 4
     fn multiplicity(&self) -> usize {
         with_dimension!(&self.0, AnyMagneticPosition, |p| p.multiplicity())
@@ -404,13 +522,36 @@ impl MagneticWyckoffPosition {
 
     /// The magnetic site symmetry as an oriented symbol, such as ``4'..`` or ``m.m'2'``.
     ///
-    /// It is that of the position of the family group (`WyckoffPosition.site_symmetry_symbol`) with
-    /// a prime on each element that is combined with time reversal. Where 1′ itself belongs to the
-    /// site symmetry, as everywhere in a grey group, ``1'`` follows the symbol instead: ``m.m21'``.
+    /// Returns
+    /// -------
+    /// str
+    ///     The symbol of the position of the family group (`WyckoffPosition.site_symmetry_symbol`)
+    ///     with a prime on each element that is combined with time reversal. Where 1′ itself
+    ///     belongs to the site symmetry, as everywhere in a grey group, ``1'`` follows the symbol
+    ///     instead: ``m.m21'``.
+    ///
+    /// Examples
+    /// --------
+    /// The positions of the magnetic point group ``4'/mmm'``:
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_symbol()
-    /// "4'.."
+    /// >>> setting = MagneticPointGroup("4'/mmm'").standard_setting()
+    /// >>> for p in setting.wyckoff_positions():
+    /// ...     print(p.letter(), p.site_symmetry_symbol(), p.coordinates()[0])
+    /// g 1 x,y,z
+    /// f .m. x,0,z
+    /// e ..m' x,x,z
+    /// d m.. x,y,0
+    /// c m2m. x,0,0
+    /// b m.m'2' x,x,0
+    /// a 4'mm' 0,0,z
+    /// o 4'/mmm' 0,0,0
+    ///
+    /// The fourfold axis of the grey group ``41'``, that of the paramagnetic state:
+    ///
+    /// >>> grey = MagneticPointGroup("41'").standard_setting()
+    /// >>> grey.wyckoff_positions()[1].site_symmetry_symbol()
+    /// "4..1'"
     fn site_symmetry_symbol(&self) -> String {
         with_dimension!(&self.0, AnyMagneticPosition, |p| p
             .site_symmetry_symbol()
@@ -419,9 +560,20 @@ impl MagneticWyckoffPosition {
 
     /// The coordinates of the points, those of the position of the family group.
     ///
+    /// Returns
+    /// -------
+    /// list of Coordinates
+    ///     The points in the order in which `moments` gives their magnetic moments.
+    ///
+    /// Examples
+    /// --------
+    /// The points on the threefold axis of the magnetic point group ``-3'm'``:
+    ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> [str(c) for c in Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].coordinates()]
-    /// ['0,0,z']
+    /// >>> setting = MagneticPointGroup("-3'm'").standard_setting()
+    /// >>> a = next(p for p in setting.wyckoff_positions() if p.letter() == "a")
+    /// >>> [str(c) for c in a.coordinates()]
+    /// ['0,0,z', '0,0,-z']
     fn coordinates<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyMagneticPosition, |p| list(
             py,
@@ -433,12 +585,26 @@ impl MagneticWyckoffPosition {
     /// The operations of the site symmetry of the first coordinates: their indices in
     /// `Setting.operations`, counted from 0 and ascending.
     ///
-    /// They leave a point with these coordinates unchanged for every value of the parameters, with
-    /// or without time reversal.
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices of the operations that leave a point with these coordinates unchanged for
+    ///     every value of the parameters, with or without time reversal.
+    ///
+    /// Examples
+    /// --------
+    /// A point on the axis of the magnetic point group ``4'`` is left unchanged by all operations.
+    /// The magnetic moment u, v, w stands in brackets:
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].site_symmetry_operations()
-    /// [0, 1, 2, 3]
+    /// >>> setting = MagneticPointGroup("4'").standard_setting()
+    /// >>> axis = setting.wyckoff_positions()[1]
+    /// >>> for k in axis.site_symmetry_operations():
+    /// ...     print(setting.operations()[k])
+    /// x,y,z [u,v,w]
+    /// -x,-y,z [-u,-v,w]
+    /// -y,x,z [v,-u,-w]
+    /// y,-x,z [-v,u,-w]
     fn site_symmetry_operations(&self) -> Vec<usize> {
         with_dimension!(&self.0, AnyMagneticPosition, |p| p
             .site_symmetry_operations()
@@ -448,13 +614,52 @@ impl MagneticWyckoffPosition {
     /// The magnetic moment that the site symmetry allows at each of the `coordinates`, in their
     /// order: a matrix M of integers for the moment M·(u, v, w), with free u, v, w.
     ///
-    /// The rows are the components of the moment along the basis vectors a, b, c of the setting:
-    /// the rows 1,0,0, 2,0,0 and 0,0,0 are the moment u,2u,0. The matrix is zero where no moment is
-    /// allowed, as everywhere in a grey group. The moments at all coordinates belong together: that
-    /// at a further one is the image of the first, with the same u, v, w.
+    /// Returns
+    /// -------
+    /// list of ndarray of int
+    ///     A matrix for each point. Its rows are the components of the moment along the basis
+    ///     vectors a, b, c of the setting: the rows 1,0,0, 2,0,0 and 0,0,0 are the moment u,2u,0.
+    ///     The matrix is zero where no moment is allowed, as everywhere in a grey group.
+    ///
+    /// Notes
+    /// -----
+    /// The moments at all coordinates belong together: that at a further one is the image of the
+    /// first, with the same u, v, w.
+    ///
+    /// Examples
+    /// --------
+    /// On the threefold axis of the magnetic point group ``-3'm'``, that of antiferromagnetic
+    /// Cr₂O₃, the moment is 0,0,w at 0,0,z and 0,0,−w at 0,0,−z, antiparallel to it:
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> Setting(MagneticPointGroup, "4'").wyckoff_positions()[1].moments()[0].tolist()
+    /// >>> setting = MagneticPointGroup("-3'm'").standard_setting()
+    /// >>> a = next(p for p in setting.wyckoff_positions() if p.letter() == "a")
+    /// >>> for point, moment in zip(a.coordinates(), a.moments()):
+    /// ...     print(point)
+    /// ...     print(moment)
+    /// 0,0,z
+    /// [[0 0 0]
+    ///  [0 0 0]
+    ///  [0 0 1]]
+    /// 0,0,-z
+    /// [[ 0  0  0]
+    ///  [ 0  0  0]
+    ///  [ 0  0 -1]]
+    ///
+    /// On the mirror plane x,0,z of ``6'm'm`` the moment is u,2u,0, normal to the plane:
+    ///
+    /// >>> from symcrys import Setting
+    /// >>> setting = Setting(MagneticPointGroup, "6'm'm")
+    /// >>> b = next(p for p in setting.wyckoff_positions() if p.letter() == "b")
+    /// >>> str(b.coordinates()[0])
+    /// 'x,0,z'
+    /// >>> b.moments()[0].tolist()
+    /// [[1, 0, 0], [2, 0, 0], [0, 0, 0]]
+    ///
+    /// On the axis of ``4'`` no moment is allowed:
+    ///
+    /// >>> setting = MagneticPointGroup("4'").standard_setting()
+    /// >>> setting.wyckoff_positions()[1].moments()[0].tolist()
     /// [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
     fn moments<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyMagneticPosition, |p| list(
@@ -572,16 +777,32 @@ where
 
 /// How far a point lies from one Wyckoff position, with the point of the position nearest to it.
 ///
-/// Given by `Setting.wyckoff_distances`, one for each position. Exact for an exact point, a
-/// `Fraction` and an array of them; in floating point a `float` and an array of floats.
+/// Given by `Setting.wyckoff_distances`, one for each position.
+///
+/// See Also
+/// --------
+/// Setting.wyckoff_distances : How the distance is measured.
+///
+/// Notes
+/// -----
+/// The numbers are exact for an exact point, a `Fraction` and an array of them; in floating point a
+/// `float` and an array of floats.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-distances>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#points-in-floating-point>.
+///
+/// Examples
+/// --------
+/// The point 1/10,1/3 of the plane group ``pm`` lies 1/10 from the mirror line x = 0, position a:
 ///
 /// >>> from fractions import Fraction
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> to_a = PlaneGroup.Pm.standard_setting().wyckoff_distances([Fraction(1, 10), Fraction(1, 3)])[2]
-/// >>> to_a.position.letter(), to_a.distance, to_a.point
-/// ('a', Fraction(1, 10), array([Fraction(0, 1), Fraction(1, 3)], dtype=object))
+/// >>> pm = PlaneGroup("pm").standard_setting()
+/// >>> to_a = pm.wyckoff_distances([Fraction(1, 10), Fraction(1, 3)])[2]
+/// >>> to_a.position.letter(), str(to_a.distance)
+/// ('a', '1/10')
+/// >>> print(*to_a.point)
+/// 0 1/3
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -593,10 +814,19 @@ pub(crate) struct WyckoffDistance(Box<dyn DistanceData>);
 impl WyckoffDistance {
     /// The Wyckoff position.
     ///
+    /// Returns
+    /// -------
+    /// WyckoffPosition
+    ///     The position from which the distance is measured.
+    ///
+    /// Examples
+    /// --------
+    /// The distances of a point come in the order of the positions, the general one first:
+    ///
     /// >>> from symcrys.line_groups import LineGroup
-    /// >>> from fractions import Fraction
-    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(1, 4)])[1].position.letter()
-    /// 'b'
+    /// >>> pm = LineGroup("pm").standard_setting()
+    /// >>> [d.position.letter() for d in pm.wyckoff_distances([0.25])]
+    /// ['c', 'b', 'a']
     #[getter]
     fn position<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.position(py)
@@ -605,9 +835,20 @@ impl WyckoffDistance {
     /// The point of the position that is nearest to the given one; in a group with translations its
     /// translate in the cell, with coordinates along the lattice in [0, 1).
     ///
-    /// >>> from symcrys.line_groups import LineGroup
+    /// Returns
+    /// -------
+    /// ndarray
+    ///     The coordinates, `Fraction` for an exact point and `float` for one in floating point.
+    ///
+    /// Examples
+    /// --------
+    /// The mirror point of the line group ``pm`` nearest to 3/8 among those of the position b is
+    /// 1/2:
+    ///
     /// >>> from fractions import Fraction
-    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(3, 8)])[1].point
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> pm = LineGroup("pm").standard_setting()
+    /// >>> pm.wyckoff_distances([Fraction(3, 8)])[1].point
     /// array([Fraction(1, 2)], dtype=object)
     #[getter]
     fn point<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -617,10 +858,27 @@ impl WyckoffDistance {
     /// The distance: the largest amount by which a coordinate has to change, or, measured with a
     /// lattice basis, the Euclidean distance in the unit of the basis.
     ///
-    /// >>> from symcrys.line_groups import LineGroup
+    /// Returns
+    /// -------
+    /// Fraction or float
+    ///     A `Fraction` for an exact point.
+    ///
+    /// Examples
+    /// --------
+    /// The point 3/8 of the line group ``pm`` lies 1/8 from the mirror point 1/2, position b:
+    ///
     /// >>> from fractions import Fraction
-    /// >>> LineGroup.Pm.standard_setting().wyckoff_distances([Fraction(3, 8)])[1].distance
+    /// >>> from symcrys.line_groups import LineGroup
+    /// >>> pm = LineGroup("pm").standard_setting()
+    /// >>> pm.wyckoff_distances([Fraction(3, 8)])[1].distance
     /// Fraction(1, 8)
+    ///
+    /// With a period of 8 Å this is 1 Å:
+    ///
+    /// >>> from symcrys.lattices import LatticeBasis
+    /// >>> basis = LatticeBasis([[8.0]])
+    /// >>> pm.wyckoff_distances([0.375], lattice_basis=basis)[1].distance
+    /// 1.0
     #[getter]
     fn distance<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.distance(py)

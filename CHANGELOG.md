@@ -6,6 +6,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Python: the docstrings of `Setting`, `SiteSymmetry`, `OrbitEntry`, `WyckoffPosition`,
+  `MagneticWyckoffPosition` and `WyckoffDistance` have the sections of numpydoc (parameters, returned
+  value, errors, related items, notes, examples), and every example says what it shows.
+
 ## [0.18.0] - 2026-12-23
 
 ### Changed

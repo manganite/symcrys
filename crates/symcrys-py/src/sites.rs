@@ -191,17 +191,38 @@ pub(crate) fn equal_or_not(
 /// unchanged, the group they form, and the number of equivalent sites.
 ///
 /// Given by `Setting.site_symmetry`, `PointGroupMap.site_symmetry`, `AffineGroup.site_symmetry` and
-/// `CartesianGroup.site_symmetry`. Generic over the type of the site and that of the operations of
-/// the group: ``SiteSymmetry[Uvw, PointOp]`` for a direction under a point group.
+/// `CartesianGroup.site_symmetry`.
+///
+/// See Also
+/// --------
+/// Setting.site_symmetry : The site symmetry under a group of the catalogue.
+/// OrbitEntry : One of the equivalent sites.
+///
+/// Notes
+/// -----
+/// For annotations the class is generic over the type of the site and that of the operations of the
+/// group: ``SiteSymmetry[Uvw, PointOp]`` for a direction under a point group.
 ///
 /// Guide: <https://manganite.github.io/symcrys/point-groups.html#site-symmetry>.
 ///
+/// Examples
+/// --------
+/// The direction [111] of the class ``m-3m``, a body diagonal of the cube, has the site symmetry
+/// ``3m`` and is one of eight equivalent directions:
+///
+/// >>> from symcrys import Uvw
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> site = CrystalClass.MBar3M.standard_setting().site_symmetry(Uvw(1, 1, 1))
-/// >>> site.multiplicity, site.is_general
-/// (8, False)
+/// >>> cubic = CrystalClass("m-3m").standard_setting()
+/// >>> site = cubic.site_symmetry(Uvw(1, 1, 1))
 /// >>> str(site.point_group().key())
 /// '3m'
+/// >>> site.multiplicity, site.is_general
+/// (8, False)
+///
+/// The six operations that leave it unchanged permute the coordinates:
+///
+/// >>> [str(op) for op in site.group]
+/// ['x,y,z', 'z,x,y', 'y,z,x', 'y,x,z', 'x,z,y', 'z,y,x']
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -214,14 +235,29 @@ impl SiteSymmetry {
     /// The site itself: a direction or a face as it was given, a point in a group with translations
     /// as its translate in the cell, with coordinates along the lattice in [0, 1).
     ///
-    /// A point in floating point is the one moved onto the symmetry element it lies on within the
-    /// tolerance; a direction in Cartesian coordinates is moved alike, and a unit vector.
+    /// Returns
+    /// -------
+    /// Uvw, Hkl or ndarray
+    ///     A point is an array of `Fraction` where it was given exactly, else of `float`. A point
+    ///     in floating point is the one moved onto the symmetry element it lies on within the
+    ///     tolerance; a direction in Cartesian coordinates is moved alike, and a unit vector.
     ///
+    /// Examples
+    /// --------
+    /// A face stays as it was given:
+    ///
+    /// >>> from symcrys import Hkl
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.standard_setting().site_symmetry(Hkl(1, 0, 0)).site
+    /// >>> mmm = CrystalClass("mmm").standard_setting()
+    /// >>> mmm.site_symmetry(Hkl(1, 0, 0)).site
     /// Hkl(1, 0, 0)
+    ///
+    /// A point of the plane group ``pm`` in floating point, 10⁻⁹ from the mirror line x = 1/2 and
+    /// outside the cell, is moved onto the line and into the cell:
+    ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.Pm.standard_setting().site_symmetry([0.5 + 1e-9, 0.25]).site
+    /// >>> pm = PlaneGroup("pm").standard_setting()
+    /// >>> pm.site_symmetry([0.5 + 1e-9, 1.25]).site
     /// array([0.5 , 0.25])
     #[getter]
     fn site<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -230,13 +266,34 @@ impl SiteSymmetry {
 
     /// The operations that leave the site unchanged: their indices, counted from 0 and ascending.
     ///
-    /// They count in the list of the operations of the group asked: `Setting.operations`,
-    /// `PointGroupMap.operations`, `AffineGroup.reduced_operations` or
-    /// `CartesianGroup.exact_operations`.
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices in the list of the operations of the group asked: `Setting.operations`,
+    ///     `PointGroupMap.operations`, `AffineGroup.reduced_operations` or
+    ///     `CartesianGroup.exact_operations`.
     ///
+    /// See Also
+    /// --------
+    /// SiteSymmetry.group : The operations themselves.
+    ///
+    /// Examples
+    /// --------
+    /// The face (100) of the class ``mmm`` is left unchanged by four of its eight operations:
+    ///
+    /// >>> from symcrys import Hkl
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.standard_setting().site_symmetry(Hkl(1, 0, 0)).operations
+    /// >>> setting = CrystalClass("mmm").standard_setting()
+    /// >>> site = setting.site_symmetry(Hkl(1, 0, 0))
+    /// >>> site.operations
     /// [0, 3, 5, 6]
+    ///
+    /// What these operations are, a twofold rotation about a and two reflections besides the
+    /// identity, says the list of the descriptions with the same indices:
+    ///
+    /// >>> descriptions = setting.describe_operations()
+    /// >>> [str(descriptions[k]) for k in site.operations]
+    /// ['1', '2_100', 'm_001', 'm_010']
     #[getter]
     fn operations(&self) -> Vec<usize> {
         self.0.operations()
@@ -245,14 +302,40 @@ impl SiteSymmetry {
     /// The site-symmetry group: the operations that leave the site unchanged, in the order of
     /// `operations`.
     ///
-    /// In a group with translations each is taken with the lattice translation that brings the
-    /// point back (`translations`), so that it leaves the point itself unchanged, not only modulo
-    /// the lattice.
+    /// Returns
+    /// -------
+    /// list of SymOp or list of CartesianOp
+    ///     The operations, of the second type under a `CartesianGroup`. In a group with
+    ///     translations each is taken with the lattice translation that brings the point back
+    ///     (`translations`), so that it leaves the point itself unchanged, not only modulo the
+    ///     lattice.
     ///
+    /// See Also
+    /// --------
+    /// SiteSymmetry.point_group : The point group of the catalogue that this group is.
+    ///
+    /// Examples
+    /// --------
+    /// The direction [100] of the class ``mm2`` lies on a mirror plane:
+    ///
+    /// >>> from symcrys import Uvw
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.Mm2.standard_setting().site_symmetry(Uvw(1, 0, 0))
+    /// >>> mm2 = CrystalClass("mm2").standard_setting()
+    /// >>> site = mm2.site_symmetry(Uvw(1, 0, 0))
     /// >>> [str(op) for op in site.group]
     /// ['x,y,z', 'x,-y,z']
+    ///
+    /// The point 1/2,1/2 of the plane group ``p2`` is a twofold rotation point. The rotation −x, −y
+    /// of the group carries it to −1/2,−1/2; with the translation 1,1 it leaves the point where it
+    /// is:
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> half = Fraction(1, 2)
+    /// >>> p2 = PlaneGroup("p2").standard_setting()
+    /// >>> site = p2.site_symmetry([half, half])
+    /// >>> [str(op) for op in site.group]
+    /// ['x,y', '-x+1,-y+1']
     #[getter]
     fn group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.group(py)
@@ -261,10 +344,34 @@ impl SiteSymmetry {
     /// For each operation, in the same order, the lattice translation that brings the image of the
     /// point back onto it: t with W·x + w + t = x.
     ///
-    /// It is zero for a direction or a face, and in a point group.
+    /// Returns
+    /// -------
+    /// list of ndarray of int
+    ///     The translations. They are zero for a direction or a face, and in a point group.
     ///
+    /// See Also
+    /// --------
+    /// SiteSymmetry.group : The operations with these translations.
+    ///
+    /// Examples
+    /// --------
+    /// The rotation −x, −y of the plane group ``p2`` carries the twofold rotation point 1/2,1/2 to
+    /// −1/2,−1/2, and the translation 1,1 brings it back. The first translation is that of the
+    /// identity:
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> half = Fraction(1, 2)
+    /// >>> p2 = PlaneGroup("p2").standard_setting()
+    /// >>> p2.site_symmetry([half, half]).translations
+    /// [array([0, 0]), array([1, 1])]
+    ///
+    /// For a direction they are zero:
+    ///
+    /// >>> from symcrys import Uvw
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mm2.standard_setting().site_symmetry(Uvw(1, 0, 0)).translations
+    /// >>> mm2 = CrystalClass("mm2").standard_setting()
+    /// >>> mm2.site_symmetry(Uvw(1, 0, 0)).translations
     /// [array([0, 0, 0]), array([0, 0, 0])]
     #[getter]
     fn translations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
@@ -274,12 +381,28 @@ impl SiteSymmetry {
     /// The number of equivalent sites, the length of the orbit: the order of the group divided by
     /// that of the site symmetry.
     ///
-    /// In a group with translations it counts the points in one cell, in a frieze group those in
-    /// one period a.
+    /// Returns
+    /// -------
+    /// int
+    ///     In a group with translations it counts the points in one cell, in a frieze group those
+    ///     in one period a.
     ///
+    /// See Also
+    /// --------
+    /// Setting.orbit : The equivalent sites themselves.
+    ///
+    /// Examples
+    /// --------
+    /// The face (123) of the class ``m-3m``, in general position, is one of 48 equivalent faces,
+    /// those of a hexaoctahedron, and the cube face (100) one of six:
+    ///
+    /// >>> from symcrys import Hkl
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.MBar3M.standard_setting().site_symmetry(Hkl(1, 2, 3)).multiplicity
+    /// >>> setting = CrystalClass("m-3m").standard_setting()
+    /// >>> setting.site_symmetry(Hkl(1, 2, 3)).multiplicity
     /// 48
+    /// >>> setting.site_symmetry(Hkl(1, 0, 0)).multiplicity
+    /// 6
     #[getter]
     fn multiplicity(&self) -> usize {
         self.0.multiplicity()
@@ -288,9 +411,23 @@ impl SiteSymmetry {
     /// Whether the site is in general position: only the identity leaves it unchanged, in a grey
     /// group also the identity combined with time reversal, 1′.
     ///
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for a site in general position.
+    ///
+    /// Examples
+    /// --------
+    /// The face (123) of the class ``m-3m`` is in general position, the face (110) lies normal to a
+    /// twofold axis:
+    ///
+    /// >>> from symcrys import Hkl
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.MBar3M.standard_setting().site_symmetry(Hkl(1, 2, 3)).is_general
+    /// >>> setting = CrystalClass("m-3m").standard_setting()
+    /// >>> setting.site_symmetry(Hkl(1, 2, 3)).is_general
     /// True
+    /// >>> setting.site_symmetry(Hkl(1, 1, 0)).is_general
+    /// False
     #[getter]
     fn is_general(&self) -> bool {
         self.0.is_general()
@@ -302,24 +439,60 @@ impl SiteSymmetry {
     /// That of a face is the point group of the surface with this face, and its tensors are those
     /// of the surface; in a magnetic crystal it is a magnetic point group: ``m'm'2`` for the
     /// surface (001) of ``m'm'm``. That of a point in a group with translations is the group of the
-    /// linear parts, which acts about the point. Of a direction in Cartesian coordinates it is a
-    /// `CartesianIdentified`, with the orientation of the group, or `None` where the group is no
-    /// crystallographic point group.
+    /// linear parts, which acts about the point.
     ///
-    /// Raises `OverflowError` where an entry of the change does not fit, and `ValueError` for
-    /// operations with time reversal of the plane or the line, whose magnetic point groups the
-    /// package does not hold.
+    /// Returns
+    /// -------
+    /// Identified, CartesianIdentified or None
+    ///     The group, `Identified.key`, with the change of basis. Of a direction in Cartesian
+    ///     coordinates it is a `CartesianIdentified`, with the orientation of the group, or `None`
+    ///     where the group is no crystallographic point group.
     ///
-    /// >>> CartesianGroup([CartesianOp([[-1.0, 0.0], [0.0, 1.0]])]).site_symmetry([0.0, 1.0]).point_group().key()
-    /// <PlanePointGroup.M: 'm'>
+    /// Raises
+    /// ------
+    /// OverflowError
+    ///     Where an entry of the change does not fit.
+    /// ValueError
+    ///     For operations with time reversal of the plane or the line, whose magnetic point groups
+    ///     the package does not hold.
     ///
+    /// See Also
+    /// --------
+    /// Setting.wyckoff_position : Gives the site symmetry of a point as an oriented symbol.
+    ///
+    /// Examples
+    /// --------
+    /// The surface (110) of a crystal of the class ``4/mmm`` has the point group ``mm2``:
+    ///
+    /// >>> from symcrys import Hkl
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.FourOverMmm.standard_setting().site_symmetry(Hkl(1, 1, 0))
-    /// >>> site.point_group().key()
-    /// <CrystalClass.Mm2: 'mm2'>
+    /// >>> tetragonal = CrystalClass("4/mmm").standard_setting()
+    /// >>> site = tetragonal.site_symmetry(Hkl(1, 1, 0))
+    /// >>> str(site.point_group().key())
+    /// 'mm2'
+    ///
+    /// The change of basis tells how this group lies in the crystal: it gives the axes of the
+    /// crystal in the axes a, b, c of ``mm2``. The sum of the first two is c, so that the twofold
+    /// axis of ``mm2`` is the direction [110] of the crystal, normal to the surface:
+    ///
+    /// >>> str(site.point_group().change_from_standard())
+    /// '1/2(b+c),1/2(-b+c),a;0,0,0'
+    ///
+    /// The surface (001) of a magnetic crystal, a ferromagnet with its moment along c:
+    ///
+    /// >>> from symcrys import Setting
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
-    /// >>> Setting(MagneticPointGroup, "m'm'm").site_symmetry(Hkl(0, 0, 1)).point_group().key()
-    /// <MagneticPointGroup.MPMP2: "m'm'2">
+    /// >>> setting = Setting(MagneticPointGroup, "m'm'm")
+    /// >>> str(setting.site_symmetry(Hkl(0, 0, 1)).point_group().key())
+    /// "m'm'2"
+    ///
+    /// A direction in Cartesian coordinates, under a group of matrices: the y axis in the plane,
+    /// which lies on a mirror line:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> group = CartesianGroup([CartesianOp([[-1.0, 0.0], [0.0, 1.0]])])
+    /// >>> str(group.site_symmetry([0.0, 1.0]).point_group().key())
+    /// 'm'
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.point_group(py)
     }
@@ -392,14 +565,32 @@ impl<X: SiteValue> OrbitData for CrateEntry<X> {
 /// that map it there.
 ///
 /// Given by `Setting.orbit`, `PointGroupMap.orbit`, `AffineGroup.orbit` and `CartesianGroup.orbit`.
-/// Generic over the type of the site.
+///
+/// See Also
+/// --------
+/// Setting.orbit : The orbit under a group of the catalogue.
+/// SiteSymmetry : The operations that leave the site itself unchanged.
+///
+/// Notes
+/// -----
+/// For annotations the class is generic over the type of the site: ``OrbitEntry[Hkl]`` for a face.
 ///
 /// Guide: <https://manganite.github.io/symcrys/point-groups.html#orbits>.
 ///
+/// Examples
+/// --------
+/// The direction [100] of the class ``mm2`` is one of two equivalent directions, the other its
+/// opposite. Two operations map [100] onto that, the rotation about c and the reflection normal to
+/// a:
+///
+/// >>> from symcrys import Uvw
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> entry = CrystalClass.Mm2.standard_setting().orbit(Uvw(1, 0, 0))[1]
-/// >>> entry.image, entry.operations
-/// (Uvw(-1, 0, 0), [1, 3])
+/// >>> setting = CrystalClass("mm2").standard_setting()
+/// >>> given, opposite = setting.orbit(Uvw(1, 0, 0))
+/// >>> opposite.image
+/// Uvw(-1, 0, 0)
+/// >>> [str(setting.operations()[k]) for k in opposite.operations]
+/// ['-x,-y,z', '-x,y,z']
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -412,9 +603,33 @@ impl OrbitEntry {
     /// The image: of a direction or a face with its indices not reduced, of a point in a group with
     /// translations its translate in the cell, with coordinates along the lattice in [0, 1).
     ///
+    /// Returns
+    /// -------
+    /// Uvw, Hkl or ndarray
+    ///     Of the type of the given site; a point is an array of `Fraction` or of `float`.
+    ///
+    /// Examples
+    /// --------
+    /// The images of the direction [20] under the plane point group ``4``; the common factor of its
+    /// indices stays:
+    ///
+    /// >>> from symcrys import Uvw
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.Four.standard_setting().orbit(Uvw(1, 0))[2].image
-    /// Uvw(0, 1)
+    /// >>> orbit = PlanePointGroup("4").standard_setting().orbit(Uvw(2, 0))
+    /// >>> [str(entry.image) for entry in orbit]
+    /// ['[20]', '[-20]', '[02]', '[0-2]']
+    ///
+    /// The images of a point in the plane group ``p4`` lie in the cell:
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> p4 = PlaneGroup("p4").standard_setting()
+    /// >>> for entry in p4.orbit([Fraction(1, 8), Fraction(1, 4)]):
+    /// ...     print(*entry.image)
+    /// 1/8 1/4
+    /// 7/8 3/4
+    /// 3/4 1/8
+    /// 1/4 7/8
     #[getter]
     fn image<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.image(py)
@@ -423,9 +638,24 @@ impl OrbitEntry {
     /// The operations that map the given site onto the image: their indices, counted from 0 and
     /// ascending, in the same list as `SiteSymmetry.operations`.
     ///
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices, in the operations of the group asked, such as `Setting.operations`.
+    ///
+    /// Examples
+    /// --------
+    /// The direction [01] is the image of [10] under one operation of the plane point group ``4``,
+    /// the rotation by 90°, −y, x:
+    ///
+    /// >>> from symcrys import Uvw
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.Four.standard_setting().orbit(Uvw(1, 0))[2].operations
-    /// [2]
+    /// >>> setting = PlanePointGroup("4").standard_setting()
+    /// >>> entry = setting.orbit(Uvw(1, 0))[2]
+    /// >>> entry.image, entry.operations
+    /// (Uvw(0, 1), [2])
+    /// >>> str(setting.operations()[2])
+    /// '-y,x'
     #[getter]
     fn operations(&self) -> Vec<usize> {
         self.0.operations()

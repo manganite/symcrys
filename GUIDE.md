@@ -552,12 +552,28 @@ say how the API is carried over.
 - **Documentation.** The doc comment of an item of a binding is written in the binding's source, for
   the users of its language, with an example in that language that runs and states its results,
   which a test of the binding checks, for the members of classes as well. Its first sentence says
-  what the item is or answers, in the words of the crate's rustdoc, and stands alone; it names a
-  print source where the crate's rustdoc does (§7), as the citation itself, and links the guide of
-  the documentation site for the concept. A doc comment, a message and a comment a user reads speak
-  the terms of the binding's language: no item, type or spelling of Rust (`SymOp::parse`, `Option`,
-  `i64`, `Vec`), which a test of each binding looks for in its declarations or stubs and in its
-  messages. A message, of the crate as well, calls the library symcrys, not the crate.
+  what the item is or answers, in the words of the crate's rustdoc, and stands alone. It links the
+  guide of the documentation site for the concept. It cites no table, page, chapter or figure: the
+  sources of the bindings are in `docs/conventions.md`, whose section the doc comment of a class or
+  module may link. What a user needs to know of print is said in words, that the International
+  Tables list no positions for a setting, or that a result differs from them. A doc comment, a
+  message and a comment a user reads speak the terms of the binding's language: no item, type or
+  spelling of Rust (`SymOp::parse`, `Option`, `i64`, `Vec`), which a test of each binding looks for
+  in its declarations or stubs and in its messages. A message, of the crate as well, calls the
+  library symcrys, not the crate.
+- **The sections of a docstring.** A docstring of the Python package has the form of
+  [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html). After the first sentence and
+  what a reader needs to know next come the sections in this order, each only where it has something
+  to say: *Parameters*, each argument with its type, its meaning, its bounds and, for an optional
+  one, when it may be given and what holds where it is not; *Returns*, of an attribute too, the type
+  and what it holds; *Raises*, each error once with its cases; *See Also*, each item with a word on
+  it; *Notes*, the rest, the link to the guide and, of a class or module, the one to the
+  conventions; *Examples*, each after a sentence that says what it shows, on crystallography that a
+  reader knows, with operations and components written out rather than as indices. The examples of a
+  docstring import what they use. A name of Python stands in single backticks, which the reference
+  links, anything else in double ones. A test holds the classes that it lists to this form
+  (`crates/symcrys-py/tests/test_docstring_sections.py`); a class brought into it is added to the
+  list.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
   whose result the crate's tests anchor in print, with the printed values as expected values, and
   the boundary on each of its failures and every kind of error.

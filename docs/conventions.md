@@ -338,7 +338,9 @@ of the further settings, are the crate's.
 - **Order.** From the identity, each generator g extends the group H built so far by the cosets
   gH, g²H, … until a power of g lies in H (ITA § 1.4.3, p. 60; § 2.1.3.11 (iv),
   p. 162). This gives the numbering of the general positions of ITA Table 3.2.3.2 for every
-  setting it prints, and of Chapter 2.2 for every plane group.
+  setting it prints, of Chapter 2.2 for every plane group and of ITC Vol. E Part 2 (pp. 32–38) for
+  every frieze group. The tables of the plane and frieze groups number the operations from 1; the
+  indices of the crate count from 0 (`GUIDE.md` §5, "Numbers").
 - **Centred plane groups** (`cm`, `c2mm`) list the (0,0)+ set, then the same sequence with the
   centring (1/2, 1/2) added, as ITA prints the (1/2,1/2)+ set.
 - **Magnetic point groups.** Operation k of a white or black-and-white group is operation k of its
@@ -1051,9 +1053,9 @@ forms").
   least key. ITA typed its first representatives by hand (§ 2.1.4, p. 173); where it chose
   otherwise, the family gives them as convention data (of the crystal classes
   `FIRST_POINT_EXCEPTIONS`; none in the plane).
-- **Settings of a point group ITA does not print** (`2mm`, `m2m`, monoclinic unique axis a) have
-  the positions of the setting they are derived from carried into their frame, each with the
-  letter it has there, a rule of the crate.
+- **Settings of a point group ITA does not print** (`2mm`, `m2m`, monoclinic unique axis a; `11m` in
+  the plane) have the positions of the setting they are derived from carried into their frame, each
+  with the letter it has there, a rule of the crate.
 - **Coordinates.** A flat is written with each parameter named after its pivot, the first non-zero
   component of its direction in reduced echelon form, the constant 0 at each pivot (`x,x+1/2`,
   `1/2,y`, `x,2x,z`, `1/8,y,-y+1/4`); its other constants in [0, 1) in the periodic coordinates and
