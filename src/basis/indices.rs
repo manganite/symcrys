@@ -352,7 +352,7 @@ impl Hkl<3> {
             if self.0.contains(&i64::MIN) {
                 return Err(Error::Overflow { operation });
             }
-            let i = fit(-(i128::from(h) + i128::from(k)), operation)?;
+            let i = fit(minus_sum(h, k), operation)?;
             Ok(Hkil([h, k, i, l]))
         })
     }

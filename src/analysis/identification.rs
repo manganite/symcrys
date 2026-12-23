@@ -7,6 +7,7 @@
 //! carries onto them, with the change.
 
 use crate::analysis::elements::fixed::{Flat, Order};
+use crate::analysis::orbits::placement::cmp_from_front;
 use crate::basis::CoordinateChange;
 use crate::catalogue::affine_group::family::SpaceGroups;
 use crate::catalogue::point_group::family::PointGroups;
@@ -16,7 +17,7 @@ use crate::catalogue::{AffineGroupKey, CatalogueKey, PointGroupKey, Setting};
 use crate::error::{ConventionalDefect, Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineGroup, Group, PointLaw};
-use crate::math::exact::{self, BigFraction};
+use crate::math::exact::{self, BigFraction, integer};
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::{AffineOp, NonMagnetic, PointOp};
 use smallest_cell::smallest_cell;
@@ -481,8 +482,7 @@ impl<const N: usize> AffineGroup<N> {
     ) -> Result<Option<(CoordinateChange<N>, Box<[usize]>)>> {
         let (turn, _) = change;
         let lattice = TranslationLattice::full();
-        let int = |n: i64| BigFraction::of(Rational::try_from(n).expect(DATA));
-        let p_rows = turn.rows().map(|r| r.map(int));
+        let p_rows = turn.rows().map(|r| r.map(integer));
         let mut flats = vec![Flat::whole(Order::Forwards)];
         for op in generators {
             let w = op.linear_part();
@@ -515,13 +515,7 @@ impl<const N: usize> AffineGroup<N> {
             flats = met;
         }
         let mut candidates: Vec<&[BigFraction; N]> = flats.iter().map(Flat::constant).collect();
-        candidates.sort_by(|a, b| {
-            a.iter()
-                .zip(b.iter())
-                .map(|(x, y)| x.cmp_value(y))
-                .find(|o| o.is_ne())
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
+        candidates.sort_by(|a, b| cmp_from_front(*a, *b));
         for p in candidates {
             if let Some(correspondence) = self.correspondence_under(operations, change, p)? {
                 let mut shift = [Rational::ZERO; N];
@@ -556,14 +550,13 @@ impl<const N: usize> AffineGroup<N> {
         if ops.len() != group.order() {
             return Ok(None);
         }
-        let int = |n: i64| BigFraction::of(Rational::try_from(n).expect(DATA));
-        let q_rows = change.1.rows().map(|r| r.map(int));
+        let q_rows = change.1.rows().map(|r| r.map(integer));
         let mut correspondence = vec![usize::MAX; group.order()];
         for (j, op) in ops.iter().enumerate() {
             let w = op.linear_part();
             let linear = turned(w, change);
             // w + (W − I)p.
-            let wp = exact::image(&w.rows().map(|r| r.map(int)), p);
+            let wp = exact::image(&w.rows().map(|r| r.map(integer)), p);
             let moved: [BigFraction; N] = std::array::from_fn(|i| {
                 BigFraction::of(op.translation_part()[i])
                     .add(&wp[i])

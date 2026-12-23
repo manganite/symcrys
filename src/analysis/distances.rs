@@ -18,7 +18,7 @@ use crate::basis::LatticeBasis;
 use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, Setting};
 use crate::error::{Error, Result};
-use crate::math::exact::{self, BigFraction};
+use crate::math::exact::{self, BigFraction, integer};
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
 use crate::op::{NonMagnetic, TranslationPart};
@@ -135,7 +135,7 @@ fn distances<const N: usize, W: TranslationPart<N>>(
             }
             // The general position is the whole space.
             let (point, distance) = best.map_or_else(
-                || (q.clone(), BigFraction::integer(&BigInt::from_i64(0))),
+                || (q.clone(), integer(0)),
                 |near| (near.point, near.distance),
             );
             Ok(Exact {

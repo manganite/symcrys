@@ -32,8 +32,7 @@ use crate::catalogue::{CatalogueKey, Setting};
 use crate::error::Result;
 use crate::group::Products;
 use crate::group::translations::TranslationLattice;
-use crate::math::exact::{self, BigFraction, Equation};
-use crate::math::wide::BigInt;
+use crate::math::exact::{self, BigFraction, Equation, integer};
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, Magnetic, NonMagnetic, PointOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
@@ -289,7 +288,6 @@ fn position<const N: usize, T: TimeReversal, W: TranslationPart<N>>(
     {
         return Ok(0);
     }
-    let integer = |x: i64| BigFraction::integer(&BigInt::from_i64(x));
     let mut system: Vec<Equation<N>> = Vec::new();
     for (&i, t) in operations.iter().zip(translations) {
         let op = &setting.operations()[i];
@@ -418,17 +416,12 @@ fn site_symmetry<const N: usize, T: TimeReversal, W: TranslationPart<N>, P: Poin
     setting: Of<N, T, W>,
     placed: Placed<P, N>,
 ) -> Result<SiteSymmetry<P, SymOp<N, T, W>>> {
-    let is_general = placed
-        .operations
-        .iter()
-        .all(|&i| fixes_every_point(&setting.operations()[i]));
     SiteSymmetry::new(
         placed.point,
         setting.operations(),
         setting.group().order(),
         placed.operations,
         placed.translations,
-        is_general,
     )
 }
 

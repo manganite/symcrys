@@ -387,6 +387,18 @@ fn dot<R: Ring, const N: usize>(a: &[R; N], b: impl Fn(usize) -> R) -> R {
         .fold(R::zero(), |sum, (k, x)| sum.plus(&x.times(&b(k))))
 }
 
+/// An integer as an exact fraction.
+pub(crate) fn integer(n: i64) -> BigFraction {
+    BigFraction::integer(&BigInt::from_i64(n))
+}
+
+/// n·x for an integer vector n and exact fractions x.
+pub(crate) fn integer_dot<const N: usize>(n: &[i64; N], x: &[BigFraction; N]) -> BigFraction {
+    n.iter()
+        .zip(x)
+        .fold(integer(0), |s, (&a, b)| s.add(&integer(a).mul(b)))
+}
+
 /// a·b, exactly in a ring of exact values (fractions or integers of any length).
 pub(crate) fn product<R: Ring, const N: usize>(a: &[[R; N]; N], b: &[[R; N]; N]) -> [[R; N]; N] {
     std::array::from_fn(|i| std::array::from_fn(|j| dot(&a[i], |k| b[k][j].clone())))
@@ -600,10 +612,7 @@ pub(crate) fn primitive_echelon<const N: usize>(
 
 /// The integer vectors as exact fractions.
 fn fractions_of<const N: usize>(vectors: &[[i64; N]]) -> Vec<[BigFraction; N]> {
-    vectors
-        .iter()
-        .map(|v| v.map(|x| BigFraction::integer(&BigInt::from_i64(x))))
-        .collect()
+    vectors.iter().map(|v| v.map(integer)).collect()
 }
 
 /// A row of integers divided by the greatest common divisor of its entries, its first non-zero

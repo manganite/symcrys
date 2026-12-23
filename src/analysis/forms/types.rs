@@ -11,27 +11,14 @@ use crate::basis::indices::reduce_indices;
 use crate::catalogue::PointGroupKey;
 use crate::catalogue::point_group::{signature_of_kinds, with_signature};
 use crate::group::action;
-use crate::math::integer::lcm_i64;
 use crate::math::normal_form::nullspace;
+use crate::math::rational::over_common_denominator;
 use crate::math::{Matrix, Rational, Vector};
 use crate::op::PointOp;
 
 /// A face reduced to its primitive indices.
 pub(super) fn primitive<const N: usize>(v: [i64; N]) -> [i64; N] {
     reduce_indices(v).expect("a face of a point group is small and not zero")
-}
-
-/// The rows times the least common multiple L > 0 of the denominators of all their entries, and L.
-pub(super) fn over_common_denominator<const N: usize, const M: usize>(
-    rows: [[Rational; N]; M],
-) -> ([[i64; N]; M], i64) {
-    let l = rows
-        .iter()
-        .flatten()
-        .try_fold(1, |l, x| lcm_i64(l, x.denom()))
-        .expect(SMALL);
-    let scaled = |x: Rational| x.numer().checked_mul(l / x.denom()).expect(SMALL);
-    (rows.map(|row| row.map(scaled)), l)
 }
 
 /// The elements T of an eigensymmetry, each as the integer matrix L·T with the denominator L > 0
@@ -165,8 +152,8 @@ pub(super) fn eigensymmetry<const N: usize>(
     let inverse = Matrix::<i64, N>::new(std::array::from_fn(|i| basis[i]))
         .inverse()
         .expect("the vectors of a basis are independent");
-    let (a, l) = over_common_denominator(*inverse.rows());
-    let a = Matrix::new(a);
+    let (a, l) = over_common_denominator(inverse.rows()).expect(SMALL);
+    let a = Matrix::new(std::array::from_fn(|i| a[i]));
     let through_a: Vec<Vector<i64, N>> = faces
         .iter()
         .map(|&h| a.transpose().checked_apply(&Vector::new(h)).expect(SMALL))

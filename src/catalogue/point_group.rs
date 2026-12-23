@@ -399,17 +399,13 @@ pub(crate) fn all_rotations<const N: usize>(
 pub(crate) fn fixes_a_vector<const N: usize>(
     linear: impl IntoIterator<Item = Matrix<i64, N>>,
 ) -> bool {
-    let mut sum = [[0_i64; N]; N];
-    for w in linear {
-        for (i, row) in w.rows().iter().enumerate() {
-            for (j, x) in row.iter().enumerate() {
-                sum[i][j] = sum[i][j]
-                    .checked_add(*x)
-                    .expect("the sum of the matrices of a point group is small");
-            }
-        }
-    }
-    sum.iter().flatten().any(|&x| x != 0)
+    let sum = linear
+        .into_iter()
+        .fold(Matrix::zero(), |sum: Matrix<i64, N>, w| {
+            sum.checked_add(&w)
+                .expect("the sum of the matrices of a point group is small")
+        });
+    !sum.is_zero()
 }
 
 /// The Laue class of a point group: the group of the family one of whose settings has the
@@ -631,14 +627,17 @@ mod tests;
 pub(crate) fn signature<const N: usize, T: TimeReversal>(
     operations: impl IntoIterator<Item = PointOp<N, T>>,
 ) -> Vec<(i64, i64, bool)> {
-    signature_of_kinds(operations.into_iter().map(|op| {
-        let w = op.linear_part();
-        (
-            w.det().expect("a point operation has determinant ±1"),
-            w.trace().expect("a point operation has a small trace"),
-            op.has_time_reversal(),
-        )
-    }))
+    signature_of_kinds(operations.into_iter().map(|op| kind(&op)))
+}
+
+/// The kind of an operation, (det W, tr W, time reversal), the same in every basis.
+pub(crate) fn kind<const N: usize, T: TimeReversal>(op: &PointOp<N, T>) -> (i64, i64, bool) {
+    let w = op.linear_part();
+    (
+        w.det().expect("a point operation has determinant ±1"),
+        w.trace().expect("a point operation has a small trace"),
+        op.has_time_reversal(),
+    )
 }
 
 /// The [`signature`] of a group given by the kinds (det W, tr W, time reversal) of its
