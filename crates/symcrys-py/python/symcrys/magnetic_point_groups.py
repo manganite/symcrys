@@ -692,8 +692,10 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
     def schoenflies_symbol(self) -> str:
         """The Schoenflies symbol, its subscripts written on the line; the same in every setting.
 
-        - **A white group** has that of its crystal class, but ``S6`` for ``-3``, for which
-          `CrystalClass.schoenflies_symbol` writes ``C3i``.
+        The class ``-3`` is written ``S6`` here, where `CrystalClass.schoenflies_symbol` writes
+        ``C3i``.
+
+        - **A white group** has that of its crystal class.
         - **A grey group** has the same with ``R`` added, ``D4R``.
         - **A black-and-white group** has that of its crystal class and, in brackets, that of the
           class of its operations without time reversal, ``D4h(D2h)``.

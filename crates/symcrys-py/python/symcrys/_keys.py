@@ -99,7 +99,7 @@ class _Key(enum.Enum):
         -----
         A group with translations keeps a ``1`` that tells it from another group: ``p3m1`` and
         ``p31m`` are two plane groups, ``p1m1`` and ``p11m`` two frieze groups. The frieze group
-        ``p211`` is written with both, as the International Tables write it.
+        ``p211`` is written with both its ``1``, as the International Tables write it.
 
         Examples
         --------
