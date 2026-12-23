@@ -490,6 +490,8 @@ fn a_component_that_follows_by_a_large_coefficient_is_accurate() {
         let form = g.tensor_form(vector).unwrap();
         assert_eq!(form.parameters().concat(), [0, 1], "{q}");
         assert_eq!(*form.basis()[1], [0.0, 1.0, 0.0], "{q}");
+        // No zero is −0, although the pivot of the first row is the entry −q.
+        assert!(form.basis()[0][1].is_sign_positive(), "{q}");
         let entry = form.basis()[0][2];
         assert!(
             (entry * q + 1.0).abs() < 8.0 * f64::EPSILON / q,

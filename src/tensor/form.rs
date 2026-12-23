@@ -171,6 +171,10 @@ fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> std::result::Result<Vec<Vec
     }
     m.truncate(pivots.len());
     for (k, r) in m.iter_mut().enumerate() {
+        // A zero divided by a negative pivot is −0, and adding +0 makes it +0.
+        for x in r.iter_mut() {
+            *x += 0.0;
+        }
         for &p in pivots {
             r[p] = if p == pivots[k] { 1.0 } else { 0.0 };
         }
@@ -191,11 +195,10 @@ fn snap(x: f64) -> f64 {
 /// The basis of the form of a tensor of the specification in reduced row echelon form, before
 /// its entries are set to multiples of 1/[`FORM_DENOMINATOR`], with its pivots: the rows of the
 /// projection P onto the invariant tensors, reduced; P is symmetric, so that its columns are its
-/// rows. `P·e_c` of a component c is the
-/// group average of the unit tensor on its orbit under the intrinsic symmetry, over the size of the
-/// orbit; the components of one orbit give it up to the sign, so that only the lowest of each
-/// orbit, its seed, can be a pivot, and a component reached with both signs vanishes. The
-/// dimension d of the invariant tensors is the trace of P, rounded.
+/// rows. `P·e_c` of a component c is the group average of the unit tensor on its orbit under the
+/// intrinsic symmetry, over the size of the orbit; the components of one orbit give it up to the
+/// sign, so that only the lowest of each orbit, its seed, can be a pivot, and a component reached
+/// with both signs vanishes. The dimension d of the invariant tensors is the trace of P, rounded.
 ///
 /// The seeds are taken in their order. The remainder of a seed c is the length of the part of
 /// `P·e_c` outside the span of the columns of the pivots before it, over the length of its relation
