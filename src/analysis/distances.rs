@@ -61,8 +61,9 @@ pub struct WyckoffDistanceOptions<const N: usize> {
     // generic parameter.
     #[cfg_attr(feature = "serde", serde(default))]
     lattice_basis: Option<LatticeBasis<N>>,
+    /// `None` where none was given: a tolerance without a basis has nothing to compare.
     #[cfg_attr(feature = "serde", serde(default))]
-    tolerance: Tolerance<MetricTensors>,
+    tolerance: Option<Tolerance<MetricTensors>>,
 }
 
 impl<const N: usize> WyckoffDistanceOptions<N> {
@@ -77,9 +78,10 @@ impl<const N: usize> WyckoffDistanceOptions<N> {
     /// ([`EPSILON`](crate::EPSILON)) where it is not set.
     ///
     /// [`LatticeBasis::operations_in_bravais_group_with`] says what it bounds. A measured cell may
-    /// need a larger one. Without a lattice basis it plays no role.
+    /// need a larger one. It goes with a lattice basis:
+    /// [`Setting::wyckoff_distances_with`] refuses it without one.
     pub fn tolerance(mut self, tolerance: Tolerance<MetricTensors>) -> Self {
-        self.tolerance = tolerance;
+        self.tolerance = Some(tolerance);
         self
     }
 }
@@ -250,19 +252,29 @@ impl<const N: usize> Measured<N> for Vector<Rational, N> {
 }
 
 /// The distances of a point in floating point with the options: per coordinate without a basis,
-/// else Euclidean in its metric, once every operation of the group keeps it within the tolerance.
+/// where a tolerance is refused, else Euclidean in its metric, once every operation of the group
+/// keeps it within the tolerance.
 fn distances_with<const N: usize, W: TranslationPart<N>>(
     setting: Of<N, NonMagnetic, W>,
     point: Vector<f64, N>,
     options: &WyckoffDistanceOptions<N>,
 ) -> Result<Vec<WyckoffDistance<N, Vector<f64, N>, f64>>> {
     let Some(lattice) = options.lattice_basis else {
+        if options.tolerance.is_some() {
+            return Err(Error::InvalidInput {
+                operation: OPERATION,
+                reason: "no lattice basis is given, and the tolerance says only how closely the \
+                         cell of a basis must have the symmetry of the group: pass a lattice basis \
+                         too, or leave the tolerance out",
+            });
+        }
         return per_coordinate_f64(setting, &point);
     };
+    let tolerance = options.tolerance.unwrap_or_default();
     let q = exact_point(&point, setting.translations(), OPERATION)?;
     let metric = ExactMetric::new(&lattice);
     for (index, op) in setting.operations().iter().enumerate() {
-        if !metric.keeps_within(op.linear_part(), options.tolerance) {
+        if !metric.keeps_within(op.linear_part(), tolerance) {
             return Err(Error::MetricNotKept {
                 operation: OPERATION,
                 index,
@@ -373,9 +385,10 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// # Errors
     ///
     /// [`Error::MetricNotKept`] for a basis whose cell does not have the symmetry of the group;
-    /// [`Error::NotFinite`] for a coordinate that is not finite; [`Error::Overflow`] where an image
-    /// of a lattice vector does not fit; [`Error::OutOfRange`] for a distance or a coordinate
-    /// beyond the range of `f64`, or a distance that is not zero and rounds to zero.
+    /// [`Error::InvalidInput`] for a tolerance without a lattice basis; [`Error::NotFinite`] for a
+    /// coordinate that is not finite; [`Error::Overflow`] where an image of a lattice vector does
+    /// not fit; [`Error::OutOfRange`] for a distance or a coordinate beyond the range of `f64`, or
+    /// a distance that is not zero and rounds to zero.
     // The nearest translates are sought in a basis of the lattice reduced exactly (Lenstra, Lenstra
     // and Lovász), and the squared distance is exact; its square root is rounded once. For a frieze
     // group with a reflection or glide reflection the basis has a ⟂ b (ITC Vol. E Table 1.2.1.3,

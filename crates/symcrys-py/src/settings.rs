@@ -758,14 +758,14 @@ impl Setting {
     /// of its family group.
     ///
     /// Raises `MetricNotKeptError` for a basis whose cell does not have the symmetry of the group,
-    /// `InvalidToleranceError` for a tolerance that is not above 0 and below 1
-    /// (`symcrys.tolerances.METRIC_TENSORS_TOLERANCE_BOUND`), `NotFiniteError` for a coordinate
-    /// that is not finite, `OutOfRangeError` for a distance or a coordinate beyond the range of a
-    /// `float`, or a distance that is not zero and rounds to zero, `OverflowError` for an exact
-    /// value that does not fit, `ValueError` for a point or a basis of another dimension, and
-    /// `TypeError` for a setting of a magnetic point group, a point that is no array-like or mixes
-    /// `Fraction` and `float`, a basis that is no `LatticeBasis`, or an exact point with a basis or
-    /// a tolerance.
+    /// `InvalidInputError` for a tolerance without a `lattice_basis`, `InvalidToleranceError` for
+    /// one that is not above 0 and below 1 (`symcrys.tolerances.METRIC_TENSORS_TOLERANCE_BOUND`),
+    /// `NotFiniteError` for a coordinate that is not finite, `OutOfRangeError` for a distance or a
+    /// coordinate beyond the range of a `float`, or a distance that is not zero and rounds to zero,
+    /// `OverflowError` for an exact value that does not fit, `ValueError` for a point or a basis of
+    /// another dimension, and `TypeError` for a setting of a magnetic point group, a point that is
+    /// no array-like or mixes `Fraction` and `float`, a basis that is no `LatticeBasis`, or an
+    /// exact point with a basis or a tolerance.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup

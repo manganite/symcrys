@@ -29,7 +29,8 @@ use symcrys::{
     AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IntrinsicSymmetry, Magnetic,
     MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
     SettingQuery, SymbolicIndex, SymbolicIndices, Tensor, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+    TensorSpec, TimeParity, Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+    WyckoffDistanceOptions,
 };
 
 /// The text of the error of `result`.
@@ -412,6 +413,19 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         ),
     ];
     check(&cases);
+}
+
+#[test]
+fn the_text_of_a_tolerance_without_a_lattice_basis_says_what_to_pass() {
+    check(&[(
+        text(PlaneGroup::P2.standard_setting().wyckoff_distances_with(
+            Vector::new([0.1, 0.2]),
+            WyckoffDistanceOptions::default().tolerance(Tolerance::default()),
+        )),
+        "Setting::wyckoff_distances_with: no lattice basis is given, and the tolerance says \
+             only how closely the cell of a basis must have the symmetry of the group: pass a \
+             lattice basis too, or leave the tolerance out",
+    )]);
 }
 
 #[test]

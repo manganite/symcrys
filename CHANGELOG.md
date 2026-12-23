@@ -31,7 +31,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     moments; descriptions of operations and the positions of the Hermann–Mauguin symbol along the
     symmetry directions (`Setting::symbol_positions`); symmetry elements, asymmetric units, cell
     restrictions and Wyckoff distances, per coordinate or in the metric of a lattice basis
-    (`WyckoffDistanceOptions::lattice_basis`).
+    (`WyckoffDistanceOptions::lattice_basis`), whose cell must have the symmetry of the group
+    within a tolerance; a tolerance without a basis is refused.
   - The group of a site symmetry: `SiteSymmetry` holds the operations of its site-symmetry group
     (`group`), and `SiteSymmetry::point_group` identifies it as a point group of the catalogue,
     magnetic included, with the change of basis from its standard setting

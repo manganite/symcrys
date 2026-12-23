@@ -170,6 +170,34 @@ fn edges_that_differ_by_more_than_two_to_the_two_thousand_give_their_distances()
 }
 
 #[test]
+fn a_tolerance_without_a_lattice_basis_is_refused() {
+    let p4 = PlaneGroup::P4.standard_setting();
+    let point = Vector::new([0.3, 0.1]);
+    let alone = WyckoffDistanceOptions::default();
+    let basis = LatticeBasis::new(Matrix::new([[1.0, 0.0], [0.0, 1.0]])).unwrap();
+    // Also one equal to the default: what counts is that it was given.
+    for tolerance in [Tolerance::default(), Tolerance::new(0.1).unwrap()] {
+        assert!(matches!(
+            p4.wyckoff_distances_with(point, alone.tolerance(tolerance)),
+            Err(Error::InvalidInput {
+                operation: "Setting::wyckoff_distances_with",
+                ..
+            })
+        ));
+        for options in [
+            alone.tolerance(tolerance).lattice_basis(basis),
+            alone.lattice_basis(basis).tolerance(tolerance),
+        ] {
+            assert!(p4.wyckoff_distances_with(point, options).is_ok());
+        }
+    }
+    assert_eq!(
+        p4.wyckoff_distances_with(point, alone),
+        p4.wyckoff_distances(point)
+    );
+}
+
+#[test]
 fn cells_of_edges_near_either_end_of_the_range_give_finite_distances() {
     let p4 = PlaneGroup::P4.standard_setting();
     let point = Vector::new([0.3, 0.1]);

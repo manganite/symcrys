@@ -607,9 +607,10 @@ fn wyckoff_distances(k: &Value, input: &Value, options: &Value) -> Reply {
     let g = only_group(k)?;
     let t: Tolerance<MetricTensors> = tolerance(options)?;
     let s = g.standard_setting();
-    let mut with = WyckoffDistanceOptions::default().tolerance(t);
+    // The tolerance is that of the metric, and goes with a basis only.
+    let mut with = WyckoffDistanceOptions::default();
     if let Some(b) = options.get("basis") {
-        with = with.lattice_basis(basis(b)?);
+        with = with.lattice_basis(basis(b)?).tolerance(t);
     }
     let point = match input.as_object() {
         Some(o) if o.len() == 1 && o.contains_key("point") => &o["point"],
