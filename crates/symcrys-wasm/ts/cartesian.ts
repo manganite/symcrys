@@ -261,7 +261,8 @@ export class CartesianOp<
    * @throws TypeError where the tolerance is no number; a {@link SymcrysError} of the kind
    * `NotOrthogonal` for a matrix that is not orthogonal within the tolerance, `NotCrystallographic`
    * for one that is no crystallographic operation within it, such as a fivefold rotation,
-   * `InvalidTolerance` for a tolerance that cannot hold.
+   * `InvalidTolerance` for a tolerance that is not above 0 and below √2/6 ≈ 0.236
+   * (`tolerances.OPERATIONS_TOLERANCE_BOUND`).
    * @example
    * ```ts
    * import { CartesianOp } from 'symcrys';
@@ -416,7 +417,8 @@ export class OrthogonalMatrix {
    * @throws TypeError where an entry or the tolerance is no number; a `RangeError` for a matrix
    * that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind `NotOrthogonal` for a
    * matrix that is not orthogonal within the tolerance, `NotFinite` for an entry that is not
-   * finite, `InvalidTolerance` for a tolerance that cannot hold.
+   * finite, `InvalidTolerance` for a tolerance that is not above 0 and below √2/6 ≈ 0.236
+   * (`tolerances.OPERATIONS_TOLERANCE_BOUND`).
    * @example
    * ```ts
    * import { OrthogonalMatrix } from 'symcrys';
@@ -580,7 +582,7 @@ export class CartesianGroup<
    * plane normal to it, `OrderExceeded` for a group of more than 240 elements, as matrices with
    * errors too large for the tolerance or a rotation by a very small angle generate it,
    * `NoGroupWithin` where no exact group lies near the operations, `InvalidTolerance` for a
-   * tolerance that cannot hold.
+   * tolerance that is not above 0 and below √2/6 ≈ 0.236 (`tolerances.OPERATIONS_TOLERANCE_BOUND`).
    * @example
    * ```ts
    * import { CartesianGroup, CartesianOp } from 'symcrys';
@@ -926,15 +928,15 @@ export class CartesianGroup<
    * ones onto the nearest; the site is the unit vector there. The indices are those of
    * {@link CartesianGroup.exactOperations}. Time reversal changes no direction.
    *
-   * The site it gives is not to be asked again with the same tolerance: it can lie within it of a
-   * further element and would be set onto that.
+   * Do not pass the resulting {@link SiteSymmetry.site} again with this tolerance: it may lie near
+   * a further element and be moved once more.
    *
    * @throws TypeError where the direction is no array of numbers or the tolerance no number; a
    * `RangeError` for a direction of another dimension; a {@link SymcrysError} of the kind
    * `ZeroVector` for the zero vector, `NotFinite` for a component that is not finite,
    * `ToleranceBelowDeviation` for a tolerance below {@link CartesianGroup.operatorDeviation}, by
    * which the operations given move a direction otherwise than the exact ones, `InvalidTolerance`
-   * for a tolerance that cannot hold.
+   * for a tolerance that is not above 0 and below 1 (`tolerances.DIRECTIONS_TOLERANCE_BOUND`).
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -1161,7 +1163,8 @@ export class CartesianIdentified<K extends PointGroupKey> {
 
   /**
    * For each operation from which the group was made, in its order, the index of the operation of
-   * the standard setting that the {@link CartesianIdentified.orientation} turns onto it, 0-based.
+   * the standard setting that the {@link CartesianIdentified.orientation} turns onto it, counted
+   * from 0.
    *
    * @example
    * ```ts

@@ -110,7 +110,7 @@ impl Coordinates {
 
     /// The coordinates M·(x, y, z), with every constant zero.
     ///
-    /// Raises as the constructor.
+    /// Raises the errors of the constructor.
     ///
     /// >>> str(Coordinates.from_linear([[1, 0, 0], [1, 0, 0], [0, 0, 1]]))
     /// 'x,x,z'

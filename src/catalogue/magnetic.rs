@@ -83,8 +83,8 @@ impl<F: CatalogueKey> FamilyGroupMap<F> {
         self.setting
     }
 
-    /// For each operation of the magnetic group, in its order, the 0-based index of the operation
-    /// of [`setting`](Self::setting) that it becomes.
+    /// For each operation of the magnetic group, in its order, the index of the operation of
+    /// [`setting`](Self::setting) that it becomes, counted from 0.
     ///
     /// In a white or black-and-white group, operation k becomes operation k. A grey group lists the
     /// operations without time reversal first and then the same ones with it, so that two of its

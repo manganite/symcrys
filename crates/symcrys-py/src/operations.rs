@@ -649,14 +649,14 @@ impl SymOp {
         with_op!(&self.0, of()).map(Self)
     }
 
-    /// The image Wx + w of the point `x`: exact for an array-like of `int` and `Fraction`, in
-    /// floating point where one coordinate is a `float`.
+    /// The image Wx + w of the point `x`, an array-like: exact for `int` and `Fraction`, in
+    /// floating point for `float`, also with `int` beside it.
     ///
     /// Raises `ValueError` for a point of another dimension, `TypeError` for a value that is no
-    /// array-like of numbers, and `OverflowError` where an exact coordinate does not fit. For a
-    /// point in floating point, raises `NotFiniteError` for a coordinate that is not finite and
-    /// `OutOfRangeError` where a coordinate of the image exceeds the range of a `float`, or is not
-    /// zero and would round to zero.
+    /// array-like of numbers or that mixes `Fraction` and `float`, and `OverflowError` where an
+    /// exact coordinate does not fit. For a point in floating point, raises `NotFiniteError` for a
+    /// coordinate that is not finite and `OutOfRangeError` where a coordinate of the image exceeds
+    /// the range of a `float`, or is not zero and would round to zero.
     ///
     /// >>> op = SymOp.parse("-y,x")
     /// >>> op.point([1, 0])

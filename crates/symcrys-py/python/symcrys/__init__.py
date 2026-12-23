@@ -39,6 +39,38 @@ Matrices and vectors are NumPy arrays, fractions `fractions.Fraction`. Where a f
 numbers in floating point, its keyword `tolerance` is `EPSILON`, 10⁻⁵, unless it is given. A value
 that symcrys refuses raises a `SymcrysError`, one subclass per reason.
 
+The names for the annotations of a caller, and the default tolerance:
+
+- `Site`: a lattice direction, a face or a point, as `Setting.site_symmetry` takes it.
+- `Direction`: a lattice direction, a `Uvw`, or a face, an `Hkl`.
+- `Point`: a point by its coordinates, exact or in floating point.
+- `DirectVector`: a direction, by its indices, a `Uvw`, or by its coefficients in the basis of the
+  lattice.
+- `ReciprocalVector`: a face, by its indices, an `Hkl`, or by its coefficients in the reciprocal
+  basis.
+- `PointOp`: a `SymOp` without a translation. Its parameter says whether it has a time reversal,
+  `bool`, or none, `None`, the default.
+- `AffineOp`: a `SymOp` with a translation, its parameter as that of `PointOp`.
+- `CatalogueKey`: a key of any family.
+- `PointGroupKey`: a key of a point group.
+- `AffineGroupKey`: a key of a group with translations.
+- `MagneticGroupKey`: a key of a magnetic group.
+- `IntArray`: a matrix or vector of integers in a result, an array of ``int64`` that is not
+  writeable.
+- `FloatArray`: a matrix or vector in floating point in a result, an array of ``float64`` that is
+  not writeable.
+- `FractionArray`: a matrix or vector of exact fractions in a result, an array of ``object`` with
+  `fractions.Fraction` entries that is not writeable.
+- `IntArrayLike`: a matrix or vector of `int` as an input, an array or nested sequences.
+- `FloatArrayLike`: a matrix or vector of `float` as an input, an array or nested sequences; `int`
+  entries are allowed.
+- `FractionArrayLike`: a matrix or vector of `int` and `Fraction` as an input, an array or nested
+  sequences. Where a function takes exact input or input in floating point, `int` and `Fraction` are
+  exact; `float`, also with `int` beside it, is floating point, and `Fraction` beside `float` is
+  refused.
+- `EPSILON`: the default of every tolerance, 10⁻⁵. Operations written to 6 decimals form a group
+  within it in any orientation.
+
 The conventions of the package, with their print sources:
 <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>.
 

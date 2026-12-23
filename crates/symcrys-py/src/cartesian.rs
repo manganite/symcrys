@@ -247,7 +247,8 @@ impl CartesianOp {
     ///
     /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
     /// `NotCrystallographicError` for one that is no crystallographic operation within it, such as
-    /// a fivefold rotation, and `InvalidToleranceError` for a tolerance that cannot hold.
+    /// a fivefold rotation, and `InvalidToleranceError` for a tolerance that is not above 0 and
+    /// below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`).
     ///
     /// >>> three = CartesianOp([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]).describe()
     /// >>> three.kind, three.n, three.sense
@@ -701,11 +702,12 @@ no_group_tensors!(
 /// combined with the reflection in the plane normal to it, `OrderExceededError` for a group of more
 /// than 240 elements, as matrices with errors too large for the tolerance or a rotation by a very
 /// small angle generate it, `NoGroupWithinError` where no exact group lies near the operations,
-/// `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for an empty list, which
-/// gives no dimension, or operations of different dimensions, and `TypeError` for a value that is
-/// no sequence of `CartesianOp` or operations both without and with time reversal. The rotation
-/// part of an improper operation is its product with the inversion (a reflection of the plane
-/// counts as order 2).
+/// `InvalidToleranceError` for a tolerance that is not above 0 and below √2/6 ≈ 0.236
+/// (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`), `ValueError` for an empty list, which gives
+/// no dimension, or operations of different dimensions, and `TypeError` for a value that is no
+/// sequence of `CartesianOp` or operations both without and with time reversal. The rotation part
+/// of an improper operation is its product with the inversion (a reflection of the plane counts as
+/// order 2).
 ///
 /// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
 /// >>> len(group.exact_operations()), group.point_group().key()
@@ -959,14 +961,15 @@ impl CartesianGroup {
     /// site is the unit vector there. The indices are those of `exact_operations`. Time reversal
     /// changes no direction.
     ///
-    /// The site it gives is not to be asked again with the same tolerance: it can lie within it of
-    /// a further element and would be set onto that.
+    /// Do not pass the resulting `site` again with this tolerance: it may lie near a further
+    /// element and be moved once more.
     ///
     /// Raises `ZeroVectorError` for the zero vector, `NotFiniteError` for a component that is not
     /// finite, `ToleranceBelowDeviationError` for a tolerance below `operator_deviation`, by which
     /// the operations given move a direction otherwise than the exact ones, `InvalidToleranceError`
-    /// for a tolerance that cannot hold, `ValueError` for a direction of another dimension, and
-    /// `TypeError` for one that is no array-like of numbers.
+    /// for a tolerance that is not above 0 and below 1
+    /// (`symcrys.tolerances.DIRECTIONS_TOLERANCE_BOUND`), `ValueError` for a direction of another
+    /// dimension, and `TypeError` for one that is no array-like of numbers.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> group = CrystalClass.Mmm.standard_setting().cartesian_group()
@@ -1250,7 +1253,7 @@ impl CartesianIdentified {
     }
 
     /// For each operation from which the group was made, in its order, the index of the operation
-    /// of the standard setting that the `orientation` turns onto it, 0-based.
+    /// of the standard setting that the `orientation` turns onto it, counted from 0.
     ///
     /// >>> CartesianGroup([CartesianOp([[-1.0]])]).point_group().correspondence()
     /// [1]

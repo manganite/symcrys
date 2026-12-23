@@ -275,11 +275,11 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
 
     /// Operations that generate the group: the others are products of them.
     ///
-    /// Each extends the group that those before it generate, and the list of the operations is
-    /// built in this order, but for the centring translation of a centred group: it is the first
-    /// generator and is applied last. The identity and the lattice translations are left out. A
-    /// magnetic point group has the generators of its family group, each with or without time
-    /// reversal, and a grey one time reversal itself, 1′, as the last.
+    /// Each enlarges the group of those before it, and [`operations`](Self::operations) lists the
+    /// elements as they arise. A centring translation stands first here but is applied last: the
+    /// operations with it are the second half of the list. The identity and the lattice
+    /// translations are left out. A magnetic point group has the generators of its family group,
+    /// each with or without time reversal, and a grey one time reversal itself, 1′, as the last.
     #[must_use]
     pub fn generators(self) -> &'static [K::Operation] {
         K::generators_of(self)

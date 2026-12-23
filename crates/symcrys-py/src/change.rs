@@ -181,8 +181,9 @@ impl CoordinateChange {
     /// Raises `NotRationalError` for an entry of P that is no such fraction,
     /// `NotWrittenFractionError` for such a component of the shift, `NotFiniteError` for a number
     /// that is not finite, `SingularError` where det P = 0, `OverflowError` for an entry that does
-    /// not fit, `InvalidToleranceError` for a tolerance that cannot hold, `ValueError` for a shape
-    /// that the constructor refuses, and `TypeError` for an entry that is no `float` or `int`.
+    /// not fit, `InvalidToleranceError` for a tolerance that is not above 0 and below √2/6 ≈ 0.236
+    /// (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`), `ValueError` for a shape that the
+    /// constructor refuses, and `TypeError` for an entry that is no `float` or `int`.
     ///
     /// >>> CoordinateChange.read([[0.5, 0], [0, 1]], [0.25, 0]).linear_part()
     /// array([[Fraction(1, 2), Fraction(0, 1)],
@@ -341,14 +342,14 @@ impl CoordinateChange {
         with_dimension!(&self.0, AnyChange, |c| of(c, next)).map(Self)
     }
 
-    /// The new coordinates of the point `x`, x′ = P⁻¹(x − p): exact for an array-like of `int` and
-    /// `Fraction`, in floating point where one coordinate is a `float`.
+    /// The new coordinates of the point `x`, x′ = P⁻¹(x − p), an array-like: exact for `int` and
+    /// `Fraction`, in floating point for `float`, also with `int` beside it.
     ///
     /// Raises `ValueError` for a point of another dimension, `TypeError` for a value that is no
-    /// array-like of numbers, and `OverflowError` where an exact coordinate does not fit. For a
-    /// point in floating point, raises `NotFiniteError` for a coordinate that is not finite and
-    /// `OutOfRangeError` where a new coordinate exceeds the range of a `float`, or is not zero and
-    /// would round to zero.
+    /// array-like of numbers or that mixes `Fraction` and `float`, and `OverflowError` where an
+    /// exact coordinate does not fit. For a point in floating point, raises `NotFiniteError` for a
+    /// coordinate that is not finite and `OutOfRangeError` where a new coordinate exceeds the range
+    /// of a `float`, or is not zero and would round to zero.
     ///
     /// >>> from fractions import Fraction
     /// >>> change = CoordinateChange([[2, 0], [0, 1]], [Fraction(1, 2), 0])
@@ -383,13 +384,13 @@ impl CoordinateChange {
     ///
     /// The direction `uvw` is a `Uvw` or a vector by its coefficients in the old basis, an
     /// array-like; the result is exact for a `Uvw` and for `int` and `Fraction`, and in floating
-    /// point where one coefficient is a `float`. It is the same vector, with its length, so that
-    /// its coefficients are in general fractions and not coprime: with a cell doubled along a,
+    /// point for `float`, also with `int` beside it. It is the same vector, with its length, so
+    /// that its coefficients are in general fractions and not coprime: with a cell doubled along a,
     /// [100] becomes 1/2,0,0. The indices of the lattice direction are the coprime integers in this
     /// ratio.
     ///
     /// Raises `ValueError` for a vector of another dimension, `TypeError` for a value of another
-    /// type, and the other errors of `point`.
+    /// type or a vector that mixes `Fraction` and `float`, and the other errors of `point`.
     ///
     /// >>> from symcrys import Uvw
     /// >>> doubled = CoordinateChange.from_linear([[2, 0], [0, 1]])
@@ -418,8 +419,8 @@ impl CoordinateChange {
     ///
     /// The face `hkl` is an `Hkl` or a vector by its coefficients in the old reciprocal basis, an
     /// array-like; the result is exact for an `Hkl` and for `int` and `Fraction`, and in floating
-    /// point where one coefficient is a `float`. It is the same vector of reciprocal space, so that
-    /// its coefficients are in general fractions and not coprime: with a cell doubled along a,
+    /// point for `float`, also with `int` beside it. It is the same vector of reciprocal space, so
+    /// that its coefficients are in general fractions and not coprime: with a cell doubled along a,
     /// (100) becomes 2,0,0. The Miller indices of the face are the coprime integers in this ratio.
     ///
     /// Raises the errors of `direction`.

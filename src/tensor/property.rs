@@ -77,9 +77,9 @@ impl TensorProperty {
 ///
 /// # Printed source
 ///
-/// ITC Vol. D, the groups that allow the time-odd properties: Table 1.5.2.4 (p. 113) for
-/// ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect, with footnote 3 (p. 140)
-/// for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
+/// ITC Vol. D, 2nd ed. (2013), the groups that allow the time-odd properties: Table 1.5.2.4
+/// (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect, with
+/// footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum MagneticTensorProperty {

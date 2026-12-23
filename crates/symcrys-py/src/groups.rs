@@ -211,14 +211,14 @@ impl AffineGroup {
     /// The plane group of the operations, on a line the line group, with the change of coordinates
     /// from its standard setting, an `AffineIdentified`.
     ///
-    /// The origin can lie anywhere, but the basis must be that of a conventional cell, or one that
-    /// a small change reaches: the group is the one whose standard setting is carried onto the
-    /// operations by a change (P, p), with P the identity or else a matrix of determinant 1 with
-    /// the entries −1, 0 and 1. So a group with its axes a and b exchanged is found, but not a
-    /// centred group in a primitive basis: ``y,x`` alone, a reflection of ``cm``, is refused. Of
-    /// several changes the first is given, with the matrices P in the order of their entries, row
-    /// by row and −1 before 0 before 1, the identity before them all, and then the origin p with
-    /// the least coordinates in [0, 1).
+    /// The origin can lie anywhere. The basis must be that of a conventional cell, or follow from
+    /// one by a matrix P of determinant 1 with the entries −1, 0 and 1. A group with its axes a and
+    /// b exchanged is found, but not a centred group in a primitive basis: ``y,x`` alone, a
+    /// reflection of ``cm``, is refused.
+    ///
+    /// Where several changes (P, p) lead from the standard setting to the operations, the identity
+    /// is preferred as P, then the first matrix in the order of the entries, row by row and −1
+    /// before 0 before 1; of the origins p it is the one with the least coordinates in [0, 1).
     ///
     /// Raises `NotConventionalError` for operations that no such change reaches, `OverflowError`
     /// where an entry of the change does not fit, and `ValueError` for a group of space: the
@@ -239,18 +239,19 @@ impl AffineGroup {
     /// The site symmetry of a point: the operations of the group that map it onto itself or onto a
     /// lattice translate.
     ///
-    /// An exact `point`, an array-like of `int` and `Fraction`, is decided exactly. A point with a
-    /// `float` is first moved onto the most special position within a tolerance: a rotation point
-    /// rather than a mirror line through it, and of equally special positions the nearest. The
-    /// `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given, bounds the difference of each
-    /// coordinate; a coordinate rounded to four places, 0.3333 for 1/3, needs one of 10⁻⁴. The
-    /// indices of the operations count in `reduced_operations`. A lattice direction or a face is
-    /// asked of `point_group_map`.
+    /// An exact `point`, an array-like of `int` and `Fraction`, is decided exactly. A point of
+    /// `float`, also with `int` beside it, is first moved onto the most special position within a
+    /// tolerance: a rotation point rather than a mirror line through it, and of equally special
+    /// positions the nearest. The `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not given,
+    /// bounds the difference of each coordinate; a coordinate rounded to four places, 0.3333 for
+    /// 1/3, needs one of 10⁻⁴. The indices of the operations count in `reduced_operations`. A
+    /// lattice direction or a face is asked of `point_group_map`.
     ///
     /// Raises `ValueError` for a point of another dimension, `TypeError` for a point that is no
-    /// array-like or an exact point with a tolerance, `NotFiniteError` for a coordinate that is not
-    /// finite, `InvalidToleranceError` for a tolerance that cannot hold, and `OverflowError` for a
-    /// coordinate or a lattice translation that does not fit.
+    /// array-like of numbers, one that mixes `Fraction` and `float` or an exact point with a
+    /// tolerance, `NotFiniteError` for a coordinate that is not finite, `InvalidToleranceError` for
+    /// a tolerance that is not above 0 and below 1/2 (`symcrys.tolerances.POINTS_TOLERANCE_BOUND`),
+    /// and `OverflowError` for a coordinate or a lattice translation that does not fit.
     ///
     /// >>> from fractions import Fraction
     /// >>> pm = AffineGroup([SymOp([[-1, 0], [0, 1]], [0, 0])])
@@ -282,8 +283,8 @@ impl AffineGroup {
     ///
     /// There is one entry for each point, its coordinates in [0, 1), in the order in which the
     /// operations of `reduced_operations` first reach it. The `point` and the `tolerance` are those
-    /// of `site_symmetry`; a point with a `float` is first moved as `site_symmetry` moves it. The
-    /// orbit of a lattice direction or a face is asked of `point_group_map`.
+    /// of `site_symmetry`; a point in floating point is first moved as `site_symmetry` moves it.
+    /// The orbit of a lattice direction or a face is asked of `point_group_map`.
     ///
     /// Raises the errors of `site_symmetry`, and `OverflowError` where an image does not fit.
     ///
@@ -533,7 +534,7 @@ impl PointGroupMap {
     }
 
     /// For each operation of the group, in its order, the index of its linear part in `operations`,
-    /// 0-based.
+    /// counted from 0.
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> PlaneGroup.Cm.standard_setting().point_group_map().correspondence()
@@ -543,7 +544,7 @@ impl PointGroupMap {
     }
 
     /// The operations of the group whose linear part is the operation `index` of the point group,
-    /// by their indices, 0-based and ascending; none for an index beyond the point group.
+    /// by their indices, counted from 0 and ascending; none for an index beyond the point group.
     ///
     /// They are one coset of the translations: one operation in a primitive cell, two in the
     /// centred cell ``c``.

@@ -163,7 +163,8 @@ export class CoordinateChange {
    * {@link SymcrysError} of the kind `NotRational` for an entry of P that is no such fraction,
    * `NotWrittenFraction` for such a component of the shift, `NotFinite` for a number that is not
    * finite, `Singular` where det P = 0, `Overflow` for an entry that does not fit,
-   * `InvalidTolerance` for a tolerance that cannot hold.
+   * `InvalidTolerance` for a tolerance that is not above 0 and below √2/6 ≈ 0.236
+   * (`tolerances.OPERATIONS_TOLERANCE_BOUND`).
    * @example
    * ```ts
    * import { CoordinateChange } from 'symcrys';

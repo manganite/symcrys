@@ -347,8 +347,8 @@ impl TensorForm {
             .collect()
     }
 
-    /// How the other components follow: one row of coefficients per component that is not
-    /// independent, whose products with the components of an allowed tensor sum to zero.
+    /// The equations that the dependent components satisfy, one row for each of them: a row holds
+    /// coefficients c with Σ c·t = 0 over the components t of every allowed tensor.
     ///
     /// The rows are in the order of the components. The coefficient is 1 at the component itself; a
     /// row with this 1 alone says that the component vanishes.
@@ -449,10 +449,10 @@ dimensional!(
 /// to the sign, differ by the tolerance or more, or one that it forbids is half the tolerance or
 /// more, `NotFiniteError` for a component that is not finite, `InvalidInputError` for a number of
 /// components that does not fit `dimension`, `InvalidToleranceError` for a tolerance that is not
-/// above 0 or not below its bound, `ValueError` for a number of components that fits no dimension,
-/// for rank 0 without `dimension` and for a dimension other than 1, 2 and 3, `OverflowError` for an
-/// `int` that no `float` holds exactly, such as ``2**53 + 1``, and `TypeError` for a value of
-/// another type.
+/// above 0 and below 1 (`symcrys.tolerances.COMPONENTS_TOLERANCE_BOUND`), `ValueError` for a number
+/// of components that fits no dimension, for rank 0 without `dimension` and for a dimension other
+/// than 1, 2 and 3, `OverflowError` for an `int` that no `float` holds exactly, such as
+/// ``2**53 + 1``, and `TypeError` for a value of another type.
 ///
 /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
 /// >>> tensor = Tensor(spec, [1.0, 2.0, 2.0, 3.0])
@@ -635,9 +635,10 @@ impl Tensor {
     /// number of factors, or an array of another shape than the specification gives,
     /// `NotFiniteError` for an entry that is not finite, `OutOfRangeError` for a component that is
     /// not zero and is rounded to zero, `NotIntrinsicallySymmetricError` for an array that lacks
-    /// the intrinsic symmetry, `InvalidToleranceError` for a tolerance that is not above 0 or not
-    /// below its bound, `ValueError` for an array of none of these shapes, `OverflowError` for an
-    /// `int` that no `float` holds exactly, and `TypeError` for a value of another type.
+    /// the intrinsic symmetry, `InvalidToleranceError` for a tolerance that is not above 0 and
+    /// below 1 (`symcrys.tolerances.COMPONENTS_TOLERANCE_BOUND`), `ValueError` for an array of none
+    /// of these shapes, `OverflowError` for an `int` that no `float` holds exactly, and `TypeError`
+    /// for a value of another type.
     ///
     /// >>> d = Tensor.read_voigt(TensorProperty.Piezoelectric.spec(), [[0, 0, 0, 1, 0, 0], [0] * 6, [0] * 6], [VoigtFactor.Two])
     /// >>> d.components()[5]
@@ -818,9 +819,10 @@ impl Tensor {
 ///
 /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
 /// `NotFiniteError` for an entry that is not finite, `InvalidToleranceError` for a tolerance that
-/// is not above 0 or not below its bound, `ValueError` for a matrix that is not square of 1, 2 or 3
-/// rows, `OverflowError` for an `int` that no `float` holds exactly, such as ``2**53 + 1``, and
-/// `TypeError` for an entry that is no number.
+/// is not above 0 and below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`),
+/// `ValueError` for a matrix that is not square of 1, 2 or 3 rows, `OverflowError` for an `int`
+/// that no `float` holds exactly, such as ``2**53 + 1``, and `TypeError` for an entry that is no
+/// number.
 ///
 /// >>> OrthogonalMatrix([[0.0, 1.0], [1.0, 0.0]]).is_proper()
 /// False

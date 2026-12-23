@@ -347,9 +347,9 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     ///
     /// With a lattice basis the distance is the Euclidean one in the unit of the basis, to the
     /// point that is nearest there. The cell must have the symmetry of the group, a ⟂ b for a group
-    /// with a mirror line along a: every operation has to keep it to within the tolerance of the
-    /// options, which bounds what [`LatticeBasis::operations_in_bravais_group`] states. Without one
-    /// the distances are those of [`wyckoff_distances`](Self::wyckoff_distances).
+    /// with a mirror line along a: for each operation R in Cartesian coordinates the entries of
+    /// `|RᵀR − 1|` must be below the tolerance of the options. Without one the distances are those
+    /// of [`wyckoff_distances`](Self::wyckoff_distances).
     ///
     /// ```
     /// use symcrys::{Matrix, Vector};

@@ -58,7 +58,7 @@ class _Key(enum.Enum):
         return _native.key_compare(type(self).__name__, self._position(), other._position())
 
     def ordinal(self) -> int:
-        """The 0-based position of the group in its family, in which its class lists it.
+        """The position of the group in its family, in which its class lists it, counted from 0.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> CrystalClass.MBar3M.ordinal()
@@ -108,6 +108,9 @@ class _KeyWithSettings(_Key):
     def settings(self: _S) -> list[Setting[_S]]:
         """The settings of the group, the standard setting first, in the order of their numbers.
 
+        A plane, frieze or line group and a point group of the line have one, that of a frieze group
+        with the translations along a. The others:
+
         - Of a crystal class: a monoclinic class has one for each unique axis, b, c and a; ``mm2``
           one for each direction of the twofold axis, c, a and b; ``-42m`` and ``-6m2`` a second
           orientation, ``-4m2`` and ``-62m``. A trigonal class has one on rhombohedral axes, the
@@ -124,7 +127,6 @@ class _KeyWithSettings(_Key):
           a + b, and ``31m``, whose mirror lines lie along them. ``m`` has two, ``m``, whose mirror
           line lies along b, and ``11m``, whose mirror line lies along a, the orientation of the
           frieze groups ``p11m`` and ``p11g``. Every other group has one.
-        - Of every other group one, for a frieze group with the translations along a.
 
         >>> from symcrys.crystal_classes import CrystalClass
         >>> [str(s) for s in CrystalClass.Bar3M.settings()]

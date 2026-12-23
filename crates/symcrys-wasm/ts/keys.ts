@@ -311,7 +311,7 @@ export class CrystalClass {
   }
 
   /**
-   * The 0-based position of the class in {@link CrystalClass.ALL}.
+   * The position of the class in {@link CrystalClass.ALL}, counted from 0.
    *
    * @example
    * ```ts
@@ -866,7 +866,7 @@ export class MagneticPointGroup {
   }
 
   /**
-   * The 0-based position of the group in {@link MagneticPointGroup.ALL}.
+   * The position of the group in {@link MagneticPointGroup.ALL}, counted from 0.
    *
    * @example
    * ```ts
@@ -1369,7 +1369,7 @@ export class BlackWhitePointGroup {
   }
 
   /**
-   * The 0-based position of the group in {@link BlackWhitePointGroup.ALL}.
+   * The position of the group in {@link BlackWhitePointGroup.ALL}, counted from 0.
    *
    * @example
    * ```ts
@@ -1557,7 +1557,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * The 0-based position of the group in {@link PlanePointGroup.ALL}.
+   * The position of the group in {@link PlanePointGroup.ALL}, counted from 0.
    *
    * @example
    * ```ts
@@ -1714,7 +1714,7 @@ export class PlanePointGroup {
   }
 
   /**
-   * Whether every operation leaves one direction of the plane unchanged: `1` and `m`.
+   * Whether there is a direction of the plane that every operation leaves unchanged: `1` and `m`.
    *
    * @example
    * ```ts
@@ -1912,7 +1912,7 @@ export class LinePointGroup {
   }
 
   /**
-   * The 0-based position of the group in {@link LinePointGroup.ALL}.
+   * The position of the group in {@link LinePointGroup.ALL}, counted from 0.
    *
    * @example
    * ```ts
@@ -2227,7 +2227,7 @@ export class PlaneGroup {
   }
 
   /**
-   * The 0-based position of the group in {@link PlaneGroup.ALL}.
+   * The position of the group in {@link PlaneGroup.ALL}, counted from 0.
    *
    * @example
    * ```ts
@@ -2547,7 +2547,7 @@ export class FriezeGroup {
   }
 
   /**
-   * The 0-based position of the group in {@link FriezeGroup.ALL}.
+   * The position of the group in {@link FriezeGroup.ALL}, counted from 0.
    *
    * @example
    * ```ts
@@ -2824,7 +2824,7 @@ export class LineGroup {
   }
 
   /**
-   * The 0-based position of the group in {@link LineGroup.ALL}.
+   * The position of the group in {@link LineGroup.ALL}, counted from 0.
    *
    * @example
    * ```ts

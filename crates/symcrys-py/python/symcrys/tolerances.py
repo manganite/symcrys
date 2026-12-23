@@ -3,33 +3,58 @@
 Numbers in floating point are compared within the tolerance that is passed to a call, or within
 `symcrys.EPSILON`, 10⁻⁵, where none is passed. The bounds of this module are fixed:
 
-- ``<KIND>_TOLERANCE_BOUND``: a tolerance of this kind lies above 0 and below its bound: √2/6 ≈
-  0.236 for the entries of the matrices of operations, 1 for the distance of the unit vector along a
-  direction from a symmetry element, 1/2 for the coordinates of points, 1 for the metric of a cell
-  and 1 for the components of a tensor, relative to the largest.
-- `WRITTEN_FRACTION_EPSILON`, 10⁻⁹, and `WRITTEN_FRACTION_DENOMINATOR`, 1000: a number that lies so
-  near a fraction with a denominator up to this one is read as the fraction, whatever the tolerance;
-  0.333333333 is 1/3.
-- `WRITTEN_TRANSLATION_DENOMINATOR`, 24, and `WRITTEN_TRANSLATION_PLACES`, 3: a component of the
-  translation part of an operation, read from decimals, is a multiple of 1/24, also rounded to this
-  many decimals or more; 0.333 is 1/3, 0.33 is refused.
-- `FLAT_CELL_RATIO`, 10⁻⁶: a cell is degenerate, and refused, where V/(abc), the volume over the
-  product of the edge lengths, is at most this; in the plane the area over ab, sin γ.
-- `CALLER_GROUP_ORDER`, 240: the largest order of a group given by its operations, that of an
-  icosahedral group with time reversal. `CRYSTAL_CLASS_ORDER`, `MAGNETIC_POINT_GROUP_ORDER`,
-  `PLANE_POINT_GROUP_ORDER` and `LINE_POINT_GROUP_ORDER` are the largest orders of the point groups
-  of these families: 48 of ``m-3m``, 96 of ``m-3m1'``, 12 of ``6mm`` and 2 of ``m``.
-- `SYMMETRY_ELEMENT_COUNT`, one million: the most symmetry elements that one call lists for a box.
-  `LARGEST_EXACT_COUNT`, 2⁵³ − 1, is the largest count that an error gives; it stands for a larger
-  one as well.
-- `HALF_LEAST_DISTANCE`, √2/6: a matrix lies within a smaller tolerance of at most one operation of
-  a group, of those with and of those without time reversal; the bound of a tolerance of operations.
-- `EXACT_GROUP_RESIDUAL`, `EXACT_GROUP_PASSES`, `NEAR_COPIES_FACTOR` and `EXACT_GROUP_MATCH` belong
-  to the exact group that replaces the matrices of a `CartesianGroup`: it is orthogonal and closed
-  under products to 10⁻⁹ per entry; the averaging that leads to it takes at most 50 passes; two
-  elements closer than 10 times the tolerance are taken for one operation with two errors; and two
-  matrices computed from the exact group stand for one element where they differ by less than the
-  last.
+- `OPERATIONS_TOLERANCE_BOUND`: the bound, √2/6 ≈ 0.236, of a tolerance of Cartesian operations, and
+  of the matrix of a change of coordinates read from decimals, which measures the difference of an
+  entry.
+- `DIRECTIONS_TOLERANCE_BOUND`: the bound, 1, of a tolerance of a Cartesian direction, which
+  measures the distance of the unit vector from a symmetry axis or a mirror plane, the sine of the
+  angle between them.
+- `POINTS_TOLERANCE_BOUND`: the bound, 1/2, of a tolerance of a point in floating point, which
+  measures the difference of a coordinate in the basis of the lattice, in units of the cell edge.
+- `METRIC_TENSORS_TOLERANCE_BOUND`: the bound, 1, of a tolerance of a cell under operations that
+  must keep it, which measures the change of its metric: the largest entry of ``|RᵀR − 1|`` for an
+  operation R in Cartesian coordinates.
+- `COMPONENTS_TOLERANCE_BOUND`: the bound, 1, of a tolerance of the intrinsic symmetry of a tensor,
+  which measures the difference of two components that it makes equal, up to the sign, relative to
+  the largest component, and twice the value of one that it forbids.
+- `WRITTEN_FRACTION_EPSILON`: how near, 10⁻⁹, a number in floating point lies to a fraction with a
+  denominator of at most `WRITTEN_FRACTION_DENOMINATOR` where it is read as this fraction, whatever
+  the tolerance: 0.333333333 is 1/3, a fraction written to rounding.
+- `WRITTEN_FRACTION_DENOMINATOR`: the largest denominator, 1000, of a fraction written to rounding:
+  0.375 is 3/8.
+- `WRITTEN_TRANSLATION_DENOMINATOR`: the denominator, 24, with which the translation part of an
+  operation is read from decimals (`SymOp.read`, `SymOp.parse`): each component is a multiple of
+  1/24.
+- `WRITTEN_TRANSLATION_PLACES`: the least number of decimals, 3, with which a number in the
+  translation part of an operation is read as the multiple of 1/24 whose rounding it is: 0.333 is
+  1/3, 0.33 is refused.
+- `FLAT_CELL_RATIO`: a cell is degenerate, and refused, where V/(abc), the volume over the product
+  of the edge lengths, is at most this, 10⁻⁶; in the plane the area over ab, sin γ.
+- `CALLER_GROUP_ORDER`: the largest order, 240, of a group given by its operations, Cartesian or
+  modulo the translations of its lattice: that of the icosahedral group with time reversal.
+- `CRYSTAL_CLASS_ORDER`: the largest order of a crystal class: ``m-3m`` has 48 operations.
+- `MAGNETIC_POINT_GROUP_ORDER`: the largest order of a magnetic point group: the grey group
+  ``m-3m1'`` has 96 operations.
+- `PLANE_POINT_GROUP_ORDER`: the largest order of a plane point group: ``6mm`` has 12 operations.
+- `LINE_POINT_GROUP_ORDER`: the largest order of a point group of one dimension: ``m`` has 2
+  operations.
+- `SYMMETRY_ELEMENT_COUNT`: the most symmetry elements, one million, of every kind together, that
+  one call lists for a box; a box that meets more is refused.
+- `LARGEST_EXACT_COUNT`: the largest count that an error gives, 2⁵³ − 1; it stands for a larger one
+  as well.
+- `HALF_LEAST_DISTANCE`: the same number as `OPERATIONS_TOLERANCE_BOUND`, √2/6: a matrix lies within
+  a smaller tolerance of at most one operation of a group, of those with and of those without time
+  reversal.
+- `EXACT_GROUP_RESIDUAL`: how exact the group is that replaces the matrices of a `CartesianGroup`:
+  orthogonal and closed under products to this, 10⁻⁹, per entry.
+- `EXACT_GROUP_PASSES`: the largest number of passes, 50, of the averaging that leads from the
+  matrices of a `CartesianGroup` to the exact group; a group that needs more is refused.
+- `EXACT_GROUP_MATCH`: two matrices computed from the exact group of a `CartesianGroup` stand for
+  the same element where they differ by less than this, 1.44·10⁻⁶, per entry; an element of such a
+  group is described within it.
+- `NEAR_COPIES_FACTOR`: two elements that Cartesian operations generate are taken for one operation
+  with two errors, and the operations refused, where they are closer than this many times, 10 times,
+  the tolerance, at most `HALF_LEAST_DISTANCE`.
 
 The reasons of the bounds are stated in
 <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>, "Tolerances", "Bounds",

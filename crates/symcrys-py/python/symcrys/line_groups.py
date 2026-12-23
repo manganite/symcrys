@@ -15,6 +15,7 @@ from symcrys._methods import _own_methods
 
 __all__ = ["LineGroup", "LineGroupSymbol"]
 
+#: The symbols of the members of `LineGroup`, for the annotations of a caller.
 LineGroupSymbol: TypeAlias = Literal["p1"] | Literal["pm"]
 
 

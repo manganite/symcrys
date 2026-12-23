@@ -1,12 +1,5 @@
 """The types of the arrays of the package, for the annotations of a caller.
-
-A matrix or a vector of a result is a NumPy array that is not writeable: of ``int64`` for integers
-(`IntArray`), of ``float64`` for floating point (`FloatArray`) and of ``object`` with
-`fractions.Fraction` entries for exact fractions (`FractionArray`). An input is an array or nested
-sequences of the right shape: of `int` (`IntArrayLike`), of `float`, where `int` entries are allowed
-(`FloatArrayLike`), or of `int` and `Fraction` (`FractionArrayLike`). Where a function takes exact
-or floating-point input, the entries decide: `int` and `Fraction` are exact, and an input with a
-`float` is floating point.
+The docstring of the package says what each is.
 """
 
 # The rule of these types: `crates/MAPPING.md`, rule N.

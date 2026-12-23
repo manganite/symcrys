@@ -246,7 +246,9 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * The short Hermann–Mauguin symbol of the setting, such as `-3m1`, `-31m` or `pm`.
    *
    * It tells the orientation of `-3m1` and `-31m`, but not the unique axis of a monoclinic setting,
-   * `2` in all three; the full symbol does ({@link Setting.fullSymbol}).
+   * `2` in all three; the full symbol does ({@link Setting.fullSymbol}). Neither symbol always
+   * tells hexagonal from rhombohedral axes, `3` on both; the text of the setting does
+   * ({@link Setting.toString}).
    *
    * @example
    * ```ts
@@ -324,11 +326,11 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   /**
    * Operations that generate the group: the others are products of them.
    *
-   * Each extends the group that those before it generate, and the list of the operations is built
-   * in this order, but for the centring translation of a centred group: it is the first generator
-   * and is applied last. The identity and the lattice translations are left out. A magnetic point
-   * group has the generators of its family group, each with or without time reversal, and a grey
-   * one time reversal itself, 1′, as the last.
+   * Each enlarges the group of those before it, and {@link Setting.operations} lists the elements
+   * as they arise. A centring translation stands first here but is applied last: the operations
+   * with it are the second half of the list. The identity and the lattice translations are left
+   * out. A magnetic point group has the generators of its family group, each with or without time
+   * reversal, and a grey one time reversal itself, 1′, as the last.
    *
    * @example
    * ```ts
@@ -686,9 +688,10 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * `Rational`s and numbers, a direction or a face is asked of a group with translations, or a
    * tolerance is given with a site that is decided exactly; a `RangeError` for a site of another
    * dimension; a {@link SymcrysError} of the kind `ZeroVector` for a direction that is the zero
-   * vector, `InvalidTolerance` for a tolerance that is not above 0 and below 1/2, `NotFinite` for a
-   * coordinate that is not finite, `OutOfRange` where a coordinate of the point moved onto its
-   * position is beyond the range of `number`.
+   * vector, `InvalidTolerance` for a tolerance that is not above 0 and below 1/2
+   * (`tolerances.POINTS_TOLERANCE_BOUND`), `NotFinite` for a coordinate that is not finite,
+   * `OutOfRange` where a coordinate of the point moved onto its position is beyond the range of
+   * `number`.
    * @example
    * ```ts
    * import { CrystalClass, Hkl } from 'symcrys';
@@ -987,18 +990,18 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * is exact, and that to the general position is 0. With the option `latticeBasis`, for a point in
    * floating point, the distance is the Euclidean one in the unit of the basis, to the point that
    * is nearest there. The cell must have the symmetry of the group, a ⟂ b for a group with a mirror
-   * line along a: every operation has to keep it to within `tolerance`, 10⁻⁵ (`EPSILON`) where it
-   * is not given, which bounds what {@link LatticeBasis.operationsInBravaisGroup} states. Not asked
-   * of a magnetic point group: time reversal moves no point, and the distances are those of its
-   * family group.
+   * line along a: for each operation R in Cartesian coordinates the entries of `|RᵀR − 1|` must be
+   * below the `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given. Not asked of a magnetic point
+   * group: time reversal moves no point, and the distances are those of its family group.
    *
    * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a setting of
    * a magnetic point group, a basis that is no `LatticeBasis` or options with an exact point; a
    * `RangeError` for a basis of another dimension; a {@link SymcrysError} of the kind
    * `MetricNotKept` for a basis whose cell does not have the symmetry of the group,
-   * `InvalidTolerance` for a tolerance that is not above 0 and below 1, `Overflow` where an exact
-   * distance or point does not fit, `OutOfRange` for one beyond the range of `number`, or a
-   * distance that is not zero and rounds to zero.
+   * `InvalidTolerance` for a tolerance that is not above 0 and below 1
+   * (`tolerances.METRIC_TENSORS_TOLERANCE_BOUND`), `Overflow` where an exact distance or point does
+   * not fit, `OutOfRange` for one beyond the range of `number`, or a distance that is not zero and
+   * rounds to zero.
    * @example
    * ```ts
    * import { FriezeGroup, LatticeBasis, Rational } from 'symcrys';
@@ -1481,8 +1484,8 @@ export class FamilyGroupMap<F extends Exclude<CatalogueKey, BlackWhitePointGroup
   }
 
   /**
-   * For each operation of the magnetic group, in its order, the 0-based index of the operation of
-   * {@link FamilyGroupMap.setting} that it becomes.
+   * For each operation of the magnetic group, in its order, the index of the operation of
+   * {@link FamilyGroupMap.setting} that it becomes, counted from 0.
    *
    * In a white or black-and-white group, operation k becomes operation k. A grey group lists the
    * operations without time reversal first and then the same ones with it, so that two of its

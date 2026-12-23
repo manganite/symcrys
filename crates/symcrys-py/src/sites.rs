@@ -551,10 +551,10 @@ impl Identified {
     ///
     /// Where they are the operations of a `setting`, it is the change of that setting from the
     /// standard one (`Setting.change_from_standard`), the identity for the standard setting itself.
-    /// Otherwise it leads from the smallest cell of the form of the standard setting, for a cubic
-    /// group with a primitive basis of the lattice F the cubic cell; the columns of P⁻¹ are its
-    /// basis vectors, lattice vectors, in the basis of the operations. The change is not unique;
-    /// the full rule is stated in the conventions, "Groups of a list of operations".
+    /// Otherwise the columns of P⁻¹ are the edge vectors, in the basis of the operations, of the
+    /// smallest cell of their lattice in which the group has the operations of its standard
+    /// setting: for a cubic group given in a primitive basis, the cubic cell. Several changes do
+    /// this; which one is given is stated in the conventions, "Groups of a list of operations".
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))

@@ -222,9 +222,10 @@ class MagneticTensorProperty(_Written, _Read):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is
     neither a `str` nor a `TensorProperty`.
 
-    Printed source: ITC Vol. D, the groups that allow the time-odd properties, Table 1.5.2.4
-    (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect, with
-    footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
+    Printed source: ITC Vol. D, 2nd ed. (2013), the groups that allow the time-odd properties,
+    Table 1.5.2.4 (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric
+    effect, with footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for
+    piezomagnetism.
 
     >>> MagneticTensorProperty("ferromagnetic")
     <MagneticTensorProperty.Ferromagnetic: 'ferromagnetic'>
@@ -344,11 +345,26 @@ class IntrinsicSymmetry(_Written, _Read):
     """The symmetry of a property tensor under exchange of its own indices, which it has in every
     crystal.
 
-    There is none (``general``); the first or the last two indices are exchangeable, or all of them;
-    the two indices of a tensor of rank 2 are antisymmetric; or the indices within each of the two
-    pairs of a tensor of rank 4 are exchangeable, and the pairs with each other or not. Made from
-    its name, ``IntrinsicSymmetry("symmetric last pair")``, in any case and with white space around
-    it, its words also joined by ``-``.
+    Each applies at certain ranks only (`applies_at`). The formula with a V is the Jahn symbol, by
+    which tables name the kinds of tensors, here for the rank n:
+
+    - ``General``: none, ``Vⁿ``, at every rank;
+    - ``SymmetricFirstPair``: the first two indices can be exchanged, ``[V²]Vⁿ⁻²``, at rank 2 a
+      symmetric tensor, such as the strain, at rank 3 ``e_ijk = e_jik``; rank 2 or more;
+    - ``SymmetricLastPair``: the last two indices can be exchanged, ``Vⁿ⁻²[V²]``, ``d_ijk = d_ikj``
+      at rank 3, as of the piezoelectric tensor and the susceptibility of second-harmonic
+      generation; rank 2 or more, at rank 2 the same as the first pair;
+    - ``TotallySymmetric``: all indices can be exchanged, ``[Vⁿ]``, as of the susceptibility of
+      second-harmonic generation under Kleinman's condition; rank 2 or more;
+    - ``Antisymmetric``: the exchange of the two indices changes the sign, ``{V²}``,
+      ``t_ij = −t_ji``; rank 2;
+    - ``SymmetricPairs``: the indices of the first pair can be exchanged and those of the last, but
+      not the pairs, ``[V²][V²]``, as of the photoelastic tensor; rank 4;
+    - ``SymmetricPairsExchangeable``: the indices of each pair can be exchanged and the pairs as
+      well, ``[[V²][V²]]``, as of the elastic stiffnesses, ``c_ijkl = c_jikl = c_klij``; rank 4.
+
+    Made from its name, ``IntrinsicSymmetry("symmetric last pair")``, in any case and with white
+    space around it, its words also joined by ``-``.
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
@@ -412,8 +428,8 @@ class VoigtFactor(enum.Enum):
     elastic stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one
     per pair of indices, two at rank 4.
 
-    Printed source: ITC Vol. D § 1.1.4.10 (pp. 24–27); for the susceptibility § 1.7.2.2.1.3
-    (p. 185).
+    Printed source: ITC Vol. D, 2nd ed. (2013), § 1.1.4.10 (pp. 24–27); for the susceptibility
+    § 1.7.2.2.1.3 (p. 185).
 
     >>> VoigtFactor.Two.factor()
     2.0

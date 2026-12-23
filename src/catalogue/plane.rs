@@ -839,7 +839,8 @@ impl PlanePointGroup {
         self.entry().properties.centrosymmetric
     }
 
-    /// Whether every operation leaves one direction of the plane unchanged: `1` and `m`.
+    /// Whether there is a direction of the plane that every operation leaves unchanged: `1` and
+    /// `m`.
     #[must_use]
     pub fn is_polar(self) -> bool {
         self.entry().properties.polar

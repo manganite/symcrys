@@ -18,6 +18,7 @@ from symcrys._methods import _own_methods
 
 __all__ = ["LineCrystalFormType", "LinePointGroup", "LinePointGroupSymbol"]
 
+#: The symbols of the members of `LinePointGroup`, for the annotations of a caller.
 LinePointGroupSymbol: TypeAlias = Literal["1"] | Literal["m"]
 
 

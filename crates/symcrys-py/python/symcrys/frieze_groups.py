@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 __all__ = ["FriezeGroup", "FriezeGroupSymbol"]
 
+#: The symbols of the members of `FriezeGroup`, for the annotations of a caller.
 FriezeGroupSymbol: TypeAlias = (
     Literal["p1"] | Literal["p211"] | Literal["p1m1"] | Literal["p11m"] | Literal["p11g"]
     | Literal["p2mm"] | Literal["p2mg"]

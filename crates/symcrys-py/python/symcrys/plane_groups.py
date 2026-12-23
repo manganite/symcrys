@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 __all__ = ["PlaneGroup", "PlaneGroupSymbol"]
 
+#: The symbols of the members of `PlaneGroup`, for the annotations of a caller.
 PlaneGroupSymbol: TypeAlias = (
     Literal["p1"] | Literal["p2"] | Literal["pm"] | Literal["pg"] | Literal["cm"] | Literal["p2mm"]
     | Literal["p2mg"] | Literal["p2gg"] | Literal["c2mm"] | Literal["p4"] | Literal["p4mm"]
