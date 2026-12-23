@@ -3,9 +3,9 @@
 Numbers in floating point are compared within the tolerance that is passed to a call, or within
 `symcrys.EPSILON`, 10⁻⁵, where none is passed. The bounds of this module are fixed:
 
-- `OPERATIONS_TOLERANCE_BOUND`: the bound, √2/6 ≈ 0.236, of a tolerance of Cartesian operations, and
-  of the matrix of a change of coordinates read from decimals, which measures the difference of an
-  entry.
+- `OPERATIONS_TOLERANCE_BOUND`: the bound, √2/6 ≈ 0.236, of a tolerance of Cartesian operations, of
+  an orthogonal matrix, and of the matrix of a change of coordinates read from decimals, which
+  measures the difference of an entry.
 - `DIRECTIONS_TOLERANCE_BOUND`: the bound, 1, of a tolerance of a Cartesian direction, which
   measures the distance of the unit vector from a symmetry axis or a mirror plane, the sine of the
   angle between them.

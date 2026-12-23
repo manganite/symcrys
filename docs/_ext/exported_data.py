@@ -6,12 +6,14 @@ native module and its type aliases are assigned in other modules or without such
 the directive ``autodata-exports <module>`` documents each other name of the module's ``__all__``
 that is no class, routine or module, with its value or the type it stands for. Such a value has no
 docstring of its own: the one of its type (that of ``int``, of ``numpy.ndarray``) is not shown as
-its, and its text is that of its item in a list of the docstring of the module.
+its, and its text is that of its item in a list of the docstring of the module. An alias of one
+class is a class to autodoc, which shows it as the alias of that class.
 
-A signature is shown as the stubs of the package write it: a default that the native module fills in
-as ``...``, not as the name ``Ellipsis`` of its value, and a variant nested in the class of an
-enumeration with its fields. That class makes no value itself and has no signature. A class of
-``enum`` takes the value of a member, not the ``*values`` with which `enum` makes the members.
+Three things of a signature are shown otherwise than autodoc reads them. An argument that need not
+be given has ``...``, not the name ``Ellipsis`` of the value that the native module sees. A variant
+nested in the class of an enumeration has its fields; that class makes no value itself and has no
+signature. A class of ``enum`` takes the value of a member, not the ``*values`` with which `enum`
+makes the members.
 """
 
 from __future__ import annotations
@@ -68,12 +70,8 @@ class ExportedData(SphinxDirective):
 
 
 def described(docstring: str, name: str) -> str | None:
-    """The text on `name` in a list of `docstring`, that of the item ``- `name`: text``; `None`
-    where it has none.
-
-    >>> described("- `Point`: a point.\\n- `Site`: a direction or\\n  a point.", "Site")
-    'A direction or a point.'
-    """
+    """The text on `name` in a list of `docstring`, that of the item ``- `name`: text``, its first
+    letter in upper case; `None` where it has none."""
     item = re.search(rf"^- `{name}`: (.*(?:\n  .*)*)", inspect.cleandoc(docstring), re.MULTILINE)
     if item is None:
         return None
