@@ -26,7 +26,8 @@ dimensional!(
 ///
 /// Given by `Setting.symmetry_elements`, each once, and `Setting.symmetry_elements_in`, all that
 /// meet a box. One element stands for all rotations about it, a fourfold axis for those by 90°,
-/// 180° and 270°, and is named after the one of highest order.
+/// 180° and 270°, and is named after the one of highest order; in a grey magnetic point group there
+/// are two of each.
 ///
 /// See Also
 /// --------
@@ -37,6 +38,9 @@ dimensional!(
 /// -----
 /// A rotoinversion axis is an element of its own beside the rotation axis on the same line: ``-4``
 /// has 4̄ and 2 along 0,0,z.
+///
+/// In a grey magnetic point group, such as ``2221'``, each element is there twice, once without and
+/// once with time reversal, 2 and 2′ on the same axis.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#symmetry-elements>.
@@ -237,7 +241,8 @@ impl SymmetryElement {
     /// -------
     /// bool
     ///     The operation of highest order decides: the axis of ``4'mm'`` is ``4'``, although its
-    ///     rotation by 180° does not reverse time.
+    ///     rotation by 180° does not reverse time. In a grey group each element is there twice,
+    ///     with `False` and with `True`.
     ///
     /// Examples
     /// --------

@@ -72,8 +72,8 @@ fn entries_of(text: &str) -> usize {
 ///
 /// Each coordinate is a sum of the parameters with integer coefficients and of a constant, a
 /// fraction: the point M·(x, y, z) + c. In the plane the parameters are x and y, on a line x.
-/// Coordinates are given by `WyckoffPosition.coordinates` and `SymmetryElement.location`, or made
-/// from M and c or from a text (`parse`).
+/// Coordinates are given by `WyckoffPosition.coordinates`, `SymmetryElement.location` and
+/// `AffineOperationDescription.location`, or made from M and c or from a text (`parse`).
 ///
 /// Parameters
 /// ----------
@@ -86,7 +86,8 @@ fn entries_of(text: &str) -> usize {
 /// Raises
 /// ------
 /// OverflowError
-///     For an integer or a part of a fraction of magnitude 2⁶³ or more.
+///     For an entry of M beyond the 64-bit integers, or a constant with a part of magnitude 2⁶³ or
+///     more.
 /// ValueError
 ///     For a matrix that is not square of 1, 2 or 3 rows, or constants of another number.
 /// TypeError
@@ -157,7 +158,7 @@ impl Coordinates {
     /// Raises
     /// ------
     /// OverflowError
-    ///     For an integer of magnitude 2⁶³ or more.
+    ///     For an entry beyond the 64-bit integers.
     /// ValueError
     ///     For a matrix that is not square of 1, 2 or 3 rows.
     /// TypeError

@@ -29,7 +29,9 @@ dimensional!(
 /// Notes
 /// -----
 /// For the crystal classes and the plane point groups the forms are those of the International
-/// Tables.
+/// Tables. For the settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of the
+/// plane point group ``m`` they list no forms; these are those of the listed settings on the
+/// changed axes.
 ///
 /// For annotations the class is generic over the type of the form, a `CrystalFormType`, a
 /// `PlaneCrystalFormType` or a `LineCrystalFormType`, by the dimension.

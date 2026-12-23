@@ -1016,7 +1016,7 @@ impl SymOp {
     ///
     /// See Also
     /// --------
-    /// Setting.orbit : All images of a direction under a group.
+    /// Setting.orbit : All images of a direction under a point group.
     ///
     /// Examples
     /// --------
@@ -1067,7 +1067,7 @@ impl SymOp {
     ///
     /// See Also
     /// --------
-    /// Setting.orbit : All images of a face under a group.
+    /// Setting.orbit : All images of a face under a point group.
     ///
     /// Notes
     /// -----

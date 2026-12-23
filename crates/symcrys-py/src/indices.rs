@@ -410,8 +410,8 @@ The vector 2a − 4b has the direction [1-20]:
         ///
         /// Notes
         /// -----
-        /// Unlike those of a face, the first, second and last of the four indices are not the
-        /// three.
+        /// Unlike those of a face, the first, second and last of the four indices are in general
+        /// not the three; for [110], which is [11-20], and for [001] they are.
         ///
         /// Examples
         /// --------
@@ -825,9 +825,9 @@ array([ 1,  0, -1,  2])",
 four_indices_class!(
     /// A direction of hexagonal axes by its four indices [uvtw], with t = −(u + v).
     ///
-    /// They are not the three indices with a fourth: [100] is [2-1-10] (`Uvw.to_uvtw`). They need
-    /// not be the smallest integers; [2-1-10] and [4-2-20] are different values of the same
-    /// direction.
+    /// They are in general not the three indices with a fourth: [100] is [2-1-10] (`Uvw.to_uvtw`).
+    /// They need not be the smallest integers; [2-1-10] and [4-2-20] are different values of the
+    /// same direction.
     ///
     /// Parameters
     /// ----------

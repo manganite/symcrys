@@ -826,7 +826,8 @@ impl CoordinateChange {
     ///     Where an entry of G′ exceeds the range of a `float`, or is not zero and would round to
     ///     zero.
     /// OverflowError
-    ///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+    ///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
+    ///     integers.
     /// ValueError
     ///     For a matrix of another dimension.
     /// TypeError

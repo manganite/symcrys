@@ -224,11 +224,12 @@ impl OperationDescription {
     /// Notes
     /// -----
     /// For an operation of a setting it is the symmetry direction along it, with the sign that it
-    /// has in the Seitz symbol of the International Tables, so that at least one index is positive:
-    /// ``3+_-11-1`` in the crystal class ``m-3m``. An operation described by itself
-    /// (`SymOp.describe`) belongs to no setting; its axis is the shortest lattice vector along it
-    /// whose first non-zero index is positive. In space this is at times the opposite axis, about
-    /// which the sense is the opposite too: the same operation, ``z,-x,-y``, is then ``3-_1-11``.
+    /// has, in space and in the plane, in the Seitz symbol of the International Tables, so that at
+    /// least one index is positive: ``3+_-11-1`` in the crystal class ``m-3m``. An operation
+    /// described by itself (`SymOp.describe`) belongs to no setting; its axis is the shortest
+    /// lattice vector along it whose first non-zero index is positive. In space this is at times
+    /// the opposite axis, about which the sense is the opposite too: the same operation,
+    /// ``z,-x,-y``, is then ``3-_1-11``.
     ///
     /// Examples
     /// --------
@@ -427,10 +428,10 @@ impl AffineOperationDescription {
     /// Returns
     /// -------
     /// OperationDescription
-    ///     The description. For an operation of a setting, its axis has the sign that it has in the
-    ///     Seitz symbol of the International Tables; for one described by itself, the axis is the
-    ///     one whose first non-zero index is positive, in space at times the opposite one
-    ///     (`OperationDescription.axis`).
+    ///     The description. For an operation of a setting of a plane or frieze group, its axis has
+    ///     the sign that it has in the Seitz symbol of the International Tables; for one described
+    ///     by itself, the axis is the one whose first non-zero index is positive, in space at times
+    ///     the opposite one (`OperationDescription.axis`).
     ///
     /// Examples
     /// --------
@@ -853,7 +854,12 @@ impl DirectionElements {
 ///
 /// Notes
 /// -----
-/// The symmetry directions of every position are those of the International Tables.
+/// The symmetry directions follow the International Tables; those of a monoclinic symbol are a, b
+/// and c, one for each position.
+///
+/// The triclinic point groups and the plane point groups ``1`` and ``2`` have no symmetry
+/// directions and so no positions. The ``1'`` at the end of the symbol of a grey magnetic point
+/// group belongs to no position.
 ///
 /// Guide: <https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#symbols>.

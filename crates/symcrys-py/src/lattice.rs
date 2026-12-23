@@ -72,7 +72,8 @@ where
 /// OutOfRangeError
 ///     For an edge longer than the largest `float`.
 /// OverflowError
-///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
+///     integers.
 /// ValueError
 ///     For a matrix that is not square of 1, 2 or 3 rows.
 /// TypeError
@@ -255,7 +256,7 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError
@@ -310,7 +311,7 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError
@@ -371,7 +372,7 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError
@@ -444,7 +445,7 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError

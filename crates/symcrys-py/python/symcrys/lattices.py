@@ -111,7 +111,8 @@ class AxialSystem(_Written, _Read):
     Hexagonal axes have c along the threefold or sixfold axis, and a and b of equal length normal to
     it, at 120° to each other. Rhombohedral axes have equal lengths and equal angles, and the
     threefold axis turns them into one another; only trigonal groups have settings on them. A member
-    selects a setting (``setting_with(axes=...)``), and `Setting.axes` gives that of a setting.
+    selects a setting (``setting_with(axes=...)``), and `Setting.axes` gives that of a setting of a
+    crystal class or a magnetic point group.
 
     Parameters
     ----------
@@ -1705,7 +1706,7 @@ class LatticeCell(_HashedVariant):
 
     Notes
     -----
-    The cells and their names are those of the International Tables.
+    The cells are those of the International Tables, which list the main changes between them.
 
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
     Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
