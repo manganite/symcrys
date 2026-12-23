@@ -2,7 +2,7 @@
 // packed tarball installed into an empty project (`scripts/test-package.sh`).
 
 import assert from 'node:assert/strict';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import * as symcrys from 'symcrys';
@@ -11,6 +11,12 @@ import manifest from 'symcrys/package.json' with { type: 'json' };
 
 test('the version of the crate is that of the package', () => {
   assert.equal(version(), manifest.version);
+});
+
+test('the package holds its licence', async () => {
+  assert.equal(manifest.license, 'MIT');
+  const licence = await readFile(new URL('LICENSE', import.meta.resolve('symcrys/package.json')), 'utf8');
+  assert.match(licence, /^MIT License\n\nCopyright/);
 });
 
 test('require loads the entry for Node, which has no top-level await', () => {

@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+# The text, which maturin puts into the wheel and the source distribution.
+license-file = "../../LICENSE"
 repository.workspace = true
 # Published as the Python package `symcrys` (`pyproject.toml`), not to crates.io; its README.
 publish = false

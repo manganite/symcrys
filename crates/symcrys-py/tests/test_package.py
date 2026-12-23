@@ -64,6 +64,12 @@ def test_version_is_that_of_the_package_and_of_the_crate() -> None:
     assert symcrys.__version__ == crate_version()
 
 
+def test_the_package_ships_its_licence() -> None:
+    assert metadata.metadata("symcrys")["License-Expression"] == "MIT"
+    licence = metadata.distribution("symcrys").read_text("licenses/LICENSE")
+    assert licence == WORKSPACE_MANIFEST.with_name("LICENSE").read_text(encoding="utf-8")
+
+
 def test_the_package_ships_its_types() -> None:
     package = resources.files("symcrys")
     assert package.joinpath("py.typed").is_file()
