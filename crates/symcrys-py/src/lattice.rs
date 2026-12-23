@@ -65,6 +65,8 @@ where
 /// `ValueError` for a matrix of another shape, `OverflowError` for an `int` that no `float` holds
 /// exactly, such as ``2**53 + 1``, and `TypeError` for an entry that is no number.
 ///
+/// Guide: <https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice>.
+///
 /// >>> basis = LatticeBasis([[2.0, 0.0], [0.0, 3.0]])
 /// >>> basis.metric()
 /// array([[4., 0.],
@@ -452,6 +454,8 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
 /// for an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
 /// integers.
 ///
+/// Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
+///
 /// >>> cell = CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0)
 /// >>> cell.lattice_basis().metric()[0, 1]
 /// np.float64(-8.0)
@@ -608,6 +612,8 @@ impl CellParameters {
 /// for an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
 /// integers.
 ///
+/// Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
+///
 /// >>> PlaneCellParameters(2.0, 3.0, 90.0).lattice_basis().basis()
 /// array([[2., 0.],
 ///        [0., 3.]])
@@ -711,6 +717,8 @@ impl PlaneCellParameters {
 /// for an `int` that no `float` holds exactly, such as ``2**53 + 1``, or beyond the 64-bit
 /// integers.
 ///
+/// Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
+///
 /// >>> CellAngles(90.0, 90.0, 120.0).is_cell()
 /// True
 /// >>> CellAngles(alpha=60, beta=60, gamma=60).alpha
@@ -811,6 +819,8 @@ impl CellAngles {
 /// Each list is in the order a, b, c, α, β, γ. Given by `Setting.cell_restrictions`.
 ///
 /// Printed source: ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
+///
+/// Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> restrictions = CrystalClass.FourOverMmm.standard_setting().cell_restrictions()

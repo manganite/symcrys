@@ -36,6 +36,8 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameOptional, sam
  * {@link OperationDescription.kind}. A string, `'Identity'`, `'Inversion'`, `'Rotation'`,
  * `'Rotoinversion'` or `'Reflection'`; {@link OperationKind.parse} makes it from its name.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
+ *
  * @example
  * ```ts
  * import { OperationDescription } from 'symcrys';
@@ -101,6 +103,8 @@ export const OperationKind: {
  * it is the sense of its rotation. In the plane `+` turns a towards b, in Cartesian coordinates x
  * towards y. Given by {@link OperationDescription.sense}. A string, `'Plus'` or `'Minus'`;
  * {@link Sense.parse} makes it from its name, `positive` or `negative`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
  *
  * @example
  * ```ts
@@ -228,6 +232,8 @@ function descriptionInput(d: OperationDescription, operation: string): Float64Ar
  *
  * Printed source: ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53), the Seitz symbols with the
  * coordinates of their operations.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
  *
  * @example
  * ```ts
@@ -493,6 +499,8 @@ function readElements(r: Flat): DirectionElements {
  * a line the mirror is the point of the reflection. Given by {@link Setting.symbolPositions}.
  * Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol | The positions of a symbol}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -691,6 +699,8 @@ export class DirectionElements {
  *
  * Printed source: ITA 2016 Table 2.1.3.1 (p. 151), the symmetry directions of every position.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol | The positions of a symbol}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -861,6 +871,8 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
  * {@link AffineOperationDescription.kind}. A string, such as `'ScrewRotation'`;
  * {@link AffineOperationKind.parse} makes it from its name.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part | Operations with a translation part}.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -964,6 +976,8 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
  *
  * Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2
  * (pp. 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part | Operations with a translation part}.
  *
  * @example
  * ```ts

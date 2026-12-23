@@ -157,6 +157,8 @@ where
 /// ``2**53 + 1``, and `TypeError` for an entry that is no number or a time reversal that is no
 /// `bool`.
 ///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+///
 /// >>> op = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
 /// >>> op.describe().n, op.time_reversal()
 /// (4, None)
@@ -332,6 +334,8 @@ dimensional!(
 /// and its sense.
 ///
 /// Given by `CartesianOp.describe` and `CartesianGroup.describe_operations`.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
 ///
 /// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]], time_reversal=True).describe()
 /// >>> mirror.kind, mirror.n, mirror.axis, mirror.has_time_reversal
@@ -709,6 +713,8 @@ no_group_tensors!(
 /// sequence of `CartesianOp` or operations both without and with time reversal. The rotation part
 /// of an improper operation is its product with the inversion (a reflection of the plane counts as
 /// order 2).
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
 ///
 /// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
 /// >>> len(group.exact_operations()), group.point_group().key()
@@ -1207,6 +1213,8 @@ where
 ///
 /// Given by `CartesianGroup.point_group` and, for the site symmetry of a Cartesian direction, by
 /// `SiteSymmetry.point_group`.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> found = CrystalClass.Mmm.standard_setting().cartesian_group().point_group()

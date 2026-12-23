@@ -12,7 +12,9 @@ on:
     paths:
       # What the wheel is built of, and what its tests read: the crate, the lock of the
       # workspace, the mapping and the members of the bindings, the transcriptions of print, and
-      # the Python examples of the guide of the site.
+      # the Python examples of the guide of the site; but not the pages of the guide and the
+      # sources of the npm package, whose links a test compares, the same on every platform: the
+      # gate `python` runs it.
       - 'crates/symcrys-py/**'
       - 'src/**'
       - 'Cargo.toml'

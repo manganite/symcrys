@@ -131,6 +131,8 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
  * ({@link Setting.latticeBasis}). Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice | The basis of a lattice}.
+ *
  * @example
  * ```ts
  * import { LatticeBasis, Uvw } from 'symcrys';
@@ -457,6 +459,8 @@ interface SpaceFields {
  * Any finite numbers are accepted; whether they form a cell, {@link CellParameters.latticeBasis}
  * checks.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
+ *
  * @example
  * ```ts
  * import { CellParameters } from 'symcrys';
@@ -701,6 +705,8 @@ interface PlaneFields {
  * Any finite numbers are accepted; whether they form a cell,
  * {@link PlaneCellParameters.latticeBasis} checks.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
+ *
  * @example
  * ```ts
  * import { PlaneCellParameters } from 'symcrys';
@@ -867,6 +873,8 @@ interface AngleFields {
  *
  * Any finite numbers are accepted; whether they belong to a cell, {@link CellAngles.isCell}
  * answers.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
  *
  * @example
  * ```ts

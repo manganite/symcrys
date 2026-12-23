@@ -307,6 +307,8 @@ indices_class!(
     /// that is no integer or a text without its dimension, and `OverflowError` for an index beyond
     /// the 64-bit integers.
     ///
+    /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
+    ///
     /// >>> str(Uvw(1, -1, 0))
     /// '[1-10]'
     /// >>> Uvw("[1 -1 0]", dimension=3) == Uvw(1, -1, 0)
@@ -368,6 +370,8 @@ indices_class!(
     /// or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an index that
     /// is no integer or a text without its dimension, and `OverflowError` for an index beyond the
     /// 64-bit integers.
+    ///
+    /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
     ///
     /// >>> str(Hkl(1, 1, 1))
     /// '(111)'
@@ -546,6 +550,8 @@ four_indices_class!(
     /// of four indices, `ValueError` for another number of indices, `TypeError` for an index that
     /// is no integer, and `OverflowError` for an index beyond the 64-bit integers.
     ///
+    /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
+    ///
     /// >>> str(Hkil(1, -1, 0, 0))
     /// '(1-100)'
     /// >>> Hkil("(1 -1 0 0)") == Hkil(1, -1, 0, 0)
@@ -582,6 +588,8 @@ four_indices_class!(
     /// Raises `InvalidInputError` where t is not −(u + v), `ParseError` for a text that is no
     /// direction of four indices, `ValueError` for another number of indices, `TypeError` for an
     /// index that is no integer, and `OverflowError` for an index beyond the 64-bit integers.
+    ///
+    /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
     ///
     /// >>> str(Uvtw(2, -1, -1, 0))
     /// '[2-1-10]'
@@ -624,6 +632,8 @@ array([ 2, -1, -1,  3])",
 /// coefficient or more than three, or for a dimension other than 1, 2 and 3, `TypeError` for an
 /// entry that is no integer or a text without its dimension, and `OverflowError` for an integer
 /// beyond the 64-bit integers.
+///
+/// Guide: <https://manganite.github.io/symcrys/point-groups.html#crystal-forms>.
 ///
 /// >>> str(SymbolicIndex([-1, 2, 0], 0))
 /// '2k-h'
@@ -816,6 +826,8 @@ impl SymbolicIndex {
 /// indices of hexagonal axes whose third is not the negative sum of the first two, `ValueError` for
 /// a dimension other than 1, 2 and 3, `TypeError` for a text that is no `str` or one without its
 /// dimension, and `OverflowError` for a number that does not fit.
+///
+/// Guide: <https://manganite.github.io/symcrys/point-groups.html#crystal-forms>.
 ///
 /// >>> indices = SymbolicIndices("h,k,-h-k,l", dimension=3)
 /// >>> indices.has_i()

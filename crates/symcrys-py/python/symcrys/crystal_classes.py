@@ -1,6 +1,8 @@
 """The 32 crystal classes, the crystallographic point groups of space, with what classifies them:
 the crystal systems, the crystal families and the types of crystal form.
 
+Guide: <https://manganite.github.io/symcrys/point-groups.html>.
+
 >>> from symcrys.crystal_classes import CrystalClass
 >>> CrystalClass("4/m 2/m 2/m")
 <CrystalClass.FourOverMmm: '4/mmm'>
@@ -64,6 +66,8 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
 
     Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769), with the Wyckoff positions and crystal
     forms of each class.
+
+    Guide: <https://manganite.github.io/symcrys/families.html#keys>.
 
     >>> CrystalClass("4/mmm") is CrystalClass.FourOverMmm
     True
@@ -194,6 +198,8 @@ class CrystalSystem(_Written, _Read, _Ordered):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families>.
+
     >>> CrystalSystem.Trigonal < CrystalSystem.Hexagonal
     True
     >>> str(CrystalSystem.Trigonal)
@@ -244,6 +250,8 @@ class CrystalFamily(_Written, _Read, _Ordered):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families>.
+
     >>> CrystalFamily.Hexagonal > CrystalFamily.Tetragonal
     True
     >>> str(CrystalFamily.Triclinic)
@@ -289,6 +297,8 @@ class CrystalFormType(_Written, _Read, _Ordered):
 
     Printed source: ITA 2016 Table 3.2.1.3 (pp. 724–726), for the names, which differ in the
     literature.
+
+    Guide: <https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms>.
 
     >>> CrystalFormType("rhomb dodecahedron")
     <CrystalFormType.RhombDodecahedron: 'rhomb-dodecahedron'>
@@ -398,6 +408,8 @@ class HhlCondition(_Written, _Read):
 
     Raises `ParseError` for another text and `TypeError` for a value that is no `str`.
 
+    Guide: <https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms>.
+
     >>> str(HhlCondition.HLarger)
     '|h|>|l|'
     """
@@ -416,6 +428,8 @@ class Eigensymmetry(_Variant):
     Made as one of its variants, ``Eigensymmetry.Class(CrystalClass.MBar3M)``,
     ``Eigensymmetry.Cone()`` or ``Eigensymmetry.Cylinder()``; ``str()`` writes the symbol, which
     `parse` reads.
+
+    Guide: <https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms>.
 
     >>> eigensymmetry = Eigensymmetry.Class(CrystalClass.FourOverMmm)
     >>> str(eigensymmetry)

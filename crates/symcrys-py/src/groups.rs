@@ -90,6 +90,8 @@ where
 /// operations of different dimensions, and `TypeError` for a value that is no sequence of `SymOp`
 /// or an operation without a translation part or of a magnetic group.
 ///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#a-list-of-operations-and-its-lattice>.
+///
 /// >>> from fractions import Fraction
 /// >>> pg = AffineGroup([SymOp([[1, 0], [0, -1]], [Fraction(1, 2), 0])])
 /// >>> [str(op) for op in pg.reduced_operations()], pg.space_group().key()
@@ -444,6 +446,8 @@ macro_rules! with_map {
 /// translations; they are a coset of the translations. The point group answers the questions on
 /// lattice directions and faces, which depend on the linear parts alone. Given by
 /// `Setting.point_group_map` and `AffineGroup.point_group_map`.
+///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#the-point-group-as-a-map>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> map = PlaneGroup.C2mm.standard_setting().point_group_map()

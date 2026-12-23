@@ -118,6 +118,8 @@ fn written<const N: usize>(c: &Change<N>) -> String {
 /// 3 rows or a shift of another length, `TypeError` for an entry that is no `int` or `Fraction`,
 /// and `OverflowError` for an entry of P, of P⁻¹ or of the shift beyond the 64-bit integers.
 ///
+/// Guide: <https://manganite.github.io/symcrys/operations.html#changes-of-coordinates>.
+///
 /// >>> from fractions import Fraction
 /// >>> change = CoordinateChange([[0, -1], [1, 0]], [Fraction(1, 2), 0])
 /// >>> change.point([Fraction(1, 2), Fraction(1, 4)])

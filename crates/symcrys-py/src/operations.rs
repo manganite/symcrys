@@ -381,6 +381,8 @@ option_readers! {
 /// entry that is no `int` or, in the translation, no `Fraction`, or a time reversal that is no
 /// `bool`, and `OverflowError` for an integer or a fraction beyond the 64-bit integers.
 ///
+/// Guide: <https://manganite.github.io/symcrys/operations.html#operations>.
+///
 /// >>> from fractions import Fraction
 /// >>> op = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
 /// >>> str(op)

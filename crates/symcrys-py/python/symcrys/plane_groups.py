@@ -1,5 +1,7 @@
 """The 17 plane groups, the space groups of the plane.
 
+Guide: <https://manganite.github.io/symcrys/groups-with-translations.html>.
+
 >>> from symcrys.plane_groups import PlaneGroup
 >>> PlaneGroup("pmg")
 <PlaneGroup.P2mg: 'p2mg'>
@@ -45,6 +47,8 @@ class PlaneGroup(_AffineGroupKey):
     that is no `str`.
 
     Printed source: ITA 2016 Chapter 2.2 (pp. 176–192), the tables of the 17 groups.
+
+    Guide: <https://manganite.github.io/symcrys/families.html#keys>.
 
     >>> PlaneGroup("p4mm") is PlaneGroup.P4mm
     True

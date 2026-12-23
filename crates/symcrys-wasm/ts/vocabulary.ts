@@ -24,6 +24,8 @@ import { jsonObject } from './values.js';
  * crystal system of a class. A string such as `'Trigonal'`; {@link CrystalSystem.parse} makes it
  * from its name, `trigonal`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
+ *
  * @example
  * ```ts
  * import { CrystalSystem } from 'symcrys';
@@ -131,6 +133,8 @@ export const CrystalSystem: {
  * crystal system. A string such as `'Hexagonal'`; {@link CrystalFamily.parse} makes it from its
  * name, `hexagonal`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
+ *
  * @example
  * ```ts
  * import { CrystalFamily } from 'symcrys';
@@ -222,6 +226,8 @@ export const CrystalFamily: {
  * {@link PlaneGroup.crystalSystem} that of a plane group. A string, `'Oblique'`, `'Rectangular'`,
  * `'Square'` or `'Hexagonal'`; {@link PlaneCrystalSystem.parse} makes it from its name,
  * `rectangular`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
  *
  * @example
  * ```ts
@@ -331,6 +337,8 @@ export const PlaneCrystalSystem: {
  * A string, `'Oblique'`, `'Rectangular'`, `'Square'` or `'Hexagonal'`;
  * {@link PlaneCrystalFamily.parse} makes it from its name, `rectangular`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
+ *
  * @example
  * ```ts
  * import { PlaneCrystalFamily } from 'symcrys';
@@ -425,6 +433,8 @@ export const PlaneCrystalFamily: {
  * tetragon-tritetrahedron for |h| > |l|. A string, `'HSmaller'` or `'HLarger'`;
  * {@link HhlCondition.parse} makes it from its text, `|h|<|l|`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms | Types of crystal forms}.
+ *
  * @example
  * ```ts
  * import { HhlCondition } from 'symcrys';
@@ -484,6 +494,8 @@ export const HhlCondition: {
  * the pedion that of a cone, ∞m, and for the pinacoid that of a cylinder, ∞/mm.
  *
  * The `kind` of the object tells the three apart.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms | Types of crystal forms}.
  *
  * @example
  * ```ts
@@ -590,6 +602,8 @@ export const Eigensymmetry: {
  *
  * Printed source: ITA 2016 Table 3.2.1.3 (pp. 724–726), for the names, which differ in the
  * literature.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms | Types of crystal forms}.
  *
  * @example
  * ```ts
@@ -742,6 +756,8 @@ export const CrystalFormType: {
  * A type is told by its number of edges and its symmetry. A string such as `'PairOfParallelEdges'`;
  * {@link PlaneCrystalFormType.parse} makes it from its name, `pair of parallel edges`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line | Edge forms and the forms of the line}.
+ *
  * @example
  * ```ts
  * import { PlaneCrystalFormType } from 'symcrys';
@@ -862,6 +878,8 @@ export const PlaneCrystalFormType: {
  * The faces of a crystal of the line are points. The types are named after those of space with one
  * face and with two parallel ones, since they have no names of their own. A string, `'Pedion'` or
  * `'Pinacoid'`; {@link LineCrystalFormType.parse} makes it from its name, `pinacoid`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line | Edge forms and the forms of the line}.
  *
  * @example
  * ```ts
@@ -994,6 +1012,8 @@ export const LineCrystalFormType: {
  *
  * Printed source: ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity,
  * piezoelectricity and optical activity.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows | The properties that a group allows}.
  *
  * @example
  * ```ts

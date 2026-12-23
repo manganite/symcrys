@@ -31,6 +31,8 @@ fn class<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
 ///
 /// Raises `TypeError` for a value of another type.
 ///
+/// Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+///
 /// >>> from symcrys.lattices import CellChoice, UniqueAxis
 /// >>> cell = MonoclinicCell(UniqueAxis.C, CellChoice.Two)
 /// >>> cell.unique_axis, cell.cell_choice
