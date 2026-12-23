@@ -2,8 +2,8 @@
 
 The binding rules of the crate: what it is, how it treats its sources, how its API is shaped, and
 how correctness is secured. They apply to every change, by anyone. A rule that does not fit a case
-is changed here, once the change is agreed (`CLAUDE.md`), in the same pull request; it is not
-bypassed. How work in this repository is done is in [`CLAUDE.md`](CLAUDE.md).
+is changed here, once the change is agreed (`AGENTS.md`), in the same pull request; it is not
+bypassed. How work in this repository is done is in [`AGENTS.md`](AGENTS.md).
 
 ## 1. Purpose and scope
 
@@ -179,7 +179,7 @@ bug, which an issue or the epic of a plan lists.
   an affine one, no justification of behaviour by symcrys. Their patterns are stated in the
   documentation of the test. An exception is an entry of their allowlist with its mathematical
   reason (a cross product, Bravais–Miller indices); how the allowlist changes is a rule of the
-  process (`CLAUDE.md`).
+  process (`docs/process/changes.md`).
 
 ### Rules of the code
 
@@ -192,7 +192,7 @@ bug, which an issue or the epic of a plan lists.
 - **No I/O, no `unsafe`** (`#![forbid(unsafe_code)]`).
 - **No required runtime dependencies.** `serde` (`Serialize`/`Deserialize`) is behind the optional
   feature `serde`; `serde_json` and other tools of the tests are dev-dependencies only. A new
-  runtime dependency, optional or not, is a decision of its own (`CLAUDE.md`).
+  runtime dependency, optional or not, is a decision of its own (`AGENTS.md`).
 - **No panic on public input.** A panic, an `unwrap` or `expect` that input of a caller can reach,
   is a bug; `expect` is allowed only on an invariant of the library's own data, with a message that
   names the invariant.
@@ -270,7 +270,8 @@ bug, which an issue or the epic of a plan lists.
   of the catalogue, one per kind of result and keyed by its keys, a result of another kind (the
   orbits of the places of a tensor) in a cache of its own keyed by its input. No result is cached
   twice, and no two caches compete for one result. Performance work is driven by the benchmarks in
-  `benches/`; a change gives up a timing they measure only as `CLAUDE.md` says ("Making a change").
+  `benches/`; a change gives up a timing they measure only as `docs/process/changes.md` says
+  ("Timings").
 - `clippy::pedantic` is clean; every public item has rustdoc (`#![warn(missing_docs)]`).
 
 ## 5. The API
@@ -603,7 +604,7 @@ say how the API is carried over.
 
 ## 7. Documentation
 
-- **Every kind of information has one place** (`CLAUDE.md`, "Where things go"); elsewhere it is
+- **Every kind of information has one place** (`AGENTS.md`, "Where things are"); elsewhere it is
   linked, not repeated.
 - **The current state only.** Documentation, comments and rustdoc describe what holds now; the rules
   of §4 and §5 and the conventions are the binding target, and where the code does not hold them

@@ -29,8 +29,10 @@ extensions = [
 
 source_suffix = {".md": "markdown"}
 root_doc = "index"
+# `process/` holds the rules of the work in the repository, no page of the site.
 exclude_patterns = [
     "_build",
+    "process",
     "node_modules",
     "examples",
 ]

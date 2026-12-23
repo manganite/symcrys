@@ -1,6 +1,6 @@
 # The allowlist of tests/architecture.rs (see its documentation): entries `check path reason`,
 # each with the mathematical reason of the exception and followed by the lines it allows,
-# indented; an entry is added only as CLAUDE.md says.
+# indented; an entry is added only as docs/process/changes.md says.
 
 family-type basis/cell.rs the parameters of a cell: a, b, c, α, β, γ in three dimensions and a, b, γ in two
     pub struct PlaneCellParameters {

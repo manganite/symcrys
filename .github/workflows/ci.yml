@@ -1,6 +1,6 @@
 name: CI
 
-# When CI runs: CLAUDE.md, "Git and pull requests".
+# When CI runs: docs/process/gates.md.
 on:
   pull_request:
   push:
@@ -23,7 +23,7 @@ env:
 
 jobs:
   # The gates, in this order, on stable Rust but for the JSON of rustdoc of the step `mapping`
-  # (CLAUDE.md, "Git and pull requests").
+  # (docs/process/gates.md).
   gates:
     runs-on: ubuntu-latest
     timeout-minutes: 30

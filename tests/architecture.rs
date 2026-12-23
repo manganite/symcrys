@@ -64,7 +64,7 @@
 //! the type of the receiver, so such a line is an entry of the allowlist with its reason. The
 //! comparison with the allowlist is by check and file, not by entry: a line moved from one entry of
 //! a file to another, or an entry that grows while another shrinks, passes. The audits
-//! (`CLAUDE.md`, "Audits") and the independent review find these.
+//! (`docs/process/audits.md`) and the independent review find these.
 //!
 //! **The allowlist** is a sequence of entries. An entry is a line `check path reason`, with the
 //! mathematical reason of the exception, followed by the lines it allows, indented, each with its
@@ -1179,8 +1179,7 @@ fn findings_of(
             .collect();
         out.push(format!(
             "{check} {path}: lines not in the allowlist. Make the code generic (GUIDE.md §4); a \
-             new entry needs its mathematical reason and consent (CLAUDE.md, \"Staying on the \
-             plan\"):\n{}",
+             new entry needs its mathematical reason and consent (docs/process/changes.md):\n{}",
             at.join("\n")
         ));
     }
@@ -1626,7 +1625,7 @@ fn body_patterns(code: &str) -> Vec<&'static str> {
     out
 }
 
-/// The figures of an audit by one fixed method (`CLAUDE.md`, "Audits"): the entries and lines
+/// The figures of an audit by one fixed method (`docs/process/audits.md`): the entries and lines
 /// of the allowlist, the lines of library code (lines with code once comments are taken out; blank
 /// and comment-only lines do not count), and the candidates: the lines of library code (bodies,
 /// constants and signatures alike) with a pattern of [`body_patterns`] that are not listed under

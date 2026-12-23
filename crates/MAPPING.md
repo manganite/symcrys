@@ -5,8 +5,8 @@ This file maps every public item of the crate `symcrys` to its counterpart in th
 the reason. It applies the rules of [`GUIDE.md`](../GUIDE.md) §5, "Bindings"; where they leave a
 choice, the choice is stated here and the decisions taken are listed at the end. The coverage
 test of the bindings reads this file and holds both bindings against it, and a change of the public
-API of the crate changes this file in the same pull request ([`CLAUDE.md`](../CLAUDE.md), "Making a
-change").
+API of the crate changes this file in the same pull request
+([`changes.md`](../docs/process/changes.md)).
 
 The file describes the crate as it is. A row whose note says "a change of the crate before the
 bindings" changes with that change, in its pull request; the plan of the bindings lists those
@@ -60,7 +60,7 @@ Each section below holds one table with four columns:
   A conversion of such a type has its row.
 
 **The coverage test** holds the crate and the bindings to this file, in both directions
-([`CLAUDE.md`](../CLAUDE.md), "Making a change").
+([`changes.md`](../docs/process/changes.md)).
 
 - **The crate:** `tests/api_mapping_audit.rs` reads the public API of the crate from the JSON
   output of rustdoc and checks that every item that gets a row has exactly one and that every row
@@ -254,8 +254,8 @@ to them.
 - **Layers in each language.** Over the native module that PyO3 or wasm-bindgen builds, each
   package has modules of its own language for what the generated code cannot be, which delegate
   every question to the native module, compute nothing, and are part of the binding and of its
-  audit (`CLAUDE.md`, the audit **Bindings**). In Python (a mixed maturin project): the enums with
-  `_missing_` (rules K and E), the classes of rule D, the generic classes of rule G, which are
+  audit (`docs/process/audits.md`, the audit **Bindings**). In Python (a mixed maturin project): the
+  enums with `_missing_` (rules K and E), the classes of rule D, the generic classes of rule G, which are
   Python classes delegating to native ones, and the exception classes of rule X
   (`OverflowError` has two bases). A native class that is itself generic needs
   `__class_getitem__`, so that it is subscriptable at run time and `stubtest` accepts the stubs.
