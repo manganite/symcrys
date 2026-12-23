@@ -108,10 +108,13 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
   the rounding, and so do the forms, by more where a form has large coefficients (up to about the
   rounding times the square of the largest); for a list of generators the groups agree much more
   closely. For either list the free parameters can differ where a component is independent of
-  those before it by little more than the rounding, since each library has its own threshold for
-  it. The reflection with the rows (−1, 0, −10⁻⁴), (0, 1.00001, 0), (−10⁻⁴, 0, 1) at the tolerance
-  10⁻⁴ allows the polar vectors with x = −5·10⁻⁵·z: the free parameters are x and y, with
-  z = −20000·x, where symcrys gives y and z. Covered by `src/tensor/tests.rs`.
+  those before it by little, since each library has its own threshold for it: that of the crate
+  follows the deviation of the operations, for a vector in space 3 times the deviation and at least
+  about 3·10⁻⁹; that of symcrys starts at 10 times the deviation, at least 10⁻⁷. The reflection with
+  the rows (−1, 0, −10⁻⁴), (0, 1.00001, 0), (−10⁻⁴, 0, 1) at the tolerance 10⁻⁴ allows the polar
+  vectors with x = −5·10⁻⁵·z: the free parameters are x and y, with z = −20000·x, where symcrys
+  gives y and z. So do the two for the reflection with the normal (1, 0, 10⁻⁸) exact to rounding.
+  Covered by `src/tensor/tests.rs`.
 
 - The axis of a rotation or a rotoinversion and the normal of a reflection
   (`CartesianOp::describe`, `CartesianGroup::describe_operations`; `describeOperationsOf` of
