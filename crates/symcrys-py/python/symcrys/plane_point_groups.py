@@ -8,7 +8,8 @@ Conventions: <https://manganite.github.io/symcrys/conventions.html#classificatio
 
 Examples
 --------
-The group ``4mm``, the symmetry of a square, and its edge forms, each with the indices of an edge:
+The group ``4mm``, the symmetry of a square, and its edge forms, each with the indices of an edge.
+The two squares are turned by 45° against each other:
 
 >>> from symcrys.plane_point_groups import PlanePointGroup
 >>> square = PlanePointGroup("4mm")
@@ -65,8 +66,9 @@ class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     Raises
     ------
     ParseError
-        For a text that is no symbol of a plane point group, that of a plane group (``p2mm``) or of
-        a crystal class (``mm2``) among them.
+        For a text that is no symbol of a plane point group, such as ``p2mm``, that of a plane
+        group, or ``mm2``, that of a crystal class. A symbol that names a crystal class too, such as
+        ``4mm``, is read as that of the plane point group.
     TypeError
         For a value of another type.
 
@@ -414,8 +416,9 @@ class PlaneCrystalFormType(_Written, _Read, _Ordered):
     >>> PlaneCrystalFormType("pair of parallel edges")
     <PlaneCrystalFormType.PairOfParallelEdges: 'pair of parallel edges'>
 
-    The types that occur in the group ``3m1``: a general edge gives a ditrigon, special ones a
-    hexagon and a trigon, an equilateral triangle:
+    The types that occur in the group ``3m1``. A general edge gives a ditrigon, or a hexagon where
+    it is parallel to a mirror line; an edge normal to a mirror line gives a trigon, an equilateral
+    triangle:
 
     >>> setting = PlanePointGroup("3m").standard_setting()
     >>> [str(form.form_type()) for form in setting.crystal_forms()]

@@ -16,9 +16,9 @@ The magnetic groups of one crystal class, here ``-3m``, that of Cr₂O₃:
 
 >>> from symcrys.crystal_classes import CrystalClass
 >>> from symcrys.magnetic_point_groups import MagneticPointGroup
->>> corundum = CrystalClass("-3m")
+>>> cr2o3 = CrystalClass("-3m")
 >>> for group in MagneticPointGroup:
-...     if group.crystal_class() is corundum:
+...     if group.crystal_class() is cr2o3:
 ...         print(group, group.kind)
 -3m White
 -3m1' Grey
@@ -233,7 +233,9 @@ class BlackWhitePointGroup(_Key):
         Returns
         -------
         CrystalClass
-            The class, whose symbol is that of the group without its primes.
+            The class. Its symbol is that of the group without the primes, but for ``2'm'm``,
+            ``-4'm2'`` and ``-6'2m'``, whose classes are written for another orientation: ``mm2``,
+            ``-42m`` and ``-6m2``.
 
         Examples
         --------
@@ -242,6 +244,11 @@ class BlackWhitePointGroup(_Key):
         >>> from symcrys.magnetic_point_groups import BlackWhitePointGroup
         >>> BlackWhitePointGroup("-3'm'").crystal_class()
         <CrystalClass.Bar3M: '-3m'>
+
+        In ``2'm'm`` the twofold axis lies along a, in the symbol ``mm2`` of its class along c:
+
+        >>> BlackWhitePointGroup("2'm'm").crystal_class()
+        <CrystalClass.Mm2: 'mm2'>
         """
         return cast(
             "CrystalClass", _native.key_crystal_class(type(self).__name__, self._position())
@@ -502,7 +509,7 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         ["mm'm'", "m'mm'", "m'm'm"]
 
         The group ``4'/mmm'`` of antiferromagnetic MnF₂. The mirror planes with time reversal are
-        normal to the diagonals of the cell in the first setting, to a and b in the second:
+        normal to a + b and a − b in the first setting, to a and b in the second:
 
         >>> [s.symbol() for s in MagneticPointGroup("4'/mmm'").settings()]
         ["4'/mmm'", "4'/mm'm"]
@@ -685,7 +692,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
     def schoenflies_symbol(self) -> str:
         """The Schoenflies symbol, its subscripts written on the line; the same in every setting.
 
-        - **A white group** has that of its crystal class, ``S6`` for ``-3``.
+        - **A white group** has that of its crystal class, but ``S6`` for ``-3``, for which
+          `CrystalClass.schoenflies_symbol` writes ``C3i``.
         - **A grey group** has the same with ``R`` added, ``D4R``.
         - **A black-and-white group** has that of its crystal class and, in brackets, that of the
           class of its operations without time reversal, ``D4h(D2h)``.
@@ -721,7 +729,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
         Returns
         -------
         str
-            The symbol. It is written only; `MagneticPointGroup` does not read it.
+            The symbol. A group is made from its Hermann–Mauguin or its Schoenflies symbol, not from
+            this one.
 
         Examples
         --------

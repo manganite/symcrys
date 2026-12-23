@@ -2421,7 +2421,8 @@ impl FamilyGroupMap {
     /// >>> grey.family_group_map().correspondence()
     /// [0, 1, 0, 1]
     ///
-    /// In the black-and-white group ``-1'`` the inversion is combined with time reversal:
+    /// In the black-and-white group ``-1'`` the inversion is combined with time reversal. Its two
+    /// operations become the two different ones of ``-1``, the identity and the inversion:
     ///
     /// >>> black_white = MagneticPointGroup("-1'").standard_setting()
     /// >>> black_white.family_group_map().correspondence()

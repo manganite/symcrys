@@ -243,7 +243,8 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
         Returns
         -------
         str
-            The symbol. It is written only; `CrystalClass` does not read it.
+            The symbol. A class is made from its Hermann–Mauguin or its Schoenflies symbol, not from
+            this one.
 
         Examples
         --------
@@ -609,10 +610,11 @@ class CrystalFormType(_Written, _Read, _Ordered):
     Parameters
     ----------
     value : str
-        One of the names of the type, in any case and with white space around it, its words also
-        joined by ``-``. Several names are read for one type (``cube``, ``hexahedron``), and `names`
-        lists them, but for ``pentagon-icositetrahedron``, read as pentagon-trioctahedron. A member
-        of the class is given back as it is.
+        One of the names of the type, in any case and with white space around it. Between its words
+        a space and a hyphen are read alike (``tetragonal-prism``, ``rhomb dodecahedron``). Several
+        names are read for one type (``cube``, ``hexahedron``), and `names` lists them, but for
+        ``pentagon-icositetrahedron``, read as pentagon-trioctahedron. A member of the class is
+        given back as it is.
 
     Raises
     ------
@@ -646,7 +648,8 @@ class CrystalFormType(_Written, _Read, _Ordered):
     >>> CrystalFormType("hexahedron")
     <CrystalFormType.Cube: 'cube'>
 
-    The types that occur in the class ``m-3m``, from the general form {hkl} to the cube {100}:
+    The types that occur in the class ``m-3m``, from the general form {hkl} to the cube {100}. A
+    form {hhl} is of the first of its two types for ``|h| < |l|``, of the second for ``|h| > |l|``:
 
     >>> cubic = CrystalClass("m-3m").standard_setting()
     >>> for form in cubic.crystal_forms():
@@ -798,7 +801,8 @@ class CrystalFormType(_Written, _Read, _Ordered):
         >>> str(garnet.hhl_condition())
         '|h|<|l|'
 
-        No other type has the number of faces and the symmetry of a cube:
+        The cube {100} is no form {hhl} with h and l different from zero, and its type has no
+        condition:
 
         >>> CrystalFormType("cube").hhl_condition() is None
         True
@@ -846,8 +850,8 @@ class HhlCondition(_Written, _Read):
     >>> HhlCondition("|h| < |l|")
     <HhlCondition.HSmaller: '|h|<|l|'>
 
-    The types that it tells from others. {112} is one of the first in ``-43m``, of the second in
-    ``m-3m``:
+    The types that it tells from others. The form {112} is a trigon-tritetrahedron in the class
+    ``-43m`` and a tetragon-trioctahedron in ``m-3m``:
 
     >>> smaller = HhlCondition.HSmaller
     >>> [str(t) for t in CrystalFormType if t.hhl_condition() is smaller]
@@ -962,6 +966,11 @@ class _EigensymmetryClass(Eigensymmetry):
     ----------
     crystal_class : CrystalClass
         The class.
+
+    Raises
+    ------
+    TypeError
+        For a value that is no `CrystalClass`.
 
     Examples
     --------

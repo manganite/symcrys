@@ -62,8 +62,8 @@ CITATION = re.compile(
 
 
 def converted() -> list[tuple[str, object, dict[str, str]]]:
-    """The items whose docstrings have the form, `CONVERTED` and the members of its classes, each
-    with its name and its sections."""
+    """The items whose docstrings have the form, `CONVERTED`, the members of its classes and the
+    variants nested in them, each with its name and its sections."""
     found = [
         (name, item, dict(sections(item, name)))
         for name, item, _ in documented()
@@ -71,7 +71,14 @@ def converted() -> list[tuple[str, object, dict[str, str]]]:
         or (name.rpartition(".")[0] in CONVERTED and not isinstance(item, type))
     ]
     assert CONVERTED <= {name for name, _, _ in found}
-    return found
+    variants = [
+        (f"{name}.{variant.__name__}", variant)
+        for name, item, _ in found
+        if isinstance(item, type)
+        for variant in vars(item).values()
+        if isinstance(variant, type) and variant.__qualname__.startswith(f"{item.__qualname__}.")
+    ]
+    return found + [(name, item, dict(sections(item, name))) for name, item in variants]
 
 
 def signature_of(item: object) -> list[inspect.Parameter] | None:

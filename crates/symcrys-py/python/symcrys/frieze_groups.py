@@ -66,7 +66,9 @@ class FriezeGroup(_AffineGroupKey):
     Raises
     ------
     ParseError
-        For a text that is no symbol of a frieze group, that of a plane group (``pm``) among them.
+        For a text that is no symbol of a frieze group, such as ``pm``, which names a plane group
+        only. A symbol that both families have, such as ``p2mg``, is read as that of the frieze
+        group.
     TypeError
         For a value of another type.
 

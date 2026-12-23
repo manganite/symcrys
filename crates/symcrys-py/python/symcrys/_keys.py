@@ -93,12 +93,13 @@ class _Key(enum.Enum):
 
         See Also
         --------
-        symcrys.Setting.symbol : The symbol of a setting, which tells its orientation.
+        symcrys.Setting.full_symbol : The symbol of a setting, which tells its orientation.
 
         Notes
         -----
-        In ``p3m1`` and ``p31m`` the ``1`` stays: they are two plane groups, not two orientations of
-        one.
+        A group with translations keeps a ``1`` that tells it from another group: ``p3m1`` and
+        ``p31m`` are two plane groups, ``p1m1`` and ``p11m`` two frieze groups. The frieze group
+        ``p211`` is written with both, as the International Tables write it.
 
         Examples
         --------

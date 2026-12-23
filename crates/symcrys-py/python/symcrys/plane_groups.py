@@ -60,7 +60,9 @@ class PlaneGroup(_AffineGroupKey):
     Raises
     ------
     ParseError
-        For a text that is no symbol of a plane group, that of a frieze group (``p11m``) among them.
+        For a text that is no symbol of a plane group, such as ``p11m``, which names a frieze group
+        only. A symbol that both families have, such as ``p2mg``, is read as that of the plane
+        group.
     TypeError
         For a value of another type.
 
