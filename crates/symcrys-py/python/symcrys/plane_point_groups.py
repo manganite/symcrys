@@ -26,6 +26,7 @@ __all__ = [
     "PlanePointGroupSymbol",
 ]
 
+#: The symbols of the members of `PlanePointGroup`, for the annotations of a caller.
 PlanePointGroupSymbol: TypeAlias = (
     Literal["1"] | Literal["2"] | Literal["m"] | Literal["2mm"] | Literal["4"] | Literal["4mm"]
     | Literal["3"] | Literal["3m"] | Literal["6"] | Literal["6mm"]

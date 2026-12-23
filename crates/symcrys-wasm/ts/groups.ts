@@ -212,14 +212,14 @@ export class AffineGroup {
    * The plane group of the operations, on a line the line group, with the change of coordinates
    * from its standard setting.
    *
-   * The origin can lie anywhere, but the basis must be that of a conventional cell, or one that a
-   * small change reaches: the group is the one whose standard setting is carried onto the
-   * operations by a change (P, p), with P the identity or else a matrix of determinant 1 with the
-   * entries −1, 0 and 1. So a group with its axes a and b exchanged is found, but not a centred
-   * group in a primitive basis: `y,x` alone, a reflection of `cm`, is refused. Of several changes
-   * the first is given, with the matrices P in the order of their entries, row by row and −1 before
-   * 0 before 1, the identity before them all, and then the origin p with the least coordinates in
-   * [0, 1).
+   * The origin can lie anywhere. The basis must be that of a conventional cell, or follow from one
+   * by a matrix P of determinant 1 with the entries −1, 0 and 1. A group with its axes a and b
+   * exchanged is found, but not a centred group in a primitive basis: `y,x` alone, a reflection of
+   * `cm`, is refused.
+   *
+   * Where several changes (P, p) lead from the standard setting to the operations, the identity is
+   * preferred as P, then the first matrix in the order of the entries, row by row and −1 before 0
+   * before 1; of the origins p it is the one with the least coordinates in [0, 1).
    *
    * @throws a `RangeError` for a group of space: the package has no space groups; a
    * {@link SymcrysError} of the kind `NotConventional` for operations that no such change reaches,
@@ -258,8 +258,8 @@ export class AffineGroup {
    * @throws TypeError where the point is no array of `Rational`s or of numbers, or a mix, or a
    * tolerance is given with an exact point; a `RangeError` for a point of another dimension; a
    * {@link SymcrysError} of the kind `NotFinite` for a coordinate that is not finite,
-   * `InvalidTolerance` for a tolerance that cannot hold, `Overflow` where a lattice translation
-   * does not fit.
+   * `InvalidTolerance` for a tolerance that is not above 0 and below 1/2
+   * (`tolerances.POINTS_TOLERANCE_BOUND`), `Overflow` where a lattice translation does not fit.
    * @example
    * ```ts
    * import { AffineGroup, PlaneGroup, Rational } from 'symcrys';
@@ -509,7 +509,7 @@ export class PointGroupMap {
 
   /**
    * For each operation of the group, in its order, the index of its linear part in
-   * {@link PointGroupMap.operations}, 0-based.
+   * {@link PointGroupMap.operations}, counted from 0.
    *
    * @example
    * ```ts
@@ -524,7 +524,7 @@ export class PointGroupMap {
 
   /**
    * The operations of the group whose linear part is the operation `index` of the point group, by
-   * their indices, 0-based and ascending; an empty list for an index beyond the point group.
+   * their indices, counted from 0 and ascending; an empty list for an index beyond the point group.
    *
    * They are one coset of the translations: one operation in a primitive cell, two in the centred
    * cell `c`.
@@ -692,7 +692,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
 
   /**
    * For each element of the group, in the order of {@link AffineGroup.reducedOperations}, the index
-   * of the operation of the standard setting that the change carries onto it, 0-based.
+   * of the operation of the standard setting that the change carries onto it, counted from 0.
    *
    * @example
    * ```ts

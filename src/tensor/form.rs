@@ -70,8 +70,8 @@ impl TensorForm {
         &self.parameters
     }
 
-    /// How the other components follow: one row of coefficients per component that is not
-    /// independent, whose products with the components of an allowed tensor sum to zero.
+    /// The equations that the dependent components satisfy, one row for each of them: a row holds
+    /// coefficients c with Σ c·t = 0 over the components t of every allowed tensor.
     ///
     /// The rows are in the order of the components. The coefficient is 1 at the component itself; a
     /// row with this 1 alone says that the component vanishes.

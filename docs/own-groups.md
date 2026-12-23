@@ -452,7 +452,9 @@ the site symmetry gives a `CartesianIdentified` or `undefined`.
 The rotations of a space group can only have the orders 1, 2, 3, 4 and 6, since they map a lattice
 onto itself. A `CartesianGroup` also takes rotations of the order 5, which occur in the icosahedral
 groups 235 and m3̄5̄: such a group has site symmetries and orbits, but it is no point group of the
-catalogue. A rotation of any other order is refused, and so are:
+catalogue. A mirror plane normal to a fivefold axis is refused, since the rotation by 72° combined
+with it is the inversion times a rotation of the order 10. A rotation of any other order is refused,
+and so are:
 
 - matrices that generate such a rotation, and often infinitely many: a fourfold axis along z
   and a threefold axis along x generate a rotation by arccos(−3/4), about 138.6°;

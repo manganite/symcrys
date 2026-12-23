@@ -328,9 +328,9 @@ export const TimeParity: {
  * {@link MagneticPointGroup.allowsProperty} answers whether a group has the property. A string;
  * {@link MagneticTensorProperty.parse} makes it from its name, `ferromagnetic`.
  *
- * Printed source: ITC Vol. D, the groups that allow the time-odd properties, Table 1.5.2.4 (p. 113)
- * for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect, with footnote 3
- * (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
+ * Printed source: ITC Vol. D, 2nd ed. (2013), the groups that allow the time-odd properties,
+ * Table 1.5.2.4 (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect,
+ * with footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
  *
  * @example
  * ```ts
@@ -443,7 +443,8 @@ export const MagneticTensorProperty: {
  * stiffnesses c and the susceptibility of second-harmonic generation. The caller gives one per pair
  * of indices, two at rank 4. A string, `'One'` or `'Two'`.
  *
- * Printed source: ITC Vol. D § 1.1.4.10 (pp. 24–27); for the susceptibility § 1.7.2.2.1.3 (p. 185).
+ * Printed source: ITC Vol. D, 2nd ed. (2013), § 1.1.4.10 (pp. 24–27); for the susceptibility
+ * § 1.7.2.2.1.3 (p. 185).
  *
  * @example
  * ```ts
@@ -971,8 +972,8 @@ export class TensorForm {
   }
 
   /**
-   * How the other components follow: one row of coefficients per component that is not independent,
-   * whose products with the components of an allowed tensor sum to zero.
+   * The equations that the dependent components satisfy, one row for each of them: a row holds
+   * coefficients c with Σ c·t = 0 over the components t of every allowed tensor.
    *
    * The rows are in the order of the components. The coefficient is 1 at the component itself; a
    * row with this 1 alone says that the component vanishes.
@@ -1083,8 +1084,8 @@ export class Tensor {
    * kind `NotIntrinsicallySymmetric` where two components that the symmetry makes equal, up to the
    * sign, differ by the tolerance or more, or one that it forbids is half the tolerance or more,
    * `NotFinite` for a component that is not finite, `InvalidInput` for a number of components that
-   * does not fit `dimension`, `InvalidTolerance` for a tolerance that is not above 0 or not below
-   * its bound.
+   * does not fit `dimension`, `InvalidTolerance` for a tolerance that is not above 0 and below 1
+   * (`tolerances.COMPONENTS_TOLERANCE_BOUND`).
    * @example
    * ```ts
    * import { Tensor, TensorSpec } from 'symcrys';
@@ -1172,7 +1173,8 @@ export class Tensor {
    * not write, another number of factors or an array of another shape than the specification gives,
    * `NotFinite` for an entry that is not finite, `OutOfRange` for a component that is not zero and
    * is rounded to zero, `NotIntrinsicallySymmetric` for an array that lacks the intrinsic symmetry,
-   * `InvalidTolerance` for a tolerance that is not above 0 or not below its bound.
+   * `InvalidTolerance` for a tolerance that is not above 0 and below 1
+   * (`tolerances.COMPONENTS_TOLERANCE_BOUND`).
    * @example
    * ```ts
    * import { Tensor, TensorProperty } from 'symcrys';

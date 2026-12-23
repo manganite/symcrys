@@ -31,6 +31,7 @@ __all__ = [
     "HhlCondition",
 ]
 
+#: The symbols of the members of `CrystalClass`, for the annotations of a caller.
 CrystalClassSymbol: TypeAlias = (
     Literal["1"] | Literal["-1"] | Literal["2"] | Literal["m"] | Literal["2/m"] | Literal["222"]
     | Literal["mm2"] | Literal["mmm"] | Literal["4"] | Literal["-4"] | Literal["4/m"]

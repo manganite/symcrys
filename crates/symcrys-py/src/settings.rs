@@ -384,7 +384,9 @@ impl Setting {
     /// The short Hermann–Mauguin symbol of the setting, such as ``-3m1``, ``-31m`` or ``pm``.
     ///
     /// It tells the orientation of ``-3m1`` and ``-31m``, but not the unique axis of a monoclinic
-    /// setting, ``2`` in all three; the full symbol does (`full_symbol`).
+    /// setting, ``2`` in all three; the full symbol does (`full_symbol`). Neither symbol always
+    /// tells hexagonal from rhombohedral axes, ``3`` on both; the text of the setting does
+    /// (``str()``).
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> CrystalClass.Bar3M.standard_setting().symbol()
@@ -429,9 +431,9 @@ impl Setting {
 
     /// Operations that generate the group: the others are products of them.
     ///
-    /// Each extends the group that those before it generate, and the list of the operations is
-    /// built in this order, but for the centring translation of a centred group: it is the first
-    /// generator and is applied last. The identity and the lattice translations are left out. A
+    /// Each enlarges the group of those before it, and `operations` lists the elements as they
+    /// arise. A centring translation stands first here but is applied last: the operations with it
+    /// are the second half of the list. The identity and the lattice translations are left out. A
     /// magnetic point group has the generators of its family group, each with or without time
     /// reversal, and a grey one time reversal itself, 1′, as the last.
     ///
@@ -536,12 +538,13 @@ impl Setting {
     /// point group counts with or without it.
     ///
     /// Raises `ZeroVectorError` for a direction that is the zero vector, `InvalidToleranceError`
-    /// for a tolerance that is not above 0 and below 1/2, `NotFiniteError` for a coordinate that is
-    /// not finite, `OutOfRangeError` where a coordinate of the point moved onto its position is
-    /// beyond the range of a `float`, `OverflowError` for an index or a fraction with a part of
-    /// magnitude 2⁶³ or more, `ValueError` for a site of another dimension, and `TypeError` for a
-    /// site of another type, a point that mixes `Fraction` and `float`, a direction or a face asked
-    /// of a group with translations, or a tolerance with a site that is decided exactly.
+    /// for a tolerance that is not above 0 and below 1/2
+    /// (`symcrys.tolerances.POINTS_TOLERANCE_BOUND`), `NotFiniteError` for a coordinate that is not
+    /// finite, `OutOfRangeError` where a coordinate of the point moved onto its position is beyond
+    /// the range of a `float`, `OverflowError` for an index or a fraction with a part of magnitude
+    /// 2⁶³ or more, `ValueError` for a site of another dimension, and `TypeError` for a site of
+    /// another type, a point that mixes `Fraction` and `float`, a direction or a face asked of a
+    /// group with translations, or a tolerance with a site that is decided exactly.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> site = CrystalClass.FourMm.standard_setting().site_symmetry(Uvw(0, 0, 1))
@@ -619,8 +622,8 @@ impl Setting {
     /// `x` and `tolerance` are passed as to `site_symmetry`, and a point in floating point is first
     /// moved as there.
     ///
-    /// Raises as `site_symmetry`, and `OverflowError` or, in floating point, `OutOfRangeError` for
-    /// an image that does not fit.
+    /// Raises the errors of `site_symmetry`, and `OverflowError` or, in floating point,
+    /// `OutOfRangeError` for an image that does not fit.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> orbit = CrystalClass.FourMm.standard_setting().orbit(Hkl(1, 0, 0))
@@ -688,7 +691,7 @@ impl Setting {
     /// point group it is a `MagneticWyckoffPosition`. The position of a face is that of its crystal
     /// form (`crystal_forms`).
     ///
-    /// Raises as `site_symmetry` for a point, and `TypeError` for a direction or a face.
+    /// Raises the errors of `site_symmetry` for a point, and `TypeError` for a direction or a face.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.line_groups import LineGroup
@@ -749,19 +752,20 @@ impl Setting {
     /// exact point is exact, and that to the general position is 0. With a `lattice_basis`, for a
     /// point in floating point, the distance is the Euclidean one in the unit of the basis, to the
     /// point that is nearest there. The cell must have the symmetry of the group, a ⟂ b for a group
-    /// with a mirror line along a: every operation has to keep it to within `tolerance`, 10⁻⁵
-    /// (`EPSILON`) where it is not given, which bounds what
-    /// `LatticeBasis.operations_in_bravais_group` states. Not asked of a magnetic point group: time
-    /// reversal moves no point, and the distances are those of its family group.
+    /// with a mirror line along a: for each operation R in Cartesian coordinates the entries of
+    /// ``|RᵀR − 1|`` must be below the `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given. Not
+    /// asked of a magnetic point group: time reversal moves no point, and the distances are those
+    /// of its family group.
     ///
     /// Raises `MetricNotKeptError` for a basis whose cell does not have the symmetry of the group,
-    /// `InvalidToleranceError` for a tolerance that is not above 0 and below 1, `NotFiniteError`
-    /// for a coordinate that is not finite, `OutOfRangeError` for a distance or a coordinate beyond
-    /// the range of a `float`, or a distance that is not zero and rounds to zero, `OverflowError`
-    /// for an exact value that does not fit, `ValueError` for a point or a basis of another
-    /// dimension, and `TypeError` for a setting of a magnetic point group, a point that is no
-    /// array-like, a basis that is no `LatticeBasis`, or an exact point with a basis or a
-    /// tolerance.
+    /// `InvalidToleranceError` for a tolerance that is not above 0 and below 1
+    /// (`symcrys.tolerances.METRIC_TENSORS_TOLERANCE_BOUND`), `NotFiniteError` for a coordinate
+    /// that is not finite, `OutOfRangeError` for a distance or a coordinate beyond the range of a
+    /// `float`, or a distance that is not zero and rounds to zero, `OverflowError` for an exact
+    /// value that does not fit, `ValueError` for a point or a basis of another dimension, and
+    /// `TypeError` for a setting of a magnetic point group, a point that is no array-like or mixes
+    /// `Fraction` and `float`, a basis that is no `LatticeBasis`, or an exact point with a basis or
+    /// a tolerance.
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.frieze_groups import FriezeGroup
@@ -1306,8 +1310,8 @@ impl FamilyGroupMap {
         self.0.setting(py)
     }
 
-    /// For each operation of the magnetic group, in its order, the 0-based index of the operation
-    /// of `setting` that it becomes.
+    /// For each operation of the magnetic group, in its order, the index of the operation of
+    /// `setting` that it becomes, counted from 0.
     ///
     /// In a white or black-and-white group, operation k becomes operation k. A grey group lists the
     /// operations without time reversal first and then the same ones with it, so that two of its

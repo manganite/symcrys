@@ -1,11 +1,5 @@
 """The types that the annotations of the package name, exported at its root for those of a caller.
-
-`CatalogueKey` is a key of any family, `PointGroupKey` one of a point group, `AffineGroupKey` one of
-a group with translations and `MagneticGroupKey` one of a magnetic group. `Direction` is a lattice
-direction or a face, `Point` a point by its coordinates and `Site` any of them; `DirectVector` is a
-direction, `ReciprocalVector` a face, each by its indices or by its coefficients. `PointOp` is a
-`SymOp` without and `AffineOp` one with a translation; their parameter says whether the operations
-have a time reversal, `bool`, or none, the default.
+The docstring of the package says what each is.
 """
 
 # The rules of these names: `crates/MAPPING.md`, rules G, S and T. The unions of the keys are

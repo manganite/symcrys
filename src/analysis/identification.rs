@@ -112,10 +112,10 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     ///
     /// Where they are the operations of a [`setting`](Self::setting), it is the change of that
     /// setting from the standard one ([`Setting::change_from_standard`]), the identity for the
-    /// standard setting itself. Otherwise it leads from the smallest cell of the form of the
-    /// standard setting, for a cubic group with a primitive basis of the lattice F the cubic cell;
-    /// the columns of P⁻¹ are its basis vectors, lattice vectors, in the basis of the operations.
-    /// The change is not unique; the full rule is stated in `docs/conventions.md`, "Groups of a
+    /// standard setting itself. Otherwise the columns of P⁻¹ are the edge vectors, in the basis of
+    /// the operations, of the smallest cell of their lattice in which the group has the operations
+    /// of its standard setting: for a cubic group given in a primitive basis, the cubic cell.
+    /// Several changes do this; which one is given is stated in `docs/conventions.md`, "Groups of a
     /// list of operations".
     pub fn change_from_standard(&self) -> &CoordinateChange<N> {
         &self.change_from_standard
@@ -305,15 +305,16 @@ where
     /// The plane group of the operations, on a line the line group, with the change of coordinates
     /// from its standard setting.
     ///
-    /// The origin can lie anywhere, but the basis must be that of a conventional cell, or one that
-    /// a small change reaches: the group is the one whose standard setting is carried onto the
-    /// operations by a change (P, p), with P the identity or else a matrix of determinant 1 with
-    /// the entries −1, 0 and 1. So a group with its axes a and b exchanged is found, but not a
-    /// centred group in a primitive basis: `y,x` alone, a reflection of `cm`, is refused. Of
-    /// several changes the first is given, with the matrices P in the order of their entries, row
-    /// by row and −1 before 0 before 1, the identity before them all, and then the origin p with
-    /// the least coordinates in \[0, 1). The groups of space are not among those of the crate, so
-    /// that a group of space does not have this method.
+    /// The origin can lie anywhere. The basis must be that of a conventional cell, or follow from
+    /// one by a matrix P of determinant 1 with the entries −1, 0 and 1. A group with its axes a and
+    /// b exchanged is found, but not a centred group in a primitive basis: `y,x` alone, a
+    /// reflection of `cm`, is refused.
+    ///
+    /// Where several changes (P, p) lead from the standard setting to the operations, the identity
+    /// is preferred as P, then the first matrix in the order of the entries, row by row and −1
+    /// before 0 before 1; of the origins p it is the one with the least coordinates in \[0, 1). The
+    /// groups of space are not among those of the crate, so that a group of space does not have
+    /// this method.
     ///
     /// ```
     /// use symcrys::plane_groups::PlaneGroup;

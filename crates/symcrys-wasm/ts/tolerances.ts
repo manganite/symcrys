@@ -245,8 +245,9 @@ export const tolerances: {
    */
   readonly WRITTEN_TRANSLATION_PLACES: number;
   /**
-   * The bound of a tolerance of Cartesian operations, and of the matrix of a change of coordinates
-   * read from decimals, which measures the difference of an entry: `HALF_LEAST_DISTANCE`.
+   * The bound of a tolerance of Cartesian operations, of an orthogonal matrix, and of the matrix of
+   * a change of coordinates read from decimals, which measures the difference of an entry:
+   * `HALF_LEAST_DISTANCE`.
    *
    * @example
    * ```ts

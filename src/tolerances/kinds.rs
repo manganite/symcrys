@@ -53,8 +53,8 @@ macro_rules! kinds {
 }
 
 kinds! {
-    /// Tolerance of Cartesian operations, and of the matrix of a change of coordinates read from
-    /// decimals: the difference of an entry.
+    /// Tolerance of Cartesian operations, of an orthogonal matrix, and of the matrix of a change of
+    /// coordinates read from decimals: the difference of an entry.
     ///
     /// The bound is √2/6 ≈ 0.236 ([`HALF_LEAST_DISTANCE`]), derived:
     Operations = HALF_LEAST_DISTANCE, "operations",

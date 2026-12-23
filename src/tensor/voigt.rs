@@ -23,7 +23,8 @@ const OPERATION: &str = "Voigt's notation";
 ///
 /// # Printed source
 ///
-/// ITC Vol. D § 1.1.4.10 (pp. 24–27); for the susceptibility § 1.7.2.2.1.3 (p. 185).
+/// ITC Vol. D, 2nd ed. (2013), § 1.1.4.10 (pp. 24–27); for the susceptibility § 1.7.2.2.1.3
+/// (p. 185).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]

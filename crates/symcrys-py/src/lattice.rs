@@ -141,7 +141,8 @@ impl LatticeBasis {
     ///
     /// Raises `ZeroVectorError` for the zero vector, `NotFiniteError` for a coefficient that is not
     /// finite, `ValueError` for a vector of another dimension, `TypeError` for a value of another
-    /// type, and `OverflowError` for an integer or a fraction beyond the 64-bit integers.
+    /// type or a vector that mixes `Fraction` and `float`, and `OverflowError` for an integer or a
+    /// fraction beyond the 64-bit integers.
     ///
     /// >>> from symcrys import Uvw
     /// >>> LatticeBasis([[2.0, 0.0], [0.0, 3.0]]).direction(Uvw(0, 5))
@@ -279,7 +280,7 @@ impl LatticeBasis {
     }
 
     /// Which operations of a list are symmetries of the lattice, within a tolerance: their indices
-    /// in the list, 0-based and ascending.
+    /// in the list, counted from 0 and ascending.
     ///
     /// An operation is a symmetry where it keeps the lengths and angles of the cell, ``WᵀGW`` = G
     /// for its matrix W and the metric tensor G. The `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it
@@ -294,9 +295,10 @@ impl LatticeBasis {
     ///
     /// Raises `NotClosedError` where two operations of the list are symmetries within the
     /// tolerance, but their product, also in the list, is not: with this tolerance the answer is no
-    /// group; `InvalidToleranceError` for a tolerance that cannot hold, `TypeError` for a list that
-    /// is no sequence of point operations, all with or all without time reversal, and `ValueError`
-    /// for an operation of another dimension.
+    /// group; `InvalidToleranceError` for a tolerance that is not above 0 and below 1
+    /// (`symcrys.tolerances.METRIC_TENSORS_TOLERANCE_BOUND`), `TypeError` for a list that is no
+    /// sequence of point operations, all with or all without time reversal, and `ValueError` for an
+    /// operation of another dimension.
     ///
     /// >>> from symcrys import SymOp
     /// >>> square = LatticeBasis([[1.0, 0.0], [0.0, 1.0]])

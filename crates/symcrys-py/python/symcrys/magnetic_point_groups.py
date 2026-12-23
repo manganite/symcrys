@@ -32,6 +32,7 @@ __all__ = [
     "MagneticPointGroupSymbol",
 ]
 
+#: The symbols of the members of `BlackWhitePointGroup`, for the annotations of a caller.
 BlackWhitePointGroupSymbol: TypeAlias = (
     Literal["-1'"] | Literal["2'"] | Literal["m'"] | Literal["2'/m'"] | Literal["2/m'"]
     | Literal["2'/m"] | Literal["2'2'2"] | Literal["m'm'2"] | Literal["2'm'm"] | Literal["mm'm'"]
@@ -48,6 +49,7 @@ BlackWhitePointGroupSymbol: TypeAlias = (
     | Literal["m-3m'"] | Literal["m'-3'm'"] | Literal["m'-3'm"]
 )
 
+#: The symbols of the members of `MagneticPointGroup`, for the annotations of a caller.
 MagneticPointGroupSymbol: TypeAlias = (
     Literal["1"] | Literal["-1"] | Literal["2"] | Literal["m"] | Literal["2/m"] | Literal["222"]
     | Literal["mm2"] | Literal["mmm"] | Literal["4"] | Literal["-4"] | Literal["4/m"]

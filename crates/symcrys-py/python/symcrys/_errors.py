@@ -184,7 +184,7 @@ _nest(ToleranceDefect, _ToleranceDefectFarFrom, "FarFrom")
 
 
 class ConventionalDefect(_Defect):
-    """What of the operations of a group fits no conventional cell of its lattice.
+    """Why the operations of a group do not fit a conventional cell of its lattice.
 
     One class per reason, nested in this one, to be told apart with ``match``; ``str()`` writes the
     reason in words. It is the attribute `conventional_defect` of a `NotConventionalError`.
@@ -717,7 +717,8 @@ class NotCrystallographicError(SymcrysError):
 class NotCrystallographicOrderError(SymcrysError):
     """A Cartesian operation, or one that the operations generate, is a rotation of an order other
     than 1 to 6, alone or combined with an inversion. A group of Cartesian operations is a
-    crystallographic point group or an icosahedral group, whose rotations have these orders.
+    crystallographic point group, or a group with fivefold axes whose operations all have a rotation
+    part of order 1 to 6: C5 and the icosahedral groups are such groups, C5h and D5h are not.
 
     `index` is the position of the operation in the list, counted from 0, or `None` for one that the
     operations generate, `deviation` how far the trace of the rotation lies from that of the nearest
@@ -829,8 +830,8 @@ class FormUnresolvedError(SymcrysError):
     """The errors of the matrices of a group leave open which components of a tensor are
     independent. Give the matrices to more digits.
 
-    `dimension` is the number of independent components, `pivots` the number of those that are
-    independent beyond the errors.
+    `dimension` is the number of independent components that the group allows, `pivots` the number
+    found with the errors of the matrices, which differs from it.
 
     >>> issubclass(FormUnresolvedError, SymcrysError)
     True

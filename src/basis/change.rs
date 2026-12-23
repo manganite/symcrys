@@ -248,11 +248,12 @@ impl<const N: usize> CoordinateChange<N> {
     }
 }
 
-/// The quantities in the new coordinate system (ITA 2016 § 1.5.2, pp. 83–84): exact for exact
-/// input, and in floating point for floating-point input, with the entries of P and Q converted by
-/// [`Rational::to_f64`] and every intermediate value with an exponent of 32 bits, so that a result
-/// within the range of `f64` is given even where a plain computation would overflow or underflow
-/// on the way.
+/// The quantities in the new coordinate system: exact for exact input, in floating point for
+/// floating-point input.
+// ITA 2016 § 1.5.2, pp. 83–84. For floating-point input the entries of P and Q are converted by
+// `Rational::to_f64`, and every intermediate value has an exponent of 32 bits, so that a result
+// within the range of `f64` is given even where a plain computation would overflow or underflow on
+// the way.
 impl<const N: usize> CoordinateChange<N> {
     /// The new coordinates of a point, x′ = P⁻¹(x − p): exact for fractions, in floating point for
     /// `f64`.

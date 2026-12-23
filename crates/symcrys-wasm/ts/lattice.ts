@@ -332,7 +332,7 @@ export class LatticeBasis {
 
   /**
    * Which operations of a list are symmetries of the lattice, within a tolerance: their indices in
-   * the list, 0-based and ascending.
+   * the list, counted from 0 and ascending.
    *
    * An operation is a symmetry where it keeps the lengths and angles of the cell, WᵀGW = G for its
    * matrix W and the metric tensor G. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given,
@@ -347,8 +347,9 @@ export class LatticeBasis {
    * @throws TypeError where an operation is no `SymOp`, or the list mixes operations with and
    * without time reversal or holds one with a translation; a `RangeError` for an operation of
    * another dimension; a {@link SymcrysError} of the kind `InvalidTolerance` for a tolerance that
-   * cannot hold, `NotClosed` where two operations of the list are symmetries within the tolerance,
-   * but their product, also in the list, is not: with this tolerance the answer is no group.
+   * is not above 0 and below 1 (`tolerances.METRIC_TENSORS_TOLERANCE_BOUND`), `NotClosed` where two
+   * operations of the list are symmetries within the tolerance, but their product, also in the
+   * list, is not: with this tolerance the answer is no group.
    * @example
    * ```ts
    * import { CrystalClass, LatticeBasis } from 'symcrys';
