@@ -956,7 +956,7 @@ export class TensorForm {
    *
    * A row lists the 3ⁿ components of a tensor: 1 at its own independent component, 0 at the other
    * independent ones, and at each dependent component the factor with which it follows. There is no
-   * row where the tensor vanishes. Under a setting each factor is 0, ±1/3, ±1/2, ±1 or ±2, as the
+   * row where the tensor vanishes. Under a setting each factor is 0, 1/3, ±1/2, ±1 or ±2, as the
    * nearest `number`; under a caller's group it carries the rounding of the matrices.
    *
    * @example
@@ -1293,9 +1293,9 @@ export class Tensor {
    * within the tolerance of the tensor, the one with the pair as written here is taken: 23, 31, 12.
    *
    * @throws TypeError where a factor is no `VoigtFactor`; a `RangeError` for a tensor of the plane
-   * or of the line; a {@link SymcrysError} of the kind `InvalidInput` for a specification that has
-   * no such pair, or another number of factors, `OutOfRange` for a component that its factors take
-   * beyond the largest `number`.
+   * or of the line; a {@link SymcrysError} of the kind `InvalidInput` for any other specification,
+   * such as one of rank 4 symmetric in one pair only, or another number of factors, `OutOfRange`
+   * for a component that its factors take beyond the largest `number`.
    * @example
    * ```ts
    * import { Tensor, TensorSpec } from 'symcrys';

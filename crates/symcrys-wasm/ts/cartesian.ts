@@ -574,12 +574,21 @@ export class CartesianGroup<
    * The operations are of one dimension, all without or all with time reversal. Two matrices are
    * the same operation where no entry differs by the `tolerance` or more, 10⁻⁵ (`EPSILON`) where it
    * is not given, with which matrices written to six decimals pass in every orientation; those
-   * written to three need one of 10⁻². Where the list holds every operation of the group once, the
-   * elements ({@link CartesianGroup.exactOperations}) keep its order, and so do the indices of a
-   * site symmetry or an orbit. Otherwise the elements are the identity, the operations of the list
-   * that are new, and then their products. The list gives the dimension and is not empty: the group
-   * `1`, which has no generators, is made from the identity. The rotation part of an improper
-   * operation is its product with the inversion (a reflection of the plane counts as order 2).
+   * written to three need one of 10⁻².
+   *
+   * For the operations of a distorted crystal the tolerance lies above the largest entry of
+   * `|MᵀM − 1|` over the matrices M given. Six times the largest deviation of the conventional cell
+   * is enough, on hexagonal axes for a rhombohedral lattice and for a monoclinic angle of at most
+   * 135°: the relative difference of two edges that are equal in the ideal crystal, or the
+   * deviation of an angle from its ideal value, in radians.
+   *
+   * Where the list holds every operation of the group once, the elements
+   * ({@link CartesianGroup.exactOperations}) keep its order, and so do the indices of a site
+   * symmetry or an orbit. Otherwise the identity comes first, then the operations of the list, each
+   * that is new followed by the products that it adds. The list gives the dimension and is not
+   * empty: the group `1`, which has no generators, is made from the identity. The rotation part of
+   * an improper operation is its product with the inversion (a reflection of the plane counts as
+   * order 2).
    *
    * @throws TypeError where the operations are no array of `CartesianOp`, mix operations without
    * and with time reversal, or the tolerance is no number; a `RangeError` for an empty list or
@@ -1137,8 +1146,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
    * The setting whose Cartesian operations ({@link Setting.cartesianOperations}) the group has,
    * within the tolerance; `undefined` for a group in another orientation.
    *
-   * A group that no rotation changes always has one: `1` and `-1`, the rotations of the plane, and
-   * the groups of the line.
+   * It is the first setting with these operations: one on rhombohedral axes has the same Cartesian
+   * operations as one on hexagonal axes, which stands before it. A group that no rotation changes
+   * always has one: `1` and `-1`, also with time reversal, the rotations of the plane, and the
+   * groups of the line.
    *
    * @example
    * ```ts
@@ -1158,7 +1169,10 @@ export class CartesianIdentified<K extends PointGroupKey> {
    * The orientation of the group: a rotation R, by its rows, that turns the operations C of the
    * standard setting ({@link Setting.cartesianOperations}) onto its operations, R·C·Rᵀ.
    *
-   * R is not unique: for the class `4`, any rotation about the axis can be added.
+   * R is not unique: for the class `4`, any rotation about the axis can be added. Its columns are
+   * the images of the axes of the frame of the standard setting. That of a symmetry axis gives the
+   * line of the axis, but its sign tells no polar direction of the crystal: a rotation by 180° that
+   * turns the axis of a polar class over does not change the group.
    *
    * @example
    * ```ts

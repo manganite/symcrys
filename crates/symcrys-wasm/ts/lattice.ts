@@ -338,10 +338,14 @@ export class LatticeBasis {
    *
    * An operation is a symmetry where it keeps the lengths and angles of the cell, WᵀGW = G for its
    * matrix W and the metric tensor G. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given,
-   * bounds the magnitude of the entries of RᵀR − 1, with R the operation in Cartesian coordinates:
-   * at 0.001, two edges that an operation exchanges may differ by about 0.05 %, and an angle that
-   * it fixes at 90° by about 0.03°. A measured cell may need such a tolerance. Time reversal plays
-   * no role; an operation with a translation is passed by its linear part.
+   * bounds the magnitude of the entries of RᵀR − 1, with R the operation in Cartesian coordinates.
+   * Time reversal plays no role; an operation with a translation is passed by its linear part.
+   *
+   * A measured cell may need a larger tolerance: at 0.001, two edges that an operation exchanges
+   * may differ by about 0.05 %, or an angle that it fixes at 90° by about 0.03°, where nothing else
+   * deviates. Where several edges and angles do, a tolerance of six times the largest deviation,
+   * that of an angle in radians, takes the conventional cell, on hexagonal axes for a rhombohedral
+   * lattice and with a monoclinic angle of at most 135°; in the plane four times are enough.
    *
    * The lattice is the one the basis spans: for the basis of a centred cell, whether an operation
    * also maps the centring onto itself is not asked.

@@ -11,6 +11,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
 
+### Fixed
+
+- Documentation, of the crate and the npm package as of the Python package: the order in which a
+  Cartesian group lists the elements that it generates (each new operation of the list followed by
+  the products that it adds; the order itself is unchanged); the factors in the basis of a tensor
+  form; the tolerance for a measured cell or a distorted crystal, with several edges and angles
+  deviating; the sign of a polar axis in the orientation of an identified Cartesian group, which is
+  not that of the crystal.
+
 ## [0.18.0] - 2026-12-23
 
 ### Changed

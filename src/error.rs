@@ -173,6 +173,10 @@ pub enum Error {
     },
     /// A cell does not fit the group it is given with: an operation of the group changes its
     /// lengths or angles by more than the tolerance.
+    ///
+    /// A measured cell meets the restrictions of the group within its errors only and needs a
+    /// larger tolerance
+    /// ([`LatticeBasis::operations_in_bravais_group_with`](crate::lattices::LatticeBasis::operations_in_bravais_group_with)).
     MetricNotKept {
         /// The method the caller called, as its path (`Setting::wyckoff_distances_with`).
         operation: &'static str,
@@ -194,6 +198,9 @@ pub enum Error {
         bound: usize,
     },
     /// A symbol names more than one group or setting, where one is needed.
+    ///
+    /// No symbol of the catalogue does: each names one group of its family, and one that several
+    /// settings share is read as the standard setting.
     Ambiguous {
         /// The method the caller called, as its path (`CrystalClass::setting_with`).
         operation: &'static str,
@@ -266,7 +273,7 @@ pub enum Error {
     ToleranceBelowDeviation {
         /// The method the caller called, as its path (`CartesianGroup::site_symmetry`).
         operation: &'static str,
-        /// The tolerance passed.
+        /// The tolerance passed, or the default.
         tolerance: f64,
         /// The largest distance by which a matrix as given moves a unit vector from where the exact
         /// operation moves it.

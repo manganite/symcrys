@@ -481,8 +481,9 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    *
    * It gives the site symmetry and the orbit of such a direction within a tolerance
    * ({@link CartesianGroup.siteSymmetry}), with the indices of the operations of the setting; as
-   * these are exact, every tolerance is accepted. The axes of the setting lie in the Cartesian
-   * frame as {@link Setting.cartesianOperations} states. Settings of point groups have it.
+   * these are exact, every tolerance of a direction, above 0 and below 1, is accepted. The axes of
+   * the setting lie in the Cartesian frame as {@link Setting.cartesianOperations} states. Settings
+   * of point groups have it.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example

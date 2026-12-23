@@ -678,8 +678,7 @@ impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     ///
     /// [`Error::Parse`] for the symbol of no setting, for a Schoenflies symbol, which names a group
     /// but none of its settings, and for a qualifier that the family does not have or that no
-    /// setting of the symbol meets; [`Error::Ambiguous`] for a symbol of several settings without
-    /// the standard one.
+    /// setting of the symbol meets.
     // `docs/conventions.md`, "Settings". Read are also the short symbol by the rule (`32'1` for the
     // standard setting of `32'`) and a Shubnikov symbol that reads as the same group in
     // Hermann–Mauguin.

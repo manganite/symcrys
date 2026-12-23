@@ -413,7 +413,7 @@ export class Uvw {
    * 2v − u, −(u + v), 3w] divided by their greatest common divisor.
    *
    * [100] is [2-1-10], not [10-10]: unlike those of a face, the first, second and last of the four
-   * indices are not the three.
+   * indices are in general not the three; for [110], which is [11-20], and for [001] they are.
    *
    * @throws a `RangeError` for a direction of the plane or of a line; a {@link SymcrysError} of the
    * kind `ZeroVector` for [000], `Overflow` where an index of the result is beyond ±(2⁵³ − 1).
@@ -600,9 +600,10 @@ export class Hkil {
 /**
  * A direction of hexagonal axes by its four indices [uvtw], with t = −(u + v).
  *
- * They are not the three indices with a fourth: [100] is [2-1-10] ({@link Uvw.toUvtw}). They need
- * not be the smallest integers; [2-1-10] and [4-2-20] are different values of the same direction.
- * [0000] is a value, but a question that needs a direction refuses it. Immutable.
+ * They are in general not the three indices with a fourth: [100] is [2-1-10]
+ * ({@link Uvw.toUvtw}). They need not be the smallest integers; [2-1-10] and [4-2-20] are different
+ * values of the same direction. [0000] is a value, but a question that needs a direction refuses
+ * it. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *

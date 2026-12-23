@@ -387,7 +387,8 @@ impl Uvw<3> {
     /// `[2u − v, 2v − u, −(u + v), 3w]` divided by their greatest common divisor.
     ///
     /// `[100]` is `[2-1-10]`, not `[10-10]`: unlike those of a face, the first, second and last of
-    /// the four indices are not the three.
+    /// the four indices are in general not the three; for `[110]`, which is `[11-20]`, and for
+    /// `[001]` they are.
     ///
     /// # Errors
     ///
@@ -417,9 +418,10 @@ pub struct Hkil([i64; 4]);
 
 /// A direction of hexagonal axes by its four indices `[uvtw]`, with t = −(u + v).
 ///
-/// They are not the three indices with a fourth: `[100]` is `[2-1-10]` ([`Uvw::to_uvtw`]). They
-/// need not be the smallest integers; `[2-1-10]` and `[4-2-20]` are different values of the same
-/// direction. `[0000]` is a value, but a question that needs a direction refuses it.
+/// They are in general not the three indices with a fourth: `[100]` is `[2-1-10]`
+/// ([`Uvw::to_uvtw`]). They need not be the smallest integers; `[2-1-10]` and `[4-2-20]` are
+/// different values of the same direction. `[0000]` is a value, but a question that needs a
+/// direction refuses it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub struct Uvtw([i64; 4]);

@@ -956,11 +956,12 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
 - **The setting** of a caller's Cartesian group is the first setting of the catalogue whose
   operations, in the frame of "Cartesian frame", it equals within the tolerance; a group in
   another orientation has none, a rule of the crate, since a Cartesian group meets the settings
-  only through that frame. A group that every rotation leaves unchanged (`1` and `-1`, the
-  rotations of the plane, the groups of one dimension) has its setting in every orientation. The
-  setting of operations in the basis of a lattice is the first setting of the catalogue whose
-  operations their linear parts are, each with its time reversal, and none where no setting has
-  them, a rule of the crate.
+  only through that frame. A group that every rotation leaves unchanged (`1` and `-1`, also with
+  time reversal, the rotations of the plane, the groups of one dimension) has its setting in every
+  orientation. A setting on rhombohedral axes has the same Cartesian operations as one on
+  hexagonal axes, which stands before it. The setting of operations in the basis of a lattice is
+  the first setting of the catalogue whose operations their linear parts are, each with its time
+  reversal, and none where no setting has them, a rule of the crate.
 - **The change of basis** P of the point group of operations in the basis of a lattice ℤᴺ, with
   P⁻¹WP their linear parts for the matrices W of the standard setting, is the change of the
   setting whose operations they are, where there is one ("Settings"), so that a setting and the

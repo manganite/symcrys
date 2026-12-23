@@ -1165,9 +1165,11 @@ class MetricNotKeptError(SymcrysError):
     or angles by more than the tolerance.
 
     The cell is that of another group or setting, or it is measured, and meets the restrictions of
-    the group within its errors only. Then the tolerance follows from the larger of two errors, the
-    relative difference of two edges that the group makes equal, and the deviation, in radians, of
-    the angle that it fixes: four times that error is enough, 0.007 for a tenth of a degree.
+    the group within its errors only. Then the tolerance follows from the largest of its errors, the
+    relative difference of two edges that the group makes equal or the deviation, in radians, of an
+    angle that it fixes. In the plane four times that error is enough, 0.007 for a tenth of a
+    degree; in space six times, on hexagonal axes for a rhombohedral lattice and with a monoclinic
+    angle of at most 135°.
 
     Attributes
     ----------

@@ -51,8 +51,10 @@ impl<K: PointGroupKey, const N: usize> CartesianIdentified<K, N> {
     /// The setting whose Cartesian operations ([`Setting::cartesian_operations`]) the group has,
     /// within the tolerance; `None` for a group in another orientation.
     ///
-    /// A group that no rotation changes always has one: `1` and `-1`, the rotations of the plane,
-    /// and the groups of the line.
+    /// It is the first setting with these operations: one on rhombohedral axes has the same Cartesian
+    /// operations as one on hexagonal axes, which stands before it. A group that no rotation changes
+    /// always has one: `1` and `-1`, also with time reversal, the rotations of the plane, and the
+    /// groups of the line.
     #[must_use]
     pub fn setting(&self) -> Option<Setting<K>> {
         self.setting
@@ -62,7 +64,10 @@ impl<K: PointGroupKey, const N: usize> CartesianIdentified<K, N> {
     /// setting ([`Setting::cartesian_operations`]) onto its operations, R·C·Rᵀ.
     ///
     /// R is not unique: for the class `4`, any rotation about the axis can be added. How the one
-    /// given is chosen is stated in `docs/conventions.md`, "Groups of a list of operations".
+    /// given is chosen is stated in `docs/conventions.md`, "Groups of a list of operations". Its
+    /// columns are the images of the axes of the frame of the standard setting. That of a symmetry
+    /// axis gives the line of the axis, but its sign tells no polar direction of the crystal: a
+    /// rotation by 180° that turns the axis of a polar class over does not change the group.
     #[must_use]
     pub fn orientation(&self) -> &Matrix<f64, N> {
         &self.orientation
@@ -190,12 +195,20 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     /// of its operations.
     ///
     /// Two matrices are the same operation where no entry differs by the tolerance or more.
-    /// Matrices written to three decimals need one of 10⁻². Where the list holds every operation of
-    /// the group once, the elements ([`exact_operations`](Self::exact_operations)) keep its order,
-    /// and so do the indices of a site symmetry or an orbit. Otherwise the elements are the
-    /// identity, the operations of the list that are new, and then their products. An empty list
-    /// gives the group `1`. A tolerance below about 3·10⁻¹⁶ is too small for a hexagonal group, as
-    /// the entry √3/2 is rounded.
+    /// Matrices written to three decimals need one of 10⁻². A tolerance below about 3·10⁻¹⁶ is too
+    /// small for a hexagonal group, as the entry √3/2 is rounded.
+    ///
+    /// For the operations of a distorted crystal the tolerance lies above the largest entry of
+    /// `|MᵀM − 1|` over the matrices M given. Six times the largest deviation of the conventional
+    /// cell is enough, on hexagonal axes for a rhombohedral lattice and for a monoclinic angle of
+    /// at most 135°: the relative difference of two edges that are equal in the ideal crystal, or
+    /// the deviation of an angle from its ideal value, in radians.
+    ///
+    /// Where the list holds every operation of the group once, the elements
+    /// ([`exact_operations`](Self::exact_operations)) keep its order, and so do the indices of a
+    /// site symmetry or an orbit. Otherwise the identity comes first, then the operations of the
+    /// list, each that is new followed by the products that it adds. An empty list gives the group
+    /// `1`.
     ///
     /// # Errors
     ///

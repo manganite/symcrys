@@ -176,7 +176,8 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
  *
  * One element stands for all rotations about it, a fourfold axis for those by 90°, 180° and 270°,
  * and is named after the one of highest order. A rotoinversion axis is an element of its own beside
- * the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. Given by
+ * the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. In a grey magnetic point group
+ * each element is there twice, once without and once with time reversal. Given by
  * {@link Setting.symmetryElements} and {@link Setting.symmetryElementsIn}.
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements | Symmetry elements}.
