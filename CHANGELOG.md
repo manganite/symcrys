@@ -6,8 +6,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-24
+
+The computed results and the API are those of 0.18.0; the documentation and the messages of two
+errors change.
+
 ### Changed
 
+- The documentation site is one page of the project with the guide, and a reference for each
+  language, in Python with a page for each class and each method.
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
 - npm: the doc comments cite no tables and pages; those of most classes and types link the
@@ -25,6 +32,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   deviating; the sign of a polar axis in the orientation of an identified Cartesian group, which is
   not that of the crystal.
 - Python: the message of `SymbolicIndices.substitute` for values of another dimension.
+- The menu and the search of the TypeScript reference, which were empty.
 
 ## [0.18.0] - 2026-12-23
 
@@ -516,5 +524,6 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/manganite/symcrys/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/manganite/symcrys/releases/tag/v0.18.0
