@@ -293,7 +293,7 @@ export function jsonDimension(n: number, name: string, operation: string): numbe
   if (n < 1 || n > 3) {
     const entries = n === 1 ? `there is 1 entry in ${name}` : `there are ${n} entries in ${name}`;
     throw new RangeError(
-      `${operation}: ${entries}, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis`,
+      `${operation}: ${entries}, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis`,
     );
   }
   return n;

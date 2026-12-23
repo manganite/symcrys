@@ -92,7 +92,7 @@ impl Refusal {
 /// the input as, which the binding has asked the crate, and what to pass for it, written as the
 /// caller writes it in Python (`crates/MAPPING.md`, rule X).
 pub(crate) fn remedy(read: &str, pass: &str) -> String {
-    format!("the crate reads it {read}: pass {pass}")
+    format!("symcrys reads it {read}: pass {pass}")
 }
 
 /// The sentence on the argument `name` (`the dimension`, `the family`) of a text that the crate
@@ -210,12 +210,12 @@ pub(crate) fn type_name(value: &Bound<'_, PyAny>) -> String {
 const LARGEST_PART: i64 = i64::MAX;
 
 /// A text on the integers the crate holds, for the refusal of an integer beyond them.
-const INTEGERS: &str = "beyond −2⁶³ to 2⁶³ − 1, the integers that the crate holds";
+const INTEGERS: &str = "beyond −2⁶³ to 2⁶³ − 1, the integers that symcrys holds";
 
 /// A text on the fractions the crate holds, for the refusal of an integer beyond them where a
 /// fraction is asked.
 const FRACTIONS: &str = concat!(
-    "beyond the fractions that the crate holds, ",
+    "beyond the fractions that symcrys holds, ",
     "whose numerator and denominator lie below 2⁶³ in magnitude"
 );
 
@@ -223,7 +223,7 @@ const FRACTIONS: &str = concat!(
 /// denominator of a `Fraction` beyond them.
 const PARTS: &str = concat!(
     "beyond −(2⁶³ − 1) to 2⁶³ − 1, ",
-    "the numerators and denominators of the fractions that the crate holds"
+    "the numerators and denominators of the fractions that symcrys holds"
 );
 
 /// `n` and the noun of what it counts, in the singular for 1 (`1 entry`, `2 rows`).
@@ -900,7 +900,7 @@ pub(crate) fn dimension(n: usize, place: Place<'_>, given_as: GivenAs) -> Result
         GivenAs::Argument => format!("{place} is {n}"),
     };
     Err(Refusal::Value(format!(
-        "{}: {given}, where the crate takes the dimensions 1, 2 and 3",
+        "{}: {given}, where symcrys takes the dimensions 1, 2 and 3",
         place.operation
     )))
 }

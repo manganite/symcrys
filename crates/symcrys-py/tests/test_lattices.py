@@ -235,9 +235,9 @@ def test_the_indices_are_refused_where_the_crate_refuses_them() -> None:
     with pytest.raises(symcrys.ParseError) as unread:
         Uvtw("(2-1-10)")
     assert unread.value.input == "(2-1-10)"
-    with pytest.raises(ValueError, match="^Hkil: 3 indices given, where the crate takes 4$"):
+    with pytest.raises(ValueError, match="^Hkil: 3 indices given, where symcrys takes 4$"):
         Hkil(1, 0, 0)  # type: ignore[call-overload]
-    with pytest.raises(ValueError, match="^Uvtw: 5 indices given, where the crate takes 4$"):
+    with pytest.raises(ValueError, match="^Uvtw: 5 indices given, where symcrys takes 4$"):
         Uvtw(1, 0, -1, 0, 0)  # type: ignore[call-overload]
     # A lone argument that is neither a text nor a number is refused as an index, as an entry of
     # `Uvw` is: a sequence where a number is asked a `ValueError`, another type a `TypeError`.
@@ -549,7 +549,7 @@ def test_a_list_of_operations_is_refused_where_it_holds_no_point_operations_of_o
                                         "not str$"):
         basis.operations_in_bravais_group([SymOp.identity(2), "x"])  # type: ignore[arg-type]
     with pytest.raises(TypeError, match=f"^{question}: entry 0 of operations is an affine "
-                                        "operation without time reversal, where the crate takes "
+                                        "operation without time reversal, where symcrys takes "
                                         "point operations: pass its linear part$"):
         basis.operations_in_bravais_group([SymOp.identity(2, affine=True)])  # type: ignore[arg-type]
     with pytest.raises(TypeError, match=f"^{question}: entry 1 of operations is a point operation "
@@ -577,7 +577,7 @@ def test_a_basis_or_a_cell_is_refused_where_it_is_none() -> None:
     with pytest.raises(ValueError, match="^LatticeBasis: row 1 of basis has 1 entry, where basis "
                                          "has 2 rows: pass a square matrix$"):
         LatticeBasis([[1.0, 0.0], [1.0]])
-    with pytest.raises(ValueError, match="^LatticeBasis: basis has 4 rows, where the crate takes "
+    with pytest.raises(ValueError, match="^LatticeBasis: basis has 4 rows, where symcrys takes "
                                          "the dimensions 1, 2 and 3$"):
         LatticeBasis(np.eye(4))
     with pytest.raises(TypeError, match="^LatticeBasis: basis must be a matrix, a sequence or an "
@@ -823,7 +823,7 @@ def test_the_lattice_basis_of_a_setting_keeps_its_operations() -> None:
         assert np.allclose(rhombohedral, hexagonal_axes @ obverse, atol=1e-15), str(key)
         assert not np.allclose(rhombohedral, hexagonal_axes @ reverse, atol=1e-3)
     for name in ("lattice_basis", "cell_restrictions"):
-        with pytest.raises(TypeError, match=f"^Setting.{name}: the package answers it for the "
+        with pytest.raises(TypeError, match=f"^Setting.{name}: symcrys answers it for the "
                                             "settings of CrystalClass, MagneticPointGroup, "
                                             "PlanePointGroup and LinePointGroup, not of "
                                             "PlaneGroup$"):

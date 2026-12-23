@@ -153,8 +153,9 @@ where
 /// reversal or not.
 ///
 /// Raises `NotFiniteError` for an entry that is not finite, `ValueError` for a matrix that is not
-/// square of 1, 2 or 3 rows, and `TypeError` for an entry that is no number or a time reversal that
-/// is no `bool`.
+/// square of 1, 2 or 3 rows, `OverflowError` for an `int` that no `float` holds exactly, such as
+/// ``2**53 + 1``, and `TypeError` for an entry that is no number or a time reversal that is no
+/// `bool`.
 ///
 /// >>> op = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
 /// >>> op.describe().n, op.time_reversal()
@@ -969,7 +970,8 @@ impl CartesianGroup {
     /// the operations given move a direction otherwise than the exact ones, `InvalidToleranceError`
     /// for a tolerance that is not above 0 and below 1
     /// (`symcrys.tolerances.DIRECTIONS_TOLERANCE_BOUND`), `ValueError` for a direction of another
-    /// dimension, and `TypeError` for one that is no array-like of numbers.
+    /// dimension, `OverflowError` for an `int` that no `float` holds exactly, such as
+    /// ``2**53 + 1``, and `TypeError` for a direction that is no array-like of numbers.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> group = CrystalClass.Mmm.standard_setting().cartesian_group()

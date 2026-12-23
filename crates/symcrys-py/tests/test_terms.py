@@ -35,6 +35,9 @@ RUST = [
     ),
 ]
 
+# In a message the library is symcrys, not the crate (GUIDE.md §5); so it is in a docstring.
+CRATE = re.compile(r"\bcrates?\b")
+
 
 # What names a document for the development of the bindings, or a rule or a decision of one.
 DEVELOPMENT = re.compile(
@@ -67,6 +70,24 @@ def strings_of_the_layer() -> list[tuple[str, str]]:
     return found
 
 
+def messages_of_the_layer() -> list[tuple[str, str]]:
+    """Every string that a statement `raise` of the modules of the layer holds, with the name of its
+    file."""
+    found = []
+    for entry in sorted(resources.files("symcrys").iterdir(), key=lambda e: e.name):
+        if not entry.name.endswith(".py"):
+            continue
+        for raised in ast.walk(ast.parse(entry.read_text(encoding="utf-8"))):
+            if isinstance(raised, ast.Raise):
+                found += [
+                    (entry.name, node.value)
+                    for node in ast.walk(raised)
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                ]
+    assert found
+    return found
+
+
 def test_the_docstrings_name_no_item_of_rust() -> None:
     found = [
         f"{name}: {s}"
@@ -93,6 +114,13 @@ def test_the_docstrings_and_the_layer_name_no_document_for_the_development() -> 
     assert not found, "\n".join(found)
 
 
+def test_the_docstrings_and_the_messages_call_the_library_symcrys() -> None:
+    texts = [(name, item.__doc__ or "") for name, item, _ in documented()]
+    texts += strings_of_the_native_module() + messages_of_the_layer()
+    found = [f"{name}: {text}" for name, text in texts if CRATE.search(text)]
+    assert not found, "\n".join(found)
+
+
 def test_single_backticks_hold_a_name_of_python() -> None:
     # One rule for the docstrings: a name of Python (a class, a function, an argument, a module) in
     # single backticks, anything else, code, a text, a symbol or a formula, in double ones.
@@ -108,16 +136,27 @@ def test_single_backticks_hold_a_name_of_python() -> None:
     assert not found, "\n".join(found)
 
 
-def test_the_texts_of_the_native_module_name_no_item_of_rust() -> None:
-    # Every string literal of the native module: its refusals, and the names it reads.
+def strings_of_the_native_module() -> list[tuple[str, str]]:
+    """Every string literal of the native module, its refusals and the names it reads, with the
+    name of its file."""
     found = []
     literal = re.compile(r'"((?:[^"\\]|\\.)*)"', re.S)
     for source in sorted(SOURCES.glob("*.rs")):
         code = "\n".join(
-            line for line in source.read_text(encoding="utf-8").splitlines()
+            line
+            for line in source.read_text(encoding="utf-8").splitlines()
             if not line.lstrip().startswith("//")
         )
-        for m in literal.finditer(code):
-            text = re.sub(r"\\\n\s*", "", m.group(1))
-            found += [f"{source.name}: {s}" for s in spellings_of_rust(text)]
+        found += [
+            (source.name, re.sub(r"\\\n\s*", "", m.group(1))) for m in literal.finditer(code)
+        ]
+    return found
+
+
+def test_the_texts_of_the_native_module_name_no_item_of_rust() -> None:
+    found = [
+        f"{file}: {s}"
+        for file, text in strings_of_the_native_module()
+        for s in spellings_of_rust(text)
+    ]
     assert not found, "\n".join(found)

@@ -834,7 +834,7 @@ export class Identified<K extends PointGroupKey> {
     correspondence: readonly number[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('Identified: a group is identified by the crate, as pointGroup() of a site symmetry');
+      throw new TypeError('Identified: a group is identified by symcrys, as pointGroup() of a site symmetry');
     }
     this.#key = key;
     this.#setting = setting;

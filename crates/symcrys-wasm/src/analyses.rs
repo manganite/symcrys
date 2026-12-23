@@ -199,7 +199,7 @@ fn description_made<const N: usize>(
     if symbol.parse::<OperationDescription<N>>().ok() != Some(d) {
         return Err(Refusal::Range(format!(
             "{operation}: the fields are not the description of a point operation of dimension {N} \
-             as the crate writes one: written as {symbol}, they do not read back as they are"
+             as symcrys writes one: written as {symbol}, they do not read back as they are"
         )));
     }
     Flat::of(&DescriptionParts::of(&d, operation)?, operation)

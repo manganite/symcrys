@@ -302,8 +302,10 @@ test('a method of the point groups is refused for a group with translations, and
     TypeError,
     'Setting.crystalForms: is asked of the settings of a point group without time reversal; this is a setting of the family PlaneGroup',
   );
-  throwsError(() => p2mm.siteSymmetry(new Uvw(1, 0)), TypeError, operation('siteSymmetry'));
-  throwsError(() => p2mm.orbit(new Uvw(1, 0)), TypeError, operation('orbit'));
+  // Both methods answer for a point here, so that the refusal names the direction.
+  const direction = (name) => `Setting.${name}: a lattice direction or a face is asked of the settings of a point group; this is a setting of the family PlaneGroup: ask its pointGroupMap()`;
+  throwsError(() => p2mm.siteSymmetry(new Uvw(1, 0)), TypeError, direction('siteSymmetry'));
+  throwsError(() => p2mm.orbit(new Uvw(1, 0)), TypeError, direction('orbit'));
   throwsError(() => CrystalClass.of('m').standardSetting().pointGroup(), TypeError);
   const mm2 = PlanePointGroup.of('2mm').standardSetting();
   for (const name of ['asymmetricUnit', 'pointGroup', 'symmetryElementsIn']) {

@@ -407,7 +407,7 @@ pub(crate) const fn assert_small<const N: usize>() {
     const {
         assert!(
             N >= 1 && N <= LARGEST_DIMENSION,
-            "the crate computes in one, two and three dimensions"
+            "symcrys computes in one, two and three dimensions"
         );
     };
 }

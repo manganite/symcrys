@@ -62,7 +62,8 @@ where
 /// Raises `SingularError` for a zero edge vector, for edge vectors on one line or in one plane, or
 /// so nearly that V/(abc) is at most 10⁻⁶ (`symcrys.tolerances.FLAT_CELL_RATIO`), `NotFiniteError`
 /// for an entry that is not finite, `OutOfRangeError` for an edge longer than the largest `float`,
-/// `ValueError` for a matrix of another shape, and `TypeError` for an entry that is no number.
+/// `ValueError` for a matrix of another shape, `OverflowError` for an `int` that no `float` holds
+/// exactly, such as ``2**53 + 1``, and `TypeError` for an entry that is no number.
 ///
 /// >>> basis = LatticeBasis([[2.0, 0.0], [0.0, 3.0]])
 /// >>> basis.metric()
@@ -389,7 +390,7 @@ fn point_kind(operations: &[AnyOp], n: usize, place: Place<'_>) -> Result<bool> 
         let at = place.entry(i);
         if affine {
             return Err(Refusal::Type(format!(
-                "{}: {at} is {}, where the crate takes point operations: pass its linear part",
+                "{}: {at} is {}, where symcrys takes point operations: pass its linear part",
                 place.operation,
                 kind_text(magnetic, affine)
             )));

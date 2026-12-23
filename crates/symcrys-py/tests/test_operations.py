@@ -283,7 +283,7 @@ def test_the_refusals_of_an_operation() -> None:
         SymOp([[2]])
     with pytest.raises(ValueError, match="pass a square matrix"):
         SymOp([[1, 0], [0]])
-    with pytest.raises(ValueError, match="the crate takes the dimensions 1, 2 and 3"):
+    with pytest.raises(ValueError, match="symcrys takes the dimensions 1, 2 and 3"):
         SymOp.identity(4)
     with pytest.raises(TypeError, match="time_reversal must be a bool, not int"):
         SymOp([[1]], time_reversal=1)  # type: ignore[call-overload]
@@ -313,21 +313,21 @@ def test_a_text_of_another_kind_is_refused_with_the_options_the_crate_reads_it_w
     with pytest.raises(symcrys.ParseError) as raised:
         SymOp.parse("x,y,z+1/2")
     assert str(raised.value).endswith(
-        "; the crate reads it as an affine operation without time reversal: pass affine=True"
+        "; symcrys reads it as an affine operation without time reversal: pass affine=True"
     )
     with pytest.raises(symcrys.ParseError) as raised:
         SymOp.parse("x,-y,-1")
     assert str(raised.value).endswith(
-        "; the crate reads it as a point operation of a magnetic group: pass magnetic=True"
+        "; symcrys reads it as a point operation of a magnetic group: pass magnetic=True"
     )
     with pytest.raises(symcrys.ParseError) as raised:
         SymOp.parse("x,y", magnetic=True)
     assert str(raised.value).endswith(
-        "; the crate reads it as a point operation without time reversal: pass magnetic=False"
+        "; symcrys reads it as a point operation without time reversal: pass magnetic=False"
     )
     with pytest.raises(symcrys.ParseError) as raised:
         SymOp.parse("x,y,q")
-    assert "; the crate reads it" not in str(raised.value)
+    assert "; symcrys reads it" not in str(raised.value)
 
 
 # Indices.
@@ -363,7 +363,7 @@ def test_the_refusals_of_the_indices() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         Hkl("(12)", dimension=3)
     assert str(raised.value).endswith(
-        "; the crate reads it in the dimension 1 or 2: pass one of them as the dimension"
+        "; symcrys reads it in the dimension 1 or 2: pass one of them as the dimension"
     )
     # Digits side by side with a leading zero are indices of one digit each: no single index of
     # a line, which the crate writes without it.
@@ -381,7 +381,7 @@ def test_the_refusals_of_the_indices() -> None:
     ):
         with pytest.raises(symcrys.ParseError) as raised:
             refused()
-        assert str(raised.value).endswith(f"; the crate reads it {read}")
+        assert str(raised.value).endswith(f"; symcrys reads it {read}")
     assert Uvw("[100]", dimension=1) == Uvw(100) and Uvw("[001]", dimension=3) == Uvw(0, 0, 1)
     # An index 0 with a sign is read in no dimension, so that no dimension is named.
     for text in ("[-0]", "[1-0]"):
@@ -429,7 +429,7 @@ def test_the_refusals_of_the_symbolic_indices() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         SymbolicIndices("h,k", dimension=3)
     assert str(raised.value).endswith(
-        "; the crate reads it in the dimension 2: pass 2 as the dimension"
+        "; symcrys reads it in the dimension 2: pass 2 as the dimension"
     )
     with pytest.raises(TypeError):
         SymbolicIndices("h,k,l")  # type: ignore[call-arg]
@@ -451,9 +451,9 @@ def test_a_description_has_the_fields_of_its_seitz_symbol() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         OperationDescription("m_10", dimension=3)
     assert str(raised.value).endswith(
-        "; the crate reads it in the dimension 2: pass 2 as the dimension"
+        "; symcrys reads it in the dimension 2: pass 2 as the dimension"
     )
-    with pytest.raises(ValueError, match="where the crate takes the dimensions"):
+    with pytest.raises(ValueError, match="where symcrys takes the dimensions"):
         OperationDescription("1", dimension=4)
 
 
@@ -491,7 +491,7 @@ def test_the_refusals_of_a_setting_and_of_a_key() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         Setting(PlanePointGroup, "-3m")
     assert str(raised.value).endswith(
-        "; the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them "
+        "; symcrys reads it in the family CrystalClass or MagneticPointGroup: pass one of them "
         "as the family"
     )
     with pytest.raises(TypeError, match="a value of symcrys.crystal_classes.CrystalClass"):
@@ -528,7 +528,7 @@ def test_a_question_for_another_family_is_refused() -> None:
         Setting(PlanePointGroup, "4mm").axes,  # type: ignore[misc]
         Setting(LinePointGroup, "m").unique_axis,  # type: ignore[misc]
     ):
-        with pytest.raises(TypeError, match="the package answers it for the settings of "
+        with pytest.raises(TypeError, match="symcrys answers it for the settings of "
                                              "CrystalClass and MagneticPointGroup, not of"):
             question()
     s = CrystalClass.Mmm.standard_setting()

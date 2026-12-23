@@ -320,7 +320,7 @@ export class OperationDescription {
   private constructor(token: typeof GIVEN, parts: DescriptionParts) {
     if (token !== GIVEN) {
       throw new TypeError(
-        'OperationDescription: a description is made by the crate: OperationDescription.parse(' +
+        'OperationDescription: a description is made by symcrys: OperationDescription.parse(' +
           'text, dimension), or describeOperations() of a setting',
       );
     }

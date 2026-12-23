@@ -413,18 +413,18 @@ def test_the_boundary_refuses_input_of_another_type_or_shape() -> None:
         ),
         (
             ValueError,
-            "CoordinateChange: linear has 4 rows, where the crate takes the dimensions 1, 2 and 3",
+            "CoordinateChange: linear has 4 rows, where symcrys takes the dimensions 1, 2 and 3",
             lambda: change(np.eye(4, dtype=np.int64), [0] * 4),
         ),
         (
             ValueError,
-            "CoordinateChange.from_linear: linear has 0 rows, where the crate takes the dimensions "
+            "CoordinateChange.from_linear: linear has 0 rows, where symcrys takes the dimensions "
             "1, 2 and 3",
             lambda: change.from_linear([]),
         ),
         (
             ValueError,
-            "CoordinateChange.identity: dimension is 0, where the crate takes the dimensions 1, 2 "
+            "CoordinateChange.identity: dimension is 0, where symcrys takes the dimensions 1, 2 "
             "and 3",
             lambda: change.identity(0),
         ),
@@ -462,14 +462,14 @@ def test_integers_and_fractions_beyond_the_crate_are_an_overflow() -> None:
     # refused as the crate's overflow, named by the function as the caller called it.
     # A part of a fraction is named as it is read, also where a subclass gives it.
     at = "CoordinateChange: entry 0 of row 0 of linear is "
-    integers = "the integers that the crate holds: pass an integer within them"
+    integers = "the integers that symcrys holds: pass an integer within them"
     fractions = (
-        "beyond the fractions that the crate holds, whose numerator and denominator lie below "
+        "beyond the fractions that symcrys holds, whose numerator and denominator lie below "
         "2⁶³ in magnitude"
     )
     parts = (
-        "beyond −(2⁶³ − 1) to 2⁶³ − 1, the numerators and denominators of the fractions that the "
-        "crate holds: pass a fraction whose parts lie within them"
+        "beyond −(2⁶³ − 1) to 2⁶³ − 1, the numerators and denominators of the fractions that "
+        "symcrys holds: pass a fraction whose parts lie within them"
     )
     cases: list[tuple[list[list[int | Fraction]], str]] = [
         ([[2**63]], f"{at}9223372036854775808, beyond −2⁶³ to 2⁶³ − 1, {integers}"),

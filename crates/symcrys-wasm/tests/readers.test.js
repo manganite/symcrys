@@ -320,7 +320,7 @@ test('the readers refuse lists without entries or of other counts, and parts of 
     [() => AsymmetricUnit.fromJSON({ ...unit, inequalities: [] }), 'AsymmetricUnit.fromJSON: inequalities holds at least one entry'],
     [
       () => AsymmetricUnit.fromJSON({ ...unit, inequalities: [{ coefficients: [1, 0, 0, 0], bound: 0 }, ...unit.inequalities.slice(1)] }),
-      'AsymmetricUnit.fromJSON: there are 4 entries in coefficients of entry 0 of inequalities, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis',
+      'AsymmetricUnit.fromJSON: there are 4 entries in coefficients of entry 0 of inequalities, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis',
     ],
     [
       () => MagneticWyckoffPosition.fromJSON({ ...magnetic, moments: [...magnetic.moments, magnetic.moments[0]] }),
@@ -512,7 +512,7 @@ test('a list of operations that make no group names the entry as its form writes
   const one = new CartesianOp([[1]]);
   const kind = 'is no operation of a group with translations: pass affine operations without time reversal';
   const same = 'the operations of a group are of one dimension';
-  const reversal = 'the operations of a group are all without or all with time reversal';
+  const reversal = 'the operations of a group are all of one kind: pass timeReversal for each of them or for none';
   const cases = [];
   for (const [reader, field] of [[AffineGroup, 'operations'], [PointGroupMap, 'group']]) {
     const read = (...ops) => () => reader.fromJSON(form({ [field]: ops }));
@@ -524,13 +524,13 @@ test('a list of operations that make no group names the entry as its form writes
   }
   const read = (...ops) => () => CartesianGroup.fromJSON(form({ operations: ops }));
   cases.push(
-    [read(plain, magnetic), TypeError, `CartesianGroup.fromJSON: entry 1 of operations is given with time reversal, entry 0 of operations without: ${reversal}`],
-    [read(magnetic, plain), TypeError, `CartesianGroup.fromJSON: entry 1 of operations is given without time reversal, entry 0 of operations with: ${reversal}`],
+    [read(plain, magnetic), TypeError, `CartesianGroup.fromJSON: entry 1 of operations is an operation of a magnetic group, entry 0 of operations one without time reversal: ${reversal}`],
+    [read(magnetic, plain), TypeError, `CartesianGroup.fromJSON: entry 1 of operations is one without time reversal, entry 0 of operations an operation of a magnetic group: ${reversal}`],
     [read(plain, one), RangeError, `CartesianGroup.fromJSON: entry 1 of operations is of dimension 1, entry 0 of operations of dimension 2: ${same}`],
     [read(), RangeError, 'CartesianGroup.fromJSON: operations holds at least one entry'],
     [() => new AffineGroup([affine, point]), TypeError, `AffineGroup: operation 1 ${kind}`],
     [() => new AffineGroup([affine, line]), RangeError, `AffineGroup: operation 1 is of dimension 1, operation 0 of dimension 2: ${same}`],
-    [() => new CartesianGroup([plain, magnetic]), TypeError, `CartesianGroup: operation 1 is given with time reversal, operation 0 without: ${reversal}`],
+    [() => new CartesianGroup([plain, magnetic]), TypeError, `CartesianGroup: operation 1 is an operation of a magnetic group, operation 0 one without time reversal: ${reversal}`],
     [() => new CartesianGroup([plain, one]), RangeError, `CartesianGroup: operation 1 is of dimension 1, operation 0 of dimension 2: ${same}`],
     [() => new AffineGroup([]), RangeError, 'AffineGroup: the list of operations is empty, and the dimension is that of the operations: pass at least the identity'],
   );
@@ -620,7 +620,7 @@ test('the parts of a rational in a list are refused by the entry they are parts 
 
 test('a description is read of the fields that the crate reads back from the symbol it writes of them', () => {
   const no = (n, symbol) =>
-    `the fields are not the description of a point operation of dimension ${n} as the crate writes one: written as ${symbol}, they do not read back as they are`;
+    `the fields are not the description of a point operation of dimension ${n} as symcrys writes one: written as ${symbol}, they do not read back as they are`;
   const axis = (...indices) => ({ axis: { indices } });
   for (const [fields, message] of [
     // The zero direction, an axis of the identity, a reflection without its normal, an axis not
@@ -895,7 +895,7 @@ test('a point of a JSON form is read by one reader, in every reader of a point',
     assert.throws(() => reader(0.5), new TypeError(`${operation}: ${name} must be an array, not number`));
     assert.throws(() => reader([0.5, half]), new TypeError(`${operation}: the coordinates of ${name} must be all numbers or all JSON forms of Rationals`));
     assert.throws(() => reader([0.5, Infinity]), new RangeError(`${operation}: entry 1 of ${name} is not finite`));
-    assert.throws(() => reader([0, 0, 0, 0]), new RangeError(`${operation}: there are 4 entries in ${name}, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis`));
+    assert.throws(() => reader([0, 0, 0, 0]), new RangeError(`${operation}: there are 4 entries in ${name}, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis`));
   }
 });
 

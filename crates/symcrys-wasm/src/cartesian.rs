@@ -137,14 +137,18 @@ fn kind_of_list(
     let n = dimension_of_list(ops, GivenOp::dimension, listed, operation)?;
     let magnetic = ops.first().is_some_and(GivenOp::is_magnetic);
     if let Some(i) = ops.iter().position(|op| op.is_magnetic() != magnetic) {
+        let (of_magnetic, plain) = (
+            "an operation of a magnetic group",
+            "one without time reversal",
+        );
         let (this, first) = if magnetic {
-            ("without", "with")
+            (plain, of_magnetic)
         } else {
-            ("with", "without")
+            (of_magnetic, plain)
         };
         return Err(Refusal::Type(format!(
-            "{operation}: {} is given {this} time reversal, {} {first}: the operations of a group \
-             are all without or all with time reversal",
+            "{operation}: {} is {this}, {} {first}: the operations of a group are all of one \
+             kind: pass timeReversal for each of them or for none",
             listed.entry(i),
             listed.entry(0)
         )));

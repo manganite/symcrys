@@ -176,6 +176,11 @@ test('an eigensymmetry is written, read and read back from JSON by the crate', (
   throwsKind(() => Eigensymmetry.parse('∞'), 'Parse');
   throwsError(() => Eigensymmetry.format({ kind: 'Sphere' }), TypeError);
   throwsError(() => Eigensymmetry.format({ kind: 'Class', crystalClass: 'x' }), TypeError);
+  throwsError(
+    () => Eigensymmetry.format({ kind: 'Class' }),
+    TypeError,
+    'Eigensymmetry.format: crystalClass of x must be an instance of CrystalClass, not undefined',
+  );
   throwsError(() => Eigensymmetry.fromJSON('∞m'), TypeError);
   throwsError(() => Eigensymmetry.fromJSON({ kind: 'Class' }), TypeError);
 });

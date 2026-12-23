@@ -379,15 +379,15 @@ to them.
   what the crate chooses by a type (the kind of `SymOp.parse`, the dimension of
   `parse(text, dimension)`, the family of `Setting.parse`), the binding asks the crate whether it
   reads the input with another value of it and, where it does, writes after the crate's text,
-  which it does not change, `; the crate reads it <as what>: pass <what>`, the values written as
-  the caller writes them in its language (`; the crate reads it as a point operation of a
-  magnetic group: pass { magnetic: true }`, Python `pass magnetic=True`; `; the crate reads it as
+  which it does not change, `; symcrys reads it <as what>: pass <what>`, the values written as
+  the caller writes them in its language (`; symcrys reads it as a point operation of a
+  magnetic group: pass { magnetic: true }`, Python `pass magnetic=True`; `; symcrys reads it as
   an affine operation without time reversal: pass { affine: true }`, Python `pass affine=True`;
-  `; the crate reads it in
+  `; symcrys reads it in
   the dimension 1 or 2: pass one of them as the dimension`); kind and data stay the crate's. One
   function of each binding appends the sentence, and every such sentence passes through it. A
   sentence states how the crate reads the input, also against an option the caller gave
-  (`SymOp.parse('x,y,z', { magnetic: true })`: `…; the crate reads it as a point operation
+  (`SymOp.parse('x,y,z', { magnetic: true })`: `…; symcrys reads it as a point operation
   without time reversal: pass { magnetic: false }`), after the crate's own description of the text
   it expects. The cases are: the kind of `SymOp.parse` (`affine`, `magnetic`); the dimension of
   `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndex`, `SymbolicIndices` and

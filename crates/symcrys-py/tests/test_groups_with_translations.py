@@ -244,7 +244,7 @@ def test_a_key_is_read_in_its_family_only() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         Setting(PlaneGroup, "p211")
     assert str(raised.value).endswith(
-        "; the crate reads it in the family FriezeGroup: pass FriezeGroup as the family"
+        "; symcrys reads it in the family FriezeGroup: pass FriezeGroup as the family"
     )
     with pytest.raises(symcrys.UnknownSettingError):
         PlaneGroup.P2.setting(2)
@@ -342,7 +342,7 @@ def test_describe_is_asked_of_an_affine_operation_without_time_reversal() -> Non
     with pytest.raises(TypeError) as point:
         SymOp.parse("-x,y").describe()  # type: ignore[misc]
     assert str(point.value) == (
-        "SymOp.describe: the crate describes an affine operation without time reversal, where "
+        "SymOp.describe: symcrys describes an affine operation without time reversal, where "
         "this one is a point operation without time reversal"
     )
     with pytest.raises(TypeError, match="this one is an affine operation of a magnetic group"):
@@ -682,7 +682,7 @@ def test_coordinates_are_read_and_written_as_print_writes_them() -> None:
         Coordinates([[1, 0], [0, 1]], [0])
     with pytest.raises(TypeError, match="must be an int or a Fraction, not float"):
         Coordinates([[1]], [0.5])  # type: ignore[list-item]
-    with pytest.raises(ValueError, match="the crate takes the dimensions 1, 2 and 3"):
+    with pytest.raises(ValueError, match="symcrys takes the dimensions 1, 2 and 3"):
         Coordinates.from_linear(np.identity(4, dtype=np.int64))
     with pytest.raises(symcrys.OverflowError):
         Coordinates([[1]], [Fraction(1, 2**63)])
@@ -736,10 +736,10 @@ def test_the_refusals_of_the_questions_of_points() -> None:
     with pytest.raises(TypeError) as direction:
         p4mm.site_symmetry(Uvw(1, 0))  # type: ignore[call-overload]
     assert str(direction.value) == (
-        "Setting.site_symmetry: the package answers it of a Uvw for the settings of "
+        "Setting.site_symmetry: symcrys answers it of a Uvw for the settings of "
         "CrystalClass, MagneticPointGroup, PlanePointGroup and LinePointGroup, not of PlaneGroup"
     )
-    with pytest.raises(TypeError, match="Setting.orbit: the package answers it of an Hkl"):
+    with pytest.raises(TypeError, match="Setting.orbit: symcrys answers it of an Hkl"):
         p4mm.orbit(Hkl(1, 0))  # type: ignore[call-overload]
     # The questions of points, as a caller of any types calls them.
     questions: list[Any] = [p4mm.site_symmetry, p4mm.orbit, p4mm.wyckoff_position,
@@ -784,17 +784,17 @@ def test_the_refusals_of_the_questions_of_points() -> None:
         p4mm.wyckoff_distances([0])
     # A question of one kind of family asked of another.
     for name in ("asymmetric_unit", "point_group"):
-        with pytest.raises(TypeError, match=f"Setting.{name}: the package answers it for the "
+        with pytest.raises(TypeError, match=f"Setting.{name}: symcrys answers it for the "
                                             "settings of PlaneGroup, FriezeGroup and LineGroup, "
                                             "not of PlanePointGroup"):
             getattr(m, name)()
-    with pytest.raises(TypeError, match="Setting.symmetry_elements_in: the package answers it"):
+    with pytest.raises(TypeError, match="Setting.symmetry_elements_in: symcrys answers it"):
         m.symmetry_elements_in([0, 0], [1, 1])  # type: ignore[misc]
-    with pytest.raises(TypeError, match="Setting.crystal_forms: the package answers it for the "
+    with pytest.raises(TypeError, match="Setting.crystal_forms: symcrys answers it for the "
                                         "settings of CrystalClass, PlanePointGroup and "
                                         "LinePointGroup, not of PlaneGroup"):
         p4mm.crystal_forms()  # type: ignore[misc]
-    with pytest.raises(TypeError, match="Setting.symbol_positions: the package answers it for the "
+    with pytest.raises(TypeError, match="Setting.symbol_positions: symcrys answers it for the "
                                         "settings of CrystalClass, MagneticPointGroup, "
                                         "PlanePointGroup and LinePointGroup, not of PlaneGroup"):
         p4mm.symbol_positions()  # type: ignore[misc]

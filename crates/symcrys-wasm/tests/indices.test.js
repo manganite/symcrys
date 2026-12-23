@@ -115,7 +115,7 @@ test('equality and order are those of the crate', () => {
 
 test('the boundary refuses indices of another type, number or range', () => {
   throwsError(() => new Hkl(), RangeError,
-    'Hkl: there are 0 entries in the indices, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis');
+    'Hkl: there are 0 entries in the indices, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis');
   throwsError(() => new Uvw(1, 2, 3, 4), RangeError);
   throwsError(() => new Hkl(1.5), TypeError, 'Hkl: entry 0 of the indices must be an integer, not 1.5');
   throwsError(() => new Uvw('1'), TypeError, 'Uvw: entry 0 of the indices must be a number, not string');
@@ -127,13 +127,13 @@ test('the boundary refuses indices of another type, number or range', () => {
   throwsKind(() => new Uvtw(1, 1, 0, 0), 'InvalidInput');
   throwsKind(() => new Hkil(-(2 ** 53), 0, 2 ** 53, 0), 'Overflow');
   throwsError(() => new Hkl(1, 0).toHkil(), RangeError,
-    'Hkl.toHkil: the crate has this for indices of dimension 3 only, not of dimension 2');
+    'Hkl.toHkil: symcrys has this for indices of dimension 3 only, not of dimension 2');
   throwsError(() => new Uvw(1).toUvtw(), RangeError,
-    'Uvw.toUvtw: the crate has this for indices of dimension 3 only, not of dimension 1');
+    'Uvw.toUvtw: symcrys has this for indices of dimension 3 only, not of dimension 1');
   throwsError(() => new Hkl(1, 0, 0).zoneAxis(new Hkl(1, 0)), RangeError,
     'Hkl.zoneAxis: the other face is of dimension 2, and the dimension is 3: pass one of dimension 3');
   throwsError(() => Hkl.parse('(1-1)', 4), RangeError,
-    'Hkl.parse: the dimension is 4, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3');
+    'Hkl.parse: the dimension is 4, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3');
   throwsError(() => Hkl.parse('(1-1)', 2.5), TypeError, 'Hkl.parse: the dimension must be an integer, not 2.5');
   throwsError(() => Uvw.parse(110, 3), TypeError, 'Uvw.parse: the text must be a string, not number');
 });
