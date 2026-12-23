@@ -324,7 +324,8 @@ def _class_page(full: str, item: type) -> str:
     if own.methods:
         parts.append(".. rubric:: Methods\n")
         parts.append(_table((f"{item.__name__}.{n}" for n in own.methods), signatures=True))
-        parts.append(_menu(f"{full}.{n}" for n in own.methods))
+        # A method stands below its class, by its name alone.
+        parts.append(_menu(f"{n} <{full}.{n}>" for n in own.methods))
     # Those of an error stand in its docstring (`exported_data.py`).
     if (own.attributes or own.properties) and not issubclass(item, Exception):
         parts.append(".. rubric:: Attributes\n")
