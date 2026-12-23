@@ -255,8 +255,8 @@ to them.
   package has modules of its own language for what the generated code cannot be, which delegate
   every question to the native module, compute nothing, and are part of the binding and of its
   audit (`docs/process/audits.md`, the audit **Bindings**). In Python (a mixed maturin project): the
-  enums with `_missing_` (rules K and E), the classes of rule D, the generic classes of rule G, which are
-  Python classes delegating to native ones, and the exception classes of rule X
+  enums with `_missing_` (rules K and E), the classes of rule D, the generic classes of rule G,
+  which are Python classes delegating to native ones, and the exception classes of rule X
   (`OverflowError` has two bases). A native class that is itself generic needs
   `__class_getitem__`, so that it is subscriptable at run time and `stubtest` accepts the stubs.
   In TypeScript: the classes, their generics and overloads (rules G and S), the singletons of the

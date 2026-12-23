@@ -27,7 +27,7 @@ How a change is made; the rules it keeps are in [`GUIDE.md`](../../GUIDE.md).
   `tests/missing.txt`, and a change of the variants of a key or enumeration writes
   `crates/members.txt` anew. Binding an item removes its line; a new public item of a type not
   yet bound is added to the lists in the pull request that adds it. Otherwise the lists only
-  shrink.
+  shrink; they are empty.
 - **Timings.** A change in the code of a call that a case of `benches/timings.rs` times runs that
   case before and after the change (`cargo bench --bench timings -- --case N`, N its place in the
   list of cases from 0), alternating, until each difference is within the scatter of the runs or
@@ -65,7 +65,8 @@ request for an issue, which then stands in place of the item and of the epic.
 
 - `references/` is the test oracle; `tests/pins/` is a regression test of results (`GUIDE.md` §6).
   Tables are not derived again from the primary PDFs unless the maintainer asks for it.
-- The handling of literature is that of symcrys: its `CLAUDE.md`, "Literature and sources" (the
-  Zotero collection, the sources to consult before a question of convention or group theory, where
-  each source is and how its printed pages are counted, how print is read). A source cited here for
-  the first time is added to the Zotero collection as described there.
+- The handling of literature is that of symcrys: its `CLAUDE.md`, "Literature and sources", the one
+  section of that file that holds here (the Zotero collection, the sources to consult before a
+  question of convention or group theory, where each source is and how its printed pages are
+  counted, how print is read). A source cited here for the first time is added to the Zotero
+  collection as described there.

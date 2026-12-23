@@ -209,8 +209,8 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   # Stages the version: npm publishes it once it is approved there with the second factor
-  # (docs/process/releases.md). The trusted publisher allows nothing but staging; the environment needs
-  # no reviewer of its own, and binds the token to the tags of releases.
+  # (docs/process/releases.md). The trusted publisher allows nothing but staging; the environment
+  # needs no reviewer of its own, and binds the token to the tags of releases.
   npm:
     needs: [gates, python-package, npm-package]
     if: github.event_name == 'push'

@@ -15,8 +15,8 @@ the environments first.
 | crates.io, PyPI      | a trusted publisher: this repository, the workflow `release.yml`, the environment `crates-io` or `pypi`; at crates.io once the first version is there (below) |
 | npm                  | a trusted publisher: this repository, the workflow `release.yml`, the environment `npm`, allowed to stage only; a new one expires unless it publishes within two days, so it is made shortly before the tag |
 
-1. Before it: the check of symcrys (below), and the audits where the maintainer asks for them
-   ([`audits.md`](audits.md)), their findings fixed or recorded in issues.
+1. Before it: the check of symcrys (below); for 0.18.0 the audits, for a later release only where the
+   maintainer asks for them ([`audits.md`](audits.md)); their findings fixed or recorded in issues.
 2. Release pull request: `version` in `[workspace.package]` of `Cargo.toml` (and `Cargo.lock` by
    `cargo update --workspace`) and in `crates/symcrys-wasm/package.json` (and its
    `package-lock.json` by `npm version X.Y.Z --no-git-tag-version` there, and
@@ -29,7 +29,7 @@ the environments first.
    `gh workflow run release.yml --ref <branch>` rehearses the release: all of step 4 but what
    publishes.
 3. After the merge: `git fetch origin`, check that `origin/main` is the merge commit of the release
-   pull request, then, on the maintainer's OK,
+   pull request, then, on the maintainer's OK and with the address of `AGENTS.md`,
    `git tag -a vX.Y.Z -m "symcrys X.Y.Z" origin/main && git push origin vX.Y.Z`.
 4. The tag starts the workflow `release` (`.github/workflows/release.yml`): every gate, the wheels,
    the source distribution and the npm tarball, built and tested. It then publishes by trusted

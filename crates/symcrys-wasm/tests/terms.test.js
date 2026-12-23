@@ -36,7 +36,7 @@ const RUST = [
 ];
 
 /** What names a document for the development of the bindings, or a rule or a decision of one. */
-const DEVELOPMENT = /\b(?:MAPPING|GUIDE|AGENTS|CLAUDE)\.md\b|\brules? [A-Z]\b|\bdecisions? \d/g;
+const DEVELOPMENT = /\b(?:MAPPING|GUIDE|AGENTS|CLAUDE)\.md\b|\bdocs\/process\/|\brules? [A-Z]\b|\bdecisions? \d/g;
 
 /** The spellings of Rust in `text`, each as what it is and the line where it stands. */
 function spellingsOfRust(text) {
