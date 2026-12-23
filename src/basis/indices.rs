@@ -282,6 +282,11 @@ fn fit(v: i128, operation: &'static str) -> Result<i64> {
     fit_i64(v).ok_or(Error::Overflow { operation })
 }
 
+/// −(a + b), exactly: the third index of hexagonal axes of the first two.
+fn minus_sum(a: i64, b: i64) -> i128 {
+    -(i128::from(a) + i128::from(b))
+}
+
 /// Refuses all zeros and an index of magnitude 2⁶³.
 fn check<const N: usize>(v: &[i64; N], operation: &'static str) -> Result<()> {
     if v.contains(&i64::MIN) {
@@ -424,8 +429,8 @@ fn four(indices: [i64; 4], operation: &'static str, reason: &'static str) -> Res
     if indices.contains(&i64::MIN) {
         return Err(Error::Overflow { operation });
     }
-    let [a, b, c, _] = indices.map(i128::from);
-    if c != -(a + b) {
+    let [a, b, c, _] = indices;
+    if i128::from(c) != minus_sum(a, b) {
         return Err(Error::InvalidInput { operation, reason });
     }
     Ok(indices)
@@ -677,7 +682,7 @@ impl<const N: usize> SymbolicIndex<N> {
     /// The form −(self + other), the index i of hexagonal axes of the forms h and k; `operation`
     /// names the method in its errors.
     fn negated_sum(&self, other: &Self, operation: &'static str) -> Result<Self> {
-        let minus_sum = |a: i64, b: i64| fit(-(i128::from(a) + i128::from(b)), operation);
+        let minus_sum = |a, b| fit(minus_sum(a, b), operation);
         let mut coefficients = [0; N];
         for (c, (&a, &b)) in coefficients
             .iter_mut()
@@ -690,16 +695,14 @@ impl<const N: usize> SymbolicIndex<N> {
 
     /// Whether the form is −(h + k) of the forms `h` and `k`, exactly.
     fn is_negated_sum(&self, h: &Self, k: &Self) -> bool {
-        let is_minus_sum =
-            |i: i64, h: i64, k: i64| i128::from(i) == -(i128::from(h) + i128::from(k));
+        let is_minus_sum = |i, h, k| i128::from(i) == minus_sum(h, k);
         is_minus_sum(self.constant, h.constant, k.constant)
             && (0..N)
                 .all(|n| is_minus_sum(self.coefficients[n], h.coefficients[n], k.coefficients[n]))
     }
 
-    /// The exact value for the values h, k, l of `values`; `operation` names the method in its
-    /// errors.
-    fn value_i128(&self, values: Hkl<N>, operation: &'static str) -> Result<i128> {
+    /// The value for the values h, k, l of `values`; `operation` names the method in its errors.
+    fn value_in(&self, values: Hkl<N>, operation: &'static str) -> Result<i64> {
         let mut sum = i128::from(self.constant);
         for (&coefficient, &v) in self.coefficients.iter().zip(&values.0) {
             if coefficient == 0 {
@@ -712,7 +715,7 @@ impl<const N: usize> SymbolicIndex<N> {
                 .checked_add(i128::from(coefficient) * i128::from(v))
                 .ok_or(Error::Overflow { operation })?;
         }
-        Ok(sum)
+        fit(sum, operation)
     }
 
     /// The index for given values of the letters, those of a face or an edge `values`: 3 for `2k-h`
@@ -723,10 +726,7 @@ impl<const N: usize> SymbolicIndex<N> {
     /// [`Error::Overflow`] where the index does not fit, or for a value `i64::MIN` of a letter that
     /// occurs in it.
     pub fn value(&self, values: Hkl<N>) -> Result<i64> {
-        crate::error::named("SymbolicIndex::value", || {
-            let operation = OPERATION;
-            fit(self.value_i128(values, operation)?, operation)
-        })
+        crate::error::named("SymbolicIndex::value", || self.value_in(values, OPERATION))
     }
 }
 
@@ -846,7 +846,7 @@ impl<const N: usize> SymbolicIndices<N> {
             let operation = OPERATION;
             let mut hkl = [0; N];
             for (o, form) in hkl.iter_mut().zip(&self.indices) {
-                *o = fit(form.value_i128(values, operation)?, operation)?;
+                *o = form.value_in(values, operation)?;
             }
             if hkl.iter().all(|&x| x == 0) {
                 return Err(Error::InvalidInput {
