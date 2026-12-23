@@ -8,10 +8,6 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ### Changed
 
-<<<<<<< HEAD
-- Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
-  items, notes, examples), and every example says what it shows.
-=======
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
 
