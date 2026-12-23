@@ -3,9 +3,10 @@ name: Wheels
 # The wheel of the Python package for each platform it is published for (epic #219, O7): one abi3
 # wheel per platform, for Python 3.10 and later, built and tested on that platform; Linux in the
 # manylinux container of its architecture, so that the wheel runs on every Linux of glibc 2.28 or
-# later. It publishes nothing: the wheels are kept as artefacts of the run. Not a gate
-# (CLAUDE.md, "Git and pull requests"): on a pull request that changes what the paths below list,
-# and on demand.
+# later. And the source distribution, which pip builds on any other platform. It publishes nothing:
+# the files are kept as artefacts of the run. Not a gate (CLAUDE.md, "Git and pull requests"): on a
+# pull request that changes what the paths below list, on demand, and for a release (release.yml),
+# which publishes the artefacts.
 on:
   pull_request:
     paths:
@@ -16,16 +17,19 @@ on:
       - 'src/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'LICENSE'
       - 'crates/MAPPING.md'
       - 'crates/members.txt'
       - 'references/**'
       - 'docs/examples/*.py'
       - '.github/workflows/wheels.yml'
   workflow_dispatch:
+  workflow_call:
 
-# A newer push to the same pull request cancels the run it makes obsolete.
+# A newer push to the same pull request cancels the run it makes obsolete; called by another
+# workflow, whose name is then `github.workflow`, a run is in a group of its own.
 concurrency:
-  group: wheels-${{ github.event.pull_request.number || github.ref }}
+  group: wheels-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -92,6 +96,43 @@ jobs:
         with:
           name: wheel-linux-${{ matrix.arch }}
           path: target/wheels/
+          if-no-files-found: error
+
+  # The source distribution, built and installed by pip as on a platform without a wheel, which
+  # fetches the tools of the build that `pyproject.toml` names, and tested.
+  sdist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: crates/symcrys-py
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      - name: Build
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --upgrade pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --group dev
+          "$RUNNER_TEMP/venv/bin/maturin" sdist --out ../../target/sdist
+      - name: Install
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pip install ../../target/sdist/symcrys-*.tar.gz'
+      - name: Test
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest'
+      - name: Keep the source distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdist
+          path: target/sdist/
+          if-no-files-found: error
 
   macos-windows:
     strategy:
@@ -155,3 +196,4 @@ jobs:
         with:
           name: wheel-${{ matrix.name }}
           path: target/wheels/
+          if-no-files-found: error

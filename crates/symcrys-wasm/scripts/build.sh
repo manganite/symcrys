@@ -4,7 +4,8 @@
 # enumerations of the crate into `ts/members.ts`, checking that the unions the modules declare are
 # those of `crates/members.txt` (`scripts/members.mjs --check`; `npm run members` writes them), and
 # the layer in TypeScript (`ts/`) into `dist/`, typed against the declarations that wasm-bindgen
-# generates. Needs the Rust target `wasm32-unknown-unknown`, the
+# generates, and copies the licence of the repository, which `npm pack` takes from beside
+# `package.json`. Needs the Rust target `wasm32-unknown-unknown`, the
 # `wasm-bindgen` of the version that `Cargo.lock` holds for the crate `wasm-bindgen`, and the tools
 # of `npm ci`.
 set -eu
@@ -21,3 +22,4 @@ wasm-bindgen --target web --out-dir "$package/pkg" \
 node "$package/scripts/members.mjs" --check
 "$tsc" -p "$package/tsconfig.json"
 "$tsc" -p "$package/tsconfig.web.json"
+cp "$workspace/LICENSE" "$package/LICENSE"

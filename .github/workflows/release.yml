@@ -1,0 +1,289 @@
+name: Release
+
+# The release of the crate and its packages (README.md, "Releases"): on a tag vX.Y.Z on `main`,
+# every gate and the packages as they are published, built and tested; then, each once it is
+# approved, crates.io, PyPI and npm by trusted publishing, without a stored token; last the
+# documentation site and the release on GitHub. On demand (`workflow_dispatch`) it is a rehearsal:
+# all of it but the jobs that publish, which run on the push of a tag only.
+#
+# The registries know this workflow by its file name and the environment of the job: a new name needs
+# a new trusted publisher there.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# Each job has the permissions it needs. A token for publishing (`id-token: write`) is given only
+# to jobs that install no dependencies of the project and run none of its scripts.
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # the environments
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The history of `main`, for the next step.
+          fetch-depth: 0
+      - name: The tag is on main
+        if: github.event_name == 'push'
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::the tag $GITHUB_REF_NAME ($GITHUB_SHA) is not on main"
+            exit 1
+          fi
+      - name: The environments wait for an approval
+        # GitHub makes an environment that a job names and that does not exist, without any rule:
+        # the version would be published without an approval. A rehearsal warns only.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEVEL: ${{ github.event_name == 'push' && 'error' || 'warning' }}
+        run: |
+          missing=0
+          require() {
+            rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/$1" --jq '.protection_rules[].type' 2>/dev/null) || rules=
+            if ! grep -qx "$2" <<< "$rules"; then
+              echo "::$LEVEL::the environment $1 has no rule $2 (Settings, Environments)"
+              missing=1
+            fi
+          }
+          require crates-io required_reviewers
+          require crates-io branch_policy
+          require pypi required_reviewers
+          require pypi branch_policy
+          require npm branch_policy
+          [ "$missing" = 0 ] || [ "$LEVEL" = warning ]
+      - name: The versions, the repository and the changelog agree
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          python3 .github/scripts/release_check.py ${TAG:+--tag "$TAG"} \
+            --repository "$GITHUB_REPOSITORY" --notes "$RUNNER_TEMP/notes.md"
+      - name: Keep the notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes.md
+          if-no-files-found: error
+
+  # The gates; the job `docs` keeps the site as the artefact `site`.
+  gates:
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # The wheels and the source distribution, the artefacts `wheel-…` and `sdist`.
+  python-package:
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/wheels.yml
+
+  # The tarball of the npm package, the artefact `npm-package`, built without a cache.
+  npm-package:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: crates/symcrys-wasm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-bindgen-cli
+        # The CLI must be the version of the crate `wasm-bindgen` in Cargo.lock.
+        run: |
+          version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p}' ../../Cargo.lock)
+          cargo install wasm-bindgen-cli --version "$version" --locked
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Build and pack
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          mkdir "$RUNNER_TEMP/npm"
+          npm pack --pack-destination "$RUNNER_TEMP/npm"
+      - name: Test the tarball
+        run: npm run test:package -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
+      - name: Keep the tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm/
+          if-no-files-found: error
+
+  # crates.io takes the first version of a crate only from a person with a token (README.md,
+  # "Releases"): a version that is there already is left as it is.
+  crates-io:
+    needs: [gates, python-package, npm-package]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/symcrys
+    permissions:
+      contents: read
+      id-token: write # the token of trusted publishing
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for the version on crates.io
+        id: index
+        run: |
+          status=$(curl -sS --retry 3 -o "$RUNNER_TEMP/index" -w '%{http_code}' https://index.crates.io/sy/mc/symcrys)
+          case "$status" in
+            200) ;;
+            404)
+              echo "::error::symcrys is not on crates.io yet: publish its first version by hand (README.md, Releases), then run this job again"
+              exit 1 ;;
+            *)
+              echo "::error::the index of crates.io answers $status"
+              exit 1 ;;
+          esac
+          published=$(jq -s --arg version "${GITHUB_REF_NAME#v}" 'any(.vers == $version)' "$RUNNER_TEMP/index")
+          [ "$published" = false ] || echo "::notice::${GITHUB_REF_NAME#v} is on crates.io already"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+      - name: Set up Rust
+        if: steps.index.outputs.published == 'false'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Get the token
+        if: steps.index.outputs.published == 'false'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish
+        # The crate has no dependency without its optional features, so that the build that cargo
+        # checks it with runs the code of no other.
+        if: steps.index.outputs.published == 'false'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked -p symcrys
+
+  pypi:
+    needs: [gates, python-package, npm-package]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/symcrys/
+    permissions:
+      id-token: write # the token of trusted publishing
+    steps:
+      - name: Get the wheels and the source distribution
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{wheel-*,sdist}'
+          merge-multiple: true
+          path: dist
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  # Stages the version: npm publishes it once it is approved there with the second factor
+  # (README.md, "Releases"). The trusted publisher allows nothing but staging; the environment needs
+  # no reviewer of its own, and binds the token to the tags of releases.
+  npm:
+    needs: [gates, python-package, npm-package]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/symcrys
+    permissions:
+      id-token: write # the token of trusted publishing, and of the provenance
+    steps:
+      - name: Get the tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          registry-url: https://registry.npmjs.org
+      - name: Install npm with staged publishing
+        # From 11.15 on.
+        run: npm install --global npm@11.21.3
+      - name: Show the checksum to compare before approving
+        run: sha1sum symcrys-*.tgz
+      - name: Stage
+        run: npm stage publish ./symcrys-*.tgz
+
+  # The site that the job `docs` of the gates built from the tag, once the packages it describes
+  # are submitted.
+  pages:
+    needs: [crates-io, pypi, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write # the token of the deployment
+    steps:
+      - name: Get the site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+      - name: Keep the site for Pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # The release on GitHub with the notes and the files of PyPI and npm.
+  github-release:
+    needs: [crates-io, pypi, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the release
+    steps:
+      - name: Get the notes and the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{notes,wheel-*,sdist,npm-package}'
+          merge-multiple: true
+          path: files
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv files/notes.md notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "symcrys ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md files/*

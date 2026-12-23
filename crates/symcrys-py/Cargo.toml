@@ -4,7 +4,9 @@ description = "The native module `symcrys._native` of the Python package `symcry
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# The text of the licence, which maturin puts into the wheel and the source distribution; its name is
+# in `pyproject.toml`.
+license-file = "../../LICENSE"
 repository.workspace = true
 # Published as the Python package `symcrys` (`pyproject.toml`), not to crates.io; its README.
 publish = false
