@@ -12,7 +12,7 @@ the environments first.
 | -------------------- | ------------------------------------------------------------------------------------------------------- |
 | GitHub, Environments | `crates-io` and `pypi` with a required reviewer, `npm` without; these and `github-pages` for the tags `v*.*.*` only |
 | GitHub, Pages        | the source "GitHub Actions"                                                                             |
-| crates.io, PyPI      | a trusted publisher: this repository, the workflow `release.yml`, the environment `crates-io` or `pypi`; at crates.io once the first version is there (below) |
+| crates.io, PyPI      | a trusted publisher: this repository, the workflow `release.yml`, the environment `crates-io` or `pypi` |
 | npm                  | a trusted publisher: this repository, the workflow `release.yml`, the environment `npm`, allowed to stage only; a new one expires unless it publishes within two days, so it is made shortly before the tag |
 
 1. Before it: the audits, where the maintainer asks for them ([`audits.md`](audits.md)); their
@@ -46,9 +46,3 @@ the environments first.
 A published version cannot be replaced; a mistake is corrected by the next version. A job that
 failed on the way is run again by "Re-run failed jobs" on the page of the run, never by "Re-run all
 jobs": that builds the packages anew, and PyPI refuses another file of the same name.
-
-**The first version on crates.io** is published by hand, as crates.io lets a workflow publish only a
-crate that exists: with the jobs of the tag green and before the environment `crates-io` is
-approved, `cargo publish --locked` from a clean checkout of the tag, with a token of crates.io that
-may publish new crates. Then the trusted publisher is added there and the token revoked; the job
-finds the version and leaves it as it is.
