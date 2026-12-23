@@ -128,16 +128,18 @@ jobs:
           npm run build
           mkdir "$RUNNER_TEMP/npm"
           npm pack --pack-destination "$RUNNER_TEMP/npm"
-      - name: Test the tarball
-        run: |
-          npm run test:package -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
-          npm run test:browser -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
       - name: Keep the tarball
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-package
           path: ${{ runner.temp }}/npm/
           if-no-files-found: error
+      - name: Test the tarball
+        # Kept before, so that no tool of the tests touches what is published; a failure here
+        # still stops the publishing jobs, which need this one.
+        run: |
+          npm run test:package -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
+          npm run test:browser -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
 
   # crates.io takes the first version of a crate only from a person with a token
   # (docs/process/releases.md): a version that is there already is left as it is.

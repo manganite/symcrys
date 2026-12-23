@@ -117,7 +117,8 @@ jobs:
           cargo test --workspace --all-features --locked
           cargo check -p symcrys-py -p symcrys-wasm --all-features --locked
 
-  # The npm package: the WebAssembly module built and tested in Node, its declarations checked.
+  # The npm package: the WebAssembly module built and tested in Node and in Chrome, its declarations
+  # checked.
   wasm:
     runs-on: ubuntu-latest
     timeout-minutes: 30

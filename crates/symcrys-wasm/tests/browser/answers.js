@@ -1,11 +1,11 @@
 // Answers of the package as text: run in a browser and in Node by `scripts/test-browser.mjs`,
-// which compares the two.
+// which compares the two. The names are imported one by one, as an application does, so that a
+// bundler drops what it takes to be unused.
 
-import * as symcrys from 'symcrys';
+import { CoordinateChange, CrystalClass, PlaneGroup, SymcrysError, version } from 'symcrys';
 
 /** Keys, integers, fractions, floating-point numbers and an error, each through the module. */
 export function answers() {
-  const { CoordinateChange, CrystalClass, PlaneGroup, SymcrysError, version } = symcrys;
   const setting = CrystalClass.of('4/mmm').standardSetting();
   let error;
   try {
@@ -15,7 +15,6 @@ export function answers() {
   }
   return JSON.stringify({
     version: version(),
-    exports: Object.keys(symcrys).sort(),
     operations: setting.operations().map(String),
     matrices: setting.cartesianOperations().map((operation) => operation.matrix()),
     positions: PlaneGroup.of('p4gm')
