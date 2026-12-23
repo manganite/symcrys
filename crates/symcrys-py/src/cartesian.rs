@@ -915,8 +915,8 @@ no_group_tensors!(
 ///     The difference of an entry below which two matrices are the same operation, above 0 and
 ///     below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`); 10⁻⁵ (`EPSILON`) where
 ///     it is not given. That takes matrices written to six decimals in every orientation; those
-///     written to three need 10⁻². For the operations of a distorted crystal it lies above the
-///     distortion.
+///     written to three need 10⁻². For the operations of a distorted crystal it lies somewhat above
+///     twice the relative difference of the lengths that they exchange.
 ///
 /// Raises
 /// ------
@@ -983,8 +983,8 @@ no_group_tensors!(
 ///
 /// A distorted crystal: two edges at a right angle, 4.00 and 4.02 Å long, which a rotation by 90°
 /// exchanges. In Cartesian coordinates the matrix is not quite orthogonal, and is refused within
-/// 10⁻⁵. A tolerance above twice the relative difference of the edges, 0.01, takes it for the
-/// fourfold rotation, and the group tells how far its entries are from it:
+/// 10⁻⁵. A tolerance somewhat above twice the relative difference of the edges, 0.01, takes it for
+/// the fourfold rotation, and the group tells how far its entries are from it:
 ///
 /// >>> a, b = 4.00, 4.02
 /// >>> found = CartesianOp([[0, -a / b, 0], [b / a, 0, 0], [0, 0, 1]])
@@ -1325,7 +1325,7 @@ impl CartesianGroup {
     ///
     /// See Also
     /// --------
-    /// CartesianGroup.tensor_form : Tells the direction, as the form of a polar vector.
+    /// CartesianGroup.tensor_form : Where a polarization can lie, as the form of a polar vector.
     ///
     /// Examples
     /// --------
@@ -1920,7 +1920,8 @@ where
 /// --------
 /// A fourfold rotation about x and the reflection normal to y, operations of a crystal of the class
 /// ``4mm`` that is mounted with its fourfold axis along x. No setting of the class has this frame.
-/// The last column of the orientation, the direction of c, lies along −x:
+/// The last column of the orientation gives the line of the fourfold axis, here x. Its sign is not
+/// the sense of a polarization, since the axis can be turned over without changing the group:
 ///
 /// >>> from symcrys import CartesianGroup, CartesianOp
 /// >>> found = CartesianGroup([
@@ -2024,14 +2025,20 @@ impl CartesianIdentified {
     ///
     /// Notes
     /// -----
-    /// R is not unique: for the class ``4``, any rotation about the axis can be added. It need not
-    /// be the identity where the group has a setting, since it always refers to the standard
-    /// setting and is one of the rotations that carry the group onto itself.
+    /// R is not unique: for the class ``4``, any rotation about the axis can be added. It always
+    /// refers to the standard setting: for a group in another setting it turns the standard one
+    /// onto it, and for a group in the standard setting itself it need not be the identity, but is
+    /// one of the rotations that carry the group onto itself.
+    ///
+    /// A column gives the line of an axis. Its sign is no polar direction of the crystal: a
+    /// rotation by 180° that turns the axis of a polar class over does not change the group. The
+    /// sense of a polarization is not known from the operations.
     ///
     /// Examples
     /// --------
     /// A threefold rotation about x. The threefold axis of the class ``3`` lies along z in its
-    /// standard setting. The last column of R says that this z lies along −x here:
+    /// standard setting. The last column of R gives its line here, the axis x; the sign has no
+    /// meaning:
     ///
     /// >>> from symcrys import CartesianGroup, CartesianOp
     /// >>> group = CartesianGroup([
@@ -2058,8 +2065,8 @@ impl CartesianIdentified {
     /// Examples
     /// --------
     /// A fourfold rotation about x and the reflection normal to y, as operations of the standard
-    /// setting of ``4mm``. The orientation found turns the axis c of this setting onto −x, so that
-    /// the rotation by 90° about x is one by −90° about c:
+    /// setting of ``4mm``. The orientation found turns the axis c of this setting onto −x, which it
+    /// could turn onto x as well, so that the rotation by 90° about x is one by −90° about c:
     ///
     /// >>> from symcrys import CartesianGroup, CartesianOp
     /// >>> found = CartesianGroup([

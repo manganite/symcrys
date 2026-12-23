@@ -280,8 +280,8 @@ impl AffineGroup {
     /// Examples
     /// --------
     /// The four operations of the plane group ``p2gg``, and the same list with a mistake in the
-    /// last one, whose translation 1/2 along b is missing. The mistake adds translations by half a
-    /// basis vector, and the list generates eight operations:
+    /// last one, whose translation 1/2 along b is missing. The mistake adds the translation by half
+    /// of b, and the list generates eight operations:
     ///
     /// >>> from symcrys import AffineGroup, SymOp
     /// >>> def group_of(*texts):
