@@ -490,14 +490,39 @@ fn a_component_that_follows_by_a_large_coefficient_is_accurate() {
         let form = g.tensor_form(vector).unwrap();
         assert_eq!(form.parameters().concat(), [0, 1], "{q}");
         assert_eq!(*form.basis()[1], [0.0, 1.0, 0.0], "{q}");
-        // No zero is −0, although the pivot of the first row is the entry −q.
-        assert!(form.basis()[0][1].is_sign_positive(), "{q}");
         let entry = form.basis()[0][2];
         assert!(
             (entry * q + 1.0).abs() < 8.0 * f64::EPSILON / q,
             "{q}: {entry}"
         );
     }
+}
+
+/// The axial vectors that the reflection with the normal (−q, 0, 1) keeps are those along it, so
+/// that x is free, y is 0 and z is −x/q: the row of z holds −q at the pivot, and 0 over −q is −0.
+#[test]
+fn a_zero_of_a_form_reduced_by_a_negative_pivot_is_no_negative_zero() {
+    use crate::cartesian::{CartesianGroup, CartesianOp};
+    use crate::op::NonMagnetic;
+    let vector = TensorSpec::new(
+        TensorRank::One,
+        TensorKind::Axial,
+        IntrinsicSymmetry::General,
+    )
+    .unwrap();
+    let q = 1e-4_f64;
+    let s = 1.0 + q * q;
+    let reflection = Matrix::new([
+        [1.0 - 2.0 * q * q / s, 0.0, 2.0 * q / s],
+        [0.0, 1.0, 0.0],
+        [2.0 * q / s, 0.0, 1.0 - 2.0 / s],
+    ]);
+    let ops = [Matrix::identity(), reflection].map(|m| CartesianOp::new(m, NonMagnetic).unwrap());
+    let g = CartesianGroup::new(&ops).unwrap();
+    let form = g.tensor_form(vector).unwrap();
+    assert_eq!(form.parameters().concat(), [0]);
+    let row = &form.basis()[0];
+    assert!(row[1] == 0.0 && row[1].is_sign_positive(), "{row:?}");
 }
 
 #[test]
