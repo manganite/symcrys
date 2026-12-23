@@ -349,6 +349,7 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 ///
 /// Guide: <https://manganite.github.io/symcrys/settings.html>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#settings>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#operations-and-their-order>.
 ///
 /// Examples
 /// --------

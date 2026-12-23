@@ -39,10 +39,11 @@ const RUST = [
 /** What names a document for the development of the bindings, or a rule or a decision of one. */
 const DEVELOPMENT = /\b(?:MAPPING|GUIDE|AGENTS|CLAUDE)\.md\b|\bdocs\/process\/|\brules? [A-Z]\b|\bdecisions? \d/g;
 
-/** A place in print: a table, a page, a chapter, a part, a figure or a section with its number. A
- * fraction after a word ("a part 1/2 of the cell") is no number of a part. */
+/** A place in print: a table, a page, a chapter, a part, a figure, a section or an equation with its
+ * number. In lower case a part is one of an operation ("the translation part 0,0,1/2"). The Python
+ * package has the same pattern (`crates/symcrys-py/tests/test_docstring_sections.py`). */
 const CITATION =
-  /\b(?:[Tt]ables?|[Pp]p?\.|[Pp]ages?|[Cc]hapters?|[Cc]h\.|[Ss]ections?|[Pp]arts?|[Ff]igures?|[Ff]igs?\.|[Vv]ol\.)\s*(?:[A-E]\d?|\d+)(?![\w/])|§|\b[Pp]rinted source\b/g;
+  /\b(?:[Tt]ables?|[Tt]ab\.|[Pp]p?\.|[Pp]ages?|[Cc]hapters?|[Cc]h\.|[Ss]ections?|Parts?|[Ff]igures?|[Ff]igs?\.|[Vv]ol\.)\s*(?:[A-E]\d?|\d+)(?![\w/])|\b[Ee]qs?\.\s*\(?\d|§|\b[Pp]rinted source\b/g;
 
 /** A message calls the library symcrys, not the crate (GUIDE.md §5, "Documentation"). */
 const CRATE = /\bcrates?\b/;
@@ -95,10 +96,10 @@ test('the doc comments of the declarations name no document for the development'
 test('the doc comments of the declarations cite no place in print', async () => {
   // The sources are in the conventions, which a class links.
   assert.deepEqual(await inDocComments(CITATION), []);
-  for (const cited of ['ITA 2016 Table 3.2.3.2', '(pp. 742–769)', 'ITC Vol. D', 'Chapter 2.2', 'its footnote §']) {
+  for (const cited of ['ITA 2016 Table 3.2.3.2', '(pp. 742–769)', 'ITC Vol. D', 'Chapter 2.2', 'Part 2 (', 'Tab. 2.9', 'Eq. (21)', 'eq. (1.5.2.2)', 'its footnote §']) {
     assert.notEqual(cited.match(CITATION), null, cited);
   }
-  for (const text of ['a part 1/2 of the cell', 'the tables of Litvin', 'the numeric part 3x']) {
+  for (const text of ['the translation part 0,0,1/2', 'the rotation part 3', 'the tables of Litvin']) {
     assert.equal(text.match(CITATION), null, text);
   }
 });

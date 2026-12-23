@@ -13,7 +13,7 @@ the environments first.
 | GitHub, Environments | `crates-io` and `pypi` with a required reviewer, `npm` without; these and `github-pages` for the tags `v*.*.*` only |
 | GitHub, Pages        | the source "GitHub Actions"                                                                             |
 | crates.io, PyPI      | a trusted publisher: this repository, the workflow `release.yml`, the environment `crates-io` or `pypi` |
-| npm                  | a trusted publisher: this repository, the workflow `release.yml`, the environment `npm`, allowed to stage only; a new one expires unless it publishes within two days, so it is made shortly before the tag |
+| npm                  | a trusted publisher: this repository, the workflow `release.yml`, the environment `npm`, allowed to stage only; a new one in its place expires unless it publishes within two days, so that it is made shortly before the tag |
 
 1. Before it: the audits, where the maintainer asks for them ([`audits.md`](audits.md)); their
    findings fixed or recorded in issues.

@@ -141,7 +141,8 @@ jobs:
           npm run test:package -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
           npm run test:browser -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
 
-  # A version that is on crates.io already, as after a run that failed later, is left as it is.
+  # A version that is on crates.io already is left as it is, so that the job can run again where it
+  # failed after its upload.
   crates-io:
     needs: [gates, python-package, npm-package]
     if: github.event_name == 'push'

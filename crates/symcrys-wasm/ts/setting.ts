@@ -127,7 +127,7 @@ function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(da
  *
  * Guide: {@link https://manganite.github.io/symcrys/settings.html | Settings}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#settings | Settings}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#settings | Settings}, {@link https://manganite.github.io/symcrys/conventions.html#operations-and-their-order | Operations and their order}.
  *
  * @example
  * ```ts
