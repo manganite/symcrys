@@ -99,12 +99,16 @@ dl.field-list > dt {
   display: none;
 }
 
-/* On a narrow screen a long name, in the title and the signature, breaks where it does not fit, and in
-   the tables of classes and methods the text of an item stands below its name. */
+/* A long name in the title breaks where it does not fit the column. */
+.bd-article h1 {
+  overflow-wrap: anywhere;
+}
+
+/* On a narrow screen so does one in the signature, and in the tables of classes and methods the text
+   of an item stands below its name. */
 @media (max-width: 599.98px) {
   .bd-article h1 {
     font-size: 1.75rem;
-    overflow-wrap: anywhere;
   }
   dl.py > dt.sig,
   dl.py > dt.sig .pre {
