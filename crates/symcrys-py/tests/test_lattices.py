@@ -941,6 +941,8 @@ def test_the_options_of_the_distances_are_refused_where_they_do_not_apply() -> N
         p2mm.wyckoff_distances([0.5, 0.5], lattice_basis=LatticeBasis([[1.0, 0.5], [0.0, 1.0]]))
     with pytest.raises(symcrys.InvalidToleranceError):
         p2mm.wyckoff_distances([0.5, 0.5], tolerance=math.nan)
+    with pytest.raises(symcrys.InvalidInputError, match=f"^{question}: no lattice basis is given"):
+        p2mm.wyckoff_distances([0.5, 0.5], tolerance=0.1)
     with pytest.raises(TypeError, match=f"^{question}: tolerance must be a float or an int, not "
                                         "str$"):
         p2mm.wyckoff_distances([0.5, 0.5], tolerance="0.1")  # type: ignore[call-overload]

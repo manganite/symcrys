@@ -605,6 +605,7 @@ fn the_results_of_the_catalogue_are_written() {
         );
     }
     round_trip(&WyckoffDistanceOptions::<2>::default());
+    round_trip(&WyckoffDistanceOptions::<2>::default().tolerance(Tolerance::default()));
     round_trip(
         &WyckoffDistanceOptions::default().lattice_basis(
             PlaneCellParameters {

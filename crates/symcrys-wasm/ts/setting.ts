@@ -997,11 +997,11 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * @throws The errors of {@link Setting.siteSymmetry} for a point; a `TypeError` for a setting of
    * a magnetic point group, a basis that is no `LatticeBasis` or options with an exact point; a
    * `RangeError` for a basis of another dimension; a {@link SymcrysError} of the kind
-   * `MetricNotKept` for a basis whose cell does not have the symmetry of the group,
-   * `InvalidTolerance` for a tolerance that is not above 0 and below 1
-   * (`tolerances.METRIC_TENSORS_TOLERANCE_BOUND`), `Overflow` where an exact distance or point does
-   * not fit, `OutOfRange` for one beyond the range of `number`, or a distance that is not zero and
-   * rounds to zero.
+   * `MetricNotKept` for a basis whose cell does not have the symmetry of the group, `InvalidInput`
+   * for a tolerance without a `latticeBasis`, `InvalidTolerance` for one that is not above 0 and
+   * below 1 (`tolerances.METRIC_TENSORS_TOLERANCE_BOUND`), `Overflow` where an exact distance or
+   * point does not fit, `OutOfRange` for one beyond the range of `number`, or a distance that is
+   * not zero and rounds to zero.
    * @example
    * ```ts
    * import { FriezeGroup, LatticeBasis, Rational } from 'symcrys';

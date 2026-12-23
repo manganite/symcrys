@@ -289,6 +289,9 @@ test('a basis whose metric the group does not keep is refused', () => {
     'Setting.wyckoffDistances: an exact point is measured per coordinate: pass a lattice basis with a point in floating point only',
   );
   throwsKind(() => FriezeGroup.of('p2mm').standardSetting().wyckoffDistances([0.2, 0.5], { tolerance: -1 }), 'InvalidTolerance');
+  throwsKind(() => FriezeGroup.of('p2mm').standardSetting().wyckoffDistances([0.2, 0.5], { tolerance: 0.1 }), 'InvalidInput', {
+    operation: 'Setting.wyckoffDistances',
+  });
 });
 
 test('a point is refused where its kind, dimension or numbers are wrong', () => {

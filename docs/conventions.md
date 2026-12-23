@@ -1104,13 +1104,14 @@ point is taken modulo the lattice: its periodic coordinates modulo 1, the others
   mirror plane, the point where axes meet). A caller's group sets the point onto the fixed set of
   one of its site-symmetry groups by the same rule. The tie rule is the crate's; print does not
   settle it.
-- **Wyckoff distances** give, for every position in ITA's order, the nearest point of its point
-  set (the fixed sets of its orbit, the centrings included, with all their lattice translates; the
-  whole space for the general position) and the distance to it: per coordinate without a basis,
-  Euclidean in the metric of a basis with one, which every operation of the group must keep
-  ("Metric of a cell"); of points equally near per coordinate the one nearest in the Euclidean
-  norm of the lattice coordinates, and of points equally near (in that norm, or in the metric) the
-  least, compared from the first coordinate on, a rule of the crate.
+- **Wyckoff distances** give, for every position in ITA's order, the nearest point of its point set
+  (the fixed sets of its orbit, the centrings included, with all their lattice translates; the whole
+  space for the general position) and the distance to it: per coordinate without a basis, Euclidean
+  in the metric of a basis with one, which every operation of the group must keep ("Metric of a
+  cell") within the tolerance, which is refused without a basis; of points equally near per
+  coordinate the one nearest in the Euclidean norm of the lattice coordinates, and of points equally
+  near (in that norm, or in the metric) the least, compared from the first coordinate on, a rule of
+  the crate.
 
 ## Asymmetric units
 

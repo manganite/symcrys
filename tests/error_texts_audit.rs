@@ -29,7 +29,8 @@ use symcrys::{
     AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IntrinsicSymmetry, Magnetic,
     MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
     SettingQuery, SymbolicIndex, SymbolicIndices, Tensor, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, TimeParity, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+    TensorSpec, TimeParity, Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
+    WyckoffDistanceOptions,
 };
 
 /// The text of the error of `result`.
@@ -261,6 +262,15 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
         (
             text(Hkil::new([1, 0, 0, 0])),
             "Hkil::new: the third index i is not −(h + k): pass i = −(h + k)",
+        ),
+        (
+            text(PlaneGroup::P2.standard_setting().wyckoff_distances_with(
+                Vector::new([0.1, 0.2]),
+                WyckoffDistanceOptions::default().tolerance(Tolerance::default()),
+            )),
+            "Setting::wyckoff_distances_with: no lattice basis is given, and the tolerance says \
+             only how closely the cell of a basis must have the symmetry of the group: pass a \
+             lattice basis too, or leave the tolerance out",
         ),
         (
             text(Uvtw::new([1, 0, 0, 0])),
