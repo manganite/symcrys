@@ -915,9 +915,11 @@ no_group_tensors!(
 ///     The difference of an entry below which two matrices are the same operation, above 0 and
 ///     below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`); 10⁻⁵ (`EPSILON`) where
 ///     it is not given. That takes matrices written to six decimals in every orientation; those
-///     written to three need 10⁻². For the operations of a distorted crystal it lies somewhat above
-///     twice the relative difference of the lengths that they exchange, or above twice the
-///     deviation of an angle from 90° or 120°, in radians: 0.0175 for half a degree.
+///     written to three need 10⁻². For the operations of a distorted crystal it lies above the
+///     largest entry of ``|MᵀM − 1|`` over the matrices M given. Six times the largest deviation of
+///     the conventional cell is enough: the relative difference of two edges that are equal in the
+///     ideal crystal, or the deviation of an angle from its ideal value, in radians, which gives
+///     0.053 for half a degree. Where a single edge or angle deviates, less than half of that is.
 ///
 /// Raises
 /// ------

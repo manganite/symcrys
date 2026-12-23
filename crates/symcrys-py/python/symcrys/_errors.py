@@ -503,7 +503,8 @@ class SingularError(SymcrysError):
     cell is degenerate: its edge vectors lie on one line or in one plane, or so nearly that V/(abc)
     is at most 10⁻⁶ (`symcrys.tolerances.FLAT_CELL_RATIO`).
 
-    The vectors given span no cell: look for one that follows from the others.
+    The vectors given span no cell: look for one that follows from the others. A cell given by
+    angles that are impossible, or that make it flat, raises an `InvalidInputError` instead.
 
     Attributes
     ----------
@@ -916,7 +917,7 @@ class NotWrittenTranslationError(SymcrysError):
     Attributes
     ----------
     operation : str
-        The function that was called, such as ``SymOp.read``.
+        The function that was called, ``SymOp.read``.
     component : int
         The index of the component, counted from 0.
     value : float
@@ -1164,9 +1165,9 @@ class MetricNotKeptError(SymcrysError):
     or angles by more than the tolerance.
 
     The cell is that of another group or setting, or it is measured, and meets the restrictions of
-    the group within its errors only. Then the tolerance lies somewhat above twice the relative
-    difference of two edges that the group makes equal, or twice the error, in radians, of an angle
-    that it fixes.
+    the group within its errors only. Then the tolerance follows from the larger of two errors, the
+    relative difference of two edges that the group makes equal, and the deviation, in radians, of
+    the angle that it fixes: four times that error is enough, 0.007 for a tenth of a degree.
 
     Attributes
     ----------
@@ -1354,9 +1355,13 @@ class UnknownSettingError(SymcrysError):
 class NotOrthogonalError(SymcrysError):
     """A Cartesian matrix is not orthogonal within the tolerance.
 
-    It is a matrix in the basis of a lattice, which belongs to a `SymOp`, or one written to few
-    digits. The tolerance for those lies well above `deviation`, since the errors add up in the
-    products of the operations: ten units of the last decimal leave room for them.
+    There are three cases:
+
+    - A matrix in the basis of a lattice belongs to a `SymOp`.
+    - For matrices written to few digits the tolerance lies well above `deviation`, since the errors
+      add up in the products of the operations: ten units of the last decimal leave room for them.
+    - For the operations of a distorted crystal it lies above the largest deviation of all matrices
+      given; `deviation` is that of the first one refused.
 
     Attributes
     ----------
@@ -1399,6 +1404,25 @@ class NotOrthogonalError(SymcrysError):
     >>> group = CartesianGroup([rounded], tolerance=1e-2)
     >>> str(group.point_group().key())
     '3'
+
+    The operations of a cube distorted along [111], its angles 89.5° in place of 90°. The largest
+    deviation of all matrices gives the tolerance:
+
+    >>> import numpy as np
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> from symcrys.lattices import CellParameters
+    >>> cell = CellParameters(1, 1, 1, 89.5, 89.5, 89.5)
+    >>> basis = cell.lattice_basis().basis()
+    >>> inverse = np.linalg.inv(basis)
+    >>> cube = CrystalClass("m-3m").standard_setting().operations()
+    >>> matrices = [basis @ w.linear_part() @ inverse for w in cube]
+    >>> largest = max(abs(m.T @ m - np.eye(3)).max() for m in matrices)
+    >>> round(float(largest), 4)
+    0.0175
+    >>> operations = [CartesianOp(m) for m in matrices]
+    >>> group = CartesianGroup(operations, tolerance=1.01 * largest)
+    >>> str(group.point_group().key())
+    'm-3m'
     """
 
     _fields = ("operation", "index", "deviation")

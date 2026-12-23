@@ -151,7 +151,7 @@ html {
   }
 }
 /* A long name in the contents breaks as well. */
-.bd-sidebar-secondary code {
+.bd-sidebar-secondary :is(code, .pre) {
   overflow-wrap: anywhere;
   white-space: normal;
 }

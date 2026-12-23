@@ -563,7 +563,9 @@ impl LatticeBasis {
     /// Notes
     /// -----
     /// A measured cell may need a larger tolerance: at 0.001, two edges that an operation exchanges
-    /// may differ by about 0.05 %, and an angle that it fixes at 90° by about 0.03°.
+    /// may differ by about 0.05 %, or an angle that it fixes at 90° by about 0.03°, where nothing
+    /// else deviates. Where several edges and angles do, a tolerance of six times the largest
+    /// deviation of the conventional cell, that of an angle in radians, takes the cell.
     ///
     /// The lattice is the one the basis spans: for the basis of a centred cell, whether an
     /// operation also maps the centring onto itself is not asked.

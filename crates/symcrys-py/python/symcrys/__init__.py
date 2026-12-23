@@ -37,6 +37,10 @@ Matrices and vectors are NumPy arrays, fractions `fractions.Fraction`. Where a f
 numbers in floating point, its keyword `tolerance` is `EPSILON`, 10⁻⁵, unless it is given. A value
 that symcrys refuses raises a `SymcrysError`, one subclass per reason.
 
+Types such as `Site`, `Direction`, `Point`, `FloatArray` and `FloatArrayLike` are for the
+annotations of a caller; the page of this module in the reference describes each, under "Constants
+and type aliases".
+
 The space, rod and layer groups have no symbols and settings here; a space group can be given by its
 operations. The version of the package is ``symcrys.__version__``.
 
