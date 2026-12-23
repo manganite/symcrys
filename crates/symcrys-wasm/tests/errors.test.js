@@ -209,43 +209,43 @@ test('a value that is no defect is refused', () => {
 });
 
 test('a refusal of the crate whose remedy lies in an option or an argument of the package ends with the sentence on it', () => {
-  // crates/MAPPING.md, rule X: the crate's text unchanged, then `; the crate reads it …: pass …`,
+  // crates/MAPPING.md, rule X: the crate's text unchanged, then `; symcrys reads it …: pass …`,
   // only where the package has asked the crate that it reads the input so; kind and data the
   // crate's.
   const cases = [
-    [() => SymOp.parse('-x,y [u,-v]'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
-    [() => SymOp.parse('-x,y,-z,-1'), 'the crate reads it as a point operation of a magnetic group: pass { magnetic: true }'],
-    [() => SymOp.parse('-x,y', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
-    [() => SymOp.parse('-x+1/2,y'), 'the crate reads it as an affine operation without time reversal: pass { affine: true }'],
-    [() => SymOp.parse('-x+1/2,y,-1'), 'the crate reads it as an affine operation of a magnetic group: pass { affine: true, magnetic: true }'],
-    [() => SymOp.parse('-x+1/2,y [u,-v]', { magnetic: true }), 'the crate reads it as an affine operation of a magnetic group: pass { affine: true }'],
-    [() => SymOp.parse('-x+1/2,y', { affine: true, magnetic: true }), 'the crate reads it as an affine operation without time reversal: pass { magnetic: false }'],
-    [() => Hkl.parse('(1-10)', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => Hkl.parse('(12)', 3), 'the crate reads it in the dimension 1 or 2: pass one of them as the dimension'],
-    [() => Uvw.parse('[1,0]', 3), 'the crate reads it in the dimension 2: pass 2 as the dimension'],
-    [() => SymbolicIndices.parse('h,k,l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => SymbolicIndex.parse('l', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => SymbolicIndex.parse('k', 1), 'the crate reads it in the dimension 2 or 3: pass one of them as the dimension'],
-    [() => OperationDescription.parse('3+_111', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
+    [() => SymOp.parse('-x,y [u,-v]'), 'symcrys reads it as a point operation of a magnetic group: pass { magnetic: true }'],
+    [() => SymOp.parse('-x,y,-z,-1'), 'symcrys reads it as a point operation of a magnetic group: pass { magnetic: true }'],
+    [() => SymOp.parse('-x,y', { magnetic: true }), 'symcrys reads it as a point operation without time reversal: pass { magnetic: false }'],
+    [() => SymOp.parse('-x+1/2,y'), 'symcrys reads it as an affine operation without time reversal: pass { affine: true }'],
+    [() => SymOp.parse('-x+1/2,y,-1'), 'symcrys reads it as an affine operation of a magnetic group: pass { affine: true, magnetic: true }'],
+    [() => SymOp.parse('-x+1/2,y [u,-v]', { magnetic: true }), 'symcrys reads it as an affine operation of a magnetic group: pass { affine: true }'],
+    [() => SymOp.parse('-x+1/2,y', { affine: true, magnetic: true }), 'symcrys reads it as an affine operation without time reversal: pass { magnetic: false }'],
+    [() => Hkl.parse('(1-10)', 2), 'symcrys reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Hkl.parse('(12)', 3), 'symcrys reads it in the dimension 1 or 2: pass one of them as the dimension'],
+    [() => Uvw.parse('[1,0]', 3), 'symcrys reads it in the dimension 2: pass 2 as the dimension'],
+    [() => SymbolicIndices.parse('h,k,l', 2), 'symcrys reads it in the dimension 3: pass 3 as the dimension'],
+    [() => SymbolicIndex.parse('l', 2), 'symcrys reads it in the dimension 3: pass 3 as the dimension'],
+    [() => SymbolicIndex.parse('k', 1), 'symcrys reads it in the dimension 2 or 3: pass one of them as the dimension'],
+    [() => OperationDescription.parse('3+_111', 2), 'symcrys reads it in the dimension 3: pass 3 as the dimension'],
     // Digits side by side with a leading zero are indices of one digit each: no single index of a
     // line, which the crate writes without it.
-    [() => Uvw.parse('[001]', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => Hkl.parse('(010)', 1), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => OperationDescription.parse('m_001', 2), 'the crate reads it in the dimension 3: pass 3 as the dimension'],
-    [() => Uvw.parse('[100]', 2), 'the crate reads it in the dimension 1 or 3: pass one of them as the dimension'],
-    [() => Setting.parse(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
-    [() => Setting.parse(LineGroup, 'm'), 'the crate reads it in the family CrystalClass, MagneticPointGroup, PlanePointGroup or LinePointGroup: pass one of them as the family'],
+    [() => Uvw.parse('[001]', 2), 'symcrys reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Hkl.parse('(010)', 1), 'symcrys reads it in the dimension 3: pass 3 as the dimension'],
+    [() => OperationDescription.parse('m_001', 2), 'symcrys reads it in the dimension 3: pass 3 as the dimension'],
+    [() => Uvw.parse('[100]', 2), 'symcrys reads it in the dimension 1 or 3: pass one of them as the dimension'],
+    [() => Setting.parse(CrystalClass, 'p2mm'), 'symcrys reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => Setting.parse(LineGroup, 'm'), 'symcrys reads it in the family CrystalClass, MagneticPointGroup, PlanePointGroup or LinePointGroup: pass one of them as the family'],
     // The readers of the JSON form of a setting and of an identified group take the family as
     // `Setting.parse` does: the key or the setting read in another family.
-    [() => Setting.fromJSON(CrystalClass, 'p2mm'), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
+    [() => Setting.fromJSON(CrystalClass, 'p2mm'), 'symcrys reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family'],
     // The key and the setting of an identified group, with the field they stand in after it.
-    [() => Identified.fromJSON(CrystalClass, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in key'],
-    [() => Identified.fromJSON(CrystalClass, { key: '2', setting: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in setting'],
-    [() => AffineIdentified.fromJSON(LineGroup, { key: 'p2mm' }), 'the crate reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in key'],
-    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'the crate reads it in the family CrystalClass or MagneticPointGroup: pass one of them as the family; in key'],
-    [() => Setting.parse(CrystalClass, "4'/m 2/m 2'/m'"), 'the crate reads it in the family MagneticPointGroup: pass MagneticPointGroup as the family'],
+    [() => Identified.fromJSON(CrystalClass, { key: 'p2mm' }), 'symcrys reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in key'],
+    [() => Identified.fromJSON(CrystalClass, { key: '2', setting: 'p2mm' }), 'symcrys reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in setting'],
+    [() => AffineIdentified.fromJSON(LineGroup, { key: 'p2mm' }), 'symcrys reads it in the family PlaneGroup or FriezeGroup: pass one of them as the family; in key'],
+    [() => CartesianIdentified.fromJSON(PlanePointGroup, { key: 'm-3m' }), 'symcrys reads it in the family CrystalClass or MagneticPointGroup: pass one of them as the family; in key'],
+    [() => Setting.parse(CrystalClass, "4'/m 2/m 2'/m'"), 'symcrys reads it in the family MagneticPointGroup: pass MagneticPointGroup as the family'],
     // A hint states how the crate reads the input, also against an option the caller gave.
-    [() => SymOp.parse('x,y,z', { magnetic: true }), 'the crate reads it as a point operation without time reversal: pass { magnetic: false }'],
+    [() => SymOp.parse('x,y,z', { magnetic: true }), 'symcrys reads it as a point operation without time reversal: pass { magnetic: false }'],
   ];
   for (const [f, sentence] of cases) {
     const e = caught(f);
@@ -269,7 +269,7 @@ test('a refusal of the crate whose remedy lies in an option or an argument of th
   ]) {
     const e = caught(f);
     assert.ok(e instanceof SymcrysError, String(e));
-    assert.ok(!e.message.includes('; the crate reads it'), e.message);
+    assert.ok(!e.message.includes('; symcrys reads it'), e.message);
   }
 });
 
@@ -445,7 +445,7 @@ test('a refusal of one kind of argument has one text in every function that take
     for (const n of [-1, 0, 4]) {
       const e = caught(() => f(n));
       assert.equal(Object.getPrototypeOf(e), RangeError.prototype);
-      assert.equal(e.message, `${operation}: the dimension is ${n}, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3`);
+      assert.equal(e.message, `${operation}: the dimension is ${n}, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3`);
     }
   }
   // Each argument of a call by one name: the second of two directions.
@@ -467,7 +467,7 @@ test('a value that the crate makes only itself says where it comes from', () => 
   );
   assert.equal(
     message(CartesianIdentified),
-    'CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup or of the site symmetry of a Cartesian direction',
+    'CartesianIdentified: a group is identified by symcrys, as pointGroup() of a CartesianGroup or of the site symmetry of a Cartesian direction',
   );
 });
 

@@ -449,7 +449,8 @@ impl CoordinateChange {
     ///
     /// Raises `NotFiniteError` for an entry that is not finite, `OutOfRangeError` where an entry of
     /// G′ exceeds the range of a `float`, or is not zero and would round to zero, `ValueError` for
-    /// a matrix of another dimension, and `TypeError` for a value that is no array-like of `float`.
+    /// a matrix of another dimension, `OverflowError` for an `int` that no `float` holds exactly,
+    /// such as ``2**53 + 1``, and `TypeError` for a value that is no array-like of `float`.
     ///
     /// >>> CoordinateChange([[2, 0], [0, 1]], [0, 0]).metric([[1.0, 0.0], [0.0, 1.0]])
     /// array([[4., 0.],

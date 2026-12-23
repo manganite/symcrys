@@ -603,7 +603,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
     correspondence: readonly number[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('AffineIdentified: a group is identified by the crate, as spaceGroup() of an AffineGroup');
+      throw new TypeError('AffineIdentified: a group is identified by symcrys, as spaceGroup() of an AffineGroup');
     }
     this.#key = key;
     this.#setting = setting;

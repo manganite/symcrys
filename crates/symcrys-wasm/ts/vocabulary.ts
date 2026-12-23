@@ -515,11 +515,12 @@ function eigensymmetryOf(parts: EigensymmetryParts): Eigensymmetry {
 }
 
 /** The parts of an eigensymmetry that a caller passes to `operation`, the class by its symbol: a
- * `TypeError` for a class that is no `CrystalClass`; any other value as it is, for the native
- * module to refuse. */
+ * `TypeError` for a class that is missing or no `CrystalClass`; any other value as it is, for the
+ * native module to refuse. */
 function eigensymmetryParts(x: unknown, operation: string): unknown {
-  if (typeof x === 'object' && x !== null && 'crystalClass' in x) {
-    const { crystalClass } = x as { crystalClass: unknown };
+  if (typeof x === 'object' && x !== null) {
+    const { kind, crystalClass } = x as { kind?: unknown; crystalClass?: unknown };
+    if (kind !== 'Class' && !('crystalClass' in x)) return x;
     return { ...x, crystalClass: String(keyArgument(crystalClass, CrystalClassType, 'crystalClass of x', operation)) };
   }
   return x;

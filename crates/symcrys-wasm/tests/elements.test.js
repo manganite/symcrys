@@ -309,7 +309,7 @@ test('the asymmetric units are those printed', () => {
 });
 
 test('the edges are of the plane only', () => {
-  throwsError(() => LineGroup.of('pm').standardSetting().asymmetricUnit().edges(), RangeError, 'AsymmetricUnit.edges: the crate has this for units of dimension 2 only, not of dimension 1');
+  throwsError(() => LineGroup.of('pm').standardSetting().asymmetricUnit().edges(), RangeError, 'AsymmetricUnit.edges: symcrys has this for units of dimension 2 only, not of dimension 1');
 });
 
 test('an asymmetric unit reads back from its JSON form and compares field by field', () => {

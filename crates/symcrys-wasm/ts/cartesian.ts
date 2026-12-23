@@ -1057,7 +1057,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
   ) {
     if (token !== GIVEN) {
       throw new TypeError(
-        'CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup ' +
+        'CartesianIdentified: a group is identified by symcrys, as pointGroup() of a CartesianGroup ' +
           'or of the site symmetry of a Cartesian direction',
       );
     }

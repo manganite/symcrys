@@ -198,7 +198,7 @@ fn thrown(error: Error, operation: &'static str, remedy: Option<&str>) -> Thrown
             kind: "Overflow".into(),
             data: Data::Operation { operation },
             message: message(format!(
-                "{operation}: the crate refuses the input as {} (\"{error}\"), and an integer of \
+                "{operation}: symcrys refuses the input as {} (\"{error}\"), and an integer of \
                  that error lies {SAFE_INTEGERS}",
                 variant(&error)
             )),
@@ -210,7 +210,7 @@ fn thrown(error: Error, operation: &'static str, remedy: Option<&str>) -> Thrown
 /// the input as, which the binding has asked the crate, and what to pass for it, written as the
 /// caller writes it in TypeScript (`crates/MAPPING.md`, rule X).
 pub(crate) fn remedy(read: &str, pass: &str) -> String {
-    format!("the crate reads it {read}: pass {pass}")
+    format!("symcrys reads it {read}: pass {pass}")
 }
 
 /// The sentence on the argument `name` (`the dimension`, `the family`) of a text that the crate

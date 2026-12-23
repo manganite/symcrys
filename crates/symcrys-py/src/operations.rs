@@ -767,7 +767,7 @@ impl SymOp {
             other => {
                 let (_, magnetic, affine) = other.kind();
                 Err(Refusal::Type(format!(
-                    "{OPERATION}: the crate describes {}, where this one is {}",
+                    "{OPERATION}: symcrys describes {}, where this one is {}",
                     kind_text(false, true),
                     kind_text(magnetic, affine)
                 )))

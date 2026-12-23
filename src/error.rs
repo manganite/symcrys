@@ -582,6 +582,22 @@ pub(crate) fn not_written_translation_reason() -> String {
     )
 }
 
+/// The text a caller gave, in double quotes, as it was given: only a quote, a backslash and a
+/// control character are escaped, where `Debug` escapes a combining character as well (the overline
+/// of `6̅`).
+fn quoted(input: &str) -> String {
+    let mut text = String::from('"');
+    for c in input.chars() {
+        if c == '"' || c == '\\' || c.is_control() {
+            text.extend(c.escape_default());
+        } else {
+            text.push(c);
+        }
+    }
+    text.push('"');
+    text
+}
+
 impl fmt::Display for Error {
     // One sentence per variant: the match grows with the variants.
     #[allow(clippy::too_many_lines)]
@@ -590,8 +606,8 @@ impl fmt::Display for Error {
         match self {
             Self::Overflow { .. } => f.write_str(
                 "an exact value, the result or one on the way to it, has an integer, \
-                 numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of the \
-                 crate: pass input whose exact result fits",
+                 numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of \
+                 symcrys: pass input whose exact result fits",
             ),
             Self::Singular { .. } => write!(
                 f,
@@ -706,12 +722,13 @@ impl fmt::Display for Error {
             }
             Self::Parse {
                 input, expected, ..
-            } => write!(f, "{input:?} is not {expected}"),
+            } => write!(f, "{} is not {expected}", quoted(input)),
             Self::Ambiguous {
                 input, candidates, ..
             } => write!(
                 f,
-                "{input:?} names more than one: {}; give one of them",
+                "{} names more than one: {}; give one of them",
+                quoted(input),
                 candidates.join(", ")
             ),
             Self::NotGroup { group_defect, .. } => write!(
@@ -910,7 +927,7 @@ mod tests {
                 },
                 "Rational::checked_add: an exact value, the result or one on the way to it, has an \
                  integer, numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of \
-                 the crate: pass input whose exact result fits",
+                 symcrys: pass input whose exact result fits",
             ),
             (
                 Error::Singular {
@@ -1433,9 +1450,21 @@ mod tests {
             .to_string();
         match error {
             Error::Parse { input, .. } | Error::Ambiguous { input, .. } => {
-                text.replacen(&format!("{input:?}"), "", 1)
+                text.replacen(&quoted(input), "", 1)
             }
             _ => text,
+        }
+    }
+
+    #[test]
+    fn a_text_a_caller_gave_is_quoted_as_it_was_given() {
+        for (input, text) in [
+            ("6\u{305}", "\"6\u{305}\""),
+            ("m'", "\"m'\""),
+            ("∞/mm·₂", "\"∞/mm·₂\""),
+            ("a\"b\\c\n", r#""a\"b\\c\n""#),
+        ] {
+            assert_eq!(quoted(input), text);
         }
     }
 

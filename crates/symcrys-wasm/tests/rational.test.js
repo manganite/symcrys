@@ -128,7 +128,7 @@ test('an integer beyond 2⁵³ − 1 is refused as an overflow, in the input and
   // Beyond the integers of the crate, the crate's own refusal and text.
   throwsKind(() => Rational.parse('9223372036854775808'), 'Overflow', { operation: 'Rational.parse' },
     'Rational.parse: an exact value, the result or one on the way to it, has an integer, numerator ' +
-      'or denominator of magnitude 2⁶³ or more, beyond the numbers of the crate: pass input whose ' +
+      'or denominator of magnitude 2⁶³ or more, beyond the numbers of symcrys: pass input whose ' +
       'exact result fits');
 });
 

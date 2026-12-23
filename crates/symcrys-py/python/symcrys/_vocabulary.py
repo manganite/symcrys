@@ -306,11 +306,11 @@ class TensorKind(_Written, _Read):
 class TensorRank(_Ordered):
     """The rank of a property tensor, its number of indices, from 0 for a scalar to 4.
 
-    Made from the number, ``TensorRank(3)``; ``<`` orders the ranks by it.
+    Made from the number, ``TensorRank(3)``, or from the name of a member, ``TensorRank("Three")``;
+    ``<`` orders the ranks by the number.
 
     Raises `InvalidInputError` for a number above 4, `ValueError` for a negative one,
-    `OverflowError` for one beyond the 64-bit integers, and `TypeError` for a value that is no
-    `int`.
+    `OverflowError` for one beyond the 64-bit integers, and `TypeError` for any other value.
 
     >>> TensorRank(3)
     <TensorRank.Three: 'Three'>

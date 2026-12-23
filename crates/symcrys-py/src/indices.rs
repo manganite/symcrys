@@ -148,7 +148,7 @@ fn indices_given(
     let n = indices.len();
     if !admits(n) {
         return Err(Refusal::Value(format!(
-            "{operation}: {n} indices given, where the crate takes {taken}"
+            "{operation}: {n} indices given, where symcrys takes {taken}"
         )));
     }
     Ok(indices)

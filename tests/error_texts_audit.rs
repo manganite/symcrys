@@ -433,12 +433,12 @@ fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
     let cases = [
         (
             read::<MagneticPointGroup>("6\u{305}"),
-            "MagneticPointGroup::from_str: \"6\\u{305}\" is not a symbol of one group: it is -3 in \
+            "MagneticPointGroup::from_str: \"6\u{305}\" is not a symbol of one group: it is -3 in \
              Shubnikov's notation and -6 in Hermann–Mauguin's; write the symbol -3 or -6",
         ),
         (
             read::<CrystalClass>("2\u{305}"),
-            "CrystalClass::from_str: \"2\\u{305}\" is not a Hermann–Mauguin symbol: it is -1 in \
+            "CrystalClass::from_str: \"2\u{305}\" is not a Hermann–Mauguin symbol: it is -1 in \
              Shubnikov's notation, which is written but not read; write the symbol -1",
         ),
         (
@@ -448,7 +448,7 @@ fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
         ),
         (
             read::<Setting<CrystalClass>>("6\u{305}, rhombohedral axes"),
-            "Setting::from_str: \"6\\u{305}, rhombohedral axes\" is not a symbol of one group: it \
+            "Setting::from_str: \"6\u{305}, rhombohedral axes\" is not a symbol of one group: it \
              is -3 in Shubnikov's notation and -6 in Hermann–Mauguin's; write the symbol -3 or -6",
         ),
         (
@@ -464,7 +464,7 @@ fn the_texts_that_refuse_shubnikov_symbols_say_what_to_write() {
         ),
         (
             read::<MagneticPointGroup>("6\u{305}\u{332}"),
-            "MagneticPointGroup::from_str: \"6\\u{305}\\u{332}\" is not a Hermann–Mauguin symbol: \
+            "MagneticPointGroup::from_str: \"6\u{305}\u{332}\" is not a Hermann–Mauguin symbol: \
              it is -3' in Shubnikov's notation, which is written but not read; write the symbol \
              -3'",
         ),
@@ -688,7 +688,7 @@ fn the_texts_of_tensors_say_what_is_wrong_and_how_to_pass_it() {
         ),
         (
             text(TensorRank::try_from(5)),
-            "TensorRank::try_from: a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
+            "TensorRank::try_from: symcrys has tensors of 0 to 4 indices: pass a rank of 0 to 4",
         ),
         (
             text(TensorSpec::new(

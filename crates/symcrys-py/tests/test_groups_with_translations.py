@@ -244,7 +244,7 @@ def test_a_key_is_read_in_its_family_only() -> None:
     with pytest.raises(symcrys.ParseError) as raised:
         Setting(PlaneGroup, "p211")
     assert str(raised.value).endswith(
-        "; the crate reads it in the family FriezeGroup: pass FriezeGroup as the family"
+        "; symcrys reads it in the family FriezeGroup: pass FriezeGroup as the family"
     )
     with pytest.raises(symcrys.UnknownSettingError):
         PlaneGroup.P2.setting(2)
@@ -342,7 +342,7 @@ def test_describe_is_asked_of_an_affine_operation_without_time_reversal() -> Non
     with pytest.raises(TypeError) as point:
         SymOp.parse("-x,y").describe()  # type: ignore[misc]
     assert str(point.value) == (
-        "SymOp.describe: the crate describes an affine operation without time reversal, where "
+        "SymOp.describe: symcrys describes an affine operation without time reversal, where "
         "this one is a point operation without time reversal"
     )
     with pytest.raises(TypeError, match="this one is an affine operation of a magnetic group"):
@@ -682,7 +682,7 @@ def test_coordinates_are_read_and_written_as_print_writes_them() -> None:
         Coordinates([[1, 0], [0, 1]], [0])
     with pytest.raises(TypeError, match="must be an int or a Fraction, not float"):
         Coordinates([[1]], [0.5])  # type: ignore[list-item]
-    with pytest.raises(ValueError, match="the crate takes the dimensions 1, 2 and 3"):
+    with pytest.raises(ValueError, match="symcrys takes the dimensions 1, 2 and 3"):
         Coordinates.from_linear(np.identity(4, dtype=np.int64))
     with pytest.raises(symcrys.OverflowError):
         Coordinates([[1]], [Fraction(1, 2**63)])

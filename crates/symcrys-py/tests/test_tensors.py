@@ -228,13 +228,14 @@ def test_the_enumerations_of_the_tensors_are_those_of_the_crate() -> None:
     with pytest.raises(symcrys.InvalidInputError) as raised:
         TensorRank(5)
     assert raised.value.operation == "TensorRank"
-    with pytest.raises(ValueError, match="^TensorRank: indices is -1, below every count"):
+    with pytest.raises(ValueError, match="^TensorRank: number is -1, below every count"):
         TensorRank(-1)
     with pytest.raises(symcrys.OverflowError):
         TensorRank(2**64)
-    with pytest.raises(TypeError, match="^TensorRank: indices must be an int, not str$"):
+    assert TensorRank("Three") is TensorRank.Three
+    with pytest.raises(TypeError, match="^TensorRank: number must be an int, not str$"):
         TensorRank("Five")
-    with pytest.raises(TypeError, match="^TensorRank: indices must be an int, not bool$"):
+    with pytest.raises(TypeError, match="^TensorRank: number must be an int, not bool$"):
         TensorRank(True)
     for cls in (TensorKind, TimeParity, IntrinsicSymmetry, MagneticTensorProperty):
         for member in cls:
@@ -325,7 +326,7 @@ def test_a_tensor_is_checked_within_its_tolerance() -> None:
         Tensor(SYMMETRIC, [1, 2, 2])
     with pytest.raises(symcrys.InvalidInputError):
         Tensor(SYMMETRIC, [1, 2, 2, 3], dimension=3)
-    with pytest.raises(ValueError, match="^Tensor: dimension is 4, where the crate takes"):
+    with pytest.raises(ValueError, match="^Tensor: dimension is 4, where symcrys takes"):
         Tensor(SYMMETRIC, [1, 2, 2, 3], dimension=4)
     with pytest.raises(TypeError, match="^Tensor: entry 3 of components must be a float or an "
                                         "int, not str$"):

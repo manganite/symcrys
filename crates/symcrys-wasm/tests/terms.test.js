@@ -38,6 +38,9 @@ const RUST = [
 /** What names a document for the development of the bindings, or a rule or a decision of one. */
 const DEVELOPMENT = /\b(?:MAPPING|GUIDE|AGENTS|CLAUDE)\.md\b|\bdocs\/process\/|\brules? [A-Z]\b|\bdecisions? \d/g;
 
+/** A message calls the library symcrys, not the crate (GUIDE.md §5, "Documentation"). */
+const CRATE = /\bcrates?\b/;
+
 /** The spellings of Rust in `text`, each as what it is and the line where it stands. */
 function spellingsOfRust(text) {
   const found = [];
@@ -97,6 +100,7 @@ test('the texts the layer writes name no item of Rust', async () => {
         ts.isTemplateTail(node)
       ) {
         found.push(...spellingsOfRust(node.text).map((s) => `${name}: ${s}`));
+        if (CRATE.test(node.text)) found.push(`${name}: the crate: ${node.text}`);
       }
       ts.forEachChild(node, visit);
     };
@@ -160,6 +164,8 @@ test('the texts the native module writes name no item of Rust', { skip: !existsS
     for (const [line, text] of rustStrings(await readFile(new URL(name, SOURCES), 'utf8'))) {
       read++;
       found.push(...spellingsOfRust(text).map((s) => `src/${name}:${line}: ${s}`));
+      // The declarations of TypeScript in the source, whose comments no message holds, pass.
+      if (CRATE.test(text) && !text.includes('/**')) found.push(`src/${name}:${line}: the crate: ${text}`);
     }
   }
   // The texts of the refusals of the boundary, some hundreds, are read.

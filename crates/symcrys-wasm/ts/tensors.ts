@@ -865,7 +865,7 @@ export class TensorForm {
     relations: readonly (readonly number[])[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('TensorForm: a form is computed by the crate, as tensorForm(spec) of a setting or a group');
+      throw new TypeError('TensorForm: a form is computed by symcrys, as tensorForm(spec) of a setting or a group');
     }
     this.#rank = rank;
     this.#basis = basis;

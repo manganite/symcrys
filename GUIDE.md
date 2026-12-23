@@ -557,7 +557,7 @@ say how the API is carried over.
   the documentation site for the concept. A doc comment, a message and a comment a user reads speak
   the terms of the binding's language: no item, type or spelling of Rust (`SymOp::parse`, `Option`,
   `i64`, `Vec`), which a test of each binding looks for in its declarations or stubs and in its
-  messages.
+  messages. A message, of the crate as well, calls the library symcrys, not the crate.
 - **Tests.** Each binding is tested in its language: every public function at least once, on input
   whose result the crate's tests anchor in print, with the printed values as expected values, and
   the boundary on each of its failures and every kind of error.

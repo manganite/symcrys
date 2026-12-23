@@ -46,7 +46,7 @@ impl TryFrom<usize> for TensorRank {
         crate::error::named("TensorRank::try_from", || {
             Self::ALL.get(indices).copied().ok_or(Error::InvalidInput {
                 operation: OPERATION,
-                reason: "a tensor of the crate has 0 to 4 indices: pass a rank of 0 to 4",
+                reason: "symcrys has tensors of 0 to 4 indices: pass a rank of 0 to 4",
             })
         })
     }

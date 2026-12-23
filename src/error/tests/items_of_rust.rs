@@ -4,11 +4,11 @@
 //! (`tests/error_texts_audit.rs`) check this by the patterns below, on the text without its
 //! operation and without the input of the caller it quotes.
 
-/// Words of Rust that name no concept of the crate: the primitive types and the types and
-/// variants of the prelude.
-const WORDS: [&str; 21] = [
+/// Words of Rust that name no concept of the crate: the primitive types, the types and variants of
+/// the prelude, and its word for a package, for which a text says symcrys.
+const WORDS: [&str; 22] = [
     "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128",
-    "usize", "bool", "String", "Vec", "Option", "Some", "None", "Self",
+    "usize", "bool", "String", "Vec", "Option", "Some", "None", "Self", "crate",
 ];
 
 /// The items of Rust in `text`, each with the pattern that finds it: a backtick (code quoted as in

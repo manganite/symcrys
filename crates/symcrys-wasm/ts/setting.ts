@@ -771,7 +771,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   ): SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp> {
     const operation = 'Setting.siteSymmetry';
     if (x instanceof Uvw || x instanceof Hkl) {
-      this.#of(POINT_FAMILIES, operation);
+      this.#ofPointGroup(operation);
       this.#noOptions(options, operation);
       const type = directionType(x, operation);
       return siteSymmetryOf(
@@ -845,7 +845,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   ): readonly OrbitEntry<Site>[] {
     const operation = 'Setting.orbit';
     if (x instanceof Uvw || x instanceof Hkl) {
-      this.#of(POINT_FAMILIES, operation);
+      this.#ofPointGroup(operation);
       this.#noOptions(options, operation);
       const type = directionType(x, operation);
       return orbitOf(
@@ -1375,6 +1375,17 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
       throw new TypeError(
         `${operation}: is asked of the settings of ${GROUPS_OF.get(families) ?? 'other groups'}; ` +
           `this is a setting of the family ${own}`,
+      );
+    }
+  }
+
+  /** Refuses a lattice direction or a face that `operation` is asked of for a setting of a group
+   * with translations, whose settings answer it of points. */
+  #ofPointGroup(operation: string): void {
+    if (this.#isAffine()) {
+      throw new TypeError(
+        `${operation}: a lattice direction or a face is asked of the settings of a point group; ` +
+          `this is a setting of the family ${this.#family()}: ask its pointGroupMap()`,
       );
     }
   }
