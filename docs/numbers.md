@@ -382,7 +382,7 @@ or a plain `RangeError`, such as for an array of a wrong length. A caught value 
 
 Each kind, with when it occurs and the data it has, is listed in the reference of each language:
 <a href="rust/symcrys/enum.Error.html">`Error`</a> (Rust), the exceptions of
-[the module `symcrys`](reference/python/symcrys.md) (Python) and
+{py:mod}`the module symcrys <symcrys>` (Python) and
 <a href="ts/interfaces/SymcrysErrorData.html">`SymcrysErrorData`</a> (TypeScript).
 
 The numbers and tolerances in the reference of each language:

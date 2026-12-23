@@ -1,29 +1,56 @@
 # symcrys
 
-Crystallographic symmetry following the _International Tables for Crystallography_, on one exact
-core in Rust, with an API for each of Rust, Python and TypeScript: the 32 crystal classes and the
-122 magnetic point groups, the 10 plane point groups and the 17 plane groups, the 7 frieze groups,
-and the 2 point groups and 2 space groups of one dimension. Each group has its settings,
-operations and symbols; symcrys computes Wyckoff positions, site symmetry and orbits, symmetry
-elements, crystal forms, changes of coordinates and the forms of property tensors.
+**Crystallographic symmetry following the _International Tables for Crystallography_,** exact, and
+the same in Rust, Python and TypeScript.
 
-symcrys follows the standards of the literature. For the groups with their symbols, settings and
-tables that is the _International Tables for Crystallography_ (ITC): Volume A (ITA) in its 6th
-edition (2016), with the space-group tables of the 5th (2006); Volume E (2010) for the frieze
-groups; and Volume D (2013) for the magnetic point groups and the property tensors. The groups of
-one dimension, for which ITC refers to other tables, follow D. B. Litvin, _Magnetic Space Groups_
-(2007). Magnetic groups with translations are not in the catalogue; where the guide takes one as an
-example, it is given by its operations. The page [Conventions](conventions.md) states each
-convention with its printed source, and says where the literature gives no rule and the rule is one
-of symcrys. The chapters explain in their own words what symcrys computes; those that rest on the
-literature name it at their end, under "Sources".
+`````{grid} 1 1 3 3
+:gutter: 3
 
-The guide is written once for the three languages: each example shows the same program in Rust,
-Python and TypeScript, in tabs, with what it printed when this site was built. The reference of each
-language is made by the native tool of that language.
+````{grid-item-card} Rust
+```sh
+cargo add symcrys
+```
+<a href="rust/symcrys/index.html">Rust reference →</a>
+````
+
+````{grid-item-card} Python
+```sh
+pip install symcrys
+```
+<a href="python/index.html">Python reference →</a>
+````
+
+````{grid-item-card} TypeScript
+```sh
+npm install symcrys
+```
+<a href="ts/index.html">TypeScript reference →</a>
+````
+
+`````
+
+A crystal class is read from its symbol, and its setting answers for its operations: here the site
+symmetry of the direction [110] in `m-3m`.
+
+```{example} getting_started
+```
+
+## What it gives
+
+- **Groups by their symbols:** the 32 crystal classes and 122 magnetic point groups, the 10 plane
+  point groups, 17 plane groups and 7 frieze groups, and the groups of one dimension, each with the
+  settings, operations and symbols as printed.
+- **What follows from them:** Wyckoff positions, site symmetry and orbits, symmetry elements, crystal
+  forms, and the forms of property tensors.
+- **Groups of your own,** given by their operations: identified, with the change of basis to the
+  standard setting.
+
+New here? Begin with [Getting started](getting-started.md). The [conventions](conventions.md) state
+every choice with its printed source.
 
 ```{toctree}
-:maxdepth: 2
+:caption: Guide
+:hidden:
 
 getting-started
 families
@@ -36,6 +63,21 @@ magnetic-point-groups
 tensors
 own-groups
 numbers
+```
+
+```{toctree}
+:caption: Background
+:hidden:
+
 conventions
-reference/index
+```
+
+```{toctree}
+:caption: API reference
+:hidden:
+
+Overview <reference/index>
+Rust <https://manganite.github.io/symcrys/rust/symcrys/index.html>
+Python <https://manganite.github.io/symcrys/python/index.html>
+TypeScript <https://manganite.github.io/symcrys/ts/index.html>
 ```

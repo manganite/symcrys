@@ -322,9 +322,13 @@ jobs:
           maturin build --release --locked --out "$RUNNER_TEMP/wheels"
           python -m pip install --quiet "$RUNNER_TEMP"/wheels/symcrys-*.whl
       - name: mypy (the code of the site)
-        run: python -m mypy --strict docs/_ext docs/conf.py
+        # The page of the project and the Python reference have a `conf.py` each: a run for each.
+        run: |
+          python -m mypy --strict docs/_ext docs/conf.py
+          python -m mypy --strict docs/_ext docs/python/conf.py
       - name: docs
-        # The examples run and their outputs compared, autodoc, rustdoc and TypeDoc; every
+        # The page of the project, its examples run and their outputs compared, and the references
+        # of the three languages, which its build makes as well: rustdoc, Sphinx and TypeDoc. Every
         # cross-reference and every link to a file of the site resolves, from the inventories in
         # docs/_inventories, without the network.
         run: |

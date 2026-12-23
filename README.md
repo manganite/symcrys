@@ -161,34 +161,44 @@ workflow `wheels` (`.github/workflows/wheels.yml`) builds and tests the source d
 wheel of each platform the package is published for, Linux in the manylinux container of its
 architecture (`maturin build --release --locked --manylinux 2_28`).
 
-The documentation site, `docs` (Sphinx, `docs/conf.py`), is built from the checkout with the two
-packages built as above and the tools of the site, which are no dependencies of the crate or of
-its packages: those in Python at the versions of `docs/requirements.txt`, in a virtual environment
-of the latest Python into which the wheel of the Python package and mypy of its group `dev` are
-installed as well, and those in TypeScript of `docs/package.json`, which link the npm package of
-the checkout. The examples of the guide, `docs/examples/<name>.rs`, `.py` and `.ts`, are run while
-the site is built, which fails where the three print different texts, and checked by the tools of
-their languages in the gates `test` and `clippy` (the binaries of the package `symcrys-guide` of
-`docs/examples/Cargo.toml`, run by its test `examples`), `python` and `wasm` (above):
+The documentation site, `docs`, is the page of the project with the guide (Sphinx, `docs/conf.py`)
+and beside it a reference for each language, made by the tool of that language; that of Python is a
+Sphinx project of its own (`docs/python/conf.py`), whose pages are written from the package as
+installed (`docs/_ext/python_pages.py`). One command builds them all. The site is built from the
+checkout with the two packages built as above and the tools of the site, which are no dependencies
+of the crate or of its packages: those in Python at the versions of `docs/requirements.txt`, in a
+virtual environment of the latest Python into which the wheel of the Python package and mypy of its
+group `dev` are installed as well, and those in TypeScript of `docs/package.json`, which link the
+npm package of the checkout. The examples of the guide, `docs/examples/<name>.rs`, `.py` and `.ts`,
+are run while the site is built, which fails where the three print different texts, and checked by
+the tools of their languages in the gates `test` and `clippy` (the binaries of the package
+`symcrys-guide` of `docs/examples/Cargo.toml`, run by its test `examples`), `python` and `wasm`
+(above):
 
 ```bash
-python -m pip install -r docs/requirements.txt  # Sphinx, MyST, sphinx-design, Furo, docutils stubs
+python -m pip install -r docs/requirements.txt  # Sphinx, MyST, sphinx-design, numpydoc, the themes
+                                           #   Furo and pydata-sphinx-theme, docutils stubs
 python -m pip install --group crates/symcrys-py/pyproject.toml:dev  # mypy
 python -m pip install --force-reinstall target/wheels/symcrys-*.whl
 python -m mypy --strict docs/_ext docs/conf.py  # docs: the code of the site
+python -m mypy --strict docs/_ext docs/python/conf.py  #   (a run for each of the two conf.py)
 npm ci --prefix docs                       # tsc and TypeDoc, after `npm run build` of the package
 sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
-                                           # docs: the pages, every example run, the reference of
-                                           #   Python (autodoc), of the crate (rustdoc, under
-                                           #   rust/) and of the npm package (TypeDoc, under ts/);
-                                           #   every reference and link resolves
+                                           # docs: the pages, every example run, and the
+                                           #   references: of the crate (rustdoc, under rust/), of
+                                           #   the Python package (Sphinx, under python/) and of the
+                                           #   npm package (TypeDoc, under ts/); every reference and
+                                           #   link resolves
 ```
 
-The build reads the inventories of the references of Python and NumPy that its annotations link
-from `docs/_inventories/` and needs no network; with a new version of Python or NumPy to link,
-`curl -fL -o docs/_inventories/<name>.inv <base URL>/objects.inv` refreshes one, from the base URL
-of `intersphinx_mapping` in `docs/conf.py`, which names the version. CI keeps
-the build of each run as its artefact `site`; the workflow `release` publishes that of a release.
+The build reads the inventories of the references of Python and NumPy that its annotations link from
+`docs/_inventories/` and needs no network; with a new version of Python or NumPy to link,
+`curl -fL -o docs/_inventories/<name>.inv <base URL>/objects.inv` refreshes one, from the base URL of
+`INVENTORIES` in `docs/_ext/project_site.py`, which names the version. The links between the parts
+of the site are relative, so that a build is read in place, from a server or from its files: where a
+source can name a page by its published address only, as the bar above rustdoc does
+(`docs/rustdoc/`), the build makes the link relative (`docs/_ext/references.py`). CI keeps the build
+of each run as its artefact `site`; the workflow `release` publishes that of a release.
 
 The rules for everyone who works here, human or agent: [`AGENTS.md`](AGENTS.md); those for code and
 documentation: [`GUIDE.md`](GUIDE.md); how a release is made:

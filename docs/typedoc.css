@@ -1,0 +1,18 @@
+/* On a narrow screen TypeDoc shows the links of its toolbar, the way to the page of the project and
+   to the other references, in the menu only; here they stand in a second row of the toolbar. */
+@media (max-width: 769px) {
+  :root {
+    --dim-toolbar-contents-height: 4.5rem;
+  }
+  .tsd-toolbar-contents {
+    flex-wrap: wrap;
+    align-content: space-evenly;
+  }
+  #tsd-toolbar-links {
+    display: flex;
+    justify-content: space-between;
+    order: 1;
+    width: 100%;
+    margin-right: 0;
+  }
+}

@@ -1,0 +1,62 @@
+/* The bar of `bar.html` with the way to the page of the project and to the other references, fixed
+   above the layout of rustdoc, whose own fixed and sticky parts begin below it. */
+:root {
+  --symcrys-bar-height: 44px;
+}
+.symcrys-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  box-sizing: border-box;
+  height: var(--symcrys-bar-height);
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0 1rem;
+  font: 16px "Fira Sans", Arial, sans-serif;
+  white-space: nowrap;
+  color: var(--main-color);
+  background: var(--sidebar-background-color);
+  border-bottom: 1px solid var(--sidebar-border-color);
+}
+.symcrys-bar strong {
+  margin-right: auto;
+}
+.symcrys-bar a {
+  color: var(--link-color);
+}
+body.rustdoc {
+  padding-top: var(--symcrys-bar-height);
+}
+body.rustdoc .sidebar {
+  top: var(--symcrys-bar-height);
+  height: calc(100vh - var(--symcrys-bar-height));
+}
+*[id] {
+  scroll-margin-top: var(--symcrys-bar-height);
+}
+@media (max-width: 700px) {
+  :root {
+    --symcrys-below-topbar: calc(var(--symcrys-bar-height) + var(--topbar-height, 45px));
+  }
+  .symcrys-bar {
+    justify-content: space-between;
+    font-size: 15px;
+  }
+  /* The bar of rustdoc below names the crate. */
+  .symcrys-bar strong {
+    display: none;
+  }
+  rustdoc-topbar {
+    top: var(--symcrys-bar-height);
+  }
+  body.rustdoc:not(.src) .sidebar {
+    top: var(--symcrys-below-topbar);
+    height: calc(100vh - var(--symcrys-below-topbar));
+  }
+  *[id] {
+    scroll-margin-top: var(--symcrys-below-topbar);
+  }
+}
