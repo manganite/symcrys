@@ -2,11 +2,13 @@
 
     python3 .github/scripts/release_check.py [--tag vX.Y.Z] [--repository OWNER/NAME] [--notes FILE]
 
-The manifests and the lock files name one version, that of `[workspace.package]` of `Cargo.toml`;
-with `--tag`, the tag is `v` and that version, and `CHANGELOG.md` has its section with a date and
-its link. With `--repository`, the manifests name that repository: npm refuses a package whose
-manifest names another one than the workflow runs in. `--notes` writes the section of the version,
-without `--tag` that of `[Unreleased]`. Run by `.github/workflows/release.yml`; needs Python 3.11.
+The manifests and the lock files name one version, that of `[workspace.package]` of `Cargo.toml`.
+A release is prepared where `CHANGELOG.md` has a section of that version, and has to be with
+`--tag`: the section has a date and its link, the tag is `v` and the version, and no page that the
+registries and the site show says that the packages are not yet published. With `--repository`,
+the manifests name that repository: npm refuses a package whose manifest names another one than
+the workflow runs in. `--notes` writes the section of the version, or that of `[Unreleased]` where
+no release is prepared. Run by `.github/workflows/release.yml`; needs Python 3.11.
 """
 
 import argparse
@@ -17,6 +19,16 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]
+
+# The pages that the registries and the site show with a version, and what holds before the first
+# release only.
+PAGES = (
+    "README.md",
+    "crates/symcrys-py/README.md",
+    "crates/symcrys-wasm/README.md",
+    "docs/getting-started.md",
+)
+UNPUBLISHED = re.compile(r"\bnot\s+yet\s+(?:published|on\s+crates\.io)\b|\bnot\s+published\s+yet\b")
 
 
 def read(path: str) -> str:
@@ -82,17 +94,21 @@ def main() -> int:
             if url != expected:
                 errors.append(f"{place} names the repository {url}, not {expected}")
     changelog = read("CHANGELOG.md")
-    heading = "Unreleased"
     if arguments.tag is not None:
-        heading = version
         if not re.fullmatch(r"v\d+\.\d+\.\d+", arguments.tag):
             errors.append(f"the tag {arguments.tag} is not of the form vX.Y.Z")
         elif arguments.tag != f"v{version}":
             errors.append(f"the tag {arguments.tag} is not that of the version {version}")
+    prepared = arguments.tag is not None or section(changelog, version) is not None
+    heading = version if prepared else "Unreleased"
+    if prepared:
         if not re.search(rf"^## \[{re.escape(version)}\] - \d{{4}}-\d\d-\d\d$", changelog, re.M):
             errors.append(f"CHANGELOG.md has no heading '## [{version}] - YYYY-MM-DD'")
         if not re.search(rf"^\[{re.escape(version)}\]: ", changelog, re.M):
             errors.append(f"CHANGELOG.md has no link of [{version}]")
+        for page in PAGES:
+            if found_text := UNPUBLISHED.search(read(page)):
+                errors.append(f"{page} says {' '.join(found_text.group().split())!r}")
     notes = section(changelog, heading)
     if not notes:
         errors.append(f"CHANGELOG.md has nothing under [{heading}]")
@@ -102,7 +118,8 @@ def main() -> int:
         return 1
     if arguments.notes is not None:
         arguments.notes.write_text(f"{notes}\n", encoding="utf-8")
-    print(f"symcrys {version}: the manifests, the lock files and the changelog agree")
+    state = "ready to be released" if prepared else "no release prepared"
+    print(f"symcrys {version}: the manifests, the lock files and the changelog agree; {state}")
     return 0
 
 

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Packs the built package, or takes the tarball given as the argument, installs it and the TypeScript of `devDependencies` into an
-# empty project, and runs the tests there: `tsc` on the usage file and the tests of Node, which
+# Packs the built package, or takes the tarball given as the argument, installs it and the
+# TypeScript of `devDependencies` into an empty project, and runs the tests there: `tsc` on the usage file and the tests of Node, which
 # import the package by its name, as a caller of the published package does, the usage files
 # also with `exactOptionalPropertyTypes`. The project lies at
 # `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md`,

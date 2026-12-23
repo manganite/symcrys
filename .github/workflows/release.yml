@@ -6,8 +6,8 @@ name: Release
 # documentation site and the release on GitHub. On demand (`workflow_dispatch`) it is a rehearsal:
 # all of it but the jobs that publish, which run on the push of a tag only.
 #
-# The registries know this workflow by its file name, PyPI and crates.io also by the environment of
-# the job: a new name needs a new trusted publisher there.
+# The registries know this workflow by its file name and the environment of the job: a new name needs
+# a new trusted publisher there.
 on:
   push:
     tags: ['v*.*.*']
@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read # the environments
       contents: read
     steps:
       - name: Checkout
@@ -45,6 +46,27 @@ jobs:
             echo "::error::the tag $GITHUB_REF_NAME ($GITHUB_SHA) is not on main"
             exit 1
           fi
+      - name: The environments wait for an approval
+        # GitHub makes an environment that a job names and that does not exist, without any rule:
+        # the version would be published without an approval. A rehearsal warns only.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEVEL: ${{ github.event_name == 'push' && 'error' || 'warning' }}
+        run: |
+          missing=0
+          require() {
+            rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/$1" --jq '.protection_rules[].type' 2>/dev/null) || rules=
+            if ! grep -qx "$2" <<< "$rules"; then
+              echo "::$LEVEL::the environment $1 has no rule $2 (Settings, Environments)"
+              missing=1
+            fi
+          }
+          require crates-io required_reviewers
+          require crates-io branch_policy
+          require pypi required_reviewers
+          require pypi branch_policy
+          require npm branch_policy
+          [ "$missing" = 0 ] || [ "$LEVEL" = warning ]
       - name: The versions, the repository and the changelog agree
         env:
           TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
@@ -187,14 +209,17 @@ jobs:
       - name: Publish
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
-  # Stages the version: npm publishes it once a maintainer approves it there with the second factor
-  # (README.md, "Releases"), so that the job has no environment of its own. The trusted publisher
-  # allows nothing but staging.
+  # Stages the version: npm publishes it once it is approved there with the second factor
+  # (README.md, "Releases"). The trusted publisher allows nothing but staging; the environment needs
+  # no reviewer of its own, and binds the token to the tags of releases.
   npm:
     needs: [gates, python-package, npm-package]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/symcrys
     permissions:
       id-token: write # the token of trusted publishing, and of the provenance
     steps:

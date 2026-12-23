@@ -253,7 +253,7 @@ jobs:
   # The documentation site (docs/): the bindings built from the checkout, the site built with every
   # example of the guide run and every reference resolved (warnings are errors), and kept as an
   # artefact of the run. The examples are checked by the tools of their languages in the jobs
-  # `gates` (Rust), `python` and `wasm`; the site is not published.
+  # `gates` (Rust), `python` and `wasm`; the site of a release is published by release.yml.
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
