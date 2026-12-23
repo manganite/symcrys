@@ -19,6 +19,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   form; the tolerance for a measured cell or a distorted crystal, with several edges and angles
   deviating; the sign of a polar axis in the orientation of an identified Cartesian group, which is
   not that of the crystal.
+- Python: the message of `SymbolicIndices.substitute` for values of another dimension.
 
 ## [0.18.0] - 2026-12-23
 
