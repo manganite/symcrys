@@ -265,17 +265,17 @@ every_family!(settings::reversals);
 fn not_of_family(setting: AnySetting, method: &str, families: &[&str]) -> Refusal {
     let names = listed(families);
     Refusal::Type(format!(
-        "Setting.{method}: the package answers it for the settings of {names}, not of {}",
+        "Setting.{method}: symcrys answers it for the settings of {names}, not of {}",
         setting.family()
     ))
 }
 
 /// The refusal of the method `method` asked of a lattice direction or a face, an object of the
 /// class `class`, for the setting `setting` of a group with translations: a `TypeError` that names
-/// the families for which the package answers it.
+/// the families for which symcrys answers it.
 fn direction_not_of_family(setting: AnySetting, method: &str, class: &str) -> Refusal {
     Refusal::Type(format!(
-        "Setting.{method}: the package answers it of {} {class} for the settings of {}, not of {}",
+        "Setting.{method}: symcrys answers it of {} {class} for the settings of {}, not of {}",
         article(class),
         listed(&every_family!(families::families_where, point)),
         setting.family()

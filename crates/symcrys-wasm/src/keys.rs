@@ -47,7 +47,7 @@ macro_rules! by_key {
 pub(crate) fn not_of(family: &str, operation: &str) -> Refusal {
     Refusal::mismatch(
         operation,
-        format!("symcrys asks this of no group of the family {family}"),
+        format!("symcrys answers this for no group of the family {family}"),
     )
 }
 

@@ -512,7 +512,7 @@ test('a list of operations that make no group names the entry as its form writes
   const one = new CartesianOp([[1]]);
   const kind = 'is no operation of a group with translations: pass affine operations without time reversal';
   const same = 'the operations of a group are of one dimension';
-  const reversal = 'the operations of a group are all of a magnetic group or all without time reversal';
+  const reversal = 'the operations of a group are all of one kind: pass `timeReversal` for each of them or for none';
   const cases = [];
   for (const [reader, field] of [[AffineGroup, 'operations'], [PointGroupMap, 'group']]) {
     const read = (...ops) => () => reader.fromJSON(form({ [field]: ops }));

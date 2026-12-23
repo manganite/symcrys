@@ -229,7 +229,7 @@ def test_the_cartesian_generators_are_the_printed_selected_generators() -> None:
             assert len(CartesianGroup(generators).exact_operations()) == len(triplets), heading
         checked += 1
     assert checked == 40
-    with pytest.raises(TypeError, match="Setting.cartesian_generators: the package answers it"):
+    with pytest.raises(TypeError, match="Setting.cartesian_generators: symcrys answers it"):
         PlaneGroup.P2.standard_setting().cartesian_generators()  # type: ignore[misc]
 
 
@@ -541,7 +541,7 @@ def test_the_refusals_of_cartesian_operations_and_groups() -> None:
     with pytest.raises(TypeError, match="CartesianGroup.orbit: direction must be a vector"):
         group.orbit("001")  # type: ignore[arg-type]
     for name in ("cartesian_group", "cartesian_operations", "cartesian_generators"):
-        with pytest.raises(TypeError, match=f"Setting.{name}: the package answers it for the "
+        with pytest.raises(TypeError, match=f"Setting.{name}: symcrys answers it for the "
                                             "settings of CrystalClass, MagneticPointGroup, "
                                             "PlanePointGroup and LinePointGroup, not of "
                                             "PlaneGroup"):
@@ -729,7 +729,7 @@ def test_the_refusals_of_a_group_with_translations() -> None:
     assert finite.value.operation == "AffineGroup.site_symmetry"
     with pytest.raises(symcrys.InvalidToleranceError):
         group.orbit([0.5, 0.0], tolerance=-1.0)
-    with pytest.raises(TypeError, match="Setting.point_group_map: the package answers it for the "
+    with pytest.raises(TypeError, match="Setting.point_group_map: symcrys answers it for the "
                                         "settings of PlaneGroup, FriezeGroup and LineGroup, not of "
                                         "CrystalClass"):
         CrystalClass.Mmm.standard_setting().point_group_map()  # type: ignore[misc]

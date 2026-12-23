@@ -35,7 +35,7 @@ RUST = [
     ),
 ]
 
-# In a message and a docstring the library is symcrys, not the crate (GUIDE.md §5).
+# In a message the library is symcrys, not the crate (GUIDE.md §5); so it is in a docstring.
 CRATE = re.compile(r"\bcrates?\b")
 
 
@@ -70,6 +70,24 @@ def strings_of_the_layer() -> list[tuple[str, str]]:
     return found
 
 
+def messages_of_the_layer() -> list[tuple[str, str]]:
+    """Every string that a statement `raise` of the modules of the layer holds, with the name of its
+    file."""
+    found = []
+    for entry in sorted(resources.files("symcrys").iterdir(), key=lambda e: e.name):
+        if not entry.name.endswith(".py"):
+            continue
+        for raised in ast.walk(ast.parse(entry.read_text(encoding="utf-8"))):
+            if isinstance(raised, ast.Raise):
+                found += [
+                    (entry.name, node.value)
+                    for node in ast.walk(raised)
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                ]
+    assert found
+    return found
+
+
 def test_the_docstrings_name_no_item_of_rust() -> None:
     found = [
         f"{name}: {s}"
@@ -98,7 +116,7 @@ def test_the_docstrings_and_the_layer_name_no_document_for_the_development() -> 
 
 def test_the_docstrings_and_the_messages_call_the_library_symcrys() -> None:
     texts = [(name, item.__doc__ or "") for name, item, _ in documented()]
-    texts += strings_of_the_native_module()
+    texts += strings_of_the_native_module() + messages_of_the_layer()
     found = [f"{name}: {text}" for name, text in texts if CRATE.search(text)]
     assert not found, "\n".join(found)
 

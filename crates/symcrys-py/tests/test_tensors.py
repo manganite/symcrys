@@ -196,7 +196,7 @@ def test_the_tensor_forms_take_the_specification_of_the_group() -> None:
         setting.tensor_form(MagneticTensorSpec(PYROELECTRIC))  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="^Setting.tensor_form: spec must be a TensorSpec, not str$"):
         setting.tensor_form("pyroelectric")  # type: ignore[arg-type]
-    with pytest.raises(TypeError, match="^Setting.tensor_form: the package answers it for the "
+    with pytest.raises(TypeError, match="^Setting.tensor_form: symcrys answers it for the "
                                         "settings of CrystalClass and MagneticPointGroup, not of "
                                         "PlanePointGroup$"):
         PlanePointGroup.FourMm.standard_setting().tensor_form(PYROELECTRIC)  # type: ignore[misc]

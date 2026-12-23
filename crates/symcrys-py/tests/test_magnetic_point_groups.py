@@ -445,11 +445,11 @@ def test_the_operations_of_a_setting_have_their_time_reversal_in_every_frame() -
     # A method of the groups without time reversal is refused for a magnetic one.
     for name, args in (("crystal_forms", ()), ("wyckoff_distances", ([0, 0, 0],)),
                        ("point_group", ()), ("point_group_map", ()), ("asymmetric_unit", ())):
-        with pytest.raises(TypeError, match=f"^Setting.{name}: the package answers it for the "
+        with pytest.raises(TypeError, match=f"^Setting.{name}: symcrys answers it for the "
                                             "settings of .*, not of MagneticPointGroup$"):
             getattr(setting, name)(*args)
     for name in ("family_group_map", "unitary_subgroup"):
-        with pytest.raises(TypeError, match=f"^Setting.{name}: the package answers it for the "
+        with pytest.raises(TypeError, match=f"^Setting.{name}: symcrys answers it for the "
                                             "settings of MagneticPointGroup, not of "
                                             "CrystalClass$"):
             getattr(CrystalClass.Four.standard_setting(), name)()

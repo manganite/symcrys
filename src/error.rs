@@ -582,16 +582,27 @@ pub(crate) fn not_written_translation_reason() -> String {
     )
 }
 
-/// The text a caller gave, in double quotes, as it was given: only a quote, a backslash and a
-/// control character are escaped, where `Debug` escapes a combining character as well (the overline
-/// of `6̅`).
+/// The text a caller gave, in double quotes, as it was given, a combining mark on a character
+/// included (the overline of `6̅`), which `Debug` escapes. A quote, a backslash and whatever cannot
+/// be seen (a control character, a space other than U+0020, a character without width) are
+/// escaped, as Python and JavaScript write them: `\n`, `\x1b`, `\u200b`.
 fn quoted(input: &str) -> String {
     let mut text = String::from('"');
     for c in input.chars() {
-        if c == '"' || c == '\\' || c.is_control() {
-            text.extend(c.escape_default());
-        } else {
+        let is_mark = ('\u{300}'..='\u{36f}').contains(&c) && text.len() > 1;
+        let escaped = c.escape_debug();
+        if is_mark || c == '\'' || escaped.len() == 1 {
             text.push(c);
+        } else if escaped.len() == 2 {
+            text.extend(escaped);
+        } else {
+            let code = u32::from(c);
+            let (prefix, digits, suffix) = match code {
+                0..=0xff => ("\\x", 2, ""),
+                0x100..=0xffff => ("\\u", 4, ""),
+                _ => ("\\u{", 1, "}"),
+            };
+            text.extend([prefix, &format!("{code:0digits$x}"), suffix]);
         }
     }
     text.push('"');
@@ -606,8 +617,8 @@ impl fmt::Display for Error {
         match self {
             Self::Overflow { .. } => f.write_str(
                 "an exact value, the result or one on the way to it, has an integer, \
-                 numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of \
-                 symcrys: pass input whose exact result fits",
+                 numerator or denominator of magnitude 2⁶³ or more, beyond the numbers that \
+                 symcrys holds: pass input whose exact result fits",
             ),
             Self::Singular { .. } => write!(
                 f,
@@ -926,8 +937,8 @@ mod tests {
                     operation: "Rational::checked_add",
                 },
                 "Rational::checked_add: an exact value, the result or one on the way to it, has an \
-                 integer, numerator or denominator of magnitude 2⁶³ or more, beyond the numbers of \
-                 symcrys: pass input whose exact result fits",
+                 integer, numerator or denominator of magnitude 2⁶³ or more, beyond the numbers that \
+                 symcrys holds: pass input whose exact result fits",
             ),
             (
                 Error::Singular {
@@ -1463,6 +1474,12 @@ mod tests {
             ("m'", "\"m'\""),
             ("∞/mm·₂", "\"∞/mm·₂\""),
             ("a\"b\\c\n", r#""a\"b\\c\n""#),
+            ("", r#""""#),
+            ("2/m\u{200b}", r#""2/m\u200b""#),
+            ("\u{feff}m\u{a0}m", r#""\ufeffm\xa0m""#),
+            ("\u{0}\u{1b}[31m", r#""\0\x1b[31m""#),
+            ("\u{305}6", r#""\u03056""#),
+            ("\u{e0001}", r#""\u{e0001}""#),
         ] {
             assert_eq!(quoted(input), text);
         }

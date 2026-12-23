@@ -106,11 +106,11 @@ test('a value that only the layer passes and the native module does not read is 
   );
   mismatch(
     () => call(() => native.space_schoenflies_symbol('PlaneGroup', 0)),
-    'key.schoenfliesSymbol: symcrys asks this of no group of the family PlaneGroup',
+    'key.schoenfliesSymbol: symcrys answers this for no group of the family PlaneGroup',
   );
   mismatch(
     () => call(() => native.key_ordinal('SpaceGroup', 0)),
-    'key.ordinal: symcrys asks this of no group of the family SpaceGroup',
+    'key.ordinal: symcrys answers this for no group of the family SpaceGroup',
   );
   mismatch(() => call(() => native.key_ordinal(3, 0)), 'key.ordinal: the family must be a string, not number');
   mismatch(

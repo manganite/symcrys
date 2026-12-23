@@ -528,7 +528,7 @@ def test_a_question_for_another_family_is_refused() -> None:
         Setting(PlanePointGroup, "4mm").axes,  # type: ignore[misc]
         Setting(LinePointGroup, "m").unique_axis,  # type: ignore[misc]
     ):
-        with pytest.raises(TypeError, match="the package answers it for the settings of "
+        with pytest.raises(TypeError, match="symcrys answers it for the settings of "
                                              "CrystalClass and MagneticPointGroup, not of"):
             question()
     s = CrystalClass.Mmm.standard_setting()

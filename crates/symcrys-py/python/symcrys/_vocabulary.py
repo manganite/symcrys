@@ -309,8 +309,9 @@ class TensorRank(_Ordered):
     Made from the number, ``TensorRank(3)``, or from the name of a member, ``TensorRank("Three")``;
     ``<`` orders the ranks by the number.
 
-    Raises `InvalidInputError` for a number above 4, `ValueError` for a negative one,
-    `OverflowError` for one beyond the 64-bit integers, and `TypeError` for any other value.
+    Raises `InvalidInputError` for a number above 4, `ValueError` for a negative one or an
+    array-like, `OverflowError` for one beyond the 64-bit integers, and `TypeError` for any other
+    value.
 
     >>> TensorRank(3)
     <TensorRank.Three: 'Three'>
