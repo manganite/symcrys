@@ -462,6 +462,69 @@ fn a_callers_group_computes_each_form_once_and_a_clone_anew() {
     shareable(&CartesianGroup::<3, crate::op::Magnetic>::new(&[]).unwrap());
 }
 
+/// The vectors that the reflection with the normal (1, 0, q) keeps are those with x + q·z = 0, so
+/// that x and y are free and z is −x/q. The entry −1/q has a relative error of at most the
+/// rounding of the matrix over q, some u/q; the test takes 16·u/q.
+#[test]
+fn a_component_that_follows_by_a_large_coefficient_is_accurate() {
+    use crate::cartesian::{CartesianGroup, CartesianOp};
+    use crate::op::NonMagnetic;
+    let vector = TensorSpec::new(
+        TensorRank::One,
+        TensorKind::Polar,
+        IntrinsicSymmetry::General,
+    )
+    .unwrap();
+    for q in [1e-2, 1e-4, 1e-5, 1e-6, 3e-7, 1e-7, 1e-8_f64] {
+        let s = 1.0 + q * q;
+        let reflection = Matrix::new([
+            [1.0 - 2.0 / s, 0.0, -2.0 * q / s],
+            [0.0, 1.0, 0.0],
+            [-2.0 * q / s, 0.0, 1.0 - 2.0 * q * q / s],
+        ]);
+        let ops = vec![
+            CartesianOp::new(Matrix::identity(), NonMagnetic).unwrap(),
+            CartesianOp::new(reflection, NonMagnetic).unwrap(),
+        ];
+        let g = CartesianGroup::new(&ops).unwrap();
+        let form = g.tensor_form(vector).unwrap();
+        assert_eq!(form.parameters().concat(), [0, 1], "{q}");
+        assert_eq!(*form.basis()[1], [0.0, 1.0, 0.0], "{q}");
+        let entry = form.basis()[0][2];
+        assert!(
+            (entry * q + 1.0).abs() < 8.0 * f64::EPSILON / q,
+            "{q}: {entry}"
+        );
+    }
+}
+
+/// The axial vectors that the reflection with the normal (−q, 0, 1) keeps are those along it, so
+/// that x is free, y is 0 and z is −x/q: the row of z holds −q at the pivot, and 0 over −q is −0.
+#[test]
+fn a_zero_of_a_form_reduced_by_a_negative_pivot_is_no_negative_zero() {
+    use crate::cartesian::{CartesianGroup, CartesianOp};
+    use crate::op::NonMagnetic;
+    let vector = TensorSpec::new(
+        TensorRank::One,
+        TensorKind::Axial,
+        IntrinsicSymmetry::General,
+    )
+    .unwrap();
+    let q = 1e-4_f64;
+    let s = 1.0 + q * q;
+    let reflection = Matrix::new([
+        [1.0 - 2.0 * q * q / s, 0.0, 2.0 * q / s],
+        [0.0, 1.0, 0.0],
+        [2.0 * q / s, 0.0, 1.0 - 2.0 / s],
+    ]);
+    let ops = [Matrix::identity(), reflection].map(|m| CartesianOp::new(m, NonMagnetic).unwrap());
+    let g = CartesianGroup::new(&ops).unwrap();
+    let form = g.tensor_form(vector).unwrap();
+    assert_eq!(form.parameters().concat(), [0]);
+    let row = &form.basis()[0];
+    assert!(row[1] == 0.0 && row[1].is_sign_positive(), "{row:?}");
+}
+
 #[test]
 fn a_form_whose_pivots_are_not_the_dimension_is_refused() {
     use super::form::Entries::Computed;
