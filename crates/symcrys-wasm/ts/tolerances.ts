@@ -28,7 +28,7 @@ export let EPSILON: number;
  * as fractions, when a cell is degenerate, when a group made of Cartesian matrices is exact, how
  * large a group or a list can be, and, as `<KIND>_TOLERANCE_BOUND`, the bound that a tolerance of
  * each kind must lie below. Their reasons are stated in {@link
- * https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md | the conventions of the
+ * https://github.com/manganite/symcrys/blob/main/docs/conventions.md | the conventions of the
  * package}, "Tolerances", "Bounds", "Fractions written to rounding" and "Translations written as
  * decimals". Frozen.
  *

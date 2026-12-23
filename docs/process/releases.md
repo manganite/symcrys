@@ -15,8 +15,8 @@ the environments first.
 | crates.io, PyPI      | a trusted publisher: this repository, the workflow `release.yml`, the environment `crates-io` or `pypi`; at crates.io once the first version is there (below) |
 | npm                  | a trusted publisher: this repository, the workflow `release.yml`, the environment `npm`, allowed to stage only; a new one expires unless it publishes within two days, so it is made shortly before the tag |
 
-1. Before it: the check of symcrys (below); for 0.18.0 the audits, for a later release only where the
-   maintainer asks for them ([`audits.md`](audits.md)); their findings fixed or recorded in issues.
+1. Before it: the audits, where the maintainer asks for them ([`audits.md`](audits.md)); their
+   findings fixed or recorded in issues.
 2. Release pull request: `version` in `[workspace.package]` of `Cargo.toml` (and `Cargo.lock` by
    `cargo update --workspace`) and in `crates/symcrys-wasm/package.json` (and its
    `package-lock.json` by `npm version X.Y.Z --no-git-tag-version` there, and
@@ -52,12 +52,3 @@ crate that exists: with the jobs of the tag green and before the environment `cr
 approved, `cargo publish --locked` from a clean checkout of the tag, with a token of crates.io that
 may publish new crates. Then the trusted publisher is added there and the token revoked; the job
 finds the version and leaves it as it is.
-
-## The check of symcrys
-
-`tests/pins/SOURCE.md` records the symcrys version and commit from which the transcriptions and the
-pins were taken, and the newest release whose changes were checked. Before each release, or when
-asked: read symcrys's `CHANGELOG.md` since the recorded version, its `references/` and its pins. A
-corrected transcription or a changed result is taken over in a pull request of its own
-(`chore(sync): …`) that copies the new files, updates `SOURCE.md` and `DEVIATIONS.md`, and lists
-each changed result with its reason.

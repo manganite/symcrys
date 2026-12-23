@@ -1,8 +1,9 @@
 # Upstream Reference Data
 
 The print transcriptions under `references/` and the regression pins/fixtures under `tests/pins/`
-are copied from [`manganite/symcrys`](https://github.com/manganite/symcrys); a file of `references/`
-that symcrys does not have is transcribed here:
+are copied from [`manganite/symcrys-ts`](https://github.com/manganite/symcrys-ts), the archived
+repository of the predecessor `symcrys`, at its last release and state, so that nothing is left to
+sync; a file of `references/` that symcrys does not have is transcribed here:
 
 - **Baseline pins & references version:** `0.17.0` (`bd24f9cc12f77f3cdc0a067b56432f04cd9f8993`; `references/` unchanged since `0.16.0`)
 - **References after the release:** `references/itc/vol-d-table-1.5.8.3.md` and `references/itc/vol-d-table-1.5.2.1.md` from `main` at `7ac7b4a8365830cc7f5033356bc8a99242cf065a` (symcrys#348), and `references/itc/vol-a-table-2.1.3.2.md` from `main` at `60d1b31e6190f28bf730b2f164fa184331365f5e` (symcrys#352), both after `0.17.0`; every other change of symcrys between `0.17.0` and `60d1b31` checked: documentation and tests only, and the comment on `OLD_SHORT_SYMBOLS`; no pin

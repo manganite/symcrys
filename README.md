@@ -24,15 +24,12 @@ The library also exists for [Python](crates/symcrys-py/README.md) and
 
 ## Installation
 
-The crate needs Rust 1.88 or later. It is not yet on crates.io; add it from the repository:
-
-```toml
-[dependencies]
-symcrys = { git = "https://github.com/manganite/symcrys_rust" }
+```sh
+cargo add symcrys
 ```
 
-It has no required dependencies. The feature `serde` implements `Serialize` and `Deserialize` for
-the value types.
+The crate needs Rust 1.88 or later and has no required dependencies. The feature `serde` implements
+`Serialize` and `Deserialize` for the value types.
 
 ## Example
 
@@ -63,13 +60,12 @@ fn main() -> Result<(), symcrys::Error> {
 
 ## Documentation
 
-- **Guide**: [Getting started](docs/getting-started.md) and the chapters beside it in
-  [`docs/`](docs/). They are the pages of a documentation site that is not published yet; the
-  examples it shows in them are the files of [`docs/examples/`](docs/examples/). How the site is
-  built: [Development](#development).
-- **Reference**: the rustdoc of the crate, which says what each item gives; built by
-  `cargo doc --open -p symcrys`.
-- **Conventions**: [the frames, settings, symbols and tolerances](docs/conventions.md)
+- **Guide**: [the documentation site](https://manganite.github.io/symcrys/), from
+  [Getting started](https://manganite.github.io/symcrys/getting-started.html) on, with every example
+  in Rust, Python and TypeScript.
+- **Reference**: [docs.rs](https://docs.rs/symcrys), the rustdoc of the crate, which says what each
+  item gives.
+- **Conventions**: [the frames, settings, symbols and tolerances](https://manganite.github.io/symcrys/conventions.html)
   with their print sources.
 
 ## Development
@@ -191,8 +187,8 @@ sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/ht
 The build reads the inventories of the references of Python and NumPy that its annotations link
 from `docs/_inventories/` and needs no network; with a new version of Python or NumPy to link,
 `curl -fL -o docs/_inventories/<name>.inv <base URL>/objects.inv` refreshes one, from the base URL
-of `intersphinx_mapping` in `docs/conf.py`, which names the version. The site is not published yet;
-CI keeps the build of each run as its artefact `site`.
+of `intersphinx_mapping` in `docs/conf.py`, which names the version. CI keeps the
+build of each run as its artefact `site`; the workflow `release` publishes that of a release.
 
 The rules for everyone who works here, human or agent: [`AGENTS.md`](AGENTS.md); those for code and
 documentation: [`GUIDE.md`](GUIDE.md); how a release is made:

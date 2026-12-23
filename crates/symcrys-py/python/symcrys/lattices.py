@@ -18,7 +18,7 @@ Cartesian coordinates, the Bravais lattices with their cells, and the lattice sy
 The crystal systems and crystal families, which classify point groups, are in
 `symcrys.crystal_classes` and `symcrys.plane_point_groups`. The conventions of the lattices follow
 the International Tables for Crystallography; they are stated, each with its source, in
-<https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>,
+<https://github.com/manganite/symcrys/blob/main/docs/conventions.md>,
 "Classifications", "Changes of coordinates" (the cells), "Cartesian frame" and "Metric of a cell".
 
 Guide: <https://manganite.github.io/symcrys/lattices.html>.

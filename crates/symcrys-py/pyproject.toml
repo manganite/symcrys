@@ -22,7 +22,10 @@ dynamic = ["version", "readme"]
 dependencies = ["numpy>=2.2.6"]
 
 [project.urls]
-Repository = "https://github.com/manganite/symcrys_rust"
+Homepage = "https://manganite.github.io/symcrys/"
+Documentation = "https://manganite.github.io/symcrys/"
+Repository = "https://github.com/manganite/symcrys"
+Changelog = "https://github.com/manganite/symcrys/blob/main/CHANGELOG.md"
 
 # The tools that build and check the package (`README.md`, "Development"), at exact versions, and
 # `typing_extensions`, which the stubs and the type checkers read (`Self`, PEP 696), not the package.

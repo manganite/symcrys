@@ -1,6 +1,6 @@
 {
   "name": "symcrys",
-  "version": "0.1.0",
+  "version": "0.18.0",
   "description": "Crystallographic symmetry following the International Tables: point groups (crystallographic and magnetic), line, frieze and plane groups, Wyckoff positions, crystal forms and property tensors.",
   "keywords": [
     "crystallography",
@@ -10,9 +10,10 @@
     "tensors"
   ],
   "license": "MIT",
+  "homepage": "https://manganite.github.io/symcrys/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/manganite/symcrys_rust.git",
+    "url": "git+https://github.com/manganite/symcrys.git",
     "directory": "crates/symcrys-wasm"
   },
   "type": "module",
