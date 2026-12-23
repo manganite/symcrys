@@ -132,11 +132,16 @@ pub(crate) fn signed<const N: usize, T: TimeReversal>(
         .collect()
 }
 
-/// The reduced row echelon form of the span of `rows` with the pivots `pivots`, ascending, one per
-/// row: each pivot the largest entry of its column among the rows not yet reduced. The number of
-/// pivots reduced where a column has no non-zero entry left in those rows: the columns of the
-/// pivots, each outside the span of those before it by more than the threshold, exclude it, so
-/// that it is a refusal only for rounding the threshold does not foresee.
+/// The reduced row echelon form of the span of `rows` with the pivots `pivots`, ascending, one row
+/// per pivot: each pivot the largest entry of its column among the rows not yet reduced. The
+/// `rows` are those of every component that can be a pivot, not of the pivots alone: where another
+/// component follows from a pivot by a large coefficient a, the row of the pivot holds about a⁻²
+/// at the pivot, a difference of numbers near 1, and the row of the other component a⁻¹, so that
+/// the error of a relative to a is about |a|·u, not a²·u (u = 2⁻⁵³). The rows left over are of the
+/// span up to rounding and dropped. The number of pivots reduced where a column has no non-zero
+/// entry left in those rows: the columns of the pivots, each outside the span of those before it
+/// by more than the threshold, exclude it, so that it is a refusal only for rounding the threshold
+/// does not foresee.
 fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> std::result::Result<Vec<Vec<f64>>, usize> {
     for (row, &c) in pivots.iter().enumerate() {
         let mut pivot = row;
@@ -164,7 +169,12 @@ fn reduce(mut m: Vec<Vec<f64>>, pivots: &[usize]) -> std::result::Result<Vec<Vec
             }
         }
     }
+    m.truncate(pivots.len());
     for (k, r) in m.iter_mut().enumerate() {
+        // A zero divided by a negative pivot is −0, and adding +0 makes it +0.
+        for x in r.iter_mut() {
+            *x += 0.0;
+        }
         for &p in pivots {
             r[p] = if p == pivots[k] { 1.0 } else { 0.0 };
         }
@@ -184,11 +194,11 @@ fn snap(x: f64) -> f64 {
 
 /// The basis of the form of a tensor of the specification in reduced row echelon form, before
 /// its entries are set to multiples of 1/[`FORM_DENOMINATOR`], with its pivots: the rows of the
-/// projection P onto the invariant tensors at the pivots, reduced. `P·e_c` of a component c is the
-/// group average of the unit tensor on its orbit under the intrinsic symmetry, over the size of the
-/// orbit; the components of one orbit give it up to the sign, so that only the lowest of each
-/// orbit, its seed, can be a pivot, and a component reached with both signs vanishes. The
-/// dimension d of the invariant tensors is the trace of P, rounded.
+/// projection P onto the invariant tensors, reduced; P is symmetric, so that its columns are its
+/// rows. `P·e_c` of a component c is the group average of the unit tensor on its orbit under the
+/// intrinsic symmetry, over the size of the orbit; the components of one orbit give it up to the
+/// sign, so that only the lowest of each orbit, its seed, can be a pivot, and a component reached
+/// with both signs vanishes. The dimension d of the invariant tensors is the trace of P, rounded.
 ///
 /// The seeds are taken in their order. The remainder of a seed c is the length of the part of
 /// `P·e_c` outside the span of the columns of the pivots before it, over the length of its relation
@@ -220,7 +230,7 @@ pub(crate) fn resolved_form<const N: usize>(
         });
     }
     let components: Vec<usize> = pivots.iter().map(|&i| columns[i].0).collect();
-    let rows: Vec<Vec<f64>> = pivots.iter().map(|&i| columns[i].1.clone()).collect();
+    let rows = columns.into_iter().map(|(_, column)| column).collect();
     let rows = reduce(rows, &components).map_err(|pivots| Error::FormUnresolved {
         operation: OPERATION,
         dimension,
