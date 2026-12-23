@@ -6,11 +6,13 @@ own. The one of its type (that of ``int``, of ``numpy.ndarray``) is not shown as
 is that of its item in a list of the docstring of the module. An alias of one class is a class to
 autodoc, which shows it as the alias of that class.
 
-Four things of a signature are shown otherwise than autodoc reads them. An argument that need not
-be given has ``...``, not the name ``Ellipsis`` of the value that the native module sees, and a
-tolerance the value of its default. A variant nested in the class of an enumeration has its fields;
-that class makes no value itself and has no signature. A class of ``enum`` takes the value of a
-member, not the ``*values`` with which `enum` makes the members.
+Three things of a signature are shown otherwise than autodoc reads them. An argument that need not
+be given has ``...``, as in the stubs, not the name ``Ellipsis`` of the value that the native module
+sees; it stands for no value: a tolerance that is not given is `symcrys.EPSILON` where the call
+compares numbers in floating point, and none where it does not, and there one that is given is
+refused. A variant nested in the class of an enumeration has its fields; that class makes no value
+itself and has no signature. A class of ``enum`` takes the value of a member, not the ``*values``
+with which `enum` makes the members.
 """
 
 from __future__ import annotations
@@ -23,16 +25,11 @@ import re
 import typing
 from typing import TYPE_CHECKING, Any
 
-import symcrys
 from sphinx.util.inspect import signature as signature_of
 from sphinx.util.inspect import stringify_signature
 
 if TYPE_CHECKING:
     from sphinx.application import Sphinx
-
-
-# The keyword `tolerance` left at its default, `symcrys.EPSILON`, with or without its annotation.
-_DEFAULT_TOLERANCE = re.compile(r"(\btolerance(?:: [^=]*)?= ?)(?:Ellipsis\b|\.\.\.)")
 
 
 def described(docstring: str, name: str) -> str | None:
@@ -84,8 +81,7 @@ def _signature(
         signature = stringify_signature(fields, show_return_annotation=False)
     elif what == "class" and issubclass(obj, enum.Enum):
         signature = "(value)"
-    # The default is written `=Ellipsis`, with an annotation `= Ellipsis`.
-    signature = _DEFAULT_TOLERANCE.sub(rf"\g<1>{symcrys.EPSILON!r}", signature)
+    # Written `=Ellipsis`, with an annotation `= Ellipsis`.
     return re.sub(r"(= ?)Ellipsis\b", r"\1...", signature), return_annotation
 
 

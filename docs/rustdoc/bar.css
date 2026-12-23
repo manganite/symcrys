@@ -43,6 +43,7 @@ body.rustdoc .sidebar {
   }
   .symcrys-bar {
     justify-content: space-between;
+    gap: 0.75rem;
     font-size: 15px;
   }
   /* The bar of rustdoc below names the crate. */
