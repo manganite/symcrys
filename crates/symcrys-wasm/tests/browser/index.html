@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>symcrys in a browser</title>
+    <script type="module">
+      // The answers, or why there are none, go to the server of `scripts/test-browser.mjs`.
+      const text = await import('./answers.js').then(
+        (module) => module.answers(),
+        (error) => `the import failed: ${error}`,
+      ).catch((error) => `a call failed: ${error}`);
+      await fetch('/answers', { method: 'POST', body: text });
+    </script>
+  </head>
+  <body></body>
+</html>
