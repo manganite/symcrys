@@ -268,14 +268,9 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
             "Uvtw::new: the third index t is not −(u + v): pass t = −(u + v)",
         ),
         (
-            text(
-                "h,k,h,l"
-                    .parse::<SymbolicIndices<3>>()
-                    .unwrap()
-                    .substitute(Hkl([1, 1, 1])),
-            ),
-            "SymbolicIndices::substitute: with these values the index i, the third of hexagonal \
-             axes, is not −(h + k): pass values for which it is",
+            text("h,k,h,l".parse::<SymbolicIndices<3>>()),
+            "SymbolicIndices::from_str: the third index, i of hexagonal axes, is not the negative \
+             sum of the first two: pass that sum, such as -2h after h,h, or i after h,k",
         ),
         (
             text(

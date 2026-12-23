@@ -544,8 +544,8 @@ of an index an integer; a basis vector has none.
   plane has no axis; its sense `+` turns a towards b. In the plane the
   normal of a reflection line is the shortest integer vector along the image of W − I with its
   first non-zero component positive, which gives every printed Seitz symbol of the plane (`m10`,
-  `m12`, `m1-1`; Tables 1.4.2.4, 1.4.2.5, p. 53). In a hexagonal basis it is no perpendicular to
-  the line: the line along [10] has the normal [12].
+  `m12`, `m1-1`; Tables 1.4.2.4, 1.4.2.5, p. 53). It is perpendicular to the line; in a hexagonal
+  basis the line along [10] has the normal [12], not [01].
 - **Cartesian operations of a caller.** Without a lattice there is no Seitz symbol; the axis is a
   unit vector whose first component of magnitude at least the tolerance, in the order x, y, z, is
   positive, and the sense refers to it. A rotation of the plane has no axis:
@@ -814,7 +814,7 @@ derived from their metrics, those of `MetricTensors` and `Components` are conven
   elements within the tolerance, every operation of the caller within the tolerance of an
   element. The rule is the crate's.
 - **The rotations of a Cartesian group** have the orders 1, 2, 3, 4 and 6 of the crystallographic
-  point groups, or 5 of the icosahedral groups. An operation of the caller, or an element the
+  point groups, or 5, as in the icosahedral groups. An operation of the caller, or an element the
   operations generate, whose rotation part (the matrix where it is proper, its negation where it is
   improper in three dimensions; a reflection of the plane has order 2) has another order is refused
   (`Error::NotCrystallographicOrder`): the bound of `Operations` and the bounds of the closure hold

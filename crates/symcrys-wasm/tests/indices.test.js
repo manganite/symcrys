@@ -184,7 +184,14 @@ test('the symbolic Miller indices are those that ITA prints', () => {
   assert.ok(SymbolicIndices.parse('h,k,-h-k,l', 3).equals(SymbolicIndices.parse('h,k,i,l', 3)));
   assert.ok(!SymbolicIndices.parse('h,k', 2).equals(SymbolicIndices.parse('h,k,l', 3)));
   assert.equal(SymbolicIndices.parse('h', 1).toString(), 'h');
-  throwsKind(() => SymbolicIndices.parse('h,k,-2h,l', 3).substitute(new Hkl(1, 2, 3)), 'InvalidInput');
+  const reason =
+    'the third index, i of hexagonal axes, is not the negative sum of the first two: pass that sum, such as -2h ' +
+    'after h,h, or i after h,k';
+  throwsKind(() => SymbolicIndices.parse('h,k,-2h,l', 3), 'InvalidInput', { operation: 'SymbolicIndices.parse', reason });
+  throwsKind(() => SymbolicIndices.fromJSON({ text: 'h,k,l,0', dimension: 3 }), 'InvalidInput', {
+    operation: 'SymbolicIndices.fromJSON',
+    reason,
+  });
   throwsKind(() => SymbolicIndices.parse('h,0,l', 3).substitute(new Hkl(0, 1, 0)), 'InvalidInput');
   throwsError(() => prism.substitute(new Hkl(1, 0)), RangeError);
   throwsKind(() => SymbolicIndices.parse('h,k,l', 2), 'Parse');
@@ -321,7 +328,7 @@ test('an integer of a result beyond ±(2⁵³ − 1) is refused as an overflow, 
   throwsKind(() => SymbolicIndices.parse('9007199254740993h,k,l', 3).indices(), 'Overflow', {
     operation: 'SymbolicIndices.indices',
   });
-  throwsKind(() => SymbolicIndices.parse('h,k,-9007199254740993h,l', 3).i(), 'Overflow', {
+  throwsKind(() => SymbolicIndices.parse('9007199254740992h,h,-9007199254740993h,l', 3).i(), 'Overflow', {
     operation: 'SymbolicIndices.i',
   });
   throwsKind(() => Coordinates.parse('9007199254740993x'), 'Overflow', { operation: 'Coordinates.parse' });

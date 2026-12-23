@@ -135,8 +135,17 @@ proptest! {
             .map(|&[h, k, l, c]| SymbolicIndex::new([h, k, l], c).unwrap())
             .collect();
         let mut parts: Vec<String> = forms.iter().map(ToString::to_string).collect();
+        // The third index −(first + second), where it can be written.
+        let [first, second, _] = coefficients.map(|form| form.map(i128::from));
+        let third: Vec<i64> = first
+            .iter()
+            .zip(&second)
+            .filter_map(|(a, b)| i64::try_from(-(a + b)).ok().filter(|&i| i != i64::MIN))
+            .collect();
+        let four = four && third.len() == 4;
         if four {
-            parts.insert(2, "i".to_string());
+            let i = SymbolicIndex::new([third[0], third[1], third[2]], third[3]).unwrap();
+            parts.insert(2, i.to_string());
         }
         let text = parts.join(",");
         let indices: SymbolicIndices<3> = text.parse().unwrap();
@@ -155,30 +164,36 @@ proptest! {
             .collect();
         let fits = exact.iter().all(|x| x.is_some_and(|x| x.unsigned_abs() < 1 << 63));
         let exact: Vec<i128> = exact.into_iter().map(|x| x.unwrap_or(0)).collect();
-        // Compared only where the face fits, as the crate does: then the sum is exact.
-        let i_ok = !four || !fits || -(i128::from(h) + i128::from(k)) == -(exact[0] + exact[1]);
         match indices.substitute(given) {
             Ok(face) => {
-                prop_assert!(fits && i_ok);
+                prop_assert!(fits);
                 prop_assert_eq!(face.0.map(i128::from).to_vec(), exact);
             }
-            Err(Error::InvalidInput { .. }) => prop_assert!(!i_ok || exact.iter().all(|&x| x == 0)),
+            Err(Error::InvalidInput { .. }) => prop_assert!(exact.iter().all(|&x| x == 0)),
             Err(Error::Overflow { .. }) => prop_assert!(!fits),
             Err(e) => prop_assert!(false, "{e}"),
         }
     }
 
     #[test]
-    fn four_indices_whose_i_is_minus_h_minus_k_substitute_to_the_face(
+    fn four_indices_are_read_where_the_third_is_minus_the_sum_of_the_first_two(
         coefficients in prop::array::uniform3(prop::array::uniform4(-5_i64..=5)),
         values in prop::array::uniform3(-1000_i64..=1000),
+        off in (0_usize..4, prop_oneof![-3_i64..=-1, 1_i64..=3]),
     ) {
-        // The third index written as the form −(first + second): consistent for every value.
         let [a, b, c] = coefficients;
         let i: [i64; 4] = std::array::from_fn(|n| -(a[n] + b[n]));
         let form = |[h, k, l, c]: [i64; 4]| SymbolicIndex::new([h, k, l], c).unwrap().to_string();
-        let text = format!("{},{},{},{}", form(a), form(b), form(i), form(c));
-        let indices: SymbolicIndices<3> = text.parse().unwrap();
+        let text = |i| format!("{},{},{},{}", form(a), form(b), form(i), form(c));
+        // A third index that differs in one coefficient or in the constant is refused.
+        let mut other = i;
+        other[off.0] += off.1;
+        let refused = matches!(
+            text(other).parse::<SymbolicIndices<3>>(),
+            Err(Error::InvalidInput { .. })
+        );
+        prop_assert!(refused);
+        let indices: SymbolicIndices<3> = text(i).parse().unwrap();
         prop_assert!(indices.has_i());
         let [h, k, l] = values;
         let given = Hkl(values);

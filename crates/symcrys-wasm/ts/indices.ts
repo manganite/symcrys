@@ -1049,12 +1049,13 @@ export class SymbolicIndices {
   /**
    * Reads the indices of the dimension, 1, 2 or 3, separated by commas, `h,0,l`, with white space
    * around the commas: as many as the dimension, or one more, i third, for hexagonal axes,
-   * `h,k,i,l` or `h,h,-2h,l`. Whether i is −(h + k) is checked where values are put in
-   * ({@link SymbolicIndices.substitute}).
+   * `h,k,i,l` or `h,h,-2h,l`. This third index is the negative sum of the first two; the letter
+   * `i` is −h−k.
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
    * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text,
-   * `Overflow` for a number that does not fit.
+   * `InvalidInput` for indices of hexagonal axes whose third is not the negative sum of the first
+   * two, `Overflow` for a number that does not fit.
    * @example
    * ```ts
    * import { SymbolicIndices } from 'symcrys';
@@ -1146,8 +1147,7 @@ export class SymbolicIndices {
    *
    * @throws TypeError where `values` is no `Hkl`; a `RangeError` for values of another dimension; a
    * {@link SymcrysError} of the kind `InvalidInput` for values with which every index is zero,
-   * which is no face, and for indices with an i that is not −(h + k) with these values, `Overflow`
-   * where an index is beyond ±(2⁵³ − 1).
+   * which is no face, `Overflow` where an index is beyond ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { Hkl, SymbolicIndices } from 'symcrys';

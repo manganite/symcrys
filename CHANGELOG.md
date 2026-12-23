@@ -60,7 +60,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     digits that begins with 0 (`[001]`, the axis of `m_001`), the text of indices of more
     dimensions.
   - Symbolic Miller indices of faces and edges (`SymbolicIndices<N>`), as ITA writes them, with
-    i = −(h + k) of hexagonal axes: each index (`SymbolicIndex<N>`) a linear form in the letters
+    i = −(h + k) of hexagonal axes, any other third index refused (`h,k,l,0`): each index
+    (`SymbolicIndex<N>`) a linear form in the letters
     of its dimension, h, k, l in space, h, k in the plane and h on the line, with its
     coefficients and a constant. Indices and the coordinates of ITA (`Coordinates`) are read by
     one reader of linear forms, with the terms in any order (`-h+2k` as `2k-h`, `1/2-x` as

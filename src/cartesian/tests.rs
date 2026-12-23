@@ -1414,7 +1414,7 @@ fn a_group_with_a_fivefold_axis_has_no_mirror_plane_normal_to_it() {
 #[test]
 fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
     let t = |v: f64| Tolerance::new(v).unwrap();
-    // The orders 1 to 6 in the plane and in space, 5 for the icosahedral groups.
+    // The orders 1 to 6 in the plane and in space, 5 as in the icosahedral groups.
     for n in 1_u32..=6 {
         let angle = 360.0 / f64::from(n);
         assert_eq!(

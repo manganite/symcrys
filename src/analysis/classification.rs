@@ -82,8 +82,8 @@ pub(crate) struct PointClass<const N: usize> {
     /// The axis of a rotation or rotoinversion of three dimensions, the normal of a reflection: the
     /// shortest lattice vector along it, its first non-zero component positive; none for the
     /// identity, the inversion and a rotation of the plane, whose axis is normal to it. The normal
-    /// of a reflection is the vector W reverses, along the image of W − I: without a metric it is
-    /// not the perpendicular of the mirror.
+    /// of a reflection is the vector W reverses, along the image of W − I: perpendicular to the
+    /// mirror in every metric that W keeps, `[12]` to the line along `[10]` in hexagonal axes.
     pub(crate) axis: Option<[i64; N]>,
     /// The matrix.
     w: Matrix<i64, N>,
