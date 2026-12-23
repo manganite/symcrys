@@ -424,6 +424,9 @@ def test_the_refusals_of_the_symbolic_indices() -> None:
         SymbolicIndex("h", 2)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="values is of dimension 2"):
         SymbolicIndex([1, 0, 0], 0).value(Hkl(1, 0))
+    with pytest.raises(ValueError, match="^SymbolicIndices.substitute: values is of dimension 2, "
+                                         "where the face is of dimension 3$"):
+        SymbolicIndices("h,0,l", dimension=3).substitute(Hkl(1, 0))
     with pytest.raises(symcrys.OverflowError):
         SymbolicIndex([2, 0, 0], 0).value(Hkl(2**62, 0, 0))
     with pytest.raises(symcrys.ParseError) as raised:

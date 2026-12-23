@@ -26,6 +26,8 @@ import { jsonObject } from './values.js';
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
+ *
  * @example
  * ```ts
  * import { CrystalSystem } from 'symcrys';
@@ -135,6 +137,8 @@ export const CrystalSystem: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
+ *
  * @example
  * ```ts
  * import { CrystalFamily } from 'symcrys';
@@ -228,6 +232,8 @@ export const CrystalFamily: {
  * `rectangular`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
  *
  * @example
  * ```ts
@@ -339,6 +345,8 @@ export const PlaneCrystalSystem: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families | Crystal systems and crystal families}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
+ *
  * @example
  * ```ts
  * import { PlaneCrystalFamily } from 'symcrys';
@@ -435,6 +443,8 @@ export const PlaneCrystalFamily: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms | Types of crystal forms}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#crystal-forms | Crystal forms}.
+ *
  * @example
  * ```ts
  * import { HhlCondition } from 'symcrys';
@@ -496,6 +506,8 @@ export const HhlCondition: {
  * The `kind` of the object tells the three apart.
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms | Types of crystal forms}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#crystal-forms | Crystal forms}.
  *
  * @example
  * ```ts
@@ -600,10 +612,12 @@ export const Eigensymmetry: {
  * A string such as `'TetragonalPrism'`; {@link CrystalFormType.parse} makes it from one of its
  * names, `tetragonal prism`.
  *
- * Printed source: ITA 2016 Table 3.2.1.3 (pp. 724–726), for the names, which differ in the
- * literature.
+ * The literature has different names for the types; {@link CrystalFormType.format} writes the first
+ * of those that the International Tables give.
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#types-of-crystal-forms | Types of crystal forms}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#crystal-forms | Crystal forms}.
  *
  * @example
  * ```ts
@@ -758,6 +772,8 @@ export const CrystalFormType: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line | Edge forms and the forms of the line}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#crystal-forms | Crystal forms}.
+ *
  * @example
  * ```ts
  * import { PlaneCrystalFormType } from 'symcrys';
@@ -880,6 +896,8 @@ export const PlaneCrystalFormType: {
  * `'Pinacoid'`; {@link LineCrystalFormType.parse} makes it from its name, `pinacoid`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line | Edge forms and the forms of the line}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension | Groups of one dimension}.
  *
  * @example
  * ```ts
@@ -1010,10 +1028,9 @@ export const LineCrystalFormType: {
  * is, symmetry does not say. The tensors of all four are time-even. A string;
  * {@link TensorProperty.parse} makes it from its name, `piezoelectric`.
  *
- * Printed source: ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity,
- * piezoelectricity and optical activity.
- *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows | The properties that a group allows}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#named-properties | Named properties}.
  *
  * @example
  * ```ts

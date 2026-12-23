@@ -27,12 +27,11 @@ export let EPSILON: number;
  * {@link EPSILON}, 10⁻⁵, where none is passed. The bounds here are fixed: which decimals are read
  * as fractions, when a cell is degenerate, when a group made of Cartesian matrices is exact, how
  * large a group or a list can be, and, as `<KIND>_TOLERANCE_BOUND`, the bound that a tolerance of
- * each kind must lie below. Their reasons are stated in {@link
- * https://github.com/manganite/symcrys/blob/main/docs/conventions.md | the conventions of the
- * package}, "Tolerances", "Bounds", "Fractions written to rounding" and "Translations written as
- * decimals". Frozen.
+ * each kind must lie below; the conventions state their reasons. Frozen.
  *
  * Guide: {@link https://manganite.github.io/symcrys/numbers.html#tolerances | Tolerances}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tolerances | Tolerances}, {@link https://manganite.github.io/symcrys/conventions.html#bounds | Bounds}, {@link https://manganite.github.io/symcrys/conventions.html#fractions-written-to-rounding | Fractions written to rounding}, {@link https://manganite.github.io/symcrys/conventions.html#translations-written-as-decimals | Translations written as decimals}.
  *
  * @example
  * ```ts

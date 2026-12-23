@@ -1415,7 +1415,7 @@ impl SymbolicIndices {
             CrateHkl<N>: Pick<AnyHkl> + Into<AnyHkl>,
         {
             let place = Place::argument(OPERATION, "values");
-            let values = Hkl::of_dimension::<N>(values, place, "the indices")?;
+            let values = Hkl::of_dimension::<N>(values, place, "the face")?;
             Hkl::result(py, x.substitute(values).of(OPERATION)?)
         }
         with_dimension!(&self.0, AnyIndices, |x| of(py, x, values))

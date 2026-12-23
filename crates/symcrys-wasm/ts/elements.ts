@@ -42,6 +42,8 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameNumbers, same
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements | Symmetry elements}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#symmetry-elements | Symmetry elements}.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -176,10 +178,13 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
  *
  * One element stands for all rotations about it, a fourfold axis for those by 90°, 180° and 270°,
  * and is named after the one of highest order. A rotoinversion axis is an element of its own beside
- * the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. Given by
+ * the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. In a grey magnetic point group
+ * each element is there twice, once without and once with time reversal. Given by
  * {@link Setting.symmetryElements} and {@link Setting.symmetryElementsIn}.
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements | Symmetry elements}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#symmetry-elements | Symmetry elements}.
  *
  * @example
  * ```ts
@@ -457,6 +462,8 @@ export class SymmetryElement {
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#asymmetric-units | Asymmetric units}.
+ *
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
@@ -480,6 +487,8 @@ export interface Inequality {
  * Given by {@link AsymmetricUnit.facets}.
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#asymmetric-units | Asymmetric units}.
  *
  * @example
  * ```ts
@@ -551,14 +560,13 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
  *
  * It is given by its inequalities and by the region they bound: its vertices, its sides (facets)
  * and the directions in which it extends to infinity, all exact, in the coordinates of the
- * conventional cell. Another region would serve as well; this is the one printed for the group.
- * Given by {@link Setting.asymmetricUnit}.
- *
- * Printed source: ITA 2016 Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010)
- * Part 2 (pp. 32–38) for the frieze groups, D. B. Litvin, _Magnetic Space Groups_ (2007),
- * Table 3-1D for the line groups.
+ * conventional cell. Another region would serve as well; this is the one that the International
+ * Tables give for a plane or frieze group, and the tables of Litvin for a line group. Given by
+ * {@link Setting.asymmetricUnit}.
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#asymmetric-units | Asymmetric units}.
  *
  * @example
  * ```ts

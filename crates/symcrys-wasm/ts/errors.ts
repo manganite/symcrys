@@ -297,7 +297,9 @@ export interface SymcrysErrorData {
    * operations. */
   readonly OrderExceeded: { readonly operation: string; readonly bound: number };
   /** A cell does not fit the group it is given with: an operation of the group changes its
-   * lengths or angles by more than the tolerance. `index` is the first such operation of the
+   * lengths or angles by more than the tolerance. A measured cell meets the restrictions of the
+   * group within its errors only and needs a larger tolerance
+   * ({@link LatticeBasis.operationsInBravaisGroup}). `index` is the first such operation of the
    * group, counted from 0, `deviation` how much it changes the cell: the largest entry of
    * `|RᵀR − 1|` for the operation R in Cartesian coordinates. */
   readonly MetricNotKept: {
@@ -314,7 +316,9 @@ export interface SymcrysErrorData {
     readonly bound: number;
   };
   /** A symbol names more than one group or setting, where one is needed: `input` is the symbol,
-   * `candidates` what it names; pass one of these. */
+   * `candidates` what it names; pass one of these. No function of the package throws it: each
+   * symbol names one group of its family, and one that several settings share is read as the
+   * standard setting. */
   readonly Ambiguous: {
     readonly operation: string;
     readonly input: string;
@@ -364,8 +368,8 @@ export interface SymcrysErrorData {
   /** A tolerance for a direction is smaller than the errors of the matrices of the group: these
    * do not decide whether the direction lies on a symmetry element. Pass a tolerance of
    * `operatorDeviation` or more, or the matrices to more digits. `tolerance` is the tolerance
-   * passed, `operatorDeviation` the largest distance by which a matrix as given moves a unit
-   * vector from where the exact operation moves it. */
+   * passed, or the default, `operatorDeviation` the largest distance by which a matrix as given
+   * moves a unit vector from where the exact operation moves it. */
   readonly ToleranceBelowDeviation: {
     readonly operation: string;
     readonly tolerance: number;

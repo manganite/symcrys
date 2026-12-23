@@ -162,7 +162,8 @@ impl std::str::FromStr for SymmetryElementKind {
 ///
 /// One element stands for all rotations about it, a fourfold axis for those by 90°, 180° and 270°,
 /// and is named after the one of highest order. A rotoinversion axis is an element of its own
-/// beside the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. Given by
+/// beside the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. In a grey magnetic
+/// point group each element is there twice, once without and once with time reversal. Given by
 /// [`Setting::symmetry_elements`] and [`Setting::symmetry_elements_in`].
 // ITA 2016 § 1.2.3, Table 1.2.3.1 (pp. 20–21): the geometric element with its element set, named
 // after its defining operation (`docs/conventions.md`, "Symmetry elements").

@@ -18,12 +18,12 @@ from symcrys import _arrays, _types
 from docstrings import SECTIONS, entries, sections
 from test_package import documented
 
-# A place in print: a table, a page, a chapter, a part, a figure or a section with its number.
+# A place in print: a table, a page, a chapter, a part, a figure, a section or an equation with its
+# number. In lower case a part is one of an operation ("the translation part 0,0,1/2"). The npm
+# package has the same pattern (`crates/symcrys-wasm/tests/terms.test.js`).
 CITATION = re.compile(
-    # A fraction after a word ("a part 1/2 of the cell") is no number of a part.
-    r"\b(?:tables?|pp?\.|pages?|chapters?|ch\.|sections?|parts?|figures?|figs?\.|vol\.)"
-    r"\s*(?:(?-i:[A-E])\d?|\d+)(?![\w/])|§|\bprinted source\b",
-    re.IGNORECASE,
+    r"\b(?:[Tt]ables?|[Tt]ab\.|[Pp]p?\.|[Pp]ages?|[Cc]hapters?|[Cc]h\.|[Ss]ections?|Parts?|[Ff]igures?"
+    r"|[Ff]igs?\.|[Vv]ol\.)\s*(?:[A-E]\d?|\d+)(?![\w/])|\b[Ee]qs?\.\s*\(?\d|§|\b[Pp]rinted source\b"
 )
 
 
@@ -168,6 +168,11 @@ def test_no_docstring_cites_a_place_in_print() -> None:
         for citation in CITATION.finditer(" ".join("\n".join(found.values()).split()))
     ]
     assert not cited, "\n".join(cited)
+    for text in ["ITA 2016 Table 3.2.3.2", "(pp. 742–769)", "ITC Vol. D", "Chapter 2.2", "Part 2 (",
+                 "Tab. 2.9", "Eq. (21)", "eq. (1.5.2.2)", "its footnote §"]:
+        assert CITATION.search(text), text
+    for text in ["the translation part 0,0,1/2", "the rotation part 3", "the tables of Litvin"]:
+        assert not CITATION.search(text), text
 
 
 def test_the_examples_of_an_item_run_by_themselves() -> None:

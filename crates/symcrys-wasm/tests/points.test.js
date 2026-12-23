@@ -279,6 +279,10 @@ test('the Wyckoff distances are measured as the positions lie', () => {
 test('a basis whose metric the group does not keep is refused', () => {
   const oblique = new LatticeBasis([[1, 0.5], [0, 1]]);
   throwsKind(() => FriezeGroup.of('p2mm').standardSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: oblique }), 'MetricNotKept');
+  assert.throws(
+    () => FriezeGroup.of('p2mm').standardSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: oblique }),
+    /or, for a measured cell, a tolerance of six times, in the plane four times, its largest deviation from them/,
+  );
   // Within a tolerance as wide, the metric is kept.
   assert.equal(FriezeGroup.of('p211').standardSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: oblique }).length, 3);
   throwsError(() => FriezeGroup.of('p2mm').standardSetting().wyckoffDistances([0.2, 0.5], { latticeBasis: [[1, 0], [0, 1]] }), TypeError);

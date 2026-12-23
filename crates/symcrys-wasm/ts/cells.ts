@@ -204,9 +204,9 @@ export const CellAngle: {
  * cell is that of the axes of the setting, for a trigonal group hexagonal or rhombohedral ones.
  * Each list is in the order a, b, c, α, β, γ. Given by {@link Setting.cellRestrictions}.
  *
- * Printed source: ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
- *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
  *
  * @example
  * ```ts
@@ -246,6 +246,8 @@ export interface CellRestrictions {
  * as `'HR'`; {@link BravaisLattice.symbol} gives the symbol, {@link BravaisLattice.parse} reads it.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
  *
  * @example
  * ```ts
@@ -358,6 +360,8 @@ export const BravaisLattice: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
+ *
  * @example
  * ```ts
  * import { PlaneBravaisLattice } from 'symcrys';
@@ -452,6 +456,8 @@ export const PlaneBravaisLattice: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-conventional-coordinate-system-of-a-setting | The conventional coordinate system of a setting}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -519,6 +525,8 @@ export const AxialSystem: {
  * `rhombohedral`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
  *
  * @example
  * ```ts
@@ -629,6 +637,8 @@ export const LatticeSystem: {
  * {@link PlaneLatticeSystem.parse} makes it from its name, `rectangular`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#classifications | Classifications}.
  *
  * @example
  * ```ts
@@ -742,6 +752,8 @@ export const PlaneLatticeSystem: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import { CellChoice } from 'symcrys';
@@ -844,6 +856,8 @@ export const CellChoice: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import { UniqueAxis } from 'symcrys';
@@ -932,6 +946,8 @@ export const UniqueAxis: {
  * {@link OrthorhombicSetting.parse} reads it.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
  *
  * @example
  * ```ts
@@ -1039,6 +1055,8 @@ export const OrthorhombicSetting: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import { RhombohedralSetting } from 'symcrys';
@@ -1115,6 +1133,8 @@ export const RhombohedralSetting: {
  * `'R3'`; {@link TripleHexagonalCell.parse} makes it from its name, `R1`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
  *
  * @example
  * ```ts
@@ -1193,6 +1213,8 @@ export const TripleHexagonalCell: {
  * `conventional` or `C1`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
  *
  * @example
  * ```ts
@@ -1273,6 +1295,8 @@ export const PrimitiveTetragonalCell: {
  * `conventional` or `F1`.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
  *
  * @example
  * ```ts
@@ -1361,6 +1385,8 @@ export const BodyCentredTetragonalCell: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import { HexagonalCell } from 'symcrys';
@@ -1439,6 +1465,8 @@ export const HexagonalCell: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import { CentredCubicCell } from 'symcrys';
@@ -1510,6 +1538,8 @@ export const CentredCubicCell: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import type { MonoclinicCell } from 'symcrys';
@@ -1551,6 +1581,8 @@ export const MonoclinicCell: {
  * The `kind` of the object tells the two apart.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
  *
  * @example
  * ```ts
@@ -1602,13 +1634,15 @@ export const CentredOrthorhombicCell: {
  * - C₂: a′ = (−a + b − 2c)/3, b′ = −a − b;
  * - C₃: a′ = (−a − 2b − 2c)/3, b′ = a.
  *
- * The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′. ITA
- * calls the three cells of a centring cell choices 1 to 3; unlike those of a {@link CellChoice},
- * they are centred alike.
+ * The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′. The
+ * International Tables call the three cells of a centring cell choices 1 to 3; unlike those of a
+ * {@link CellChoice}, they are centred alike.
  *
  * The `kind` of the object tells the cells apart.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
  *
  * @example
  * ```ts
@@ -1683,10 +1717,11 @@ export const RhombohedralCell: {
  * the object is the lattice, its other property the cell; {@link BravaisLattice.conventionalCell}
  * gives the conventional cell of a lattice.
  *
- * Printed source: ITA 2016 Table 1.5.1.1 (pp. 77–80), which prints the main changes; the cell R
- * from which it gives the monoclinic cells of `hR` is R₁, obverse.
+ * The cells are those of the International Tables, which list the main changes between them.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates | Changes of coordinates}.
  *
  * @example
  * ```ts

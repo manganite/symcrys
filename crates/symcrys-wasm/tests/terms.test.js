@@ -1,7 +1,8 @@
 // The texts of the package speak the terms of TypeScript (GUIDE.md §5, "Documentation"): the doc
 // comments of its declarations and the texts the package writes itself, in the layer and in the
 // native module (its refusals and the sentences after a message of the crate), name no item,
-// type or spelling of Rust, and the doc comments no document for the development of the bindings.
+// type or spelling of Rust, and the doc comments no document for the development of the bindings and
+// no place in print, whose sources are in the conventions.
 // The texts of the crate are held by the crate's own test (`src/error/tests/items_of_rust.rs`).
 
 import assert from 'node:assert/strict';
@@ -37,6 +38,12 @@ const RUST = [
 
 /** What names a document for the development of the bindings, or a rule or a decision of one. */
 const DEVELOPMENT = /\b(?:MAPPING|GUIDE|AGENTS|CLAUDE)\.md\b|\bdocs\/process\/|\brules? [A-Z]\b|\bdecisions? \d/g;
+
+/** A place in print: a table, a page, a chapter, a part, a figure, a section or an equation with its
+ * number. In lower case a part is one of an operation ("the translation part 0,0,1/2"). The Python
+ * package has the same pattern (`crates/symcrys-py/tests/test_docstring_sections.py`). */
+const CITATION =
+  /\b(?:[Tt]ables?|[Tt]ab\.|[Pp]p?\.|[Pp]ages?|[Cc]hapters?|[Cc]h\.|[Ss]ections?|Parts?|[Ff]igures?|[Ff]igs?\.|[Vv]ol\.)\s*(?:[A-E]\d?|\d+)(?![\w/])|\b[Ee]qs?\.\s*\(?\d|§|\b[Pp]rinted source\b/g;
 
 /** A message calls the library symcrys, not the crate (GUIDE.md §5, "Documentation"). */
 const CRATE = /\bcrates?\b/;
@@ -75,11 +82,26 @@ test('the doc comments of the declarations name no item of Rust', async () => {
   assert.deepEqual(found, []);
 });
 
-test('the doc comments of the declarations name no document for the development', async () => {
-  const found = (await docComments()).flatMap(([name, comment]) =>
-    (comment.replace(/\s*\n\s*\*\s*/g, ' ').match(DEVELOPMENT) ?? []).map((s) => `${name}: ${s}`),
+/** What `pattern` finds in the doc comments of the declarations, each comment as one line. */
+async function inDocComments(pattern) {
+  return (await docComments()).flatMap(([name, comment]) =>
+    (comment.replace(/\s*\n\s*\*\s*/g, ' ').match(pattern) ?? []).map((s) => `${name}: ${s}`),
   );
-  assert.deepEqual(found, []);
+}
+
+test('the doc comments of the declarations name no document for the development', async () => {
+  assert.deepEqual(await inDocComments(DEVELOPMENT), []);
+});
+
+test('the doc comments of the declarations cite no place in print', async () => {
+  // The sources are in the conventions, which a class links.
+  assert.deepEqual(await inDocComments(CITATION), []);
+  for (const cited of ['ITA 2016 Table 3.2.3.2', '(pp. 742–769)', 'ITC Vol. D', 'Chapter 2.2', 'Part 2 (', 'Tab. 2.9', 'Eq. (21)', 'eq. (1.5.2.2)', 'its footnote §']) {
+    assert.notEqual(cited.match(CITATION), null, cited);
+  }
+  for (const text of ['the translation part 0,0,1/2', 'the rotation part 3', 'the tables of Litvin']) {
+    assert.equal(text.match(CITATION), null, text);
+  }
 });
 
 test('the texts the layer writes name no item of Rust', async () => {

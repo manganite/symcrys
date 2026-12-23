@@ -10,6 +10,21 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
+- npm: the doc comments cite no tables and pages; those of most classes and types link the
+  conventions, which hold the sources.
+- The message of `Error::MetricNotKept` (`MetricNotKeptError`, the kind `'MetricNotKept'`) says how
+  large a tolerance a measured cell needs: six times its largest deviation from the restrictions of
+  the group, in the plane four times.
+
+### Fixed
+
+- Documentation, of the crate and the npm package as of the Python package: the order in which a
+  Cartesian group lists the elements that it generates (each new operation of the list followed by
+  the products that it adds; the order itself is unchanged); the factors in the basis of a tensor
+  form; the tolerance for a measured cell or a distorted crystal, with several edges and angles
+  deviating; the sign of a polar axis in the orientation of an identified Cartesian group, which is
+  not that of the crystal.
+- Python: the message of `SymbolicIndices.substitute` for values of another dimension.
 
 ## [0.18.0] - 2026-12-23
 

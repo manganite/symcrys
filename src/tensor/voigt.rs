@@ -180,8 +180,9 @@ impl Tensor<3> {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidInput`] for a specification that has no such pair, or another number of
-    /// factors; [`Error::OutOfRange`] for a component that its factors take beyond `f64::MAX`.
+    /// [`Error::InvalidInput`] for any other specification, such as one of rank 4 symmetric in one
+    /// pair only, or another number of factors; [`Error::OutOfRange`] for a component that its
+    /// factors take beyond `f64::MAX`.
     // ITC Vol. D § 1.1.4.10, pp. 24–27; the pairs of indices, eq. (1.1.4.6), p. 24. Each entry is
     // exact: the factors of a component, 1, 2 or 4, are powers of 2.
     pub fn to_voigt(&self, factors: &[VoigtFactor]) -> Result<Voigt> {

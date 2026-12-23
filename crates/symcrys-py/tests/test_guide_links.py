@@ -2,8 +2,8 @@
 "Documentation"): every class and module of the package but the kinds of errors has one, a line
 ``Guide: <…>.`` in the section *Notes*, or before the examples in a docstring without sections, to a
 page and a section that `docs/` of the checkout has; the npm package links the same place for the
-same item. A class or module may link the conventions alike, or sections of them, each in a line
-``Conventions: <…>.`` of its *Notes*.
+same item. A class or module may link the conventions, or sections of them, each in a line
+``Conventions: <…>.`` of its *Notes*, and the npm package links the same ones.
 """
 
 from __future__ import annotations
@@ -24,12 +24,13 @@ SITE = "https://manganite.github.io/symcrys/"
 LINK = re.compile(rf"^Guide: <{re.escape(SITE)}(\S*)>\.$", re.M)
 CONVENTIONS = re.compile(rf"^Conventions: <{re.escape(SITE)}(conventions\.html(?:#\S+)?)>\.$", re.M)
 
-# A doc comment of TypeScript with its link, and the item it documents.
-TYPESCRIPT_LINK = re.compile(
-    rf"\* Guide: {{@link {re.escape(SITE)}(\S*) \| [^}}\n]+}}\.\n"
-    r"(?:(?!\*/).)*\*/\s*(?:export (?:class|type|interface|const) )?(export \*|\w+)",
+# A line of links in a doc comment of TypeScript, by its label, and the item it documents.
+TYPESCRIPT_LINE = re.compile(
+    r"\* (Guide|Conventions): (\{@link [^\n]+\})\.\n"
+    r"(?=(?:(?!\*/).)*\*/\s*(?:export (?:class|type|interface|const) )?(export \*|\w+))",
     re.S,
 )
+TYPESCRIPT_LINK = re.compile(rf"\{{@link {re.escape(SITE)}(\S*) \| [^}}\n]+\}}")
 
 # The items of one package only: the modules of the families and of the lattices, which npm has not,
 # and the fractions, which are those of Python here.
@@ -117,19 +118,27 @@ def test_every_class_and_module_but_the_kinds_of_errors_links_the_guide() -> Non
 
 
 def test_both_packages_link_the_same_place_for_the_same_item() -> None:
-    typescript: dict[str, set[str]] = {}
+    typescript: dict[str, dict[str, set[str]]] = {"Guide": {}, "Conventions": {}}
     for source in sorted(TYPESCRIPT.glob("*.ts")):
         text = source.read_text(encoding="utf-8")
-        found = TYPESCRIPT_LINK.findall(text)
-        assert len(found) == text.count(SITE), f"{source.name}: every link is read with its item"
-        for place, item in found:
+        read = 0
+        for label, line, item in TYPESCRIPT_LINE.findall(text):
+            places = TYPESCRIPT_LINK.findall(line)
+            read += len(places)
             # The comment of the package stands before the export of all its items.
             name = "symcrys" if item == "export *" else item
-            typescript.setdefault(name, set()).add(place)
+            typescript[label].setdefault(name, set()).update(places)
+        assert read == text.count(SITE), f"{source.name}: every link is read with its item"
     # A method in the spelling of TypeScript.
     python = {
         re.sub(r"_([a-z])", lambda m: m.group(1).upper(), name): places
         for name, places in linked().items()
         if name not in MODULES
     }
-    assert python == {n: p for n, p in typescript.items() if n not in ONLY_TYPESCRIPT}
+    assert python == {n: p for n, p in typescript["Guide"].items() if n not in ONLY_TYPESCRIPT}
+    stated = {
+        name.rsplit(".", 1)[-1]: set(places)
+        for name, item, _ in documented()
+        if (places := CONVENTIONS.findall(inspect.cleandoc(item.__doc__ or "")))
+    }
+    assert typescript["Conventions"] == {n: p for n, p in stated.items() if n not in MODULES}

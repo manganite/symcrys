@@ -555,12 +555,12 @@ say how the API is carried over.
   what the item is or answers, in the words of the crate's rustdoc, and stands alone. It links the
   guide of the documentation site for the concept. It cites no table, page, chapter or figure: the
   sources of the bindings are in `docs/conventions.md`, whose section the doc comment of a class or
-  module may link. What a user needs to know of print is said in words, that the International
-  Tables list no positions for a setting, or that a result differs from them. A doc comment, a
-  message and a comment a user reads speak the terms of the binding's language: no item, type or
-  spelling of Rust (`SymOp::parse`, `Option`, `i64`, `Vec`), which a test of each binding looks for
-  in its declarations or stubs and in its messages. A message, of the crate as well, calls the
-  library symcrys, not the crate.
+  module may link, the same in each binding. What a user needs to know of print is said in words,
+  that the International Tables list no positions for a setting, or that a result differs from them.
+  A doc comment, a message and a comment a user reads speak the terms of the binding's language: no
+  item, type or spelling of Rust (`SymOp::parse`, `Option`, `i64`, `Vec`), which a test of each
+  binding looks for in its declarations or stubs and in its messages. A message, of the crate as
+  well, calls the library symcrys, not the crate.
 - **The sections of a docstring.** A docstring of the Python package has the form of
   [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html). After the first sentence and
   what a reader needs to know next come the sections in this order, each only where it has something

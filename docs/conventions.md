@@ -956,11 +956,12 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
 - **The setting** of a caller's Cartesian group is the first setting of the catalogue whose
   operations, in the frame of "Cartesian frame", it equals within the tolerance; a group in
   another orientation has none, a rule of the crate, since a Cartesian group meets the settings
-  only through that frame. A group that every rotation leaves unchanged (`1` and `-1`, the
-  rotations of the plane, the groups of one dimension) has its setting in every orientation. The
-  setting of operations in the basis of a lattice is the first setting of the catalogue whose
-  operations their linear parts are, each with its time reversal, and none where no setting has
-  them, a rule of the crate.
+  only through that frame. A group that every rotation leaves unchanged (`1` and `-1`, also with
+  time reversal, the rotations of the plane, the groups of one dimension) has its setting in every
+  orientation. A setting on rhombohedral axes has the same Cartesian operations as one on
+  hexagonal axes, which stands before it. The setting of operations in the basis of a lattice is
+  the first setting of the catalogue whose operations their linear parts are, each with its time
+  reversal, and none where no setting has them, a rule of the crate.
 - **The change of basis** P of the point group of operations in the basis of a lattice ℤᴺ, with
   P⁻¹WP their linear parts for the matrices W of the standard setting, is the change of the
   setting whose operations they are, where there is one ("Settings"), so that a setting and the
@@ -1124,12 +1125,12 @@ point is taken modulo the lattice: its periodic coordinates modulo 1, the others
 
 ## Asymmetric units
 
-The asymmetric unit of a group with translations is the one its family prints: the plane groups
-ITA 2016 Chapter 2.2 (§ 2.1.3.8, pp. 159–160), the frieze groups ITC Vol. E (2010) Part 2
-(§ 1.2.8.1, p. 15), the line groups D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D. Its
-inequalities are convention data, in their printed order: a double inequality gives one per bound,
-the lower first, a `min` or `max` one per argument. The region they bound is computed from them in
-every dimension.
+The asymmetric unit of a group with translations is the one its family prints: the plane groups ITA
+2016 Chapter 2.2 (pp. 176–192; § 2.1.3.8, pp. 159–160), the frieze groups ITC Vol. E (2010) Part 2
+(pp. 32–38; § 1.2.8.1, p. 15), the line groups D. B. Litvin, _Magnetic Space Groups_ (2007), Table
+3-1D. Its inequalities are convention data, in their printed order: a double inequality gives one
+per bound, the lower first, a `min` or `max` one per argument. The region they bound is computed
+from them in every dimension.
 
 - **Vertices and directions.** The region is the convex hull of its vertices plus the cone of its
   directions (Minkowski and Weyl). A region that holds whole lines (the strip 0 ≤ x ≤ 1 of a

@@ -52,8 +52,8 @@ impl TensorForm {
     ///
     /// A row lists the 3ⁿ components of a tensor: 1 at its own independent component, 0 at the
     /// other independent ones, and at each dependent component the factor with which it follows.
-    /// There is no row where the tensor vanishes. Under a setting each factor is 0, ±1/3, ±1/2, ±1
-    /// or ±2, as the nearest `f64`; under a caller's group it carries the rounding of the matrices.
+    /// There is no row where the tensor vanishes. Under a setting each factor is 0, 1/3, ±1/2, ±1 or
+    /// ±2, as the nearest `f64`; under a caller's group it carries the rounding of the matrices.
     #[must_use]
     pub fn basis(&self) -> &[Box<[f64]>] {
         &self.basis

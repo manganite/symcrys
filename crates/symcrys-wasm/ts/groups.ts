@@ -46,6 +46,8 @@ import { pointInput, vectorInput } from './vectors.js';
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#a-list-of-operations-and-its-lattice | A list of operations and its lattice}.
  *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations | Groups of a list of operations}.
+ *
  * @example
  * ```ts
  * import { AffineGroup, Rational, SymOp } from 'symcrys';
@@ -586,6 +588,8 @@ export class PointGroupMap {
  * Given by {@link AffineGroup.spaceGroup}. `K` is the class of the group. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#the-plane-group-of-a-list | The plane group of a list}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations | Groups of a list of operations}.
  *
  * @example
  * ```ts

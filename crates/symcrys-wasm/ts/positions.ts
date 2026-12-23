@@ -78,12 +78,14 @@ export function wyckoffPositionsOf(data: Float64Array): readonly WyckoffPosition
  * Given by {@link Setting.wyckoffPositions}, all of a group, and {@link Setting.wyckoffPosition},
  * that of a point.
  *
- * Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
- * Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
- * frieze groups. The settings with unique axis a, `2mm` and `m2m` of `mm2` and `11m` of the plane
- * point group `m` stand in no table.
+ * The letters and the coordinates of the crystal classes, the plane point groups and the plane and
+ * frieze groups are those of the International Tables. For the settings with unique axis a, `2mm`
+ * and `m2m` of `mm2` and `11m` of the plane point group `m` they list no positions; these are those
+ * of the listed settings on the changed axes, with the same letters.
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions | Wyckoff positions}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#wyckoff-positions | Wyckoff positions}.
  *
  * @example
  * ```ts
@@ -336,6 +338,8 @@ export function magneticWyckoffPositionsOf(data: Float64Array): readonly Magneti
  * {@link Setting.wyckoffPosition}.
  *
  * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#magnetic-moments-at-the-wyckoff-positions | Magnetic moments at the Wyckoff positions}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#magnetic-groups | Magnetic groups}.
  *
  * @example
  * ```ts
@@ -618,6 +622,8 @@ export function distancesOf(
  * {@link Rational} and an array of them; in floating point a number and an array of numbers.
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-distances | Wyckoff distances}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#points-in-floating-point | Points in floating point}.
  *
  * @example
  * ```ts

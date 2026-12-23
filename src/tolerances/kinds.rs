@@ -77,8 +77,10 @@ kinds! {
         "two points modulo the lattice are at most 1/2 apart per coordinate, the largest distance \
          the metric measures";
     /// Tolerance of a cell under operations that must keep it: the change of its metric, the
-    /// largest entry of `|RᵀR − 1|` for an operation R in Cartesian coordinates. It is about twice
-    /// the relative difference of two edges that the operation exchanges.
+    /// largest entry of `|RᵀR − 1|` for an operation R in Cartesian coordinates. Where two edges at 90°
+    /// or 120° that the operation exchanges differ and nothing else deviates, it is about twice their
+    /// relative difference; where several edges and angles deviate, it can be larger
+    /// ([`operations_in_bravais_group_with`](crate::lattices::LatticeBasis::operations_in_bravais_group_with)).
     ///
     /// The bound is 1, a convention of the crate (`docs/conventions.md`, "Tolerances"):
     MetricTensors = 1.0, "metric tensors",

@@ -141,8 +141,8 @@ jobs:
           npm run test:package -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
           npm run test:browser -- "$RUNNER_TEMP"/npm/symcrys-*.tgz
 
-  # crates.io takes the first version of a crate only from a person with a token
-  # (docs/process/releases.md): a version that is there already is left as it is.
+  # A version that is on crates.io already is left as it is, so that the job can run again where it
+  # failed after its upload.
   crates-io:
     needs: [gates, python-package, npm-package]
     if: github.event_name == 'push'
@@ -166,7 +166,7 @@ jobs:
           case "$status" in
             200) ;;
             404)
-              echo "::error::symcrys is not on crates.io yet: publish its first version by hand (docs/process/releases.md), then run this job again"
+              echo "::error::the index of crates.io has no crate symcrys, and trusted publishing makes no new crate: check https://crates.io/crates/symcrys, then run this job again"
               exit 1 ;;
             *)
               echo "::error::the index of crates.io answers $status"

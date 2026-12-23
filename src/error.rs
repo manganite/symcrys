@@ -173,6 +173,10 @@ pub enum Error {
     },
     /// A cell does not fit the group it is given with: an operation of the group changes its
     /// lengths or angles by more than the tolerance.
+    ///
+    /// A measured cell meets the restrictions of the group within its errors only and needs a
+    /// larger tolerance
+    /// ([`LatticeBasis::operations_in_bravais_group_with`](crate::lattices::LatticeBasis::operations_in_bravais_group_with)).
     MetricNotKept {
         /// The method the caller called, as its path (`Setting::wyckoff_distances_with`).
         operation: &'static str,
@@ -194,6 +198,9 @@ pub enum Error {
         bound: usize,
     },
     /// A symbol names more than one group or setting, where one is needed.
+    ///
+    /// No symbol of the catalogue does: each names one group of its family, and one that several
+    /// settings share is read as the standard setting.
     Ambiguous {
         /// The method the caller called, as its path (`CrystalClass::setting_with`).
         operation: &'static str,
@@ -266,7 +273,7 @@ pub enum Error {
     ToleranceBelowDeviation {
         /// The method the caller called, as its path (`CartesianGroup::site_symmetry`).
         operation: &'static str,
-        /// The tolerance passed.
+        /// The tolerance passed, or the default.
         tolerance: f64,
         /// The largest distance by which a matrix as given moves a unit vector from where the exact
         /// operation moves it.
@@ -765,8 +772,10 @@ impl fmt::Display for Error {
                 "the basis is no cell of the group: operation {index} (counted from 0) changes \
                  its metric by {deviation:.2e} in the largest entry of |RᵀR − 1|, not below the \
                  tolerance; give a basis that meets the restrictions the group puts on its cell \
-                 (such as equal edges and angles of 90° or 120°), or a tolerance above the \
-                 rounding of the cell parameters"
+                 (such as equal edges and angles of 90° or 120°), or, for a measured cell, a \
+                 tolerance of six times, in the plane four times, its largest deviation from them \
+                 (the relative difference of two edges, or the deviation of an angle in radians); \
+                 rhombohedral axes and very oblique cells can need more"
             ),
             Self::SymmetryElementsExceeded { count, bound, .. } => {
                 let at_least = if *count == crate::tolerances::LARGEST_EXACT_COUNT {
@@ -1144,8 +1153,10 @@ mod tests {
                 "Setting::wyckoff_distances_with: the basis is no cell of the group: operation 3 \
                  (counted from 0) changes its metric by 2.00e-2 in the largest entry of |RᵀR − 1|, \
                  not below the tolerance; give a basis that meets the restrictions the group puts \
-                 on its cell (such as equal edges and angles of 90° or 120°), or a tolerance above \
-                 the rounding of the cell parameters",
+                 on its cell (such as equal edges and angles of 90° or 120°), or, for a measured \
+                 cell, a tolerance of six times, in the plane four times, its largest deviation \
+                 from them (the relative difference of two edges, or the deviation of an angle in \
+                 radians); rhombohedral axes and very oblique cells can need more",
             ),
             (
                 Error::SymmetryElementsExceeded {
