@@ -1,11 +1,28 @@
 """The 7 frieze groups, the symmetry groups of patterns of the plane that repeat along one direction
 only.
 
+Notes
+-----
 Guide: <https://manganite.github.io/symcrys/groups-with-translations.html>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html#frieze-groups>.
+
+Examples
+--------
+The seven groups with the operations that each has beside the translations along a and the
+identity. A row of the letter V has the group ``p1m1``, a row of the letter D the group ``p11m``, a
+line of footprints the group ``p11g``:
 
 >>> from symcrys.frieze_groups import FriezeGroup
->>> FriezeGroup("p2mg")
-<FriezeGroup.P2mg: 'p2mg'>
+>>> for group in FriezeGroup:
+...     operations = group.standard_setting().operations()
+...     print(group, [str(op) for op in operations[1:]])
+p1 []
+p211 ['-x,-y']
+p1m1 ['-x,y']
+p11m ['x,-y']
+p11g ['x+1/2,-y']
+p2mm ['-x,-y', '-x,y', 'x,-y']
+p2mg ['-x,-y', '-x+1/2,y', 'x+1/2,-y']
 """
 
 from __future__ import annotations
@@ -38,25 +55,54 @@ class FriezeGroup(_AffineGroupKey):
     to a, ``p11m`` one along a. Operations, Wyckoff positions and the asymmetric unit are asked of
     its one setting (`standard_setting`).
 
-    Made from its symbol, ``FriezeGroup("p2mg")``, white space anywhere, letters in lower case;
-    ``p2`` is read as ``p211``. Each of the seven symbols is also read with the subscript a at its
-    lattice letter, which names the direction of the translations: ``pa2mg`` is ``p2mg``. A member
-    is named after the symbol, its lattice letter in upper case (``P2mg``); ``<`` orders the groups
-    by their number.
+    Parameters
+    ----------
+    value : str
+        The symbol of the group, such as ``p2mg``, white space anywhere, letters in lower case;
+        ``p2`` is read as ``p211``. Each of the seven symbols is also read with the subscript a at
+        its lattice letter, which names the direction of the translations: ``pa2mg`` is ``p2mg``. A
+        member of the class is given back as it is.
 
-    Raises `ParseError` for a text that is no symbol of a frieze group and `TypeError` for a value
-    that is no `str`.
+    Raises
+    ------
+    ParseError
+        For a text that is no symbol of a frieze group, that of a plane group (``pm``) among them.
+    TypeError
+        For a value of another type.
 
-    Printed source: ITC Vol. E, 2nd ed. (2010), Part 2 (pp. 32–38), the tables of the 7 groups.
+    See Also
+    --------
+    symcrys.plane_groups.PlaneGroup : The groups of patterns that repeat along two directions.
+
+    Notes
+    -----
+    A member is named after the symbol, its lattice letter in upper case (``P2mg``). ``<`` orders
+    the groups by their number.
 
     Guide: <https://manganite.github.io/symcrys/families.html#keys>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#frieze-groups>.
 
-    >>> FriezeGroup("p11m") is FriezeGroup.P11m
-    True
-    >>> FriezeGroup("p2") is FriezeGroup.P211
-    True
-    >>> str(FriezeGroup.P1)
-    'p1'
+    Examples
+    --------
+    A group from its symbol, and another from the symbol ``p2``, in common use for ``p211``:
+
+    >>> from symcrys.frieze_groups import FriezeGroup
+    >>> FriezeGroup("p11m")
+    <FriezeGroup.P11m: 'p11m'>
+    >>> FriezeGroup("p2")
+    <FriezeGroup.P211: 'p211'>
+
+    The symmetry elements of ``p2mg``: rotation points, mirror lines normal to a, and one glide line
+    along a:
+
+    >>> p2mg = FriezeGroup("p2mg").standard_setting()
+    >>> for element in p2mg.symmetry_elements():
+    ...     print(element.kind, element.location)
+    rotation 0,0
+    rotation 1/2,0
+    mirror 1/4,y
+    mirror 3/4,y
+    glide x,0
     """
 
     _value_: FriezeGroupSymbol
@@ -73,8 +119,25 @@ class FriezeGroup(_AffineGroupKey):
     def crystal_system(self) -> PlaneCrystalSystem:
         """The crystal system: rectangular with a reflection or glide reflection, oblique otherwise.
 
-        >>> FriezeGroup.P11g.crystal_system()
-        <PlaneCrystalSystem.Rectangular: 'rectangular'>
+        Returns
+        -------
+        PlaneCrystalSystem
+            The crystal system, that of the point group.
+
+        Examples
+        --------
+        The two oblique groups, with translations only and with rotations:
+
+        >>> from symcrys.frieze_groups import FriezeGroup
+        >>> from symcrys.plane_point_groups import PlaneCrystalSystem
+        >>> oblique = PlaneCrystalSystem("oblique")
+        >>> [str(g) for g in FriezeGroup if g.crystal_system() is oblique]
+        ['p1', 'p211']
+
+        A glide reflection makes a group rectangular:
+
+        >>> str(FriezeGroup("p11g").crystal_system())
+        'rectangular'
         """
         return cast(
             "PlaneCrystalSystem",

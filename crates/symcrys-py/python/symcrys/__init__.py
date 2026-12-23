@@ -51,10 +51,12 @@ The names for the annotations of a caller, and the default tolerance:
 - `PointOp`: a `SymOp` without a translation. Its parameter says whether it has a time reversal,
   `bool`, or none, `None`, the default.
 - `AffineOp`: a `SymOp` with a translation, its parameter as that of `PointOp`.
-- `CatalogueKey`: a key of any family.
-- `PointGroupKey`: a key of a point group.
-- `AffineGroupKey`: a key of a group with translations.
-- `MagneticGroupKey`: a key of a magnetic group.
+- `CatalogueKey`: a key of any family, a `BlackWhitePointGroup` included.
+- `PointGroupKey`: a key of a point group, a `CrystalClass`, `MagneticPointGroup`,
+  `PlanePointGroup` or `LinePointGroup`.
+- `AffineGroupKey`: a key of a group with translations, a `PlaneGroup`, `FriezeGroup` or
+  `LineGroup`.
+- `MagneticGroupKey`: a key of a magnetic group, a `MagneticPointGroup`.
 - `IntArray`: a matrix or vector of integers in a result, an array of ``int64`` that is not
   writeable.
 - `FloatArray`: a matrix or vector in floating point in a result, an array of ``float64`` that is

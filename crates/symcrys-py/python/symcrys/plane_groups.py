@@ -1,10 +1,22 @@
 """The 17 plane groups, the space groups of the plane.
 
+Notes
+-----
 Guide: <https://manganite.github.io/symcrys/groups-with-translations.html>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html#plane-groups>.
+
+Examples
+--------
+The plane group of a honeycomb, the arrangement of the atoms of graphene. They lie on the position
+2b, with the site symmetry ``3m.``:
 
 >>> from symcrys.plane_groups import PlaneGroup
->>> PlaneGroup("pmg")
-<PlaneGroup.P2mg: 'p2mg'>
+>>> graphene = PlaneGroup("p6mm").standard_setting()
+>>> b = next(p for p in graphene.wyckoff_positions() if p.letter() == "b")
+>>> b.multiplicity(), b.site_symmetry_symbol()
+(2, '3m.')
+>>> [str(point) for point in b.coordinates()]
+['1/3,2/3', '2/3,1/3']
 """
 
 from __future__ import annotations
@@ -38,22 +50,50 @@ class PlaneGroup(_AffineGroupKey):
     Operations, Wyckoff positions, symmetry elements and the asymmetric unit are asked of its one
     setting (`standard_setting`).
 
-    Made from its symbol, ``PlaneGroup("p2mg")``. Read as well are the full symbol (``p1m1`` for
-    ``pm``) and the older short symbols ``pmm``, ``pmg``, ``pgg``, ``cmm``, ``p4m``, ``p4g`` and
-    ``p6m``; white space anywhere; letters in lower case. A member is named after the symbol, its
-    lattice letter in upper case (``P2mg``); ``<`` orders the groups by their number.
+    Parameters
+    ----------
+    value : str
+        A symbol of the group: the short symbol, ``p2mg``, the full one, ``p1m1`` for ``pm``, or one
+        of the older short symbols ``pmm``, ``pmg``, ``pgg``, ``cmm``, ``p4m``, ``p4g`` and ``p6m``;
+        white space anywhere, letters in lower case. A member of the class is given back as it is.
 
-    Raises `ParseError` for a text that is no symbol of a plane group and `TypeError` for a value
-    that is no `str`.
+    Raises
+    ------
+    ParseError
+        For a text that is no symbol of a plane group, that of a frieze group (``p11m``) among them.
+    TypeError
+        For a value of another type.
 
-    Printed source: ITA 2016 Chapter 2.2 (pp. 176–192), the tables of the 17 groups.
+    See Also
+    --------
+    symcrys.plane_point_groups.PlanePointGroup : The point groups of the plane.
+    symcrys.frieze_groups.FriezeGroup : The groups of patterns that repeat along one direction only.
+
+    Notes
+    -----
+    A member is named after the symbol, its lattice letter in upper case (``P2mg``). ``<`` orders
+    the groups by their number.
 
     Guide: <https://manganite.github.io/symcrys/families.html#keys>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#keys>.
 
-    >>> PlaneGroup("p4mm") is PlaneGroup.P4mm
-    True
-    >>> str(PlaneGroup.P6mm)
-    'p6mm'
+    Examples
+    --------
+    A group from its symbol:
+
+    >>> from symcrys.plane_groups import PlaneGroup
+    >>> PlaneGroup("p4mm")
+    <PlaneGroup.P4mm: 'p4mm'>
+
+    The older symbol ``pmg`` names the group that is written ``p2mg``:
+
+    >>> str(PlaneGroup("pmg"))
+    'p2mg'
+
+    The operations of the group ``pg``, the identity and a glide reflection along b:
+
+    >>> [str(op) for op in PlaneGroup("pg").standard_setting().operations()]
+    ['x,y', '-x,y+1/2']
     """
 
     _value_: PlaneGroupSymbol
@@ -81,8 +121,22 @@ class PlaneGroup(_AffineGroupKey):
         """The crystal system: hexagonal with a threefold or sixfold rotation, square with a
         fourfold one, rectangular with a reflection or glide reflection, oblique otherwise.
 
-        >>> PlaneGroup.P2mg.crystal_system()
-        <PlaneCrystalSystem.Rectangular: 'rectangular'>
+        Returns
+        -------
+        PlaneCrystalSystem
+            The crystal system, that of the point group.
+
+        Examples
+        --------
+        A group with glide reflections, one with twofold rotations only and one with threefold
+        rotations:
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> for symbol in ("pg", "p2", "p3"):
+        ...     print(symbol, "is", PlaneGroup(symbol).crystal_system())
+        pg is rectangular
+        p2 is oblique
+        p3 is hexagonal
         """
         return cast(
             "PlaneCrystalSystem",
@@ -93,8 +147,21 @@ class PlaneGroup(_AffineGroupKey):
         """The Bravais lattice of the group: ``oc`` for ``cm`` and ``c2mm``, the primitive one of
         its crystal system for the others.
 
-        >>> PlaneGroup.C2mm.bravais_lattice()
-        <PlaneBravaisLattice.Oc: 'oc'>
+        Returns
+        -------
+        PlaneBravaisLattice
+            The Bravais lattice, one of the five of the plane.
+
+        Examples
+        --------
+        The rectangular groups ``p2mm`` and ``c2mm`` have the same point group, but the lattice of
+        the second is centred:
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> str(PlaneGroup("p2mm").bravais_lattice())
+        'op'
+        >>> str(PlaneGroup("c2mm").bravais_lattice())
+        'oc'
         """
         return cast(
             "PlaneBravaisLattice",
@@ -105,8 +172,25 @@ class PlaneGroup(_AffineGroupKey):
         """The centring translations of the conventional cell besides (0, 0), as exact fractions:
         (1/2, 1/2) for ``cm`` and ``c2mm``, none for the others.
 
-        >>> PlaneGroup.Cm.centring_translations()
-        [array([Fraction(1, 2), Fraction(1, 2)], dtype=object)]
+        Returns
+        -------
+        list of ndarray
+            Arrays of two `Fraction`, not writeable; an empty list for a group with a primitive
+            cell.
+
+        Examples
+        --------
+        The centred group ``cm`` has one:
+
+        >>> from symcrys.plane_groups import PlaneGroup
+        >>> for t in PlaneGroup("cm").centring_translations():
+        ...     print(*t)
+        1/2 1/2
+
+        The cell of ``pm`` is primitive:
+
+        >>> PlaneGroup("pm").centring_translations()
+        []
         """
         return cast(
             "list[FractionArray]",
