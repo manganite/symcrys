@@ -13,25 +13,33 @@ errors change.
 
 ### Changed
 
-- The documentation site is one page of the project with the guide, and a reference for each
-  language, in Python with a page for each class and each method.
+- The documentation site opens with a page of the project, followed by the guide; each language has
+  a reference of its own, that of Python with a page for each class and each method. The Python
+  reference and its `objects.inv` for intersphinx are now under
+  <https://manganite.github.io/symcrys/python/>; the old pages forward to it.
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
 - npm: the doc comments cite no tables and pages; those of most classes and types link the
   conventions, which hold the sources.
 - The message of `Error::MetricNotKept` (`MetricNotKeptError`, the kind `'MetricNotKept'`) says how
   large a tolerance a measured cell needs: six times its largest deviation from the restrictions of
-  the group, in the plane four times.
+  the group, in the plane four times; rhombohedral axes and very oblique cells can need more. It
+  advised a tolerance above the rounding of the cell parameters, which is too small.
 
 ### Fixed
 
-- Documentation, of the crate and the npm package as of the Python package: the order in which a
-  Cartesian group lists the elements that it generates (each new operation of the list followed by
-  the products that it adds; the order itself is unchanged); the factors in the basis of a tensor
-  form; the tolerance for a measured cell or a distorted crystal, with several edges and angles
-  deviating; the sign of a polar axis in the orientation of an identified Cartesian group, which is
-  not that of the crystal.
-- Python: the message of `SymbolicIndices.substitute` for values of another dimension.
+- Documentation of the crate and the npm package, as of the Python package, among others:
+  - the order in which a Cartesian group lists the elements that it generates: each new operation of
+    the list followed by the products that it adds (the order itself is unchanged);
+  - the factors in the basis of a tensor form, among which −1/3 was listed, which does not occur;
+  - the tolerance for a measured cell or a distorted crystal, given too small for several edges and
+    angles that deviate;
+  - the sign of a polar axis in the orientation of an identified Cartesian group, which is not that
+    of the crystal;
+  - the symmetry elements of a grey group, each of which is listed twice;
+  - `Error::Ambiguous`, which no symbol of the catalogue causes.
+- Python: the message of `SymbolicIndices.substitute` for values of another dimension, which called
+  the face "the indices".
 - The menu and the search of the TypeScript reference, which were empty.
 
 ## [0.18.0] - 2026-12-23
