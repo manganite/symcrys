@@ -61,6 +61,25 @@ pub(crate) fn elements<const N: usize, T: TimeReversal>(
         .collect()
 }
 
+/// The symmetry elements along a direction, as [`direction`] gives it: the highest order of a
+/// rotation, the highest order n ≥ 3 of a rotoinversion n̄, and whether a mirror is normal to it.
+pub(crate) fn orders_along<const N: usize>(
+    elements: &[Element<N>],
+    direction: [i64; N],
+) -> (Option<u8>, Option<u8>, bool) {
+    let along = |proper: bool| {
+        elements
+            .iter()
+            .filter(move |e| e.proper() == proper && e.axis() == Some(direction))
+            .map(Element::order)
+    };
+    (
+        along(true).max(),
+        along(false).filter(|&n| n >= 3).max(),
+        along(false).any(|n| n == 2),
+    )
+}
+
 /// A lattice direction with coprime components, the first non-zero one positive.
 pub(crate) fn direction<const N: usize>(v: [i64; N]) -> [i64; N] {
     let reduced =

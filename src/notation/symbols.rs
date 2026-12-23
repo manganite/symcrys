@@ -12,7 +12,7 @@
 
 use crate::analysis::classification::classify;
 use crate::analysis::descriptions::DescriptionFamily;
-use crate::analysis::elements::{Element, direction, elements};
+use crate::analysis::elements::{Element, direction, elements, orders_along};
 use crate::basis::Uvw;
 use crate::catalogue::{Cache, CatalogueKey, PointGroupKey, Setting, SymmetryDirections, sealed};
 use crate::group::PointGroupMap;
@@ -66,7 +66,7 @@ pub(crate) struct SettingSymbols {
 /// The entries of the positions of a symbol along the sets of symmetry directions of the
 /// coordinate system `system`: after its rotation point where it has one, none where the symbol
 /// leaves them out (the positions a symbol keeps are the first ones).
-pub(crate) fn entries<C: SymmetryDirections<N>, const N: usize>(
+fn entries<C: SymmetryDirections<N>, const N: usize>(
     positions: &[String],
     system: C,
 ) -> Box<[Option<Box<str>>]> {
@@ -208,17 +208,9 @@ impl<K: family::HermannMauguin> Setting<K> {
 /// rotation n with a mirror normal to it, `-6` for a threefold one with a mirror, otherwise `m`,
 /// `-3`, `-4`, `n` or `1`.
 pub(crate) fn position<const N: usize>(elements: &[Element<N>], direction: [i64; N]) -> String {
-    let along = |proper: bool| {
-        elements
-            .iter()
-            .filter(move |e| e.proper() == proper && e.axis() == Some(direction))
-            .map(Element::order)
-    };
-    let rotation = along(true).max().unwrap_or(1);
-    let rotoinversion = along(false).filter(|&n| n >= 3).max();
-    let mirror = along(false).any(|n| n == 2);
+    let (rotation, rotoinversion, mirror) = orders_along(elements, direction);
     let r = |proper, n| prime(reversed(elements, direction, proper, n));
-    match (rotation, rotoinversion, mirror) {
+    match (rotation.unwrap_or(1), rotoinversion, mirror) {
         (n, _, true) if n % 2 == 0 => format!("{n}{}/m{}", r(true, n), r(false, 2)),
         (3, _, true) => format!("-6{}", r(false, 6)),
         (_, _, true) => format!("m{}", r(false, 2)),
@@ -441,18 +433,18 @@ fn joined(letter: Option<char>, positions: &[String]) -> String {
 }
 
 /// The short symbol of the positions of a full symbol.
-pub(crate) fn short(positions: &[String], conventions: Conventions) -> String {
+fn short(positions: &[String], conventions: Conventions) -> String {
     joined(None, &short_positions(positions, conventions))
 }
 
 /// The full symbol of the positions: separated by single spaces.
-pub(crate) fn full(positions: &[String]) -> String {
+fn full(positions: &[String]) -> String {
     spaced(None, positions)
 }
 
 /// The key of a point group from the positions of its standard setting: the short symbol without
 /// the `1`s that fix the orientation (`32`, `3m`, `-3m` for `321`, `3m1`, `-3m1`).
-pub(crate) fn key(positions: &[String], conventions: Conventions) -> String {
+fn key(positions: &[String], conventions: Conventions) -> String {
     let kept: Vec<String> = if positions.len() > 1 {
         positions.iter().filter(|p| *p != "1").cloned().collect()
     } else {
@@ -474,7 +466,7 @@ pub(crate) struct PointStyle {
 
 /// The positions of the full symbol of a setting of a point group along the symmetry directions
 /// of the setting.
-pub(crate) fn setting_positions<K, const N: usize, T>(
+fn setting_positions<K, const N: usize, T>(
     setting: Setting<K>,
     conventions: Conventions,
 ) -> Vec<String>

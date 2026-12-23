@@ -7,7 +7,7 @@
 use std::sync::OnceLock;
 
 use super::classification::classify;
-use super::elements::{Element, direction, elements};
+use super::elements::{Element, direction, elements, orders_along};
 use super::symmetry_elements::SymmetryElement;
 use crate::basis::Uvw;
 use crate::catalogue::{Cache, CatalogueKey, OrientedFamily, PointGroupKey, Setting};
@@ -362,18 +362,13 @@ fn direction_elements<const N: usize, T: TimeReversal>(
         .map(|set| {
             set.iter()
                 .map(|&d| {
-                    let a = direction(d.0);
-                    let along = |proper: bool| {
-                        elements
-                            .iter()
-                            .filter(move |e| e.proper() == proper && e.axis() == Some(a))
-                            .map(Element::order)
-                    };
+                    let (rotation, rotoinversion, has_mirror) =
+                        orders_along(&elements, direction(d.0));
                     DirectionElements {
                         direction: d,
-                        rotation: along(true).max(),
-                        rotoinversion: along(false).filter(|&n| n >= 3).max(),
-                        has_mirror: along(false).any(|n| n == 2),
+                        rotation,
+                        rotoinversion,
+                        has_mirror,
                     }
                 })
                 .collect()

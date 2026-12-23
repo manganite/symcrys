@@ -5,7 +5,7 @@ use std::fmt;
 use std::ops::Neg;
 use std::str::FromStr;
 
-use super::integer::gcd_u128 as gcd;
+use super::integer::{gcd_u128 as gcd, lcm_i64};
 use crate::error::{Error, Result};
 
 /// The operation of an error made in this module, which the public method that the caller
@@ -408,6 +408,22 @@ impl FromStr for Rational {
             )
         })
     }
+}
+
+/// The rows times the least common multiple L > 0 of the denominators of all their entries, and L;
+/// none where L or a product does not fit.
+pub(crate) fn over_common_denominator<const N: usize>(
+    rows: &[[Rational; N]],
+) -> Option<(Vec<[i64; N]>, i64)> {
+    let l = rows
+        .iter()
+        .flatten()
+        .try_fold(1, |l, x| lcm_i64(l, x.den))?;
+    let mut scaled = vec![[0; N]; rows.len()];
+    for (out, x) in scaled.iter_mut().flatten().zip(rows.iter().flatten()) {
+        *out = x.num.checked_mul(l / x.den)?;
+    }
+    Some((scaled, l))
 }
 
 #[cfg(test)]

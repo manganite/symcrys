@@ -50,6 +50,8 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
  * Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes and
  * Table 3.2.3.1 (pp. 742–744) for the plane point groups.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';

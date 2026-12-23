@@ -40,6 +40,8 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameNumbers, same
  * `'Rotoinversion'` or `'Centre'`; `SymmetryElementKind.parse` makes it from its name, `mirror`, or
  * a fuller one (`mirror plane`, `rotation axis`, `centre of symmetry`).
  *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements | Symmetry elements}.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -176,6 +178,8 @@ function elementInput(e: SymmetryElement, operation: string): Float64Array {
  * and is named after the one of highest order. A rotoinversion axis is an element of its own beside
  * the rotation axis on the same line: `-4` has 4̄ and 2 along 0,0,z. Given by
  * {@link Setting.symmetryElements} and {@link Setting.symmetryElementsIn}.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements | Symmetry elements}.
  *
  * @example
  * ```ts
@@ -451,6 +455,8 @@ export class SymmetryElement {
  * The numbers are integers without a common factor, so that x ≤ 1/2 is 2x ≤ 1. Given by
  * {@link AsymmetricUnit.inequalities}.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
+ *
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
@@ -472,6 +478,8 @@ export interface Inequality {
  * A side of an asymmetric unit: in the plane an edge, on the line an end point.
  *
  * Given by {@link AsymmetricUnit.facets}.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
  *
  * @example
  * ```ts
@@ -549,6 +557,8 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
  * Printed source: ITA 2016 Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010)
  * Part 2 (pp. 32–38) for the frieze groups, D. B. Litvin, _Magnetic Space Groups_ (2007),
  * Table 3-1D for the line groups.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
  *
  * @example
  * ```ts

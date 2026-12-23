@@ -43,7 +43,7 @@ function throwsError(f, type, message) {
   });
 }
 
-/** A Seitz symbol as the table writes it, `3^+_{-11-1}`, as the crate writes it, `3+_-11-1`. */
+/** A Seitz symbol as the table writes it, `3^+_{-11-1}`, as symcrys writes it, `3+_-11-1`. */
 const seitz = (printed) => printed.replace('^', '').replace(/_\{(.*)\}$/, '_$1');
 
 // ITA 2016 Table 1.4.2.1 (p. 52), in the order of the general position of m-3m: each coordinate
@@ -147,7 +147,7 @@ test('the symmetry directions are those of ITA', () => {
   assert.deepEqual(CrystalClass.of('-1').standardSetting().symbolPositions(), []);
   assert.deepEqual(CrystalClass.of('4').standardSetting().symbolPositions().map((p) => p.symbol), ['4', undefined, undefined]);
   // The rotations are of space only.
-  throwsError(() => hexagonal[0].directions[0].rotation(), RangeError, 'DirectionElements.rotation: the crate has this for directions of dimension 3 only, not of dimension 2');
+  throwsError(() => hexagonal[0].directions[0].rotation(), RangeError, 'DirectionElements.rotation: symcrys has this for directions of dimension 3 only, not of dimension 2');
   throwsError(() => hexagonal[0].directions[0].rotoinversion(), RangeError);
 });
 

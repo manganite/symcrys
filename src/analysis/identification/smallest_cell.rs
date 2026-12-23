@@ -42,14 +42,15 @@
 
 use std::cmp::Ordering;
 
+use crate::catalogue::point_group::kind;
 use crate::error::{Error, Result};
 use crate::group::{Group, PointLaw};
 use crate::math::Matrix;
-use crate::math::exact::BigFraction;
+use crate::math::exact::{BigFraction, integer};
 use crate::math::matrix::leibniz;
 use crate::math::normal_form::{completed, relations_wide};
 use crate::math::reduction::{
-    Quadratic, decomposition, dot, integer, nearest_integer, reduced_basis, solve,
+    Quadratic, decomposition, dot, nearest_integer, reduced_basis, solve,
 };
 use crate::math::wide::BigInt;
 use crate::op::{PointOp, TimeReversal};
@@ -135,22 +136,6 @@ fn group_of<const N: usize, T: TimeReversal>(operations: &[PointOp<N, T>]) -> Re
 /// The determinant and trace of the matrix of an operation, and whether it reverses time.
 type Kind = (i64, i64, bool);
 
-/// The determinant and trace of each matrix of a group, and whether it reverses time.
-fn kinds<const N: usize, T: TimeReversal>(group: &Points<N, T>) -> Vec<Kind> {
-    group
-        .elements()
-        .iter()
-        .map(|op| {
-            let w = op.linear_part();
-            (
-                w.det().expect("a point operation has determinant ±1"),
-                w.trace().expect("a point operation has a small trace"),
-                op.has_time_reversal(),
-            )
-        })
-        .collect()
-}
-
 /// The isomorphisms of the group of the standard setting onto the caller's that keep determinant,
 /// trace and time reversal: for each, the index of the caller's operation of each operation of the
 /// group of the standard setting.
@@ -163,12 +148,12 @@ fn isomorphisms<const N: usize, T: TimeReversal>(
     generators: &[u16],
     caller: &Points<N, T>,
 ) -> Result<Vec<Vec<u16>>> {
-    let kinds = (kinds(standard), kinds(caller));
+    let kinds = [standard, caller].map(|g| g.elements().iter().map(kind).collect::<Vec<Kind>>());
     let candidates: Vec<Vec<u16>> = generators
         .iter()
         .map(|&g| {
             (0..caller.order())
-                .filter(|&c| kinds.1[c] == kinds.0[usize::from(g)])
+                .filter(|&c| kinds[1][c] == kinds[0][usize::from(g)])
                 .map(|c| u16::try_from(c).expect("group indices are u16"))
                 .collect()
         })
@@ -180,7 +165,7 @@ fn isomorphisms<const N: usize, T: TimeReversal>(
     let mut choice = vec![0_usize; generators.len()];
     loop {
         let images: Vec<u16> = choice.iter().zip(&candidates).map(|(&k, c)| c[k]).collect();
-        if let Some(map) = extended(standard, generators, caller, &images, &kinds.0, &kinds.1)? {
+        if let Some(map) = extended(standard, generators, caller, &images, &kinds[0], &kinds[1])? {
             found.push(map);
         }
         // The next choice, the last generator counting fastest.

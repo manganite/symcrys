@@ -109,6 +109,8 @@ function operationsArgument(value: unknown, name: string, operation: string): re
  * or `boolean`. Any finite matrix is accepted; whether it is orthogonal and a crystallographic
  * operation is checked where it is used, within the tolerance given there. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
+ *
  * @example
  * ```ts
  * import { CartesianOp } from 'symcrys';
@@ -338,6 +340,8 @@ function readCartesianDescription(r: Flat): CartesianOperationDescription {
  *
  * Given by {@link CartesianOp.describe} and {@link CartesianGroup.describeOperations}.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
+ *
  * @example
  * ```ts
  * import { CartesianOp } from 'symcrys';
@@ -393,6 +397,8 @@ export function heldMatrixOf(value: unknown, name: string, operation: string): u
  * It turns a property tensor into the new frame ({@link Tensor.rotated}). It is a rotation or, with
  * a determinant −1, a rotation combined with a reflection ({@link OrthogonalMatrix.isProper}).
  * Immutable.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#a-tensor-in-another-frame | A tensor in another frame}.
  *
  * @example
  * ```ts
@@ -537,6 +543,8 @@ export class OrthogonalMatrix {
  * and no mirror plane normal to them, such as an icosahedral group. The operations are all without
  * or all with time reversal, whose type is `T`, `undefined` or `boolean`. The group of a setting is
  * given by {@link Setting.cartesianGroup}. Immutable; two groups are not compared.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
  *
  * @example
  * ```ts
@@ -1033,6 +1041,8 @@ export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<P
  * Given by {@link CartesianGroup.pointGroup} and, for the site symmetry of a Cartesian direction,
  * by {@link SiteSymmetry.pointGroup}. `K` is the class of the point group. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -1057,7 +1067,7 @@ export class CartesianIdentified<K extends PointGroupKey> {
   ) {
     if (token !== GIVEN) {
       throw new TypeError(
-        'CartesianIdentified: a group is identified by the crate, as pointGroup() of a CartesianGroup ' +
+        'CartesianIdentified: a group is identified by symcrys, as pointGroup() of a CartesianGroup ' +
           'or of the site symmetry of a Cartesian direction',
       );
     }

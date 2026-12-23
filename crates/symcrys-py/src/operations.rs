@@ -381,6 +381,8 @@ option_readers! {
 /// entry that is no `int` or, in the translation, no `Fraction`, or a time reversal that is no
 /// `bool`, and `OverflowError` for an integer or a fraction beyond the 64-bit integers.
 ///
+/// Guide: <https://manganite.github.io/symcrys/operations.html#operations>.
+///
 /// >>> from fractions import Fraction
 /// >>> op = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
 /// >>> str(op)
@@ -767,7 +769,7 @@ impl SymOp {
             other => {
                 let (_, magnetic, affine) = other.kind();
                 Err(Refusal::Type(format!(
-                    "{OPERATION}: the crate describes {}, where this one is {}",
+                    "{OPERATION}: symcrys describes {}, where this one is {}",
                     kind_text(false, true),
                     kind_text(magnetic, affine)
                 )))

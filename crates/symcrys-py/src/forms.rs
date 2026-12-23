@@ -25,6 +25,8 @@ dimensional!(
 /// Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769) for the crystal classes and
 /// Table 3.2.3.1 (pp. 742–744) for the plane point groups.
 ///
+/// Guide: <https://manganite.github.io/symcrys/point-groups.html#crystal-forms>.
+///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> form = CrystalClass.MBar3M.standard_setting().crystal_forms()[-1]
 /// >>> form.letter(), form.multiplicity(), form.form_type()

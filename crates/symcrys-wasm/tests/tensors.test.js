@@ -142,7 +142,7 @@ test('a magnetic Cartesian group has the printed time-odd form', () => {
   throwsError(() => plane.tensorForm(PYROELECTRIC), RangeError, 'CartesianGroup.tensorForm');
   assert.throws(
     () => plane.tensorForm(PYROELECTRIC),
-    new RangeError('CartesianGroup.tensorForm: the crate has this for groups of dimension 3 only, not of dimension 2'),
+    new RangeError('CartesianGroup.tensorForm: symcrys has this for groups of dimension 3 only, not of dimension 2'),
   );
   throwsError(() => plane.allowsProperty('Pyroelectric'), RangeError, 'CartesianGroup.allowsProperty');
   throwsError(() => plane.allowedProperties(), RangeError, 'CartesianGroup.allowedProperties');
@@ -393,7 +393,7 @@ test("Voigt's notation is that of print", () => {
   throwsError(() => new Tensor(symmetric, [1, 2, 2, 3]).toVoigt(['Two']), RangeError, 'Tensor.toVoigt');
   assert.throws(
     () => new Tensor(symmetric, [1, 2, 2, 3]).toVoigt(['Two']),
-    new RangeError('Tensor.toVoigt: the crate has this for tensors of dimension 3 only, not of dimension 2'),
+    new RangeError('Tensor.toVoigt: symcrys has this for tensors of dimension 3 only, not of dimension 2'),
   );
   throwsError(() => strain.toVoigt('Two'), TypeError, 'Tensor.toVoigt');
 });

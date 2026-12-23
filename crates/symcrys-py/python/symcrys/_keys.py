@@ -252,6 +252,8 @@ class _AffineGroupKey(_SymbolQueryKey):
         group; ``p2mm`` for the plane group ``p2mg`` and ``c2mm`` for ``cm``; ``p211`` for the
         oblique frieze groups and ``p2mm`` for the rectangular ones; ``pm`` for both line groups.
 
+        Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#the-patterson-symmetry>.
+
         >>> from symcrys.plane_groups import PlaneGroup
         >>> PlaneGroup.P4gm.patterson_symmetry()
         <PlaneGroup.P4mm: 'p4mm'>

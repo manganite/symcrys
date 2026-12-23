@@ -47,7 +47,7 @@ macro_rules! by_key {
 pub(crate) fn not_of(family: &str, operation: &str) -> Refusal {
     Refusal::mismatch(
         operation,
-        format!("the crate asks this of no group of the family {family}"),
+        format!("symcrys answers this for no group of the family {family}"),
     )
 }
 
@@ -98,7 +98,7 @@ pub(crate) fn key_of_symbol<K: CatalogueKey + std::fmt::Display>(
         .find(|k| k.to_string() == symbol)
         .ok_or_else(|| {
             Refusal::Type(format!(
-                "{operation}: {name} is '{symbol}', no symbol of a key as the crate writes it"
+                "{operation}: {name} is '{symbol}', no symbol of a key as symcrys writes it"
             ))
         })
 }

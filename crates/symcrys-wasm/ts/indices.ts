@@ -35,6 +35,8 @@ export interface SymbolicParts {
  * {@link Hkl.reduced} gives the coprime ones. (000) is a value, but a question that needs a face
  * refuses it. Made from its indices, or from a text by {@link Hkl.parse}. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
+ *
  * @example
  * ```ts
  * import { Hkl } from 'symcrys';
@@ -248,6 +250,8 @@ export class Hkl {
  * {@link Uvw.reduced} gives the coprime ones. [000] is a value, but a question that needs a
  * direction refuses it. Made from its indices, or from a text by {@link Uvw.parse}. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
+ *
  * @example
  * ```ts
  * import { Uvw } from 'symcrys';
@@ -433,6 +437,8 @@ export class Uvw {
  * signs, such as (10-10), (01-10) and (-1100). The three indices (hkl) are the four without i.
  * (0000) is a value, but a question that needs a face refuses it. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
+ *
  * @example
  * ```ts
  * import { Hkil } from 'symcrys';
@@ -597,6 +603,8 @@ export class Hkil {
  * They are not the three indices with a fourth: [100] is [2-1-10] ({@link Uvw.toUvtw}). They need
  * not be the smallest integers; [2-1-10] and [4-2-20] are different values of the same direction.
  * [0000] is a value, but a question that needs a direction refuses it. Immutable.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
  * @example
  * ```ts
@@ -814,6 +822,8 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
  * equal where their coefficients and constants are, in whatever order the terms were written.
  * Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
+ *
  * @example
  * ```ts
  * import { Hkl, SymbolicIndex } from 'symcrys';
@@ -1020,6 +1030,8 @@ export class SymbolicIndex {
  * A face has three indices, or four, `h,k,i,l`, of hexagonal axes, the third i = −(h + k). In the
  * plane an edge has two, `h,k`, or three, `h,k,i`, and on a line there is one, `h`. Given with a
  * crystal form, or made from a text by {@link SymbolicIndices.parse}. Immutable.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
  *
  * @example
  * ```ts

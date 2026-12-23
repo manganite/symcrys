@@ -242,6 +242,8 @@ function operationFromJSON(json: unknown): PointOrAffineOp | AnyCartesianOp {
  * {@link AffineGroup.siteSymmetry} and {@link CartesianGroup.siteSymmetry}. `X` is the type of the
  * site and `O` that of the operations of the group.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#site-symmetry | Site symmetry}.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
@@ -672,6 +674,8 @@ export function orbitOf(type: SiteType, data: Float64Array): readonly OrbitEntry
  * Given by {@link Setting.orbit}, {@link PointGroupMap.orbit}, {@link AffineGroup.orbit} and
  * {@link CartesianGroup.orbit}. `X` is the type of the site.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#orbits | Orbits}.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
@@ -811,6 +815,8 @@ export function identifiedOf<T>(type: Function & { readonly prototype: T }, data
  * ({@link Setting.unitarySubgroup}). Operations that carry time reversal have a magnetic point
  * group. `K` is the class of the group. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#the-point-group-of-a-list | The point group of a list}.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Hkl } from 'symcrys';
@@ -834,7 +840,7 @@ export class Identified<K extends PointGroupKey> {
     correspondence: readonly number[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('Identified: a group is identified by the crate, as pointGroup() of a site symmetry');
+      throw new TypeError('Identified: a group is identified by symcrys, as pointGroup() of a site symmetry');
     }
     this.#key = key;
     this.#setting = setting;

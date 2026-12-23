@@ -99,6 +99,8 @@ dimensional!(
 /// Printed source: ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53), the Seitz symbols with the
 /// coordinates of their operations.
 ///
+/// Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
+///
 /// >>> description = OperationDescription("3+_111", dimension=3)
 /// >>> description.kind, description.n, description.axis, description.sense
 /// (<OperationKind.Rotation: 'rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'positive'>)
@@ -240,6 +242,8 @@ impl OperationDescription {
 ///
 /// Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2
 /// (pp. 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
+///
+/// Guide: <https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part>.
 ///
 /// >>> from symcrys.frieze_groups import FriezeGroup
 /// >>> glide = FriezeGroup.P2mg.standard_setting().describe_operations()[3]
@@ -403,6 +407,8 @@ impl AffineOperationDescription {
 /// In the plane a rotation has a point and not an axis, so that only a mirror line is asked for; on
 /// a line the mirror is the point of the reflection. Given by `Setting.symbol_positions`.
 ///
+/// Guide: <https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol>.
+///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> elements = CrystalClass.FourOverMmm.standard_setting().symbol_positions()[0].directions[0]
 /// >>> elements.direction(), elements.rotation(), elements.has_mirror()
@@ -531,6 +537,8 @@ impl DirectionElements {
 /// and [110]. Given by `Setting.symbol_positions`.
 ///
 /// Printed source: ITA 2016 Table 2.1.3.1 (p. 151), the symmetry directions of every position.
+///
+/// Guide: <https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> [p.symbol for p in CrystalClass.Three2.setting(2).symbol_positions()]

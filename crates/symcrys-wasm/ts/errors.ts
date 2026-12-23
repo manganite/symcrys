@@ -542,6 +542,8 @@ Object.defineProperty(SymcrysErrorClass.prototype, 'name', {
  * The class of the errors, for `instanceof`, after which a caught value is a {@link SymcrysError}
  * told apart by `kind`. Only the package makes its instances.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/numbers.html#errors | Errors}.
+ *
  * @example
  * ```ts
  * import { Rational, SymcrysError } from 'symcrys';

@@ -5,9 +5,9 @@
 # also with `exactOptionalPropertyTypes`. The project lies at
 # `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md`,
 # `crates/members.txt`, the TypeScript examples of the guide (`docs/examples/*.ts`), their options
-# (`docs/tsconfig.json`) and its chapter with blocks in TypeScript (`docs/getting-started.md`), so
-# that the tests of the mapping, of the guide and of the examples find them and
-# `tests/missing.txt` where they find them in the checkout.
+# (`docs/tsconfig.json`) and its pages (`docs/*.md`), so that the tests of the mapping, of the guide,
+# of the links to it and of the examples find them and `tests/missing.txt` where they find them in
+# the checkout.
 set -eu
 
 package=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +16,7 @@ trap 'rm -rf "$root"' EXIT
 project="$root/crates/symcrys-wasm"
 mkdir -p "$project/tests" "$root/docs/examples"
 cp "$package/../MAPPING.md" "$package/../members.txt" "$root/crates/"
-cp "$package/../../docs/tsconfig.json" "$package/../../docs/getting-started.md" "$root/docs/"
+cp "$package/../../docs/tsconfig.json" "$package"/../../docs/*.md "$root/docs/"
 cp "$package"/../../docs/examples/*.ts "$root/docs/examples/"
 
 typescript=$(node -p "require('$package/package.json').devDependencies.typescript")

@@ -153,8 +153,11 @@ where
 /// reversal or not.
 ///
 /// Raises `NotFiniteError` for an entry that is not finite, `ValueError` for a matrix that is not
-/// square of 1, 2 or 3 rows, and `TypeError` for an entry that is no number or a time reversal that
-/// is no `bool`.
+/// square of 1, 2 or 3 rows, `OverflowError` for an `int` that no `float` holds exactly, such as
+/// ``2**53 + 1``, and `TypeError` for an entry that is no number or a time reversal that is no
+/// `bool`.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
 ///
 /// >>> op = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
 /// >>> op.describe().n, op.time_reversal()
@@ -331,6 +334,8 @@ dimensional!(
 /// and its sense.
 ///
 /// Given by `CartesianOp.describe` and `CartesianGroup.describe_operations`.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
 ///
 /// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]], time_reversal=True).describe()
 /// >>> mirror.kind, mirror.n, mirror.axis, mirror.has_time_reversal
@@ -709,6 +714,8 @@ no_group_tensors!(
 /// of an improper operation is its product with the inversion (a reflection of the plane counts as
 /// order 2).
 ///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+///
 /// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
 /// >>> len(group.exact_operations()), group.point_group().key()
 /// (4, <PlanePointGroup.Four: '4'>)
@@ -969,7 +976,8 @@ impl CartesianGroup {
     /// the operations given move a direction otherwise than the exact ones, `InvalidToleranceError`
     /// for a tolerance that is not above 0 and below 1
     /// (`symcrys.tolerances.DIRECTIONS_TOLERANCE_BOUND`), `ValueError` for a direction of another
-    /// dimension, and `TypeError` for one that is no array-like of numbers.
+    /// dimension, `OverflowError` for an `int` that no `float` holds exactly, such as
+    /// ``2**53 + 1``, and `TypeError` for a direction that is no array-like of numbers.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> group = CrystalClass.Mmm.standard_setting().cartesian_group()
@@ -1205,6 +1213,8 @@ where
 ///
 /// Given by `CartesianGroup.point_group` and, for the site symmetry of a Cartesian direction, by
 /// `SiteSymmetry.point_group`.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> found = CrystalClass.Mmm.standard_setting().cartesian_group().point_group()

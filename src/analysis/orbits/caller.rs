@@ -12,8 +12,7 @@ use super::{OrbitEntry, Point, SiteSymmetry};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
 use crate::group::{AffineGroup, Products, action};
-use crate::math::exact::{self, BigFraction};
-use crate::math::wide::BigInt;
+use crate::math::exact::{self, BigFraction, integer};
 use crate::math::{Rational, Vector};
 use crate::op::{AffineOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
@@ -95,19 +94,7 @@ pub(super) fn symmetry<const N: usize, P: Point<N>, Q>(
     found: Found<N, Q>,
 ) -> Result<SiteSymmetry<P, AffineOp<N>>> {
     let ops = group.reduced_operations();
-    let is_general = found.operations.iter().all(|&i| fixes_every_point(&ops[i]));
-    SiteSymmetry::new(
-        point,
-        ops,
-        ops.len(),
-        found.operations,
-        found.translations,
-        is_general,
-    )
-}
-
-pub(super) fn integer(n: i64) -> BigFraction {
-    BigFraction::integer(&BigInt::from_i64(n))
+    SiteSymmetry::new(point, ops, ops.len(), found.operations, found.translations)
 }
 
 /// The image W·x + w, exact; W·x for a point operation.

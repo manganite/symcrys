@@ -601,7 +601,7 @@ pub(crate) fn intrinsic_symmetry_applies_at(x: &str, rank: &Bound<'_, PyAny>) ->
 #[pyfunction]
 pub(crate) fn tensor_rank_read(value: &Bound<'_, PyAny>) -> PyResult<&'static str> {
     const OPERATION: &str = "TensorRank";
-    let n = count(value, Place::argument(OPERATION, "indices"))?;
+    let n = count(value, Place::argument(OPERATION, "number"))?;
     Ok(TensorRank::try_from(n).of(OPERATION)?.name())
 }
 

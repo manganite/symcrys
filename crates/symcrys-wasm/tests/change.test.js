@@ -162,7 +162,7 @@ test('the changes are refused where they are none', () => {
   throwsError(() => new CoordinateChange([[Rational.ONE, Rational.ZERO], [Rational.ZERO]], [Rational.ZERO, Rational.ZERO]), RangeError,
     'CoordinateChange: there is 1 entry in row 1 of linear, and the dimension is 2: pass 2 entries');
   throwsError(() => CoordinateChange.identity(4), RangeError,
-    'CoordinateChange.identity: the dimension is 4, and the crate computes in 1, 2 and 3 dimensions: pass 1, 2 or 3');
+    'CoordinateChange.identity: the dimension is 4, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3');
   throwsError(() => CoordinateChange.identity(2).then(CoordinateChange.identity(3)), RangeError,
     'CoordinateChange.then: the next change is of dimension 3, and the dimension is 2: pass one of dimension 2');
   throwsError(() => CoordinateChange.identity(2).point([1, 2, 3]), RangeError);

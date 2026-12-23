@@ -5,6 +5,8 @@ of the operations.
 ``32`` is here the white group of the crystal class ``32``, one symmetry that a magnetically ordered
 crystal can have; a crystal without magnetic order has the grey group ``321'``.
 
+Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html>.
+
 >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 >>> MagneticPointGroup("32")
 <MagneticPointGroup.Three2: '32'>
@@ -97,6 +99,8 @@ class BlackWhitePointGroup(_Key):
 
     Printed source: ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), with the Schoenflies
     and the Shubnikov symbol of each group.
+
+    Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class>.
 
     >>> BlackWhitePointGroup("2'/m")
     <BlackWhitePointGroup.TwoPOverM: "2'/m">
@@ -200,6 +204,8 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
 
     Raises `ParseError` for a text that is no symbol of a magnetic point group and `TypeError` for a
     value that is no `str`.
+
+    Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class>.
 
     >>> MagneticPointGroup("m-3m1'")
     <MagneticPointGroup.MBar3M1P: "m-3m1'">

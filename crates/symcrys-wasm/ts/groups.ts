@@ -44,6 +44,8 @@ import { pointInput, vectorInput } from './vectors.js';
  * are fractions; those in floating point are read by {@link SymOp.read}. Questions on lattice
  * directions and faces are asked of its point group ({@link AffineGroup.pointGroupMap}). Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#a-list-of-operations-and-its-lattice | A list of operations and its lattice}.
+ *
  * @example
  * ```ts
  * import { AffineGroup, Rational, SymOp } from 'symcrys';
@@ -388,6 +390,8 @@ export function pointGroupMapOf(held: unknown, group: () => readonly AffineOp[])
  * lattice directions and faces, which depend on the linear parts alone. Given by
  * {@link Setting.pointGroupMap} and {@link AffineGroup.pointGroupMap}. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#the-point-group-as-a-map | The point group as a map}.
+ *
  * @example
  * ```ts
  * import { PlaneGroup, Uvw } from 'symcrys';
@@ -581,6 +585,8 @@ export class PointGroupMap {
  *
  * Given by {@link AffineGroup.spaceGroup}. `K` is the class of the group. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#the-plane-group-of-a-list | The plane group of a list}.
+ *
  * @example
  * ```ts
  * import { AffineGroup, PlaneGroup } from 'symcrys';
@@ -603,7 +609,7 @@ export class AffineIdentified<K extends AffineGroupKey> {
     correspondence: readonly number[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('AffineIdentified: a group is identified by the crate, as spaceGroup() of an AffineGroup');
+      throw new TypeError('AffineIdentified: a group is identified by symcrys, as spaceGroup() of an AffineGroup');
     }
     this.#key = key;
     this.#setting = setting;

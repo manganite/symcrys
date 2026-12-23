@@ -3,6 +3,7 @@
 //! do not settle within the tolerance, are answered or refused as such.
 
 use super::*;
+use crate::analysis::Sense;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup, PointGroupKey};
 use crate::error::{Error, ToleranceDefect};
 use crate::math::{Matrix, Vector};
@@ -404,6 +405,56 @@ fn a_description_signs_its_axis_and_names_its_sense() {
         g.point_group().map(|p| p.key().to_string()),
         Some("-1'".to_string())
     );
+}
+
+#[test]
+fn the_sign_of_an_axis_and_its_sense_follow_a_tolerance_below_epsilon() {
+    // The rotation by +90° about (−3·10⁻⁷, 1, 0). At 10⁻⁸ its first component reaches the tolerance
+    // and is made positive, so that the sense refers to the opposite axis; from 10⁻⁶ on it does not,
+    // and the second component decides.
+    let x = 3e-7;
+    let r = turn([-x, 1.0, 0.0], std::f64::consts::FRAC_PI_2);
+    let op = CartesianOp::new(r, NonMagnetic).unwrap();
+    for (tolerance, axis, sense) in [
+        (1e-8, [x, -1.0, 0.0], Sense::Minus),
+        (1e-7, [x, -1.0, 0.0], Sense::Minus),
+        (1e-6, [-x, 1.0, 0.0], Sense::Plus),
+        (1e-5, [-x, 1.0, 0.0], Sense::Plus),
+    ] {
+        let t = Tolerance::new(tolerance).unwrap();
+        let alone = op.describe_with(t).unwrap();
+        let group = CartesianGroup::new_with(&[op], t).unwrap();
+        for d in [alone, group.describe_operations().unwrap()[0]] {
+            assert_eq!((d.n, d.sense), (4, Some(sense)), "{tolerance}");
+            let off = distance_v(d.axis.unwrap().components(), &axis);
+            assert!(off < 1e-12, "{tolerance}: {off}");
+        }
+    }
+}
+
+#[test]
+fn the_axis_of_a_rounded_operation_is_estimated_from_its_powers_and_in_a_group_from_the_exact_one()
+{
+    // R, the fourfold rotation about z with the entries e in xz and zx. To first order in e:
+    // - the mean of 1, R, R² and R³ maps z onto (e/2, e/2, 1), which R fixes;
+    // - the orthogonal matrix nearest to R has the entries e/2 in xz, zx and zy and −e/2 in yz;
+    //   its trace is 1, so that its order is 4, and it fixes (e/2, 0, 1), the axis in the group
+    //   made exact.
+    // The antisymmetric part of R would give z.
+    let e = 1e-6;
+    let r = [[0.0, -1.0, e], [1.0, 0.0, 0.0], [e, 0.0, 1.0]];
+    let op = CartesianOp::new(r, NonMagnetic).unwrap();
+    let alone = op.describe().unwrap();
+    let group = CartesianGroup::new(&[op]).unwrap();
+    let within = group.describe_operations().unwrap()[0];
+    for (d, axis) in [
+        (alone, [e / 2.0, e / 2.0, 1.0]),
+        (within, [e / 2.0, 0.0, 1.0]),
+    ] {
+        assert_eq!((d.n, d.sense), (4, Some(Sense::Plus)));
+        let off = distance_v(d.axis.unwrap().components(), &axis);
+        assert!(off < 2.0 * e * e, "{axis:?}: {off}");
+    }
 }
 
 /// The Cartesian vector B·u of a lattice direction in the Cartesian frame of the crate

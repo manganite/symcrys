@@ -22,7 +22,7 @@ use crate::basis::Coordinates;
 use crate::error::Result;
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, Law, action};
-use crate::math::exact::{self, BigFraction, Equation};
+use crate::math::exact::{self, BigFraction, Equation, integer, integer_dot};
 use crate::math::normal_form::{hermite, nullspace, relations};
 use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Vector};
@@ -32,11 +32,6 @@ const OPERATION: &str = "fixed set of an operation";
 
 /// The lattices and further translations are small exact data of the catalogue.
 const DATA: &str = "the lattices and translations of the catalogue are small exact data";
-
-/// An integer as an exact fraction.
-fn integer(x: i64) -> BigFraction {
-    BigFraction::integer(&BigInt::from_i64(x))
-}
 
 /// The order in which the coordinates of a flat are set to 0 and compared: from the last
 /// backwards for the locations of symmetry elements and the sets of the Wyckoff positions, from
@@ -245,10 +240,7 @@ fn flat_solved<const N: usize>(
     let mut t: [BigFraction; N] = std::array::from_fn(|_| integer(0));
     for (k, n) in normals.iter().enumerate() {
         a[k] = n.map(integer);
-        t[k] = n
-            .iter()
-            .zip(point)
-            .fold(integer(0), |s, (&c, x)| s.add(&integer(c).mul(x)));
+        t[k] = integer_dot(n, point);
     }
     location_in(&a, &t, order, operation)
 }
@@ -937,7 +929,7 @@ impl<const N: usize> Flat<N> {
         // n·e for each normal, an integer where a lattice vector solves n·t = n·e.
         let mut values: Vec<i64> = Vec::with_capacity(normals.len());
         for n in &normals {
-            let value = dot_exact(n, &e);
+            let value = integer_dot(n, &e);
             if !value.is_integer() {
                 return Ok(Vec::new());
             }
@@ -998,7 +990,7 @@ impl<const N: usize> Flat<N> {
             // The points of the set, cut out by its normals, with (W − I)·x = t − w.
             let mut system: Vec<Equation<N>> = Vec::new();
             for n in &normals_of_set {
-                system.push((n.map(integer), dot_exact(n, c)));
+                system.push((n.map(integer), integer_dot(n, c)));
             }
             for (i, row) in w_minus_i.rows().iter().enumerate() {
                 let ti = periodic.iter().position(|&j| j == i).map_or(0, |k| t[k]);
@@ -1031,13 +1023,6 @@ impl<const N: usize> Flat<N> {
         let (linear, constant) = solutions_in(system, order, OPERATION)?;
         Self::new(linear, &constant, lattice, order)
     }
-}
-
-/// n·x for an integer vector n and exact fractions x.
-fn dot_exact<const N: usize>(n: &[i64; N], x: &[BigFraction; N]) -> BigFraction {
-    n.iter()
-        .zip(x)
-        .fold(integer(0), |s, (&a, b)| s.add(&integer(a).mul(b)))
 }
 
 /// The index of the product of the elements `a` and `b` of a group, `b` applied first; none where

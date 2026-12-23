@@ -13,7 +13,7 @@ use crate::conversion::Parts;
 use crate::flat::Input;
 
 /// The dimension of a matrix, vector or list of indices whose length is not 1, 2 or 3.
-const DIMENSIONS: &str = "the crate computes in 1, 2 and 3 dimensions";
+const DIMENSIONS: &str = "symcrys computes in 1, 2 and 3 dimensions";
 
 /// A value of JavaScript as it is, an entry of an array.
 #[derive(Deserialize)]
@@ -192,7 +192,7 @@ pub(crate) fn square_of_value<T, const N: usize>(
 /// included (`onlyOf` of `ts/values.ts`).
 pub(crate) fn only_of(values: &str, n: usize, operation: &str) -> Refusal {
     Refusal::Range(format!(
-        "{operation}: the crate has this for {values} only, not of dimension {n}"
+        "{operation}: symcrys has this for {values} only, not of dimension {n}"
     ))
 }
 

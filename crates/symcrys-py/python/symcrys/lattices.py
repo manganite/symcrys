@@ -21,6 +21,8 @@ the International Tables for Crystallography; they are stated, each with its sou
 <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>,
 "Classifications", "Changes of coordinates" (the cells), "Cartesian frame" and "Metric of a cell".
 
+Guide: <https://manganite.github.io/symcrys/lattices.html>.
+
 >>> from symcrys.lattices import CellParameters, LatticeSystem
 >>> CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0).lattice_basis().metric()[0, 1]
 np.float64(-8.0)
@@ -95,6 +97,8 @@ class AxialSystem(_Written, _Read):
     Raises `ParseError` for a text that is neither of the two and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-conventional-coordinate-system-of-a-setting>.
+
     >>> from symcrys.crystal_classes import CrystalClass
     >>> CrystalClass.Three.setting(2).axes() is AxialSystem.Rhombohedral
     True
@@ -124,6 +128,8 @@ class UniqueAxis(_Written, _Read, _Default):
 
     Raises `ParseError` for a text that is none of its letters and `TypeError` for a value that is
     no `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> UniqueAxis("c")
     <UniqueAxis.C: 'c'>
@@ -158,6 +164,8 @@ class LatticeSystem(_Written, _Read, _Ordered):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
 
     >>> list(LatticeSystem)[-1]
     <LatticeSystem.Cubic: 'cubic'>
@@ -208,6 +216,8 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
+
     >>> PlaneLatticeSystem.Oblique < PlaneLatticeSystem.Hexagonal
     True
     >>> str(PlaneLatticeSystem.Square)
@@ -255,6 +265,8 @@ class PlaneBravaisLattice(_Written, _Read):
     Raises `ParseError` for a text that is none of its symbols and `TypeError` for a value that is
     no `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
+
     >>> PlaneBravaisLattice("oc")
     <PlaneBravaisLattice.Oc: 'oc'>
     """
@@ -300,6 +312,8 @@ class BravaisLattice(_Written, _Read):
 
     Raises `ParseError` for a text that is none of its symbols and `TypeError` for a value that is
     no `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
 
     >>> BravaisLattice("hR")
     <BravaisLattice.HR: 'hR'>
@@ -367,6 +381,8 @@ class CellParameter(_Written, _Read, _Ordered):
     Raises `ParseError` for a text that is none of its symbols and names and `TypeError` for a value
     that is neither a `str` nor a `CellAngle`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
+
     >>> CellParameter("alpha")
     <CellParameter.Alpha: 'α'>
     >>> CellParameter(CellAngle.Gamma)
@@ -408,6 +424,8 @@ class CellAngle(_Written, _Read, _Ordered):
     Raises `ParseError` for a text that is none of its symbols and names and `TypeError` for a value
     that is no `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
+
     >>> CellAngle("gamma")
     <CellAngle.Gamma: 'γ'>
     """
@@ -439,6 +457,8 @@ class CellChoice(_Written, _Read, _Default):
 
     Raises `ValueError` for another number, as an `int` or as a text (then its subclass
     `ParseError`), and `TypeError` for a value that is neither a `str` nor an `int`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> CellChoice(2)
     <CellChoice.Two: '2'>
@@ -479,6 +499,8 @@ class OrthorhombicSetting(_Written, _Read, _Default):
 
     Raises `ParseError` for a text that is none of its symbols and `TypeError` for a value that is
     no `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> OrthorhombicSetting("ba-c")
     <OrthorhombicSetting.BaMinusC: 'ba-c'>
@@ -527,6 +549,8 @@ class RhombohedralSetting(_Written, _Read, _Default):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+
     >>> RhombohedralSetting("reverse")
     <RhombohedralSetting.Reverse: 'reverse'>
     """
@@ -550,6 +574,8 @@ class TripleHexagonalCell(_Written, _Read, _Default):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> TripleHexagonalCell.default()
     <TripleHexagonalCell.R1: 'R1'>
@@ -576,6 +602,8 @@ class PrimitiveTetragonalCell(_Written, _Read, _Default):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> PrimitiveTetragonalCell.default()
     <PrimitiveTetragonalCell.Conventional: 'conventional'>
@@ -604,6 +632,8 @@ class BodyCentredTetragonalCell(_Written, _Read, _Default):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> BodyCentredTetragonalCell.default()
     <BodyCentredTetragonalCell.Conventional: 'conventional'>
@@ -638,6 +668,8 @@ class HexagonalCell(_Written, _Read, _Default):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+
     >>> HexagonalCell.default()
     <HexagonalCell.Conventional: 'conventional'>
     >>> HexagonalCell("d1")
@@ -671,6 +703,8 @@ class CentredCubicCell(_Written, _Read, _Default):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+
     >>> CentredCubicCell.default()
     <CentredCubicCell.Conventional: 'conventional'>
     >>> str(CentredCubicCell.Primitive)
@@ -690,6 +724,8 @@ class CentredOrthorhombicCell(_HashedVariant):
 
     Made as one of its variants, ``CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Cab)``
     or ``CentredOrthorhombicCell.Primitive()``.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> cell = CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Cab)
     >>> match cell:
@@ -765,6 +801,8 @@ class RhombohedralCell(_HashedVariant):
     Made as one of its variants, ``RhombohedralCell.Rhombohedral()``,
     ``RhombohedralCell.Hexagonal(TripleHexagonalCell.R2, RhombohedralSetting.Reverse)`` or
     ``RhombohedralCell.C1()``.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> cell = RhombohedralCell.Hexagonal(TripleHexagonalCell.R2, RhombohedralSetting.Reverse)
     >>> match cell:
@@ -905,6 +943,8 @@ class LatticeCell(_HashedVariant):
 
     Printed source: ITA 2016 Table 1.5.1.1 (pp. 77–80), which prints the main changes; the cell R
     from which it gives the monoclinic cells of ``hR`` is R₁, obverse.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
 
     >>> conventional = LatticeCell.CF(CentredCubicCell.Conventional)
     >>> primitive = LatticeCell.CF(CentredCubicCell.Primitive)

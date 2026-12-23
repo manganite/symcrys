@@ -79,6 +79,8 @@ fn entries_of(text: &str) -> usize {
 /// entry of another type, and `OverflowError` for an integer or a fraction with a part of magnitude
 /// 2⁶³ or more.
 ///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions>.
+///
 /// >>> from fractions import Fraction
 /// >>> str(Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0]))
 /// '1/4,y'
@@ -229,6 +231,8 @@ dimensional!(
 /// frieze groups. The settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of
 /// the plane point group ``m`` stand in no table.
 ///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions>.
+///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> c = PlaneGroup.P4gm.standard_setting().wyckoff_positions()[1]
 /// >>> c.letter(), c.multiplicity(), c.site_symmetry_symbol(), str(c.coordinates()[0])
@@ -362,6 +366,8 @@ dimensional!(
 ///
 /// Time reversal moves no point, so that the letter, the multiplicity and the coordinates are those
 /// of the family group. Given by `Setting.wyckoff_positions` and `Setting.wyckoff_position`.
+///
+/// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#magnetic-moments-at-the-wyckoff-positions>.
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 /// >>> setting = Setting(MagneticPointGroup, "6'm'm")
@@ -568,6 +574,8 @@ where
 ///
 /// Given by `Setting.wyckoff_distances`, one for each position. Exact for an exact point, a
 /// `Fraction` and an array of them; in floating point a `float` and an array of floats.
+///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-distances>.
 ///
 /// >>> from fractions import Fraction
 /// >>> from symcrys.plane_groups import PlaneGroup

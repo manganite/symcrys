@@ -74,6 +74,8 @@ The names for the annotations of a caller, and the default tolerance:
 The conventions of the package, with their print sources:
 <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>.
 
+Guide: <https://manganite.github.io/symcrys/>.
+
 >>> from symcrys import Uvw
 >>> from symcrys.crystal_classes import CrystalClass
 >>> group = CrystalClass("m-3m")

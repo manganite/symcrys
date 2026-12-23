@@ -125,6 +125,8 @@ function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(da
  * frieze groups with numbers from 1. The settings with unique axis a, `2mm` and `m2m` of `mm2` and
  * `11m` of the plane point group `m` stand in no table.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/settings.html | Settings}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -364,6 +366,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * the identity. The operations of the standard setting changed by it ({@link SymOp.transformed})
    * are those of this setting, for some settings in another order.
    *
+   * Guide: {@link https://manganite.github.io/symcrys/settings.html#the-change-from-the-standard-setting | The change from the standard setting}.
+   *
    * @example
    * ```ts
    * import { CrystalClass } from 'symcrys';
@@ -422,6 +426,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * cell, with the threefold axis along z. For a monoclinic or triclinic class, whose operations
    * are the same whatever its free angles are, a, b and c are taken along x, y and z. Settings of
    * point groups have Cartesian operations.
+   *
+   * Guide: {@link https://manganite.github.io/symcrys/operations.html#the-cartesian-frame-of-a-setting | The Cartesian frame of a setting}.
    *
    * @throws TypeError for a setting of a group with translations.
    * @example
@@ -771,7 +777,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   ): SiteSymmetry<Site, PointOp<boolean | undefined> | AffineOp> {
     const operation = 'Setting.siteSymmetry';
     if (x instanceof Uvw || x instanceof Hkl) {
-      this.#of(POINT_FAMILIES, operation);
+      this.#ofPointGroup(operation);
       this.#noOptions(options, operation);
       const type = directionType(x, operation);
       return siteSymmetryOf(
@@ -845,7 +851,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   ): readonly OrbitEntry<Site>[] {
     const operation = 'Setting.orbit';
     if (x instanceof Uvw || x instanceof Hkl) {
-      this.#of(POINT_FAMILIES, operation);
+      this.#ofPointGroup(operation);
       this.#noOptions(options, operation);
       const type = directionType(x, operation);
       return orbitOf(
@@ -1282,6 +1288,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * Of a white or a grey group it is the crystal class, of a black-and-white group a subgroup with
    * half of the operations, on axes that need not be those of one of its settings.
    *
+   * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup | The family group and the unitary subgroup}.
+   *
    * @throws TypeError for a setting of a group without time reversal.
    * @example
    * ```ts
@@ -1379,6 +1387,17 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
     }
   }
 
+  /** Refuses a lattice direction or a face that `operation` is asked of for a setting of a group
+   * with translations, whose settings answer it of points. */
+  #ofPointGroup(operation: string): void {
+    if (this.#isAffine()) {
+      throw new TypeError(
+        `${operation}: a lattice direction or a face is asked of the settings of a point group; ` +
+          `this is a setting of the family ${this.#family()}: ask its pointGroupMap()`,
+      );
+    }
+  }
+
   /** Refuses a tolerance of `operation` with a lattice direction or a face, which the crate
    * decides exactly: as with an exact point, only an option given that does not apply. */
   #noOptions(options: { readonly tolerance?: number | undefined } | undefined, operation: string): void {
@@ -1409,6 +1428,8 @@ function familyGroupMapOf(data: Float64Array): FamilyGroupMap<Exclude<CatalogueK
  *
  * That of a magnetic point group is its crystal class: `4/mmm` of `4'/mmm'`, `4` of the grey group
  * `41'`. Given by {@link Setting.familyGroupMap}.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup | The family group and the unitary subgroup}.
  *
  * @example
  * ```ts

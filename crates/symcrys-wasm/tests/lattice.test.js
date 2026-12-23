@@ -79,7 +79,7 @@ test('the metric, the reciprocal basis and the parameters are those of the crate
   throwsError(
     () => new LatticeBasis([[2]]).parameters(),
     RangeError,
-    'LatticeBasis.parameters: the crate has this for lattices of dimension 2 and 3 only, not of dimension 1',
+    'LatticeBasis.parameters: symcrys has this for lattices of dimension 2 and 3 only, not of dimension 1',
   );
   throwsKind(() => new LatticeBasis([[1e200, 0], [0, 1e200]]).metric(), 'OutOfRange', { operation: 'LatticeBasis.metric' });
 });

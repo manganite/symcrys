@@ -25,6 +25,8 @@ import { GIVEN, counted, describe, given, instance, jsonObject, optional, sameNu
  * polar vector, the magnetization an axial one. A string, `'Polar'` or `'Axial'`;
  * {@link TensorKind.parse} makes it from its name, `axial`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
+ *
  * @example
  * ```ts
  * import { TensorKind } from 'symcrys';
@@ -83,6 +85,8 @@ export const TensorKind: {
  * The rank of a property tensor, its number of indices, from 0 for a scalar to 4.
  *
  * A string, `'Zero'` to `'Four'`; {@link TensorRank.from} makes it from the number.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
  *
  * @example
  * ```ts
@@ -174,6 +178,8 @@ export const TensorRank: {
  * - `'SymmetricPairsExchangeable'`: the indices of each pair can be exchanged and the pairs as
  *   well, `[[V²][V²]]`, as of the elastic stiffnesses, `c_ijkl = c_jikl = c_klij`; rank 4.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
+ *
  * @example
  * ```ts
  * import { IntrinsicSymmetry } from 'symcrys';
@@ -253,6 +259,8 @@ export const IntrinsicSymmetry: {
  * The electric polarization is time-even, the magnetization time-odd. A string, `'Even'` or
  * `'Odd'`; {@link TimeParity.parse} makes it from its name, `odd`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
+ *
  * @example
  * ```ts
  * import { TimeParity } from 'symcrys';
@@ -331,6 +339,8 @@ export const TimeParity: {
  * Printed source: ITC Vol. D, 2nd ed. (2013), the groups that allow the time-odd properties,
  * Table 1.5.2.4 (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric effect,
  * with footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for piezomagnetism.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows | The properties that a group allows}.
  *
  * @example
  * ```ts
@@ -446,6 +456,8 @@ export const MagneticTensorProperty: {
  * Printed source: ITC Vol. D, 2nd ed. (2013), § 1.1.4.10 (pp. 24–27); for the susceptibility
  * § 1.7.2.2.1.3 (p. 185).
  *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#voigts-notation | Voigt's notation}.
+ *
  * @example
  * ```ts
  * import { VoigtFactor } from 'symcrys';
@@ -526,6 +538,8 @@ export function specArgument(
  * nothing about time reversal: a crystal class takes it for a time-even tensor, and for a magnetic
  * point group a {@link MagneticTensorSpec} adds the time parity. A property with a name has its own
  * ({@link TensorProperty.spec}). Immutable.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
  *
  * @example
  * ```ts
@@ -659,6 +673,8 @@ export class TensorSpec {
 /**
  * The specification of a property tensor for a magnetic point group: a {@link TensorSpec} and
  * whether the tensor is time-even or time-odd. Immutable.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor | The kind of a tensor}.
  *
  * @example
  * ```ts
@@ -841,6 +857,8 @@ function componentRows(value: unknown, name: string, length: number, operation: 
  * has 3ⁿ of them, listed with the last index varying fastest (xx, xy, xz, yx, … at rank 2). Given
  * by {@link Setting.tensorForm} and {@link CartesianGroup.tensorForm}. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-form-of-a-tensor | The form of a tensor}.
+ *
  * @example
  * ```ts
  * import { CrystalClass, TensorProperty } from 'symcrys';
@@ -865,7 +883,7 @@ export class TensorForm {
     relations: readonly (readonly number[])[],
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('TensorForm: a form is computed by the crate, as tensorForm(spec) of a setting or a group');
+      throw new TypeError('TensorForm: a form is computed by symcrys, as tensorForm(spec) of a setting or a group');
     }
     this.#rank = rank;
     this.#basis = basis;
@@ -1054,6 +1072,8 @@ function voigtOf(data: Float64Array): readonly number[] | readonly (readonly num
  * counted from 0. The tensor is turned into other axes ({@link Tensor.rotated}) and, in space,
  * written and read in Voigt's notation ({@link Tensor.toVoigt}, {@link Tensor.readVoigt}). Whether
  * it is time-even or time-odd plays no role for its values. Immutable.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/tensors.html#tensors-with-values | Tensors with values}.
  *
  * @example
  * ```ts

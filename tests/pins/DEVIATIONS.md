@@ -104,10 +104,33 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
 - The forms of a caller's operations come from the group made exact that site symmetry and
   identification use: where the list is the whole group, the list made exact index for index.
   symcrys makes the closure exact for `tensorFormOf` from the exact identity, the later operations
-  replaced by products. For a complete list with rounding errors the two differ by about the
-  rounding, so a form differs by that much, and where a component of the form is of that size its
-  free parameters can differ; a list of generators gives the same form. Covered by
-  `src/tensor/tests.rs`.
+  replaced by products. For a complete list with rounding errors the two groups differ by about
+  the rounding, and so do the forms, by more where a form has large coefficients (up to about the
+  rounding times the square of the largest); for a list of generators the groups agree much more
+  closely. For either list the free parameters can differ where a component is independent of
+  those before it by little, since each library has its own threshold for it: that of the crate
+  follows the deviation of the operations, for a vector in space 3 times the deviation and at least
+  about 3·10⁻⁹; that of symcrys starts at 10 times the deviation, at least 10⁻⁷. The reflection with
+  the rows (−1, 0, −10⁻⁴), (0, 1.00001, 0), (−10⁻⁴, 0, 1) at the tolerance 10⁻⁴ allows the polar
+  vectors with x = −5·10⁻⁵·z: the free parameters are x and y, with z = −20000·x, where symcrys
+  gives y and z. So do the two for the reflection with the normal (1, 0, 10⁻⁸) exact to rounding.
+  Covered by `src/tensor/tests.rs`.
+
+- The axis of a rotation or a rotoinversion and the normal of a reflection
+  (`CartesianOp::describe`, `CartesianGroup::describe_operations`; `describeOperationsOf` of
+  symcrys) differ in two ways:
+  - The estimate from a matrix with rounding errors. For an operation by itself the crate takes the
+    axis from the mean of the powers of its rotation part, for the operations of a group from the
+    group made exact; symcrys takes it from the matrix alone, for n = 3, 4 and 6 from its
+    antisymmetric part. The axes differ by about the rounding, and agree for exact matrices. The
+    fourfold rotation with the rows (0, −1, 10⁻⁶), (1, 0, 0), (10⁻⁶, 0, 1) has the axis
+    (5·10⁻⁷, 5·10⁻⁷, 1) by itself and (5·10⁻⁷, 0, 1) in its group, where symcrys gives (0, 0, 1).
+  - The sign at a tolerance below 10⁻⁵. The first component that reaches the caller's tolerance is
+    positive (`docs/conventions.md`, "Axes of operations"), where symcrys raises that tolerance to
+    10⁻⁵; the sense follows the sign. The rotation by +90° about (−3·10⁻⁷, 1, 0) at the tolerance
+    10⁻⁸ has the axis (3·10⁻⁷, −1, 0) and the sense −, where symcrys gives (−3·10⁻⁷, 1, 0) and +.
+
+  Covered by `src/cartesian/tests.rs`.
 
 ## Plane groups and plane point groups
 
@@ -123,6 +146,19 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
   the position c, where symcrys gives the general position d (`siteSymmetry`, `orbit`,
   `wyckoffPosition`). Covered by `tests/api_pins.rs`.
 
+- Of equally special symmetry elements equally near a point in floating point per coordinate, the
+  point is set onto the one nearest in the Euclidean norm of the lattice coordinates, and of those
+  onto the least point, by x, then by y (`docs/conventions.md`, "Points in floating point"); symcrys
+  takes the first it finds, for a key in the order of its positions, for a list of operations in the
+  order of the list. The point, its operations, its orbit and its position (`site_symmetry`,
+  `orbit`, `wyckoff_position`) can differ so; no pin does:
+  - `p4mm` at 3/64,1/64, tolerance 0.02: position d, set onto 3/64,0, for f, set onto 1/32,1/32;
+  - `p2` at 0.25,0.1, tolerance 0.3: position a, 0,0, for c, 1/2,0;
+  - `p4gm` at 0.375,0, tolerance 0.1, by its key or its list of operations: set onto 7/16,1/16 with
+    the operations [0, 7], for 7/16,15/16 with [0, 6].
+
+  Covered by `src/analysis/orbits/points/tests.rs` and `src/analysis/orbits/caller/tests.rs`.
+
 - The site symmetry and orbit of a direction or an edge under a caller's list of operations of the
   plane index the elements of the group the list generates. Where the list is the whole group, each
   element once modulo ℤ², these are the caller's indices, as in symcrys. Otherwise they are those
@@ -137,12 +173,14 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
   [0, 0.4999999999999]² of `p2` only the twofold point 0,0 lies, where symcrys lists also 1/2,0,
   0,1/2 and 1/2,1/2. Covered by `tests/plane_elements_pins.rs`.
 
-- Of points of a Wyckoff position equally near a given point per coordinate, `wyckoff_distances`
-  names the one nearest in the Euclidean norm of the lattice coordinates, and of those the least,
-  by x, then by y; symcrys names one decided by the order of its loops and by rounding. The
-  distance is the same; six pins differ in the point:
+- Of points of a Wyckoff position equally near a given point, `wyckoff_distances` names the least,
+  by x, then by y, where the distance is measured in the metric of a lattice basis; per coordinate,
+  the one nearest in the Euclidean norm of the lattice coordinates, and of those the least. symcrys
+  names one decided by the order of its loops and by rounding. The distance is the same. With the
+  rectangular basis a = 3, b = 4 the point of `c2mm` c nearest to 0,0.9 is 1/4,3/4 for 3/4,3/4, both
+  0.96047 away. Per coordinate six pins differ in the point:
   - at 0.5,0: `p4mm` f: 1/4,1/4 for 3/4,3/4; `p31m` b, `p6` b and `p6mm` b: 1/3,2/3 for 2/3,1/3;
     `p2mg` b: 1/2,1/2 for 0,1/2;
   - at 1/3,2/3: `p2mg` a: 1/2,0 for 0,0.
 
-  Covered by `tests/api_pins.rs`.
+  Covered by `tests/api_pins.rs` and `tests/plane_distances_properties.rs`.

@@ -9,11 +9,13 @@
 
 use super::{Conventions, Letters, WyckoffPosition, positions};
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};
+use crate::basis::{CoordinateChange, Uvw};
 use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::group::translations::TranslationLattice;
 use crate::group::{Group, PointLaw};
+use crate::math::Rational;
 use crate::math::exact;
-use crate::math::{Matrix, Rational, Vector};
+use crate::math::rational::over_common_denominator;
 use crate::op::{NonMagnetic, PointOp};
 
 pub(crate) use super::symbol::Symbol;
@@ -39,9 +41,8 @@ pub(crate) trait Family<const N: usize>: PointGroupKey<Operation = PointOp<N>> {
 pub(crate) struct Frame<K, const N: usize> {
     /// How the site symmetry is written.
     pub(crate) symbol: Symbol<N>,
-    /// The setting this one is derived from by a change of basis, and the basis P of this one in
-    /// that one (a vector x′ here is P·x′ there); none for a setting ITA prints.
-    pub(crate) derivation: Option<(Setting<K>, Matrix<i64, N>)>,
+    /// The setting this one is derived from by a change of basis; none for a setting ITA prints.
+    pub(crate) derived_from: Option<Setting<K>>,
 }
 
 /// A table of convention data: per setting (key and number) a list of symbols or patterns.
@@ -110,12 +111,19 @@ pub(crate) fn computed<K: Family<N>, const N: usize>(
     tables: &PointConventions<K>,
 ) -> Box<[WyckoffPosition<N>]> {
     let frame = K::frame(setting);
-    let letters = match frame.derivation {
+    let letters = match frame.derived_from {
         None => match listed(&tables.letter_order, setting) {
             [] => Letters::Rule,
             order => Letters::Symbols(order.to_vec()),
         },
-        Some((from, basis)) => Letters::Sets(carried(&computed(from, tables), &basis)),
+        Some(from) => {
+            let change = from
+                .change_from_standard()
+                .inverse()
+                .and_then(|back| back.then(setting.change_from_standard()))
+                .expect(SMALL);
+            Letters::Sets(carried(&computed(from, tables), &change))
+        }
     };
     let conventions = Conventions {
         symbol: frame.symbol,
@@ -131,28 +139,23 @@ pub(crate) fn computed<K: Family<N>, const N: usize>(
 }
 
 /// The first representatives of the special positions of a setting in letter order, `a` first,
-/// carried into the setting whose basis in it is P: a vector x of that setting is P⁻¹·x here
-/// (ITA 2016 eq. (1.5.1.4), p. 76).
+/// carried by the change from that setting into this one.
 fn carried<const N: usize>(
     printed: &[WyckoffPosition<N>],
-    basis: &Matrix<i64, N>,
+    change: &CoordinateChange<N>,
 ) -> Vec<FixedSet<N>> {
-    let inverse = basis.unimodular_inverse().expect(SMALL);
     printed
         .iter()
         .skip(1)
         .rev()
         .filter(|p| p.letter() != 'o')
         .map(|p| {
-            let along: Vec<[i64; N]> = directions(&p.coordinates()[0])
+            let along: Vec<[Rational; N]> = directions(&p.coordinates()[0])
                 .iter()
-                .map(|d| {
-                    *inverse
-                        .checked_apply(&Vector::new(*d))
-                        .expect(SMALL)
-                        .components()
-                })
+                .map(|&d| *change.direction(Uvw(d)).expect(SMALL).components())
                 .collect();
+            // The integer multiples of the directions span the same subspace.
+            let (along, _) = over_common_denominator(&along).expect(SMALL);
             let origin = exact::components(&[Rational::ZERO; N]);
             FixedSet::new(
                 &flat(&origin, &along, "a change of basis").expect(SMALL),

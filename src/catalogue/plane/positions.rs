@@ -16,7 +16,7 @@ impl Family<2> for PlanePointGroup {
     fn frame(setting: Setting<Self>) -> Frame<Self, 2> {
         Frame {
             symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Directions),
-            derivation: None,
+            derived_from: None,
         }
     }
 

@@ -281,7 +281,9 @@ The type of a form is one of the 47 types of crystal form that ITA counts (other
 sphenoid and the dome as two), with its names, its number of faces and its eigensymmetry, the
 symmetry of the form as a polyhedron of its own. A form whose eigensymmetry is higher than the point
 group is noncharacteristic: the hexagonal prism of 32 has six faces of face symmetry 1 and the
-eigensymmetry `6/mmm`. The example prints `-6m2` where ITA prints `-62m`; the text forms of the
+eigensymmetry `6/mmm`. Two types of cubic forms {hhl} can have the same number of faces and the same
+eigensymmetry, as the tetragon-trioctahedron and the trigon-trioctahedron of m-3m; the condition
+|h| < |l| or |h| > |l| tells them apart, and the type gives it. The example prints `-6m2` where ITA prints `-62m`; the text forms of the
 types and of their eigensymmetries are stated in the conventions, ["Crystal
 forms"](conventions.md#crystal-forms).
 

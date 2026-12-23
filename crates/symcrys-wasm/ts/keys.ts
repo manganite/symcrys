@@ -157,6 +157,8 @@ export function keyArgument<K>(
  * Printed source: ITA 2016 Table 3.2.3.2 (pp. 745–769), with the Wyckoff positions and crystal
  * forms of each class.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -642,6 +644,8 @@ export type MagneticPointGroupSymbol =
  * combined with time reversal. Thus `32` is the white group, and a crystal of the class `32`
  * without magnetic order has the grey group `321'`. Made by {@link MagneticPointGroup.of} from its
  * symbol; there is one object for each group, so that `===` compares.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class | The magnetic groups of a crystal class}.
  *
  * @example
  * ```ts
@@ -1223,6 +1227,8 @@ export type BlackWhitePointGroupSymbol =
  * Printed source: ITC Vol. D, 2nd ed. (2013), Table 1.5.2.3 (pp. 111–112), with the Schoenflies and
  * the Shubnikov symbol of each group.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class | The magnetic groups of a crystal class}.
+ *
  * @example
  * ```ts
  * import { BlackWhitePointGroup, MagneticPointGroup } from 'symcrys';
@@ -1409,6 +1415,8 @@ export class BlackWhitePointGroup {
  *
  * Printed source: ITA 2016 Table 3.2.3.1 (pp. 742–744), with the Wyckoff positions and edge forms
  * of each group.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -1768,6 +1776,8 @@ export class PlanePointGroup {
  * ({@link LinePointGroup.standardSetting}). Made by {@link LinePointGroup.of} from its symbol;
  * there is one object for each group, so that `===` compares.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
  * @example
  * ```ts
  * import { LinePointGroup } from 'symcrys';
@@ -2079,6 +2089,8 @@ export class LinePointGroup {
  *
  * Printed source: ITA 2016 Chapter 2.2 (pp. 176–192), the tables of the 17 groups.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -2357,6 +2369,8 @@ export class PlaneGroup {
    * the symmorphic group with the lattice of the group and with its Laue class as point group;
    * `p2mm` for `p2mg`, `c2mm` for `cm`, `p6mm` for `p3m1`.
    *
+   * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#the-patterson-symmetry | The Patterson symmetry}.
+   *
    * @example
    * ```ts
    * import { PlaneGroup } from 'symcrys';
@@ -2399,6 +2413,8 @@ export class PlaneGroup {
  * there is one object for each group, so that `===` compares.
  *
  * Printed source: ITC Vol. E, 2nd ed. (2010), Part 2 (pp. 32–38), the tables of the 7 groups.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -2660,6 +2676,8 @@ export class FriezeGroup {
    * the symmorphic group with the lattice of the group and with its Laue class as point group;
    * `p211` for the oblique groups, `p2mm` for the rectangular ones.
    *
+   * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#the-patterson-symmetry | The Patterson symmetry}.
+   *
    * @example
    * ```ts
    * import { FriezeGroup } from 'symcrys';
@@ -2681,6 +2699,8 @@ export class FriezeGroup {
  * object for each group, so that `===` compares.
  *
  * Printed source: D. B. Litvin, _Magnetic Space Groups_ (2007), Table 3-1D.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
  * @example
  * ```ts
@@ -2919,6 +2939,8 @@ export class LineGroup {
    * The Patterson symmetry, that of the map of interatomic vectors of a structure with this group:
    * the symmorphic group with the lattice of the group and with its Laue class as point group; `pm`
    * for both groups.
+   *
+   * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#the-patterson-symmetry | The Patterson symmetry}.
    *
    * @example
    * ```ts

@@ -265,17 +265,17 @@ every_family!(settings::reversals);
 fn not_of_family(setting: AnySetting, method: &str, families: &[&str]) -> Refusal {
     let names = listed(families);
     Refusal::Type(format!(
-        "Setting.{method}: the package answers it for the settings of {names}, not of {}",
+        "Setting.{method}: symcrys answers it for the settings of {names}, not of {}",
         setting.family()
     ))
 }
 
 /// The refusal of the method `method` asked of a lattice direction or a face, an object of the
 /// class `class`, for the setting `setting` of a group with translations: a `TypeError` that names
-/// the families for which the package answers it.
+/// the families for which symcrys answers it.
 fn direction_not_of_family(setting: AnySetting, method: &str, class: &str) -> Refusal {
     Refusal::Type(format!(
-        "Setting.{method}: the package answers it of {} {class} for the settings of {}, not of {}",
+        "Setting.{method}: symcrys answers it of {} {class} for the settings of {}, not of {}",
         article(class),
         listed(&every_family!(families::families_where, point)),
         setting.family()
@@ -321,6 +321,8 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 /// Raises `ParseError` for a text that names no setting of the family; the message names the
 /// families in which it is read, if any. Raises `TypeError` for a family that is not the class of a
 /// family with settings, or a text that is no `str`.
+///
+/// Guide: <https://manganite.github.io/symcrys/settings.html>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> setting = Setting(CrystalClass, "-3 2/m 1")
@@ -453,6 +455,8 @@ impl Setting {
     /// standard one, (a′, b′, c′) = (a, b, c)·P; the origin stays where it is. For the standard
     /// setting it is the identity. The operations of the standard setting changed by it
     /// (`SymOp.transformed`) are those of this setting, for some settings in another order.
+    ///
+    /// Guide: <https://manganite.github.io/symcrys/settings.html#the-change-from-the-standard-setting>.
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> # 312: a′ = a − b, b′ = a + 2b, c′ = c, the triple hexagonal cell H₁.
@@ -1024,6 +1028,8 @@ impl Setting {
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
+    /// Guide: <https://manganite.github.io/symcrys/operations.html#the-cartesian-frame-of-a-setting>.
+    ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> PlanePointGroup.Three.standard_setting().cartesian_operations()[1].matrix()
     /// array([[-0.5      , -0.8660254],
@@ -1107,6 +1113,8 @@ impl Setting {
     /// with half of the operations, on axes that need not be those of one of its settings.
     ///
     /// Raises `TypeError` for a setting of a group without time reversal.
+    ///
+    /// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup>.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> MagneticPointGroup("4'/mmm'").standard_setting().unitary_subgroup().key()
@@ -1287,6 +1295,8 @@ where
 ///
 /// That of a magnetic point group is its crystal class: ``4/mmm`` of ``4'/mmm'``, ``4`` of the grey
 /// group ``41'``. Given by `Setting.family_group_map`.
+///
+/// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup>.
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 /// >>> map = MagneticPointGroup("4'").standard_setting().family_group_map()

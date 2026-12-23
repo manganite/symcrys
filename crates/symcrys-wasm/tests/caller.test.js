@@ -555,7 +555,7 @@ test('a group in another origin or basis is identified with its change', () => {
   throwsError(() => space.spaceGroup(), RangeError, 'AffineGroup.spaceGroup');
   assert.throws(
     () => space.spaceGroup(),
-    new RangeError('AffineGroup.spaceGroup: the crate has this for groups of dimension 1 and 2 only, not of dimension 3'),
+    new RangeError('AffineGroup.spaceGroup: symcrys has this for groups of dimension 1 and 2 only, not of dimension 3'),
   );
   // A list that is not the whole group is closed: the glide reflection x+1/2,-y of pg.
   const pg = new AffineGroup([new SymOp([[1, 0], [0, -1]], [half, zero])]);

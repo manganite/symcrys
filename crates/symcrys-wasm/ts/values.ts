@@ -69,7 +69,7 @@ export function counted(n: number, one: string, many = `${one}s`): string {
  * dimensions (`'directions of dimension 3'`), asked of a value of dimension `n`: a `RangeError`, in
  * the one text of every such method, the native module's included (`src/arrays.rs`). */
 export function onlyOf(values: string, n: number, operation: string): RangeError {
-  return new RangeError(`${operation}: the crate has this for ${values} only, not of dimension ${n}`);
+  return new RangeError(`${operation}: symcrys has this for ${values} only, not of dimension ${n}`);
 }
 
 /** The object of the JSON form of a `type`, `form`, that `operation` reads: a `TypeError` for a

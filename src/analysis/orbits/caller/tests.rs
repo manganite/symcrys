@@ -393,6 +393,31 @@ fn of_two_equally_near_translates_of_a_line_the_least_point_is_taken() {
     }
 }
 
+#[test]
+fn of_two_equally_near_mirror_lines_the_least_point_decides_the_site_symmetry_and_the_orbit() {
+    // p4gm: 3/8,0 is 1/16 per coordinate from the mirror lines x + y = 1/2 and x − y = 1/2, both of
+    // the position c, both coordinates moving by 1/16: of 7/16,1/16 and 7/16,−1/16 the first is the
+    // least modulo the lattice. It lies on x + y = 1/2, which the operation 7 fixes, −y+1/2,−x+1/2.
+    let setting = PlaneGroup::P4gm.standard_setting();
+    assert_eq!(setting.operations()[7].to_string(), "-y+1/2,-x+1/2");
+    let point = Vector::new([0.375, 0.0]);
+    let t = Tolerance::<Points>::new(0.1).unwrap();
+    let on = Vector::new([7.0 / 16.0, 1.0 / 16.0]);
+    let site = setting.site_symmetry_with(point, t).unwrap();
+    assert_eq!((site.site, &site.operations[..]), (on, &[0, 7][..]));
+    let orbit = setting.orbit_with(point, t).unwrap();
+    assert_eq!(orbit.len(), 4);
+    assert_eq!(
+        (orbit[0].image, &orbit[0].operations[..]),
+        (on, &[0, 7][..])
+    );
+    let position = setting.wyckoff_position_with(point, t).unwrap();
+    assert_eq!(position.letter(), 'c');
+    let caller = catalogue(PlaneGroup::P4gm);
+    assert_eq!(caller.site_symmetry_with(point, t).unwrap(), site);
+    assert_eq!(caller.orbit_with(point, t).unwrap(), orbit);
+}
+
 /// The fixed sets of one operation modulo the lattice, as (directions, constant), sorted.
 fn elements_of(
     w: [[i64; 2]; 2],

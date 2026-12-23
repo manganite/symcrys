@@ -32,6 +32,8 @@ export let EPSILON: number;
  * package}, "Tolerances", "Bounds", "Fractions written to rounding" and "Translations written as
  * decimals". Frozen.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/numbers.html#tolerances | Tolerances}.
+ *
  * @example
  * ```ts
  * import { tolerances } from 'symcrys';

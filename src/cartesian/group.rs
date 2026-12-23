@@ -3,8 +3,8 @@
 
 use super::exact_group::{close, make_exact, same_within};
 use super::operation::{
-    CartesianOp, CartesianOperationDescription, check_crystallographic_order, check_orthogonal,
-    describe, is_proper, normal_of, order_of, rotation_axis, turns_plus,
+    CartesianOp, CartesianOperationDescription, basis_vector, check_crystallographic_order,
+    check_orthogonal, describe, is_proper, normal_of, order_of, rotation_axis, turns_plus,
 };
 use std::any::Any;
 use std::fmt;
@@ -398,8 +398,7 @@ impl<const N: usize, T: TimeReversal> CartesianGroup<N, T> {
     pub fn is_centrosymmetric(&self) -> bool {
         let inversion = -Matrix::<f64, N>::identity();
         self.exact.iter().any(|op| {
-            !op.has_time_reversal()
-                && op.matrix().max_deviation(&inversion) < self.tolerance.value()
+            !op.has_time_reversal() && op.matrix().max_deviation(&inversion) < EXACT_GROUP_MATCH
         })
     }
 
@@ -586,11 +585,7 @@ pub(super) fn axis_of<const N: usize, U: TimeReversal>(
 fn frame<const N: usize>(a: Vector<f64, N>, b: Option<Vector<f64, N>>) -> Option<Matrix<f64, N>> {
     let mut order: Vec<usize> = (0..N).collect();
     order.sort_by(|&i, &j| a[i].abs().total_cmp(&a[j].abs()));
-    let mut candidates = b.into_iter().chain(
-        order
-            .into_iter()
-            .map(|k| Vector::new(std::array::from_fn(|i| if i == k { 1.0 } else { 0.0 }))),
-    );
+    let mut candidates = b.into_iter().chain(order.into_iter().map(basis_vector));
     let mut rows = vec![a];
     while rows.len() < N - 1 {
         let v = candidates.next()?;

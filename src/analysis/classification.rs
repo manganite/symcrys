@@ -57,7 +57,7 @@ pub(crate) fn rotation_order_of_trace<const N: usize>(
     r: &Matrix<f64, N>,
     bound: f64,
 ) -> std::result::Result<u8, f64> {
-    let trace: f64 = (0..N).map(|i| r.rows()[i][i]).sum();
+    let trace = r.rounded_trace();
     let rounded = trace.round();
     let off = (trace - rounded).abs();
     // A trace that is not a number, or beyond ±N, is that of no rotation.

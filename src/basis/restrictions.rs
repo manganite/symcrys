@@ -268,22 +268,10 @@ pub(crate) fn invariant_sum<'a, const N: usize>(
     group: impl IntoIterator<Item = &'a Matrix<i64, N>>,
     e: &Matrix<i64, N>,
 ) -> Result<Matrix<i64, N>> {
-    let overflow = || Error::Overflow {
-        operation: "the sum of a form over a group",
-    };
     group
         .into_iter()
         .try_fold(Matrix::zero(), |sum: Matrix<i64, N>, w| {
-            let term = w.transpose().checked_mul(e)?.checked_mul(w)?;
-            let mut out = [[0; N]; N];
-            for (i, row) in out.iter_mut().enumerate() {
-                for (j, x) in row.iter_mut().enumerate() {
-                    *x = sum.rows()[i][j]
-                        .checked_add(term.rows()[i][j])
-                        .ok_or_else(overflow)?;
-                }
-            }
-            Ok(Matrix::new(out))
+            sum.checked_add(&w.transpose().checked_mul(e)?.checked_mul(w)?)
         })
 }
 
