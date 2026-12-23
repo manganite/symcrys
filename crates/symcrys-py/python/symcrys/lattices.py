@@ -1381,13 +1381,15 @@ class _CentredOrthorhombicCellConventional(CentredOrthorhombicCell):
 
     Examples
     --------
-    The conventional cell on the axes ``bca``:
+    The axes of the cell in the setting ``cab`` in those of the standard one, for the lattice
+    ``oF``:
 
-    >>> from symcrys.lattices import CentredOrthorhombicCell
+    >>> from symcrys.lattices import CentredOrthorhombicCell, LatticeCell
     >>> from symcrys.lattices import OrthorhombicSetting
-    >>> cell = CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Bca)
-    >>> str(cell.orthorhombic_setting)
-    'bca'
+    >>> cell = CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Cab)
+    >>> standard = LatticeCell.OF(CentredOrthorhombicCell.default())
+    >>> str(standard.change_to(LatticeCell.OF(cell)))
+    'c,a,b;0,0,0'
     """
 
     orthorhombic_setting: OrthorhombicSetting
@@ -1950,12 +1952,16 @@ class _LatticeCellOS(LatticeCell):
 
     Examples
     --------
-    The conventional cell on the axes ``bca``:
+    The axes ``bca`` in the standard ones. The C-centred cell becomes a B-centred one:
 
     >>> from symcrys.lattices import LatticeCell, OrthorhombicSetting
-    >>> cell = LatticeCell.OS(OrthorhombicSetting.Bca)
-    >>> str(cell.lattice()), str(cell.orthorhombic_setting)
-    ('oS', 'bca')
+    >>> standard = LatticeCell.OS(OrthorhombicSetting.Abc)
+    >>> other = LatticeCell.OS(OrthorhombicSetting.Bca)
+    >>> change = standard.change_to(other)
+    >>> str(change)
+    'b,c,a;0,0,0'
+    >>> change.point([0.5, 0.5, 0.0])
+    array([0.5, 0. , 0.5])
     """
 
     orthorhombic_setting: OrthorhombicSetting

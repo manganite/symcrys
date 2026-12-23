@@ -867,7 +867,7 @@ impl DirectionElements {
 /// Examples
 /// --------
 /// The class ``32`` in the setting ``312``: a threefold axis along c, no symmetry along a, and
-/// twofold axes along the directions between a and −b:
+/// twofold axes along [1-10] and the directions equivalent to it:
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> setting = CrystalClass("32").setting(2)

@@ -90,7 +90,7 @@ where
 /// corners alone.
 ///
 /// Guide: <https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#metric-of-a-cell>.
 ///
 /// Examples
 /// --------
@@ -256,7 +256,8 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more, or,
+    ///     beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError
@@ -311,7 +312,8 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more, or,
+    ///     beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError
@@ -372,7 +374,8 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more, or,
+    ///     beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError
@@ -445,7 +448,8 @@ impl LatticeBasis {
     /// NotFiniteError
     ///     For a coefficient that is not finite.
     /// OverflowError
-    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an array with an integer or a part of a fraction of magnitude 2⁶³ or more, or,
+    ///     beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError

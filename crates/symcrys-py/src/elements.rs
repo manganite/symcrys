@@ -26,8 +26,7 @@ dimensional!(
 ///
 /// Given by `Setting.symmetry_elements`, each once, and `Setting.symmetry_elements_in`, all that
 /// meet a box. One element stands for all rotations about it, a fourfold axis for those by 90°,
-/// 180° and 270°, and is named after the one of highest order; in a grey magnetic point group there
-/// are two of each.
+/// 180° and 270°, and is named after the one of highest order.
 ///
 /// See Also
 /// --------
@@ -561,7 +560,7 @@ dimensional!(
 ///
 /// See Also
 /// --------
-/// Setting.orbit : All points equivalent to one.
+/// Setting.orbit : The images of a point in one cell.
 ///
 /// Notes
 /// -----
@@ -653,8 +652,8 @@ impl AsymmetricUnit {
     /// Returns
     /// -------
     /// list of Inequality
-    ///     Those of the tables from which the unit is taken, in their order, also where one touches
-    ///     no side, such as x ≤ 2/3 of ``p3``.
+    ///     Those of the tables from which the unit is taken, in their order, also one on whose
+    ///     limit no side lies, such as x ≤ 2/3 of ``p3``.
     ///
     /// Examples
     /// --------

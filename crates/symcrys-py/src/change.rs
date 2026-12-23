@@ -273,7 +273,8 @@ impl CoordinateChange {
     /// NotFiniteError
     ///     For a number that is not finite.
     /// OverflowError
-    ///     For an entry that does not fit.
+    ///     For an entry that does not fit, or an `int` that no `float` holds exactly, such as
+    ///     ``2**53 + 1``.
     /// ValueError
     ///     For a matrix that is not square of 1, 2 or 3 rows, or a shift of another length.
     /// TypeError
@@ -635,7 +636,8 @@ impl CoordinateChange {
     ///     Where a new coordinate in floating point exceeds the range of a `float`, or is not zero
     ///     and would round to zero.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the result.
+    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the result,
+    ///     or, beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a point of another dimension.
     /// TypeError
@@ -701,7 +703,8 @@ impl CoordinateChange {
     ///     Where a new coefficient in floating point exceeds the range of a `float`, or is not zero
     ///     and would round to zero.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the result.
+    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the result,
+    ///     or, beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError
@@ -765,7 +768,8 @@ impl CoordinateChange {
     ///     Where a new coefficient in floating point exceeds the range of a `float`, or is not zero
     ///     and would round to zero.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the result.
+    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the result,
+    ///     or, beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a vector of another dimension.
     /// TypeError

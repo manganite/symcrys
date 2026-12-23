@@ -849,7 +849,8 @@ impl Setting {
     ///     Where a coordinate of the point moved onto its position is beyond the range of a
     ///     `float`.
     /// OverflowError
-    ///     For an index, an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an index, an integer or a part of a fraction of magnitude 2⁶³ or more, or, beside a
+    ///     `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a site of another dimension or shape.
     /// TypeError
@@ -1008,7 +1009,8 @@ impl Setting {
     ///     point, is beyond the range of a `float`.
     /// OverflowError
     ///     For an index, an integer or a part of a fraction of magnitude 2⁶³ or more, given or in
-    ///     an exact image.
+    ///     an exact image, or, beside a `float`, for an `int` that no `float` holds exactly, such
+    ///     as ``2**53 + 1``.
     /// ValueError
     ///     For a site of another dimension or shape.
     /// TypeError
@@ -1155,7 +1157,8 @@ impl Setting {
     ///     Where a coordinate of the point moved onto its position is beyond the range of a
     ///     `float`.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more.
+    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, or, beside a `float`,
+    ///     for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a point of another dimension or shape.
     /// TypeError
@@ -1320,7 +1323,8 @@ impl Setting {
     ///     For a distance or a coordinate beyond the range of a `float`, or a distance that is not
     ///     zero and rounds to zero.
     /// OverflowError
-    ///     For an exact value that does not fit.
+    ///     For an exact value that does not fit, or, beside a `float`, for an `int` that no `float`
+    ///     holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a point of another dimension or shape, or a basis of another dimension.
     /// TypeError

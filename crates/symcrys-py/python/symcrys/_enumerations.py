@@ -80,9 +80,9 @@ class _Default(enum.Enum):
 
         Returns
         -------
-        UniqueAxis, CellChoice or the enumeration asked
-            The member: unique axis b, cell choice 1, the setting ``abc``, the obverse setting, the
-            cell R₁, or the conventional cell of the classes of cells.
+        member of the enumeration
+            That of the class asked: unique axis b, cell choice 1, the setting ``abc``, the obverse
+            setting, the cell R₁, or the conventional cell of the classes of cells.
 
         Examples
         --------

@@ -502,7 +502,8 @@ impl SymOp {
     /// NotUnimodularError
     ///     For a linear part of another determinant than 1 and −1.
     /// OverflowError
-    ///     For an entry of W or a component of the translation of magnitude 2⁶³ or more.
+    ///     For an entry of W or a component of the translation of magnitude 2⁶³ or more, or for a
+    ///     component that is an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a matrix that is not square of 1, 2 or 3 rows, or a translation of another length.
     /// TypeError
@@ -946,7 +947,8 @@ impl SymOp {
     ///     Where a coordinate of the image in floating point exceeds the range of a `float`, or is
     ///     not zero and would round to zero.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the image.
+    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given or in the image,
+    ///     or, beside a `float`, for an `int` that no `float` holds exactly, such as ``2**53 + 1``.
     /// ValueError
     ///     For a point of another dimension.
     /// TypeError
@@ -954,7 +956,7 @@ impl SymOp {
     ///
     /// See Also
     /// --------
-    /// Setting.orbit : All images of a point under a group.
+    /// Setting.orbit : The images of a point under a group, with translations those in one cell.
     ///
     /// Examples
     /// --------

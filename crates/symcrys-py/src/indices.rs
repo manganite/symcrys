@@ -1349,7 +1349,7 @@ impl SymbolicIndices {
     ///
     /// Examples
     /// --------
-    /// The third index of the faces of a hexagonal prism of the second kind and of a general face:
+    /// The third index of the hexagonal prism (11-20) and of a general face:
     ///
     /// >>> from symcrys import SymbolicIndices
     /// >>> str(SymbolicIndices("1,1,-2,0", dimension=3).i())
