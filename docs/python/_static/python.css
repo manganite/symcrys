@@ -109,3 +109,11 @@ dl.field-list > dt {
     border: none;
   }
 }
+
+/* The types of the parameters and results, and the errors: links without the box of code, as the
+   words between them. */
+dl.field-list dt :is(a, code) {
+  background: none;
+  border: none;
+  padding: 0;
+}

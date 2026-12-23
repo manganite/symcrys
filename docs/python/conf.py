@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "_ext"))
 
+from docstring_names import TYPES
 from project_site import ADDRESS, INVENTORIES, VERSION
 
 project = "symcrys"
@@ -20,6 +21,7 @@ extensions = [
     "sphinx.ext.intersphinx",
     "numpydoc",
     "python_pages",
+    "docstring_names",
     "exported_data",
     "combining_marks",
 ]
@@ -52,6 +54,10 @@ autodoc_type_aliases = {"Fraction": "fractions.Fraction"}
 # The pages name each item and its methods themselves.
 autosummary_generate = False
 numpydoc_show_class_members = False
+# The types in the sections of a docstring link the classes they name, words between them do not.
+numpydoc_xref_param_type = True
+numpydoc_xref_aliases = TYPES
+numpydoc_xref_ignore = "all"
 # An item is shown under the name by which it is used, `Setting.orbit`; its module is on the page
 # above it.
 add_module_names = False
