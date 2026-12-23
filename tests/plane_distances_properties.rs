@@ -279,6 +279,25 @@ fn of_two_points_of_a_position_equally_near_the_least_is_named() {
 }
 
 #[test]
+fn of_two_points_equally_near_in_the_metric_of_a_basis_the_least_is_named() {
+    // c2mm with a = 3 and b = 4, at 0,0.9: the points 1/4,3/4 and −1/4,3/4 of c (1/4,1/4 and its
+    // images) lie at (±3/4, −3/5), √(9/16 + 9/25) = √0.9225 away; the least is 1/4,3/4, not 3/4,3/4.
+    let basis = LatticeBasis::new(Matrix::new([[3.0, 0.0], [0.0, 4.0]])).unwrap();
+    let found = PlaneGroup::C2mm
+        .standard_setting()
+        .wyckoff_distances_with(
+            Vector::new([0.0, 0.9]),
+            WyckoffDistanceOptions::default().lattice_basis(basis),
+        )
+        .unwrap()
+        .into_iter()
+        .find(|d| d.position.letter() == 'c')
+        .unwrap();
+    assert_eq!(found.point, Vector::new([0.25, 0.75]));
+    assert!((found.distance - 0.9225_f64.sqrt()).abs() < 1e-15);
+}
+
+#[test]
 fn a_basis_too_oblique_for_a_reduction_in_doubles_is_reduced_exactly() {
     // a = (10⁻¹⁰, 0), b = (10⁶, 10⁶): reducing b by a in doubles needs a multiple of 10¹⁶, beyond
     // 2⁵³. The short edge a cancels the first Cartesian component of B·(q − x), so the distance
