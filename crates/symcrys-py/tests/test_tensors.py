@@ -406,7 +406,7 @@ def test_an_orthogonal_matrix_is_checked_within_its_tolerance() -> None:
         OrthogonalMatrix([[math.inf]])
     with pytest.raises(symcrys.InvalidToleranceError):
         OrthogonalMatrix([[1.0]], tolerance=-1.0)
-    with pytest.raises(ValueError, match="^OrthogonalMatrix: matrix has 4 rows, where the crate "
+    with pytest.raises(ValueError, match="^OrthogonalMatrix: matrix has 4 rows, where symcrys "
                                          "takes the dimensions 1, 2 and 3$"):
         OrthogonalMatrix(np.eye(4))
     with pytest.raises(ValueError, match="pass a square matrix"):

@@ -468,8 +468,8 @@ def test_integers_and_fractions_beyond_the_crate_are_an_overflow() -> None:
         "2⁶³ in magnitude"
     )
     parts = (
-        "beyond −(2⁶³ − 1) to 2⁶³ − 1, the numerators and denominators of the fractions that the "
-        "crate holds: pass a fraction whose parts lie within them"
+        "beyond −(2⁶³ − 1) to 2⁶³ − 1, the numerators and denominators of the fractions that "
+        "symcrys holds: pass a fraction whose parts lie within them"
     )
     cases: list[tuple[list[list[int | Fraction]], str]] = [
         ([[2**63]], f"{at}9223372036854775808, beyond −2⁶³ to 2⁶³ − 1, {integers}"),
