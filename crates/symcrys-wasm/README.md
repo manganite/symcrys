@@ -28,10 +28,13 @@ npm install symcrys
 ```
 
 The package is an ES module for browsers, bundlers and Node 22.12 or later, where `require` loads it
-as well. The versions up to 0.17 are the predecessor of this package and have a different API.
+as well.
+
+The versions up to 0.17 are another library with a different API
+([documentation](https://manganite.github.io/symcrys-ts/)); `npm install symcrys@0.17` keeps them.
 
 Vite 8 or later needs no configuration. Vite 6 and 7, a progressive web app, and an application
-that renders before the module of about 3 MB (1 MB gzipped) has loaded:
+that renders before the module of about 3.4 MB (1.1 MB gzipped) has loaded:
 [The npm package in a web application](https://manganite.github.io/symcrys/getting-started.html#the-npm-package-in-a-web-application).
 
 ## Example

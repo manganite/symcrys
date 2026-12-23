@@ -65,8 +65,9 @@ request for an issue, which then stands in place of the item and of the epic.
 
 - `references/` is the test oracle; `tests/pins/` is a regression test of results (`GUIDE.md` §6).
   Tables are not derived again from the primary PDFs unless the maintainer asks for it.
-- The handling of literature is that of symcrys: its `CLAUDE.md`, "Literature and sources", the one
-  section of that file that holds here (the Zotero collection, the sources to consult before a
-  question of convention or group theory, where each source is and how its printed pages are
-  counted, how print is read). A source cited here for the first time is added to the Zotero
-  collection as described there.
+- The handling of literature is that of the predecessor: its
+  [`CLAUDE.md`](https://github.com/manganite/symcrys-ts/blob/main/CLAUDE.md), "Literature and
+  sources", the one section of that file that holds here (the Zotero collection, the sources to
+  consult before a question of convention or group theory, where each source is and how its printed
+  pages are counted, how print is read). A source cited here for the first time is added to the
+  Zotero collection as described there.

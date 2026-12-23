@@ -55,6 +55,9 @@
 //! The space, rod and layer groups have no symbols and settings here; a space group can be given by
 //! its operations.
 //!
+//! The guide, with every example in Rust, Python and TypeScript:
+//! <https://manganite.github.io/symcrys/>.
+//!
 //! The conventions of the crate (settings, symbols, axes, tolerances), with their print sources:
 //! <https://github.com/manganite/symcrys/blob/main/docs/conventions.md>.
 //!

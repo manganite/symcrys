@@ -12,9 +12,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 - The packages `symcrys` on PyPI and npm are new: they are the crate with an API in Python and in
   TypeScript, and replace the versions up to 0.17, a library of its own in TypeScript with another
-  API. Code written for those does not run with this version; `symcrys<0.18` keeps them. Their
-  source is archived at [symcrys-ts](https://github.com/manganite/symcrys-ts), their documentation
-  lies at <https://manganite.github.io/symcrys-ts/>.
+  API. Code written for those does not run with this version; `pip install "symcrys<0.18"` and
+  `npm install symcrys@0.17` keep them. Their source is archived at
+  [symcrys-ts](https://github.com/manganite/symcrys-ts), their documentation lies at
+  <https://manganite.github.io/symcrys-ts/>.
 
 ### Added
 

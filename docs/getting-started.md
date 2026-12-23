@@ -4,7 +4,8 @@
 
 The crate is on [crates.io](https://crates.io/crates/symcrys), the packages on
 [PyPI](https://pypi.org/project/symcrys/) and [npm](https://www.npmjs.com/package/symcrys). The
-versions of the packages up to 0.17 are the predecessor of these and have a different API.
+versions of the packages up to 0.17 are another library with a different API
+([documentation](https://manganite.github.io/symcrys-ts/)).
 
 `````{tab-set}
 :sync-group: language
@@ -55,7 +56,7 @@ Its standard [setting](settings.md) answers the questions asked of the group in 
 ## The npm package in a web application
 
 The entry for browsers, bundlers and CDNs fetches the WebAssembly module next to it, of about
-3 MB (1 MB gzipped), and initialises it by a top-level `await`, so that every function is
+3.4 MB (1.1 MB gzipped), and initialises it by a top-level `await`, so that every function is
 synchronous once the import has resolved; the entry for Node reads it synchronously.
 
 **Vite 8 or later** needs no configuration, in development, in the build and under vitest in Node

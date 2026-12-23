@@ -187,8 +187,8 @@ sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/ht
 The build reads the inventories of the references of Python and NumPy that its annotations link
 from `docs/_inventories/` and needs no network; with a new version of Python or NumPy to link,
 `curl -fL -o docs/_inventories/<name>.inv <base URL>/objects.inv` refreshes one, from the base URL
-of `intersphinx_mapping` in `docs/conf.py`, which names the version. CI keeps the
-build of each run as its artefact `site`; the workflow `release` publishes that of a release.
+of `intersphinx_mapping` in `docs/conf.py`, which names the version. CI keeps
+the build of each run as its artefact `site`; the workflow `release` publishes that of a release.
 
 The rules for everyone who works here, human or agent: [`AGENTS.md`](AGENTS.md); those for code and
 documentation: [`GUIDE.md`](GUIDE.md); how a release is made:

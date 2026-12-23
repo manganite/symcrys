@@ -25,11 +25,13 @@ identified as one of the 230 types.
 python -m pip install symcrys
 ```
 
-The package needs Python 3.10 or later and NumPy 2.2.6 or later. There are wheels for Linux and
-macOS (x86-64 and arm64) and for Windows (x86-64); elsewhere pip builds the package, which needs
-[Rust](https://www.rust-lang.org/tools/install) 1.88 or later.
+The package needs Python 3.10 or later and NumPy 2.2.6 or later. There are wheels for Linux with
+glibc 2.28 or later and for macOS, each on x86-64 and arm64, and for Windows on x86-64; elsewhere
+pip builds the package, which needs [Rust](https://www.rust-lang.org/tools/install) 1.88 or later.
 
-The versions up to 0.17 are the predecessor of this package and have a different API.
+The versions up to 0.17 are another library with a different API
+([documentation](https://manganite.github.io/symcrys-ts/)); `python -m pip install "symcrys<0.18"`
+keeps them.
 
 ## Example
 
