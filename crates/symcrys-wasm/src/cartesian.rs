@@ -148,7 +148,7 @@ fn kind_of_list(
         };
         return Err(Refusal::Type(format!(
             "{operation}: {} is {this}, {} {first}: the operations of a group are all of one \
-             kind: pass `timeReversal` for each of them or for none",
+             kind: pass timeReversal for each of them or for none",
             listed.entry(i),
             listed.entry(0)
         )));

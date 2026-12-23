@@ -582,10 +582,11 @@ pub(crate) fn not_written_translation_reason() -> String {
     )
 }
 
-/// The text a caller gave, in double quotes, as it was given, a combining mark on a character
-/// included (the overline of `6̅`), which `Debug` escapes. A quote, a backslash and whatever cannot
-/// be seen (a control character, a space other than U+0020, a character without width) are
-/// escaped, as Python and JavaScript write them: `\n`, `\x1b`, `\u200b`.
+/// The text a caller gave, in double quotes. Escaped is what `Debug` escapes (a quote, a backslash,
+/// a control character, a character without width), but for `'` and a mark of U+0300 to U+036F
+/// after another character (the overline of `6̅`), which stay as given. The escapes are those of
+/// Python and JavaScript, `\n`, `\x1b`, `\u200b`; beyond U+FFFF, where the two differ, that of
+/// JavaScript.
 fn quoted(input: &str) -> String {
     let mut text = String::from('"');
     for c in input.chars() {
@@ -593,7 +594,7 @@ fn quoted(input: &str) -> String {
         let escaped = c.escape_debug();
         if is_mark || c == '\'' || escaped.len() == 1 {
             text.push(c);
-        } else if escaped.len() == 2 {
+        } else if escaped.len() == 2 && c != '\0' {
             text.extend(escaped);
         } else {
             let code = u32::from(c);
@@ -1477,7 +1478,8 @@ mod tests {
             ("", r#""""#),
             ("2/m\u{200b}", r#""2/m\u200b""#),
             ("\u{feff}m\u{a0}m", r#""\ufeffm\xa0m""#),
-            ("\u{0}\u{1b}[31m", r#""\0\x1b[31m""#),
+            ("\u{0}\u{1b}[31m", r#""\x00\x1b[31m""#),
+            ("\u{0}1", r#""\x001""#),
             ("\u{305}6", r#""\u03056""#),
             ("\u{e0001}", r#""\u{e0001}""#),
         ] {
