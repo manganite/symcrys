@@ -87,25 +87,58 @@ dimensional!(
 /// What a point operation is, by the data of its Seitz symbol: its kind, its number n, its axis and
 /// its sense.
 ///
-/// ``str()`` writes the Seitz symbol, ``3+_111`` or ``m_1-10`` in space, ``4+`` or ``m_10`` in the
-/// plane, ``m_1`` on a line, with a prime for time reversal, ``2'_001``. Given by
-/// `Setting.describe_operations`, or made from its symbol, `text`, and the `dimension`, 1, 2 or 3;
-/// the symbol is read as ``str()`` writes it, with white space around it.
+/// Those of a group are given by `Setting.describe_operations`; one is also made from its symbol.
 ///
-/// Raises `ParseError` for a text that is no Seitz symbol of a point operation of the dimension,
-/// `ValueError` for a dimension other than 1, 2 and 3, and `TypeError` for a text that is no `str`,
-/// a dimension that is no `int` or one that is left out.
+/// Parameters
+/// ----------
+/// text : str
+///     The Seitz symbol, as ``str()`` writes it, with white space around it or without: ``3+_111``
+///     or ``m_1-10`` in space, ``4+`` or ``m_10`` in the plane, ``m_1`` on a line, with a prime for
+///     time reversal, ``2'_001``.
+/// dimension : int
+///     1, 2 or 3.
 ///
-/// Printed source: ITA 2016 Tables 1.4.2.1–1.4.2.5 (pp. 52–53), the Seitz symbols with the
-/// coordinates of their operations.
+/// Raises
+/// ------
+/// ParseError
+///     For a text that is no Seitz symbol of a point operation of the dimension.
+/// ValueError
+///     For a dimension other than 1, 2 and 3.
+/// TypeError
+///     For a text that is no `str`, or a dimension that is no `int` or is left out.
 ///
+/// See Also
+/// --------
+/// AffineOperationDescription : The description of an operation with a translation part.
+/// CartesianOperationDescription : That of an operation in Cartesian coordinates.
+///
+/// Notes
+/// -----
 /// Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
 ///
-/// >>> description = OperationDescription("3+_111", dimension=3)
-/// >>> description.kind, description.n, description.axis, description.sense
-/// (<OperationKind.Rotation: 'rotation'>, 3, Uvw(1, 1, 1), <Sense.Plus: 'positive'>)
-/// >>> OperationDescription("m_10", dimension=2).axis
-/// Uvw(1, 0)
+/// Examples
+/// --------
+/// What the symbol of the threefold rotation about the body diagonal of a cube says:
+///
+/// >>> from symcrys import OperationDescription
+/// >>> threefold = OperationDescription("3+_111", dimension=3)
+/// >>> str(threefold.kind), threefold.n
+/// ('rotation', 3)
+/// >>> str(threefold.axis), str(threefold.sense)
+/// ('[111]', 'positive')
+///
+/// The operations of the crystal class ``-4``, by their symbols:
+///
+/// >>> from symcrys.crystal_classes import CrystalClass
+/// >>> setting = CrystalClass("-4").standard_setting()
+/// >>> [str(d) for d in setting.describe_operations()]
+/// ['1', '2_001', '-4+_001', '-4-_001']
+///
+/// A reflection of the plane, with the normal of its line:
+///
+/// >>> str(OperationDescription("m_10", dimension=2).axis)
+/// '[10]'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -133,6 +166,17 @@ impl OperationDescription {
 
     /// The kind of the operation, a member of `OperationKind`.
     ///
+    /// Returns
+    /// -------
+    /// OperationKind
+    ///     The kind. The inversion of the plane is a rotation, by 180°, that of the line a
+    ///     reflection.
+    ///
+    /// Examples
+    /// --------
+    /// The operation 4̄ is a rotoinversion, a rotation by 90° followed by an inversion:
+    ///
+    /// >>> from symcrys import OperationDescription
     /// >>> OperationDescription("-4+_001", dimension=3).kind
     /// <OperationKind.Rotoinversion: 'rotoinversion'>
     #[getter]
@@ -143,8 +187,21 @@ impl OperationDescription {
     /// The n of a rotation n or a rotoinversion n̄; 2 for a reflection, which is the rotoinversion
     /// 2̄, and 1 for the identity and the inversion.
     ///
-    /// >>> OperationDescription("6-_001", dimension=3).n
-    /// 6
+    /// Returns
+    /// -------
+    /// int
+    ///     1, 2, 3, 4 or 6.
+    ///
+    /// Examples
+    /// --------
+    /// The numbers of a sixfold rotation, a reflection and the inversion:
+    ///
+    /// >>> from symcrys import OperationDescription
+    /// >>> for symbol in ("6-_001", "m_001", "-1"):
+    /// ...     print(symbol, OperationDescription(symbol, dimension=3).n)
+    /// 6-_001 6
+    /// m_001 2
+    /// -1 1
     #[getter]
     fn n(&self) -> u8 {
         with_dimension!(&self.0, AnyDescription, |d| d.n)
@@ -153,18 +210,53 @@ impl OperationDescription {
     /// The axis of a rotation or a rotoinversion, or the normal of a reflection, a `Uvw`; `None`
     /// for the identity and the inversion.
     ///
-    /// For an operation of a setting it is the symmetry direction along it, with the sign it has in
-    /// the printed Seitz symbol, so that at least one index is positive: ``3+_-11-1`` in the
-    /// crystal class ``m-3m``. An operation described by itself (`SymOp.describe`) belongs to no
-    /// setting; its axis is the shortest lattice vector along it whose first non-zero index is
-    /// positive. In space this is at times the opposite axis, about which the sense is the opposite
-    /// too: the same operation, ``z,-x,-y``, is then ``3-_1-11``.
+    /// Returns
+    /// -------
+    /// Uvw or None
+    ///     The direction. A rotation of the plane has a point and no axis, `None`. The normal of a
+    ///     reflection of the plane is a lattice vector perpendicular to its line, in hexagonal axes
+    ///     [12] for the line along [10].
     ///
-    /// In the plane a rotation has a point and no axis. The normal of a reflection is a lattice
-    /// vector perpendicular to its line, in hexagonal axes [12] for the line along [10].
+    /// See Also
+    /// --------
+    /// OperationDescription.sense : The sense of rotation, which refers to the sign of the axis.
     ///
-    /// >>> OperationDescription("2_1-10", dimension=3).axis
-    /// Uvw(1, -1, 0)
+    /// Notes
+    /// -----
+    /// For an operation of a setting it is the symmetry direction along it, with the sign that it
+    /// has, in space and in the plane, in the Seitz symbol of the International Tables, so that at
+    /// least one index is positive: ``3+_-11-1`` in the crystal class ``m-3m``. An operation
+    /// described by itself (`SymOp.describe`) belongs to no setting; its axis is the shortest
+    /// lattice vector along it whose first non-zero index is positive. In space this is at times
+    /// the opposite axis, about which the sense is the opposite too: the same operation,
+    /// ``z,-x,-y``, is then ``3-_1-11``.
+    ///
+    /// Examples
+    /// --------
+    /// The axis of a twofold rotation and the normal of a reflection, of the same direction:
+    ///
+    /// >>> from symcrys import OperationDescription
+    /// >>> str(OperationDescription("2_1-10", dimension=3).axis)
+    /// '[1-10]'
+    /// >>> str(OperationDescription("m_1-10", dimension=3).axis)
+    /// '[1-10]'
+    ///
+    /// A rotation of the plane has none:
+    ///
+    /// >>> OperationDescription("4+", dimension=2).axis is None
+    /// True
+    ///
+    /// The axis ``[-11-1]`` of a threefold rotation of the class ``m-3m``, and the opposite one
+    /// where the same operation is described by itself:
+    ///
+    /// >>> from symcrys import SymOp
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> setting = CrystalClass("m-3m").standard_setting()
+    /// >>> index = [str(op) for op in setting.operations()].index("z,-x,-y")
+    /// >>> str(setting.describe_operations()[index])
+    /// '3+_-11-1'
+    /// >>> str(SymOp.parse("z,-x,-y", affine=True).describe().linear)
+    /// '3-_1-11'
     #[getter]
     fn axis<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyDescription, |d| d
@@ -176,8 +268,20 @@ impl OperationDescription {
     /// The sense of a rotation or a rotoinversion with n = 3, 4 or 6, a member of `Sense`, which
     /// refers to the sign of `axis`; `None` for the others.
     ///
+    /// Returns
+    /// -------
+    /// Sense or None
+    ///     `Sense.Plus` or `Sense.Minus`, the ``+`` or ``-`` of the Seitz symbol.
+    ///
+    /// Examples
+    /// --------
+    /// The rotation by −90° about c, and a twofold rotation, which has no sense:
+    ///
+    /// >>> from symcrys import OperationDescription
     /// >>> OperationDescription("4-_001", dimension=3).sense
     /// <Sense.Minus: 'negative'>
+    /// >>> OperationDescription("2_001", dimension=3).sense is None
+    /// True
     #[getter]
     fn sense<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyDescription, |d| d
@@ -189,6 +293,16 @@ impl OperationDescription {
     /// Whether the operation is combined with time reversal; `False` for an operation of a group
     /// without time reversal.
     ///
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for a symbol with a prime.
+    ///
+    /// Examples
+    /// --------
+    /// The operation 2′ of a magnetic crystal:
+    ///
+    /// >>> from symcrys import OperationDescription
     /// >>> OperationDescription("2'_001", dimension=3).has_time_reversal
     /// True
     #[getter]
@@ -235,20 +349,46 @@ impl OperationDescription {
 /// What an operation (W, w) is: its kind, its linear part, the location of its symmetry element,
 /// and its screw or glide vector.
 ///
+/// Given by `Setting.describe_operations`, `SymOp.describe` and `AffineGroup.describe_operations`.
 /// The operation is described as it is given, not modulo the lattice: ``-x,-y`` is the rotation
 /// about 0,0, ``-x+1,-y`` the one about 1/2,0. Every field is exact and in the basis of the
-/// operation. Given by `Setting.describe_operations`, `SymOp.describe` and
-/// `AffineGroup.describe_operations`.
+/// operation.
 ///
-/// Printed source: the blocks "Symmetry operations", of the plane groups ITA 2016 Chapter 2.2
-/// (pp. 176–192), of the frieze groups ITC Vol. E (2010) Part 2 (pp. 32–38).
+/// See Also
+/// --------
+/// OperationDescription : The description of a point operation.
+/// SymmetryElement : A symmetry element of a group, with all operations about it.
 ///
+/// Notes
+/// -----
 /// Guide: <https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
 ///
-/// >>> from symcrys.frieze_groups import FriezeGroup
-/// >>> glide = FriezeGroup.P2mg.standard_setting().describe_operations()[3]
-/// >>> glide.kind, str(glide.location), list(glide.intrinsic_translation)
-/// (<AffineOperationKind.GlideReflection: 'glide reflection'>, 'x,0', [Fraction(1, 2), Fraction(0, 1)])
+/// Examples
+/// --------
+/// The operations of the plane group ``p2mg`` and where their symmetry elements lie:
+///
+/// >>> from symcrys.plane_groups import PlaneGroup
+/// >>> setting = PlaneGroup("p2mg").standard_setting()
+/// >>> for description in setting.describe_operations():
+/// ...     print(description.kind, "|", description.location)
+/// identity | None
+/// rotation | 0,0
+/// reflection | 1/4,y
+/// glide reflection | x,0
+///
+/// The glide reflection moves a point by half a period along its line:
+///
+/// >>> glide = setting.describe_operations()[3]
+/// >>> [str(component) for component in glide.intrinsic_translation]
+/// ['1/2', '0']
+///
+/// An operation of a space group, the screw rotation 4₁ about c:
+///
+/// >>> from symcrys import SymOp
+/// >>> screw = SymOp.parse("-y,x,z+1/4", affine=True).describe()
+/// >>> str(screw.kind), str(screw.linear), str(screw.location)
+/// ('screw rotation', '4+_001', '0,0,z')
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -261,13 +401,22 @@ pub(crate) struct AffineOperationDescription(AnyAffineDescription);
 impl AffineOperationDescription {
     /// The kind of the operation, a member of `AffineOperationKind`.
     ///
-    /// An operation whose screw or glide vector is a lattice vector is a screw rotation or a glide
-    /// reflection as well, such as ``-x,-y,z+1``, although its axis is one of the rotation
-    /// ``-x,-y,z``.
+    /// Returns
+    /// -------
+    /// AffineOperationKind
+    ///     The kind of the operation as it is given. One whose screw or glide vector is a lattice
+    ///     vector is a screw rotation or a glide reflection as well, such as ``-x,-y,z+1``,
+    ///     although its axis is one of the rotation ``-x,-y,z``.
+    ///
+    /// Examples
+    /// --------
+    /// The operations of the centred plane group ``cm``: a reflection, the centring translation and
+    /// their product, a glide reflection:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> PlaneGroup.P2.standard_setting().describe_operations()[1].kind
-    /// <AffineOperationKind.Rotation: 'rotation'>
+    /// >>> setting = PlaneGroup("cm").standard_setting()
+    /// >>> [str(d.kind) for d in setting.describe_operations()]
+    /// ['identity', 'reflection', 'translation', 'glide reflection']
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| d.kind.object(py))
@@ -276,13 +425,22 @@ impl AffineOperationDescription {
     /// The linear part W described as a point operation, an `OperationDescription`: the R of the
     /// Seitz symbol {R|w}.
     ///
-    /// For an operation of a setting, its axis has the sign it has in the printed Seitz symbol; for
-    /// one described by itself, the axis is the one whose first non-zero index is positive, in
-    /// space at times the opposite one (`OperationDescription.axis`).
+    /// Returns
+    /// -------
+    /// OperationDescription
+    ///     The description. For an operation of a setting of a plane or frieze group, its axis has
+    ///     the sign that it has in the Seitz symbol of the International Tables; for one described
+    ///     by itself, the axis is the one whose first non-zero index is positive, in space at times
+    ///     the opposite one (`OperationDescription.axis`).
+    ///
+    /// Examples
+    /// --------
+    /// The rotations of the plane group ``p4``:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> str(PlaneGroup.P4.standard_setting().describe_operations()[2].linear)
-    /// '4+'
+    /// >>> setting = PlaneGroup("p4").standard_setting()
+    /// >>> [str(d.linear) for d in setting.describe_operations()]
+    /// ['1', '2', '4+', '4-']
     #[getter]
     fn linear<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| {
@@ -292,9 +450,24 @@ impl AffineOperationDescription {
 
     /// The vector w of a translation, an array of `Fraction`; `None` for the other kinds.
     ///
+    /// Returns
+    /// -------
+    /// ndarray of Fraction or None
+    ///     The components along the basis vectors.
+    ///
+    /// See Also
+    /// --------
+    /// AffineOperationDescription.intrinsic_translation : The screw or glide vector.
+    ///
+    /// Examples
+    /// --------
+    /// The centring translation of the plane group ``cm``:
+    ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> list(PlaneGroup.Cm.standard_setting().describe_operations()[2].translation)
-    /// [Fraction(1, 2), Fraction(1, 2)]
+    /// >>> setting = PlaneGroup("cm").standard_setting()
+    /// >>> centring = setting.describe_operations()[2]
+    /// >>> [str(component) for component in centring.translation]
+    /// ['1/2', '1/2']
     #[getter]
     fn translation<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| optional_vector(
@@ -307,14 +480,34 @@ impl AffineOperationDescription {
     /// point, ``1/4,y`` or ``x+1/2,-x`` for a line, ``x,1/4,z`` for a plane; `None` for the
     /// identity and a translation.
     ///
-    /// It is the point or axis of a rotation, the axis of a screw rotation, the plane or line of a
-    /// reflection or a glide reflection, the axis of a rotoinversion and the point of an inversion.
-    /// On a line and in the plane the text is the printed one. In space print at times writes the
-    /// same element otherwise, ``x,x-1/4,1/8`` for ``x+1/4,x,1/8``.
+    /// Returns
+    /// -------
+    /// Coordinates or None
+    ///     The point or axis of a rotation, the axis of a screw rotation, the plane or line of a
+    ///     reflection or a glide reflection, the axis of a rotoinversion or the point of an
+    ///     inversion.
+    ///
+    /// Notes
+    /// -----
+    /// On a line and in the plane the text is that of the International Tables. In space they at
+    /// times write the same element otherwise, ``x,x-1/4,1/8`` for ``x+1/4,x,1/8``.
+    ///
+    /// Examples
+    /// --------
+    /// The last operation of the plane group ``p4gm`` is a reflection in a diagonal line through
+    /// the points 1/2, 0 and 0, 1/2:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> str(PlaneGroup.P4gm.standard_setting().describe_operations()[7].location)
+    /// >>> setting = PlaneGroup("p4gm").standard_setting()
+    /// >>> str(setting.describe_operations()[7].location)
     /// 'x+1/2,-x'
+    ///
+    /// The centre of an inversion of space at 0, 0, 1/4:
+    ///
+    /// >>> from symcrys import SymOp
+    /// >>> inversion = SymOp.parse("-x,-y,-z+1/2", affine=True)
+    /// >>> str(inversion.describe().location)
+    /// '0,0,1/4'
     #[getter]
     fn location<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| d
@@ -326,9 +519,36 @@ impl AffineOperationDescription {
     /// The screw vector of a screw rotation, along its axis, or the glide vector of a glide
     /// reflection, along its plane or line, an array of `Fraction`; `None` for the other kinds.
     ///
+    /// Returns
+    /// -------
+    /// ndarray of Fraction or None
+    ///     The components along the basis vectors.
+    ///
+    /// See Also
+    /// --------
+    /// AffineOperationDescription.translation : The vector of a translation.
+    ///
+    /// Examples
+    /// --------
+    /// The operation z + 1/2, x + 1/2, y is a rotation about a body diagonal of the cube with a
+    /// shift along it, by a third of the diagonal:
+    ///
+    /// >>> from symcrys import SymOp
+    /// >>> screw = SymOp.parse("z+1/2,x+1/2,y", affine=True).describe()
+    /// >>> str(screw.kind), str(screw.linear)
+    /// ('screw rotation', '3+_111')
+    /// >>> [str(component) for component in screw.intrinsic_translation]
+    /// ['1/3', '1/3', '1/3']
+    ///
+    /// A diagonal glide line of the plane group ``p4gm``:
+    ///
     /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> list(PlaneGroup.P4gm.standard_setting().describe_operations()[6].intrinsic_translation)
-    /// [Fraction(1, 2), Fraction(1, 2)]
+    /// >>> setting = PlaneGroup("p4gm").standard_setting()
+    /// >>> glide = setting.describe_operations()[6]
+    /// >>> str(glide.location)
+    /// 'x,x'
+    /// >>> [str(component) for component in glide.intrinsic_translation]
+    /// ['1/2', '1/2']
     #[getter]
     fn intrinsic_translation<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| optional_vector(
@@ -338,12 +558,23 @@ impl AffineOperationDescription {
     }
 
     /// The inversion point of a rotoinversion, the one point it leaves fixed, an array of
-    /// `Fraction`; `None` for the other kinds. The inversion has its point as its `location`.
+    /// `Fraction`; `None` for the other kinds.
     ///
-    /// >>> from fractions import Fraction
-    /// >>> op = SymOp([[0, 1, 0], [-1, 0, 0], [0, 0, -1]], [0, 0, Fraction(1, 2)])
-    /// >>> list(op.describe().inversion_point)
-    /// [Fraction(0, 1), Fraction(0, 1), Fraction(1, 4)]
+    /// Returns
+    /// -------
+    /// ndarray of Fraction or None
+    ///     The coordinates of the point. That of an inversion is its `location`.
+    ///
+    /// Examples
+    /// --------
+    /// The rotoinversion 4̄ about c with its inversion point at 0, 0, 1/4:
+    ///
+    /// >>> from symcrys import SymOp
+    /// >>> op = SymOp.parse("y,-x,-z+1/2", affine=True).describe()
+    /// >>> str(op.kind), str(op.location)
+    /// ('rotoinversion', '0,0,z')
+    /// >>> [str(coordinate) for coordinate in op.inversion_point]
+    /// ['0', '0', '1/4']
     #[getter]
     fn inversion_point<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| optional_vector(
@@ -356,9 +587,21 @@ impl AffineOperationDescription {
     /// shortest lattice vector along it whose first non-zero index is positive; `None` for the
     /// other kinds and for an operation of space or of a line.
     ///
-    /// >>> from symcrys.frieze_groups import FriezeGroup
-    /// >>> FriezeGroup.P2mg.standard_setting().describe_operations()[2].line_direction()
-    /// Uvw(0, 1)
+    /// Returns
+    /// -------
+    /// Uvw or None
+    ///     The direction, perpendicular to the axis of `linear`.
+    ///
+    /// Examples
+    /// --------
+    /// The mirror line of the plane group ``pm`` runs along b, its normal, in the Seitz symbol,
+    /// along a:
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> setting = PlaneGroup("pm").standard_setting()
+    /// >>> mirror = setting.describe_operations()[1]
+    /// >>> str(mirror.line_direction()), str(mirror.linear)
+    /// ('[01]', 'm_10')
     fn line_direction<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyAffineDescription, |d| d
             .line_direction()
@@ -404,15 +647,30 @@ impl AffineOperationDescription {
 /// The symmetry elements along one symmetry direction of a point group: whether a mirror is normal
 /// to it and, in space, the highest rotation and the highest rotoinversion about it.
 ///
-/// In the plane a rotation has a point and not an axis, so that only a mirror line is asked for; on
-/// a line the mirror is the point of the reflection. Given by `Setting.symbol_positions`.
+/// Given by `Setting.symbol_positions`, in the `SymbolPosition.directions` of each position. In the
+/// plane a rotation has a point and not an axis, so that only a mirror line is asked for; on a line
+/// the mirror is the point of the reflection.
 ///
+/// See Also
+/// --------
+/// SymbolPosition : The position of the symbol, with all its directions.
+///
+/// Notes
+/// -----
 /// Guide: <https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol>.
 ///
+/// Examples
+/// --------
+/// Along c, a crystal of the class ``4/mmm`` has a fourfold rotation axis with a mirror plane
+/// normal to it, the entry ``4/m`` of its symbol:
+///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> elements = CrystalClass.FourOverMmm.standard_setting().symbol_positions()[0].directions[0]
-/// >>> elements.direction(), elements.rotation(), elements.has_mirror()
-/// (Uvw(0, 0, 1), 4, True)
+/// >>> setting = CrystalClass("4/mmm").standard_setting()
+/// >>> elements = setting.symbol_positions()[0].directions[0]
+/// >>> str(elements.direction())
+/// '[001]'
+/// >>> elements.rotation(), elements.has_mirror()
+/// (4, True)
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -423,12 +681,24 @@ pub(crate) struct DirectionElements(AnyElements);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl DirectionElements {
-    /// The symmetry direction, a `Uvw`, such as [001]. Its sign has no meaning: the elements along
-    /// [-1-10] are those along [110].
+    /// The symmetry direction, a `Uvw`, such as [001].
+    ///
+    /// Returns
+    /// -------
+    /// Uvw
+    ///     The direction. Its sign has no meaning: the elements along [-1-10] are those along
+    ///     [110].
+    ///
+    /// Examples
+    /// --------
+    /// The mirrors of the plane point group ``3m`` are normal to three directions, the first set of
+    /// its symbol:
     ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> PlanePointGroup.FourMm.standard_setting().symbol_positions()[0].directions[1].direction()
-    /// Uvw(0, 1)
+    /// >>> setting = PlanePointGroup("3m").standard_setting()
+    /// >>> first = setting.symbol_positions()[0]
+    /// >>> [str(elements.direction()) for elements in first.directions]
+    /// ['[10]', '[01]', '[-1-1]']
     fn direction<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyElements, |e| Uvw::result(py, e.direction()))
     }
@@ -436,22 +706,50 @@ impl DirectionElements {
     /// Whether a mirror is normal to the direction: a mirror plane, in the plane a mirror line, on
     /// a line the point of the reflection.
     ///
-    /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> positions = PlanePointGroup.ThreeM.standard_setting().symbol_positions()
-    /// >>> positions[0].directions[0].has_mirror()
-    /// True
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for a mirror, with time reversal or without.
+    ///
+    /// Examples
+    /// --------
+    /// The class ``mm2`` has a mirror normal to a and one normal to b, but none normal to its
+    /// twofold axis c:
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> setting = CrystalClass("mm2").standard_setting()
+    /// >>> for position in setting.symbol_positions():
+    /// ...     elements = position.directions[0]
+    /// ...     print(elements.direction(), elements.has_mirror())
+    /// [100] True
+    /// [010] True
+    /// [001] False
     fn has_mirror(&self) -> bool {
         with_dimension!(&self.0, AnyElements, |e| e.has_mirror())
     }
 
     /// The highest n of a rotation about the direction, 2, 3, 4 or 6; `None` where there is none.
     ///
-    /// Raises `ValueError` for a direction of the plane or of a line, about which there is no
-    /// rotation.
+    /// Returns
+    /// -------
+    /// int or None
+    ///     The number n.
+    ///
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     For a direction of the plane or of a line, about which there is no rotation.
+    ///
+    /// Examples
+    /// --------
+    /// The axes of the class ``622`` along the first direction of each set: a sixfold one along c
+    /// and twofold ones normal to it:
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Six22.standard_setting().symbol_positions()[1].directions[0].rotation()
-    /// 2
+    /// >>> setting = CrystalClass("622").standard_setting()
+    /// >>> positions = setting.symbol_positions()
+    /// >>> [position.directions[0].rotation() for position in positions]
+    /// [6, 2, 2]
     fn rotation(&self) -> Result<Option<u8>> {
         match &self.0 {
             AnyElements::Three(e) => Ok(e.rotation()),
@@ -465,15 +763,28 @@ impl DirectionElements {
     }
 
     /// The highest n of a rotoinversion n̄ about the direction, 3, 4 or 6; `None` where there is
-    /// none. The rotoinversion 2̄ is the mirror normal to it (`has_mirror`).
+    /// none.
     ///
-    /// Raises `ValueError` for a direction of the plane or of a line, about which there is no
-    /// rotation.
+    /// Returns
+    /// -------
+    /// int or None
+    ///     The number n. The rotoinversion 2̄ is the mirror normal to the direction (`has_mirror`).
+    ///
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     For a direction of the plane or of a line, about which there is no rotation.
+    ///
+    /// Examples
+    /// --------
+    /// Along a, a crystal of the class ``-43m``, that of zinc blende, has the rotoinversion axis
+    /// 4̄, whose rotations are twofold:
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> positions = CrystalClass.Bar43M.standard_setting().symbol_positions()
-    /// >>> positions[0].directions[0].rotoinversion()
-    /// 4
+    /// >>> setting = CrystalClass("-43m").standard_setting()
+    /// >>> elements = setting.symbol_positions()[0].directions[0]
+    /// >>> elements.rotoinversion(), elements.rotation()
+    /// (4, 2)
     fn rotoinversion(&self) -> Result<Option<u8>> {
         match &self.0 {
             AnyElements::Three(e) => Ok(e.rotoinversion()),
@@ -536,13 +847,36 @@ impl DirectionElements {
 /// The full symbol ``4/m 2/m 2/m`` has the positions of [001], of [100] and [010], and of [1-10]
 /// and [110]. Given by `Setting.symbol_positions`.
 ///
-/// Printed source: ITA 2016 Table 2.1.3.1 (p. 151), the symmetry directions of every position.
+/// See Also
+/// --------
+/// Setting.full_symbol : The symbol itself.
+/// DirectionElements : The elements along one direction.
+///
+/// Notes
+/// -----
+/// The symmetry directions follow the International Tables; those of a monoclinic symbol are a, b
+/// and c, one for each position.
+///
+/// The triclinic point groups and the plane point groups ``1`` and ``2`` have no symmetry
+/// directions and so no positions. The ``1'`` at the end of the symbol of a grey magnetic point
+/// group belongs to no position.
 ///
 /// Guide: <https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#symbols>.
+///
+/// Examples
+/// --------
+/// The class ``32`` in the setting ``312``: a threefold axis along c, no symmetry along a, and
+/// twofold axes along [1-10] and the directions equivalent to it:
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> [p.symbol for p in CrystalClass.Three2.setting(2).symbol_positions()]
-/// ['3', '1', '2']
+/// >>> setting = CrystalClass("32").setting(2)
+/// >>> for position in setting.symbol_positions():
+/// ...     directions = [str(d.direction()) for d in position.directions]
+/// ...     print(position.position, position.symbol, *directions)
+/// 1 3 [001]
+/// 2 1 [100] [010] [-1-10]
+/// 3 2 [1-10] [120] [-2-10]
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
@@ -556,9 +890,20 @@ impl SymbolPosition {
     /// The number of the position, from 1; in the plane it counts the positions after the rotation
     /// point.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mmm.standard_setting().symbol_positions()[2].position
-    /// 3
+    /// Returns
+    /// -------
+    /// int
+    ///     The number.
+    ///
+    /// Examples
+    /// --------
+    /// The full symbol of the plane point group ``4mm`` has the fourfold point first, and then two
+    /// positions, of the mirror lines:
+    ///
+    /// >>> from symcrys.plane_point_groups import PlanePointGroup
+    /// >>> setting = PlanePointGroup("4mm").standard_setting()
+    /// >>> [(p.position, p.symbol) for p in setting.symbol_positions()]
+    /// [(1, 'm'), (2, 'm')]
     #[getter]
     fn position(&self) -> usize {
         with_dimension!(&self.0, AnyPosition, |p| p.position)
@@ -568,12 +913,29 @@ impl SymbolPosition {
     /// primes of time reversal, ``4'/m``; `None` where the symbol ends before it, as at the
     /// positions 2 and 3 of the class ``4``.
     ///
-    /// An entry ``1`` says that the group has no symmetry along the directions, as the last one of
-    /// ``3 2 1``.
+    /// Returns
+    /// -------
+    /// str or None
+    ///     The entry. ``1`` says that the group has no symmetry along the directions, as the last
+    ///     one of ``3 2 1``.
+    ///
+    /// Examples
+    /// --------
+    /// The entries of the class ``mm2``, of the class ``4``, whose symbol has one, and of a
+    /// magnetic point group:
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.Mm2.standard_setting().symbol_positions()[2].symbol
-    /// '2'
+    /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
+    /// >>> groups = [
+    /// ...     CrystalClass("mm2"), CrystalClass("4"),
+    /// ...     MagneticPointGroup("4'/mmm'"),
+    /// ... ]
+    /// >>> for group in groups:
+    /// ...     setting = group.standard_setting()
+    /// ...     print([p.symbol for p in setting.symbol_positions()])
+    /// ['m', 'm', '2']
+    /// ['4', None, None]
+    /// ["4'/m", '2/m', "2'/m'"]
     #[getter]
     fn symbol(&self) -> Option<&'static str> {
         with_dimension!(&self.0, AnyPosition, |p| p.symbol)
@@ -582,9 +944,21 @@ impl SymbolPosition {
     /// The symmetry directions of the position, each with the elements along it, a list of
     /// `DirectionElements`: [100], [010] and [001] for the first position of a cubic class.
     ///
+    /// Returns
+    /// -------
+    /// list of DirectionElements
+    ///     Each direction once, in one of its two senses.
+    ///
+    /// Examples
+    /// --------
+    /// The second position of the class ``m-3m``, of the entry ``-3``, has the four body diagonals
+    /// of the cube:
+    ///
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> len(CrystalClass.MBar3M.standard_setting().symbol_positions()[1].directions)
-    /// 4
+    /// >>> setting = CrystalClass("m-3m").standard_setting()
+    /// >>> diagonals = setting.symbol_positions()[1].directions
+    /// >>> [str(elements.direction()) for elements in diagonals]
+    /// ['[111]', '[1-1-1]', '[-11-1]', '[-1-11]']
     #[getter]
     fn directions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyPosition, |p| list(

@@ -184,13 +184,13 @@ Whether a point lies on a position, matrices form a group or a cell fits a group
 tolerance; without one it is the default, 10⁻⁵. What a tolerance measures depends on what is
 compared, and there are five kinds:
 
-| Kind           | Where it is asked                                                                                                                                      | What it measures                                                                                                                                                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Operations     | Cartesian matrices and the groups made of them; the matrix of a change of coordinates read from decimals                                               | the difference of a matrix entry, a number without a unit                                                                                                                                                                      |
-| Directions     | a Cartesian direction under a group of Cartesian operations                                                                                            | the distance of the unit vector from a symmetry axis or a mirror plane, which is the sine of the angle between them: 0.01 is about 0.57°                                                                                       |
-| Points         | a point in floating point under a group                                                                                                                | the difference of a lattice coordinate, in units of the cell edge: 10⁻³ is 0.01 Å along an edge of 10 Å; along a translation 0.999 and 0.001 are 0.002 apart                                                                   |
-| Metric tensors | a cell given with a group, whose operations must keep it, and which operations of a list keep a cell ([Lattices and the classifications](lattices.md)) | the relative change of the metric of the cell under an operation: about twice the relative difference of two edges that the group makes equal, and about twice the error, in radians, of an angle that it fixes at 90° or 120° |
-| Components     | a tensor given by its components, which must have its intrinsic symmetry ([Property tensors](tensors.md))                                              | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                |
+| Kind           | Where it is asked                                                                                                                                      | What it measures                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operations     | Cartesian matrices and the groups made of them; the matrix of a change of coordinates read from decimals                                               | the difference of a matrix entry, a number without a unit                                                                                                                                                                                                     |
+| Directions     | a Cartesian direction under a group of Cartesian operations                                                                                            | the distance of the unit vector from a symmetry axis or a mirror plane, which is the sine of the angle between them: 0.01 is about 0.57°                                                                                                                      |
+| Points         | a point in floating point under a group                                                                                                                | the difference of a lattice coordinate, in units of the cell edge: 10⁻³ is 0.01 Å along an edge of 10 Å; along a translation 0.999 and 0.001 are 0.002 apart                                                                                                  |
+| Metric tensors | a cell given with a group, whose operations must keep it, and which operations of a list keep a cell ([Lattices and the classifications](lattices.md)) | the relative change of the metric of the cell under an operation: about twice the relative difference of two edges that the group makes equal, or about twice the error, in radians, of an angle that it fixes at 90° or 120°, and more where several deviate |
+| Components     | a tensor given by its components, which must have its intrinsic symmetry ([Property tensors](tensors.md))                                              | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                                               |
 
 The exact measure of each kind, its bound and the reasons are stated in the conventions,
 ["Tolerances"](conventions.md#tolerances). A tolerance is used as it is given, and a difference
@@ -248,11 +248,20 @@ restrictions"](lattices.md#the-parameters-of-a-cell-and-their-restrictions)), an
 measured cell meet the restrictions only within their error. In the example two edges of a square
 cell are measured as 4.000 and 4.002, a relative difference of 5·10⁻⁴; the fourfold rotation changes
 the metric by 10⁻³, and a tolerance above that takes the cell. An angle measured as 90.1° or 120.1°
-for 90° or 120° changes it by 3.5·10⁻³, twice 0.1° in radians. The Wyckoff distances are then those
-in the cell as measured.
+for 90° or 120° changes it by 3.5·10⁻³, twice 0.1° in radians. Where several edges and angles
+deviate at once the change is larger. A tolerance of six times the largest deviation, a relative
+difference of edges or an error of an angle in radians, takes the conventional cell in space, on
+hexagonal axes for a rhombohedral lattice and with a monoclinic angle of at most 135°, and one of
+four times takes that in the plane: 7·10⁻³ for 0.1°. The Wyckoff distances are then those in the
+cell as measured.
 
 ```{example} tolerance_of_a_cell
 ```
+
+The Cartesian matrices of the operations of such a cell, those of a slightly distorted crystal,
+deviate from orthogonality by the same amount, and form a group within the same tolerance. It can be
+computed from the matrices themselves: it lies above the largest entry of |MᵀM − 1| over all
+matrices M given.
 
 ### Refused tolerances
 

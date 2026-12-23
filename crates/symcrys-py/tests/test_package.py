@@ -107,7 +107,9 @@ def documented() -> list[tuple[str, object, types.ModuleType]]:
     found: list[tuple[str, object, types.ModuleType]] = []
     for module in modules():
         found.append((module.__name__, module, module))
-        for name in getattr(module, "__all__", []):
+        # The one name that `__all__` leaves out, so that it does not hide Python's own.
+        beside = ["OverflowError"] if module is symcrys else []
+        for name in [*getattr(module, "__all__", []), *beside]:
             item = getattr(module, name)
             # An alias of a generic type (`NDArray[int64]`) is no class, though Python 3.10 says so.
             is_class = isinstance(item, type) and not isinstance(item, types.GenericAlias)
@@ -405,7 +407,9 @@ def test_the_docstring_of_a_class_describes_its_constructor() -> None:
         doc = cls.__doc__ or ""
         name = cls.__qualname__
         listed = dict(sections(cls, name)).get("Parameters", "")
-        described = [line.partition(" : ")[0] for line, _ in entries(listed, name)]
+        described = [
+            n for line, _ in entries(listed, name) for n in line.partition(" : ")[0].split(", ")
+        ]
         assert [n for n in names if f"`{n}`" not in doc and n not in described] == [], cls
         assert not names or says_what_it_raises(cls, name), cls
         checked += bool(names)

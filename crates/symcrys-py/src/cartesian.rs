@@ -144,31 +144,67 @@ where
 /// A point operation as an orthogonal matrix in Cartesian coordinates, such as an operation found
 /// in a distorted crystal, with rounding errors.
 ///
-/// The matrix acts on column vectors in a right-handed orthonormal frame. Any finite matrix is
-/// accepted; whether it is orthogonal and a crystallographic operation is checked where it is used,
-/// within the tolerance given there.
+/// The matrix acts on column vectors in a right-handed orthonormal frame, that of the caller. Any
+/// finite matrix is accepted; whether it is orthogonal and a crystallographic operation is checked
+/// where it is used, within the tolerance given there.
 ///
-/// Made from its `matrix`, a square array-like of `float` or `int` of 1, 2 or 3 rows; with a
-/// `time_reversal`, `True` or `False`, it is an operation of a magnetic group, combined with time
-/// reversal or not.
+/// Parameters
+/// ----------
+/// matrix : array_like of float or int
+///     A square matrix of 1, 2 or 3 rows. Its columns are the images of the axes.
+/// time_reversal : bool, optional
+///     For an operation of a magnetic group: whether it is combined with time reversal. Where it is
+///     not given, the operation is one of a group without time reversal.
 ///
-/// Raises `NotFiniteError` for an entry that is not finite, `ValueError` for a matrix that is not
-/// square of 1, 2 or 3 rows, `OverflowError` for an `int` that no `float` holds exactly, such as
-/// ``2**53 + 1``, and `TypeError` for an entry that is no number or a time reversal that is no
-/// `bool`.
+/// Raises
+/// ------
+/// NotFiniteError
+///     For an entry that is not finite.
+/// OverflowError
+///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+/// ValueError
+///     For a matrix that is not square of 1, 2 or 3 rows.
+/// TypeError
+///     For an entry that is no number, or a time reversal that is no `bool`.
+///
+/// See Also
+/// --------
+/// CartesianGroup : The group that a list of such operations makes.
+/// SymOp : An operation in the basis of a lattice, exact.
+/// Setting.cartesian_operations : The operations of a setting as such matrices.
+///
+/// Notes
+/// -----
+/// For annotations the class is generic over the type of the time reversal: ``CartesianOp[None]``
+/// without it, ``CartesianOp[bool]`` with it.
 ///
 /// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-frame>.
 ///
-/// >>> op = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
-/// >>> op.describe().n, op.time_reversal()
-/// (4, None)
-/// >>> CartesianOp([[-1.0]], time_reversal=True).has_time_reversal()
-/// True
-/// >>> CartesianOp([[1, 0], [0, -1]]).matrix()
-/// array([[ 1.,  0.],
-///        [ 0., -1.]])
-/// >>> CartesianOp([[1.0]], time_reversal=False).time_reversal()
-/// False
+/// Examples
+/// --------
+/// A rotation by 120° about z, written to six decimals, and what it is:
+///
+/// >>> from symcrys import CartesianOp
+/// >>> threefold = CartesianOp([[-0.5, -0.866025, 0],
+/// ...                          [0.866025, -0.5, 0],
+/// ...                          [0, 0, 1]])
+/// >>> description = threefold.describe()
+/// >>> str(description.kind), description.n, description.axis
+/// ('rotation', 3, array([0., 0., 1.]))
+///
+/// The reflection in the plane normal to z, combined with time reversal as an operation of a
+/// magnetic group:
+///
+/// >>> mirror = CartesianOp([[1, 0, 0], [0, 1, 0], [0, 0, -1]],
+/// ...                      time_reversal=True)
+/// >>> str(mirror.describe().kind), mirror.time_reversal()
+/// ('reflection', True)
+///
+/// An operation in the plane has two rows, here the rotation by 90°:
+///
+/// >>> CartesianOp([[0, -1], [1, 0]]).describe().n
+/// 4
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, generic)]
@@ -198,9 +234,27 @@ impl CartesianOp {
 
     /// The matrix, an array of `float`.
     ///
-    /// >>> CartesianOp([[0.0, 1.0], [1.0, 0.0]]).matrix()
-    /// array([[0., 1.],
-    ///        [1., 0.]])
+    /// Returns
+    /// -------
+    /// ndarray of float
+    ///     The matrix as it was given, not made orthogonal.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.exact_operations : The operations of a group made exact.
+    ///
+    /// Examples
+    /// --------
+    /// The rotation by 90° about z carries x onto y, the first column of its matrix:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> fourfold = CartesianOp([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    /// >>> fourfold.matrix()
+    /// array([[ 0., -1.,  0.],
+    ///        [ 1.,  0.,  0.],
+    ///        [ 0.,  0.,  1.]])
+    /// >>> fourfold.matrix()[:, 0]
+    /// array([0., 1., 0.])
     fn matrix<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         fn of<'py, const N: usize, T: Reversal>(
             op: &Op<N, T>,
@@ -214,9 +268,27 @@ impl CartesianOp {
     /// Whether an operation of a magnetic group is combined with time reversal; `None` for an
     /// operation of a group without time reversal.
     ///
-    /// >>> CartesianOp([[-1.0]], time_reversal=True).time_reversal()
+    /// Returns
+    /// -------
+    /// bool or None
+    ///     The value given to the constructor.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianOp.has_time_reversal : The same as a `bool`, `False` where there is none.
+    ///
+    /// Examples
+    /// --------
+    /// The inversion combined with time reversal, −1′, an operation of antiferromagnetic Cr₂O₃:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> inversion = [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]
+    /// >>> CartesianOp(inversion, time_reversal=True).time_reversal()
     /// True
-    /// >>> CartesianOp([[-1.0]]).time_reversal() is None
+    ///
+    /// The inversion as an operation of a crystal class:
+    ///
+    /// >>> CartesianOp(inversion).time_reversal() is None
     /// True
     fn time_reversal(&self) -> Option<bool> {
         fn of<const N: usize, T: Reversal>(op: &Op<N, T>) -> Option<bool> {
@@ -228,8 +300,25 @@ impl CartesianOp {
     /// Whether the operation is combined with time reversal; `False` for an operation of a group
     /// without time reversal.
     ///
-    /// >>> CartesianOp([[-1.0]]).has_time_reversal()
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for an operation combined with time reversal.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianOp.time_reversal : The same, but `None` for a group without time reversal.
+    ///
+    /// Examples
+    /// --------
+    /// A twofold rotation about z, without and with time reversal:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> twofold = [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]
+    /// >>> CartesianOp(twofold).has_time_reversal()
     /// False
+    /// >>> CartesianOp(twofold, time_reversal=True).has_time_reversal()
+    /// True
     fn has_time_reversal(&self) -> bool {
         fn of<const N: usize, T: Reversal>(op: &Op<N, T>) -> bool {
             op.has_time_reversal()
@@ -240,24 +329,63 @@ impl CartesianOp {
     /// What the operation is, its kind, its number n, its axis and its sense, within a tolerance, a
     /// `CartesianOperationDescription`.
     ///
-    /// The matrix R counts as orthogonal where every entry of ``RᵀR`` − 1 is below the `tolerance`,
-    /// 10⁻⁵ (`symcrys.EPSILON`) where it is not given. It is taken for a crystallographic operation
-    /// where its trace and its entries differ from those of that operation by less than the
-    /// tolerance times the dimension. A matrix written to six decimals is described with the
-    /// default; one written to three needs a tolerance of 10⁻². The axis, or the normal of a
-    /// reflection, is a unit vector; of its two signs it has the one with which the first component
-    /// that reaches the tolerance, in the order x, y, z, is positive.
+    /// Parameters
+    /// ----------
+    /// tolerance : float, optional
+    ///     How far the matrix may lie from an orthogonal one and from a crystallographic operation,
+    ///     above 0 and below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`); 10⁻⁵
+    ///     (`EPSILON`) where it is not given. That takes a matrix written to six decimals; one
+    ///     written to three needs 10⁻², ten units of its last decimal.
     ///
-    /// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
-    /// `NotCrystallographicError` for one that is no crystallographic operation within it, such as
-    /// a fivefold rotation, and `InvalidToleranceError` for a tolerance that is not above 0 and
-    /// below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`).
+    /// Returns
+    /// -------
+    /// CartesianOperationDescription
+    ///     The kind, the number n, the axis as a unit vector and the sense.
     ///
-    /// >>> three = CartesianOp([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]).describe()
-    /// >>> three.kind, three.n, three.sense
-    /// (<OperationKind.Rotation: 'rotation'>, 3, <Sense.Plus: 'positive'>)
-    /// >>> CartesianOp([[0.0, -1.00001], [1.0, 0.0]]).describe(tolerance=1e-4).n
-    /// 4
+    /// Raises
+    /// ------
+    /// NotOrthogonalError
+    ///     For a matrix that is not orthogonal within the tolerance.
+    /// NotCrystallographicError
+    ///     For one that is no crystallographic operation within it, such as a fivefold rotation.
+    /// InvalidToleranceError
+    ///     For a tolerance that is not above 0 and below √2/6.
+    /// TypeError
+    ///     For a tolerance that is no number.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.describe_operations : The descriptions of all operations of a group.
+    /// SymOp.describe : The description of an operation in the basis of a lattice.
+    ///
+    /// Notes
+    /// -----
+    /// The matrix R counts as orthogonal where every entry of ``RᵀR`` − 1 is below the tolerance.
+    /// It is taken for a crystallographic operation where its trace and its entries differ from
+    /// those of that operation by less than the tolerance times the dimension.
+    ///
+    /// The axis, or the normal of a reflection, is a unit vector; of its two signs it has the one
+    /// with which the first component that reaches the tolerance, in the order x, y, z, is
+    /// positive.
+    ///
+    /// Examples
+    /// --------
+    /// The cyclic permutation of the axes, a threefold rotation about the body diagonal of a cube:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> threefold = CartesianOp([[0, 0, 1], [1, 0, 0], [0, 1, 0]])
+    /// >>> description = threefold.describe()
+    /// >>> str(description.kind), description.n, str(description.sense)
+    /// ('rotation', 3, 'positive')
+    /// >>> description.axis
+    /// array([0.57735027, 0.57735027, 0.57735027])
+    ///
+    /// A rotation by 120° written to three decimals is not orthogonal within 10⁻⁵, where no
+    /// tolerance is given. Within 10⁻² it is described:
+    ///
+    /// >>> rounded = CartesianOp([[-0.5, -0.866], [0.866, -0.5]])
+    /// >>> rounded.describe(tolerance=1e-2).n
+    /// 3
     #[pyo3(signature = (*, tolerance = Keyword::default()))]
     fn describe<'py>(&self, py: Python<'py>, tolerance: Keyword<'_>) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "CartesianOp.describe";
@@ -335,11 +463,24 @@ dimensional!(
 ///
 /// Given by `CartesianOp.describe` and `CartesianGroup.describe_operations`.
 ///
-/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+/// See Also
+/// --------
+/// OperationDescription : The description in the basis of a lattice, with the axis as indices.
 ///
-/// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]], time_reversal=True).describe()
-/// >>> mirror.kind, mirror.n, mirror.axis, mirror.has_time_reversal
-/// (<OperationKind.Reflection: 'reflection'>, 2, array([0., 1.]), True)
+/// Notes
+/// -----
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+///
+/// Examples
+/// --------
+/// A matrix from another program, the reflection that exchanges x and y. The axis is the normal of
+/// the mirror plane:
+///
+/// >>> from symcrys import CartesianOp
+/// >>> mirror = CartesianOp([[0, 1, 0], [1, 0, 0], [0, 0, 1]]).describe()
+/// >>> str(mirror.kind), mirror.axis
+/// ('reflection', array([ 0.70710678, -0.70710678,  0.        ]))
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq)]
@@ -352,8 +493,21 @@ pub(crate) struct CartesianOperationDescription(AnyDescription);
 impl CartesianOperationDescription {
     /// The kind of the operation, a member of `OperationKind`.
     ///
-    /// >>> CartesianOp([[-1.0, 0.0], [0.0, -1.0]]).describe().kind
-    /// <OperationKind.Rotation: 'rotation'>
+    /// Returns
+    /// -------
+    /// OperationKind
+    ///     A rotation, a rotoinversion, a reflection, the inversion or the identity. The inversion
+    ///     of the plane is a rotation, by 180°, that of the line a reflection.
+    ///
+    /// Examples
+    /// --------
+    /// The matrix −1 is the inversion in space, and in the plane the rotation by 180°:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> space = CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, -1]])
+    /// >>> plane = CartesianOp([[-1, 0], [0, -1]])
+    /// >>> str(space.describe().kind), str(plane.describe().kind)
+    /// ('inversion', 'rotation')
     #[getter]
     fn kind<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyDescription, |d| d.kind.object(py))
@@ -362,8 +516,22 @@ impl CartesianOperationDescription {
     /// The n of a rotation n or a rotoinversion n̄; 2 for a reflection, which is the rotoinversion
     /// 2̄, and 1 for the identity and the inversion.
     ///
-    /// >>> CartesianOp([[0.0, -1.0], [1.0, 0.0]]).describe().n
-    /// 4
+    /// Returns
+    /// -------
+    /// int
+    ///     1, 2, 3, 4 or 6.
+    ///
+    /// Examples
+    /// --------
+    /// The rotation by 90° about z, and its product with the inversion, the rotoinversion 4̄:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> fourfold = CartesianOp([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    /// >>> inverted = CartesianOp([[0, 1, 0], [-1, 0, 0], [0, 0, -1]])
+    /// >>> for op in (fourfold, inverted):
+    /// ...     print(op.describe().n, op.describe().kind)
+    /// 4 rotation
+    /// 4 rotoinversion
     #[getter]
     fn n(&self) -> u8 {
         with_dimension!(&self.0, AnyDescription, |d| d.n)
@@ -372,11 +540,29 @@ impl CartesianOperationDescription {
     /// The axis of a rotation or a rotoinversion, or the normal of a reflection, as a unit vector,
     /// an array; `None` for the identity, the inversion and a rotation of the plane.
     ///
-    /// Of its two signs it has the one with which the first component that reaches the tolerance,
-    /// in the order x, y, z, is positive.
+    /// Returns
+    /// -------
+    /// ndarray of float or None
+    ///     The unit vector. Of its two signs it has the one with which the first component that
+    ///     reaches the tolerance, in the order x, y, z, is positive.
     ///
-    /// >>> CartesianOp([[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]]).describe().axis
-    /// array([1., 0., 0.])
+    /// See Also
+    /// --------
+    /// CartesianOperationDescription.sense : The sense of the rotation about this axis.
+    ///
+    /// Examples
+    /// --------
+    /// The rotation by 180° that exchanges x and y has its axis between them:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> twofold = CartesianOp([[0, 1, 0], [1, 0, 0], [0, 0, -1]])
+    /// >>> twofold.describe().axis
+    /// array([0.70710678, 0.70710678, 0.        ])
+    ///
+    /// A rotation of the plane has none:
+    ///
+    /// >>> CartesianOp([[0, -1], [1, 0]]).describe().axis is None
+    /// True
     #[getter]
     fn axis<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyDescription, |d| d
@@ -389,8 +575,25 @@ impl CartesianOperationDescription {
     /// refers to the sign of `axis`, in the plane the positive one turning x towards y; `None` for
     /// the others.
     ///
-    /// >>> CartesianOp([[0.0, 1.0], [-1.0, 0.0]]).describe().sense
+    /// Returns
+    /// -------
+    /// Sense or None
+    ///     The sense; of a rotoinversion it is that of its rotation.
+    ///
+    /// Examples
+    /// --------
+    /// Two rotations by 90° in the plane, x towards y and y towards x:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> CartesianOp([[0, -1], [1, 0]]).describe().sense
+    /// <Sense.Plus: 'positive'>
+    /// >>> CartesianOp([[0, 1], [-1, 0]]).describe().sense
     /// <Sense.Minus: 'negative'>
+    ///
+    /// A rotation by 180° has no sense:
+    ///
+    /// >>> CartesianOp([[-1, 0], [0, -1]]).describe().sense is None
+    /// True
     #[getter]
     fn sense<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         with_dimension!(&self.0, AnyDescription, |d| d
@@ -402,7 +605,19 @@ impl CartesianOperationDescription {
     /// Whether the operation is combined with time reversal; `False` for an operation of a group
     /// without time reversal.
     ///
-    /// >>> CartesianOp([[1.0]], time_reversal=True).describe().has_time_reversal
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for an operation combined with time reversal.
+    ///
+    /// Examples
+    /// --------
+    /// The twofold rotation about z combined with time reversal, 2′:
+    ///
+    /// >>> from symcrys import CartesianOp
+    /// >>> twofold = [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]
+    /// >>> op = CartesianOp(twofold, time_reversal=True)
+    /// >>> op.describe().has_time_reversal
     /// True
     #[getter]
     fn has_time_reversal(&self) -> bool {
@@ -689,40 +904,110 @@ no_group_tensors!(
 /// When it is made, the group is closed within a tolerance, and its operations are replaced by
 /// those of the nearest exact group (`exact_operations`), by which every question is answered. It
 /// is a crystallographic point group in any orientation, or a group with fivefold axes and no
-/// mirror plane normal to them, such as an icosahedral group. The group of a setting is given by
-/// `Setting.cartesian_group`.
+/// mirror plane normal to them, such as an icosahedral group.
 ///
-/// Made from its generators, or from all of its operations: `operations` is a sequence of
-/// `CartesianOp` of one dimension, all without or all with time reversal. Two matrices are the same
-/// operation where no entry differs by the `tolerance` or more, 10⁻⁵ (`symcrys.EPSILON`) where it
-/// is not given, with which matrices written to six decimals pass in every orientation; those
-/// written to three need one of 10⁻². Where the list holds every operation of the group once, the
-/// elements (`exact_operations`) keep its order, and so do the indices of a site symmetry or an
-/// orbit. Otherwise the elements are the identity, the operations of the list that are new, and
-/// then their products. Two groups are not compared: ``==`` is true for the same object only.
+/// Parameters
+/// ----------
+/// operations : sequence of CartesianOp
+///     Operations of one dimension, one or more, all without or all with time reversal: all
+///     operations of the group, or some that generate it.
+/// tolerance : float, optional
+///     The difference of an entry below which two matrices are the same operation, above 0 and
+///     below √2/6 ≈ 0.236 (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`); 10⁻⁵ (`EPSILON`) where
+///     it is not given. That takes matrices written to six decimals in every orientation; those
+///     written to three need 10⁻². For the operations of a distorted crystal it lies above the
+///     largest entry of ``|MᵀM − 1|`` over the matrices M given. Six times the largest deviation of
+///     the conventional cell is enough, on hexagonal axes for a rhombohedral lattice and for a
+///     monoclinic angle of at most 135°: the relative difference of two edges that are equal in the
+///     ideal crystal, or the deviation of an angle from its ideal value, in radians, which gives
+///     0.053 for half a degree. Where a single edge or angle deviates, less than half of that is.
 ///
-/// Raises `NotOrthogonalError` for a matrix that is not orthogonal within the tolerance,
-/// `NotCrystallographicOrderError` for an operation, given or generated, whose rotation part has an
-/// order other than 1 to 6: a rotation by 360°/7, the rotoinversion 8̄, or a fivefold rotation
-/// combined with the reflection in the plane normal to it, `OrderExceededError` for a group of more
-/// than 240 elements, as matrices with errors too large for the tolerance or a rotation by a very
-/// small angle generate it, `NoGroupWithinError` where no exact group lies near the operations,
-/// `InvalidToleranceError` for a tolerance that is not above 0 and below √2/6 ≈ 0.236
-/// (`symcrys.tolerances.OPERATIONS_TOLERANCE_BOUND`), `ValueError` for an empty list, which gives
-/// no dimension, or operations of different dimensions, and `TypeError` for a value that is no
-/// sequence of `CartesianOp` or operations both without and with time reversal. The rotation part
-/// of an improper operation is its product with the inversion (a reflection of the plane counts as
-/// order 2).
+/// Raises
+/// ------
+/// NotOrthogonalError
+///     For a matrix that is not orthogonal within the tolerance.
+/// NotCrystallographicOrderError
+///     For an operation, given or generated, whose rotation part has an order other than 1 to 6: a
+///     rotation by 360°/7, the rotoinversion 8̄, or a fivefold rotation combined with the
+///     reflection in the plane normal to it.
+/// OrderExceededError
+///     For a group of more than 240 elements, as matrices with errors too large for the tolerance
+///     or a rotation by a very small angle generate it.
+/// NoGroupWithinError
+///     Where no exact group lies near the operations.
+/// InvalidToleranceError
+///     For a tolerance that is not above 0 and below √2/6.
+/// ValueError
+///     For an empty list, which gives no dimension, or for operations of different dimensions.
+/// TypeError
+///     For a value that is no sequence of `CartesianOp`, for operations both without and with time
+///     reversal, or for a tolerance that is no number.
+///
+/// See Also
+/// --------
+/// AffineGroup : A group with translations, in the basis of its lattice.
+/// Setting.cartesian_group : The group of a setting, whose operations are exact.
+///
+/// Notes
+/// -----
+/// The errors of the entries add up in the products by which the group is checked, so that a
+/// tolerance of one unit of the last decimal is often too small. Ten units leave room for them.
+///
+/// Where the list holds every operation of the group once, the elements (`exact_operations`) keep
+/// its order, and so do the indices of a site symmetry or an orbit. Otherwise the identity comes
+/// first, then the operations of the list, each that is new followed by the products that it adds.
+///
+/// The rotation part of an improper operation is its product with the inversion; a reflection of
+/// the plane counts as order 2.
+///
+/// Two groups are not compared: ``==`` is true for the same object only. For annotations the class
+/// is generic over the type of the time reversal: ``CartesianGroup[None]`` without it,
+/// ``CartesianGroup[bool]`` with it.
 ///
 /// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#tolerances>.
 ///
-/// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
-/// >>> len(group.exact_operations()), group.point_group().key()
-/// (4, <PlanePointGroup.Four: '4'>)
-/// >>> mirror = CartesianOp([[1.0, 0.0], [0.0, -1.0]])
-/// >>> four = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
-/// >>> CartesianGroup([four, mirror]).point_group().key()
-/// <PlanePointGroup.FourMm: '4mm'>
+/// Examples
+/// --------
+/// A threefold rotation about z and a twofold rotation about x, written to six decimals. They
+/// generate six operations, those of the crystal class ``32`` with its axes as in the setting
+/// ``321``:
+///
+/// >>> from symcrys import CartesianGroup, CartesianOp
+/// >>> threefold = CartesianOp([[-0.5, -0.866025, 0],
+/// ...                          [0.866025, -0.5, 0],
+/// ...                          [0, 0, 1]])
+/// >>> twofold = CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+/// >>> group = CartesianGroup([threefold, twofold])
+/// >>> len(group.exact_operations())
+/// 6
+/// >>> found = group.point_group()
+/// >>> str(found.key()), found.setting().symbol()
+/// ('32', '321')
+///
+/// A distorted crystal: two edges at a right angle, 4.00 and 4.02 Å long, which a rotation by 90°
+/// exchanges. In Cartesian coordinates the matrix is not quite orthogonal, and is refused within
+/// 10⁻⁵. A tolerance somewhat above twice the relative difference of the edges, 0.01, takes it for
+/// the fourfold rotation, and the group tells how far its entries are from it:
+///
+/// >>> a, b = 4.00, 4.02
+/// >>> found = CartesianOp([[0, -a / b, 0], [b / a, 0, 0], [0, 0, 1]])
+/// >>> group = CartesianGroup([found], tolerance=0.02)
+/// >>> str(group.point_group().key()), round(group.max_deviation(), 4)
+/// ('4', 0.005)
+///
+/// The magnetic point group of antiferromagnetic Cr₂O₃, from the same two rotations without time
+/// reversal and the inversion combined with it. It allows the linear magnetoelectric effect:
+///
+/// >>> rotations = [threefold.matrix(), twofold.matrix()]
+/// >>> operations = [CartesianOp(m, time_reversal=False) for m in rotations]
+/// >>> inversion = [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]
+/// >>> operations.append(CartesianOp(inversion, time_reversal=True))
+/// >>> magnetic = CartesianGroup(operations)
+/// >>> str(magnetic.point_group().key())
+/// "-3'm'"
+/// >>> [str(p) for p in magnetic.allowed_properties()]
+/// ['magnetoelectric']
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -782,9 +1067,23 @@ impl CartesianGroup {
     /// The operations from which the group was made, as they were given; for the group of a setting
     /// its Cartesian operations.
     ///
-    /// >>> four = CartesianOp([[0.0, -1.0], [1.0, 0.0]])
-    /// >>> CartesianGroup([four]).operations() == [four]
-    /// True
+    /// Returns
+    /// -------
+    /// list of CartesianOp
+    ///     The list of the constructor, in its order, with the entries as they were given.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.exact_operations : All operations of the group, made exact.
+    ///
+    /// Examples
+    /// --------
+    /// A list of one generator stays as it is, while the group has four operations:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> group = CartesianGroup([CartesianOp([[0, -1], [1, 0]])])
+    /// >>> len(group.operations()), len(group.exact_operations())
+    /// (1, 4)
     fn operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         fn of<'py, const N: usize, T: Reversal>(
             g: &Group<N, T>,
@@ -802,10 +1101,33 @@ impl CartesianGroup {
     /// refer.
     ///
     /// They stand in the order of the list from which the group was made where that is the whole
-    /// group, and otherwise as the class states.
+    /// group. Otherwise the identity comes first, then the operations of the list, each that is new
+    /// followed by the products that it adds.
     ///
-    /// >>> [op.matrix().tolist() for op in CartesianGroup([CartesianOp([[-1.0]])]).exact_operations()]
-    /// [[[1.0]], [[-1.0]]]
+    /// Returns
+    /// -------
+    /// list of CartesianOp
+    ///     The operations, orthogonal and closed under products to rounding.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.max_deviation : How far the operations given lie from them.
+    ///
+    /// Examples
+    /// --------
+    /// A threefold rotation written to three decimals. In the exact group 0.866 has become √3/2:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> threefold = CartesianOp([[-0.5, -0.866], [0.866, -0.5]])
+    /// >>> group = CartesianGroup([threefold], tolerance=1e-2)
+    /// >>> for op in group.exact_operations():
+    /// ...     print(op.matrix())
+    /// [[1. 0.]
+    ///  [0. 1.]]
+    /// [[-0.5       -0.8660254]
+    ///  [ 0.8660254 -0.5      ]]
+    /// [[-0.5        0.8660254]
+    ///  [-0.8660254 -0.5      ]]
     fn exact_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         fn of<'py, const N: usize, T: Reversal>(
             g: &Group<N, T>,
@@ -824,8 +1146,27 @@ impl CartesianGroup {
     ///
     /// Where the list does not hold the whole group, the products of its operations count as well.
     ///
-    /// >>> CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 1e-9]])]).max_deviation() < 1e-8
-    /// True
+    /// Returns
+    /// -------
+    /// float
+    ///     The difference: for the operations of a distorted crystal a measure of the distortion,
+    ///     for rounded matrices of the size of the rounding.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.operator_deviation : The largest deviation of a direction.
+    ///
+    /// Examples
+    /// --------
+    /// The operation that exchanges two edges of 4.00 and 4.02 Å of a slightly distorted tetragonal
+    /// crystal, whose lengths differ by half a percent:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> a, b = 4.00, 4.02
+    /// >>> found = CartesianOp([[0, -a / b, 0], [b / a, 0, 0], [0, 0, 1]])
+    /// >>> group = CartesianGroup([found], tolerance=0.02)
+    /// >>> round(group.max_deviation(), 4)
+    /// 0.005
     fn max_deviation(&self) -> f64 {
         fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> f64 {
             g.max_deviation()
@@ -838,8 +1179,30 @@ impl CartesianGroup {
     ///
     /// It is the least tolerance for directions that the group accepts (`site_symmetry`).
     ///
-    /// >>> CartesianGroup([CartesianOp([[-1.0]])]).operator_deviation()
-    /// 0.0
+    /// Returns
+    /// -------
+    /// float
+    ///     The distance, 0 for exact matrices up to rounding.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.max_deviation : The largest difference of an entry.
+    ///
+    /// Examples
+    /// --------
+    /// A threefold rotation written to three decimals, 0.866 for √3/2. The deviation is above 10⁻⁵,
+    /// so that the group needs a tolerance for a direction:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> threefold = CartesianOp([[-0.5, -0.866, 0],
+    /// ...                          [0.866, -0.5, 0],
+    /// ...                          [0, 0, 1]])
+    /// >>> group = CartesianGroup([threefold], tolerance=1e-2)
+    /// >>> print(f"{group.operator_deviation():.1e}")
+    /// 2.5e-05
+    /// >>> axis = group.site_symmetry([0, 0, 1], tolerance=1e-3)
+    /// >>> len(axis.operations)
+    /// 3
     fn operator_deviation(&self) -> f64 {
         fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> f64 {
             g.operator_deviation()
@@ -852,11 +1215,23 @@ impl CartesianGroup {
     ///
     /// Made again from its `operations` within it, the group is the same.
     ///
-    /// >>> three = CartesianOp([[-0.5, -0.866, 0.0], [0.866, -0.5, 0.0], [0.0, 0.0, 1.0]])
-    /// >>> CartesianGroup([three], tolerance=1e-3).tolerance()
-    /// 0.001
-    /// >>> CartesianGroup([CartesianOp([[-1.0]])]).tolerance() == EPSILON
-    /// True
+    /// Returns
+    /// -------
+    /// float
+    ///     The tolerance for the entries of the operations, not that for directions.
+    ///
+    /// Examples
+    /// --------
+    /// A group of matrices written to three decimals, and that of a crystal class:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> threefold = CartesianOp([[-0.5, -0.866], [0.866, -0.5]])
+    /// >>> CartesianGroup([threefold], tolerance=1e-2).tolerance()
+    /// 0.01
+    /// >>> group = CrystalClass("32").standard_setting().cartesian_group()
+    /// >>> group.tolerance()
+    /// 1e-05
     fn tolerance(&self) -> f64 {
         fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> f64 {
             g.tolerance().value()
@@ -867,14 +1242,37 @@ impl CartesianGroup {
     /// What each operation from which the group was made is, in its order: the kind, the number n,
     /// the axis and the sense of its exact operation, a `CartesianOperationDescription`.
     ///
-    /// The first component of an axis that reaches the tolerance of the group is positive.
+    /// Returns
+    /// -------
+    /// list of CartesianOperationDescription
+    ///     One description for each of `operations`, not for the operations that they generate. The
+    ///     first component of an axis that reaches the tolerance of the group is positive.
     ///
-    /// Raises `NotCrystallographicError` for a fivefold rotation, or one combined with the
-    /// inversion, among the operations given.
+    /// Raises
+    /// ------
+    /// NotCrystallographicError
+    ///     For a fivefold rotation, or one combined with the inversion, among the operations given.
     ///
-    /// >>> group = CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])])
-    /// >>> [(d.kind.name, d.n) for d in group.describe_operations()]
-    /// [('Rotation', 4)]
+    /// See Also
+    /// --------
+    /// CartesianOp.describe : The description of one operation, by itself.
+    ///
+    /// Examples
+    /// --------
+    /// Matrices from another program, written to six decimals: a rotation by 120° about z and a
+    /// reflection:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> group = CartesianGroup([
+    /// ...     CartesianOp([[-0.5, -0.866025, 0],
+    /// ...                  [0.866025, -0.5, 0],
+    /// ...                  [0, 0, 1]]),
+    /// ...     CartesianOp([[-1, 0, 0], [0, 1, 0], [0, 0, 1]]),
+    /// ... ])
+    /// >>> for d in group.describe_operations():
+    /// ...     print(d.kind, d.n, d.axis.round(3))
+    /// rotation 3 [0. 0. 1.]
+    /// reflection 2 [1. 0. 0.]
     fn describe_operations<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         const OPERATION: &str = "CartesianGroup.describe_operations";
         fn of<'py, const N: usize, T: Reversal>(
@@ -895,8 +1293,23 @@ impl CartesianGroup {
     /// Whether the group contains the inversion without time reversal; the inversion of the plane
     /// is the rotation 2, that of a line the reflection.
     ///
-    /// >>> CartesianGroup([CartesianOp([[-1.0, 0.0], [0.0, -1.0]])]).is_centrosymmetric()
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for a centrosymmetric group.
+    ///
+    /// Examples
+    /// --------
+    /// The inversion of a crystal class, and the inversion combined with time reversal, −1′, which
+    /// does not count:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> inversion = [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]
+    /// >>> CartesianGroup([CartesianOp(inversion)]).is_centrosymmetric()
     /// True
+    /// >>> combined = CartesianOp(inversion, time_reversal=True)
+    /// >>> CartesianGroup([combined]).is_centrosymmetric()
+    /// False
     fn is_centrosymmetric(&self) -> bool {
         fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> bool {
             g.is_centrosymmetric()
@@ -909,8 +1322,31 @@ impl CartesianGroup {
     ///
     /// Time reversal plays no role, as it changes no direction.
     ///
-    /// >>> CartesianGroup([CartesianOp([[1.0, 0.0], [0.0, -1.0]])]).is_polar()
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for a polar group.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.tensor_form : Where a polarization can lie, as the form of a polar vector.
+    ///
+    /// Examples
+    /// --------
+    /// A fourfold rotation about z and the reflection normal to x, the symmetry of tetragonal
+    /// BaTiO₃, leave the direction z unchanged:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> fourfold = CartesianOp([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    /// >>> mirror = CartesianOp([[-1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    /// >>> CartesianGroup([fourfold, mirror]).is_polar()
     /// True
+    ///
+    /// With a twofold rotation about x in place of the reflection, no direction is left:
+    ///
+    /// >>> twofold = CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+    /// >>> CartesianGroup([fourfold, twofold]).is_polar()
+    /// False
     fn is_polar(&self) -> bool {
         fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> bool {
             g.is_polar()
@@ -921,8 +1357,29 @@ impl CartesianGroup {
     /// Whether the group contains rotations only, so that its crystals can occur in a right- and a
     /// left-handed form. Time reversal plays no role.
     ///
-    /// >>> CartesianGroup([CartesianOp([[0.0, -1.0], [1.0, 0.0]])]).is_enantiomorphic()
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` for a group of rotations.
+    ///
+    /// Examples
+    /// --------
+    /// A threefold rotation about z and a twofold rotation about x, the point group of quartz,
+    /// which has right- and left-handed crystals:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> threefold = CartesianOp([[-0.5, -0.866025, 0],
+    /// ...                          [0.866025, -0.5, 0],
+    /// ...                          [0, 0, 1]])
+    /// >>> twofold = CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+    /// >>> CartesianGroup([threefold, twofold]).is_enantiomorphic()
     /// True
+    ///
+    /// A mirror plane excludes them:
+    ///
+    /// >>> mirror = CartesianOp([[-1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    /// >>> CartesianGroup([threefold, mirror]).is_enantiomorphic()
+    /// False
     fn is_enantiomorphic(&self) -> bool {
         fn of<const N: usize, T: Reversal>(g: &Group<N, T>) -> bool {
             g.is_enantiomorphic()
@@ -937,15 +1394,50 @@ impl CartesianGroup {
     /// point group of the line. One with it is a magnetic point group, of space only, a white one
     /// where no operation is combined with time reversal.
     ///
-    /// Raises `ValueError` for a group with time reversal of the plane or of a line: the package
-    /// has no magnetic point groups of them.
+    /// Returns
+    /// -------
+    /// CartesianIdentified or None
+    ///     The point group and how it lies in the frame of the operations.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.FourMm.standard_setting().cartesian_group().point_group().key()
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     For a group with time reversal of the plane or of a line: the package has no magnetic
+    ///     point groups of them.
+    ///
+    /// See Also
+    /// --------
+    /// AffineGroup.point_group : The point group of operations in the basis of a lattice.
+    ///
+    /// Examples
+    /// --------
+    /// A rotation by 90° about z and the reflection normal to x generate the crystal class of
+    /// tetragonal BaTiO₃:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> fourfold = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+    /// >>> mirror = [[-1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    /// >>> group = CartesianGroup([CartesianOp(fourfold), CartesianOp(mirror)])
+    /// >>> group.point_group().key()
     /// <CrystalClass.FourMm: '4mm'>
-    /// >>> two = CartesianOp([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]], time_reversal=True)
-    /// >>> CartesianGroup([two]).point_group().key()
-    /// <MagneticPointGroup.TwoP: "2'">
+    ///
+    /// The same matrices as operations of a magnetic group, the reflection combined with time
+    /// reversal. This group allows a magnetization along z:
+    ///
+    /// >>> group = CartesianGroup([
+    /// ...     CartesianOp(fourfold, time_reversal=False),
+    /// ...     CartesianOp(mirror, time_reversal=True),
+    /// ... ])
+    /// >>> group.point_group().key()
+    /// <MagneticPointGroup.FourMPMP: "4m'm'">
+    ///
+    /// A fivefold rotation makes a group, but no crystallographic point group:
+    ///
+    /// >>> from math import cos, pi, sin
+    /// >>> c, s = cos(2 * pi / 5), sin(2 * pi / 5)
+    /// >>> fivefold = CartesianGroup([CartesianOp([[c, -s], [s, c]])])
+    /// >>> len(fivefold.exact_operations()), fivefold.point_group() is None
+    /// (5, True)
     fn point_group<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         const OPERATION: &str = "CartesianGroup.point_group";
         fn of<'py, const N: usize, T: Identifies<N>>(
@@ -960,30 +1452,82 @@ impl CartesianGroup {
     /// The site symmetry of a direction in Cartesian coordinates, such as the normal of a surface:
     /// the operations of the group that leave it unchanged, within a tolerance.
     ///
-    /// The `direction` is any vector that is not zero, an array-like of `float` or `int`; its
-    /// length plays no role. It lies on a rotation axis or a mirror plane where the distance of its
-    /// unit vector from it is below the `tolerance`, 10⁻⁵ (`symcrys.EPSILON`) where it is not
-    /// given, 0.001 for an angle of about 0.06°. It is set onto the axis or plane, of several onto
-    /// the one that the most operations leave unchanged, and of equal ones onto the nearest; the
-    /// site is the unit vector there. The indices are those of `exact_operations`. Time reversal
-    /// changes no direction.
+    /// Parameters
+    /// ----------
+    /// direction : array_like of float or int
+    ///     Any vector that is not zero, of the dimension of the group; its length plays no role.
+    /// tolerance : float, optional
+    ///     The distance of the unit vector of the direction from a rotation axis or a mirror plane
+    ///     below which it lies on it, the sine of the angle between them, 0.001 for an angle of
+    ///     about 0.06°. It is above 0 and below 1
+    ///     (`symcrys.tolerances.DIRECTIONS_TOLERANCE_BOUND`), and not below `operator_deviation`;
+    ///     10⁻⁵ (`EPSILON`) where it is not given. For a measured direction it lies above the sine
+    ///     of the angle by which it can be wrong: 0.009 for half a degree.
     ///
-    /// Do not pass the resulting `site` again with this tolerance: it may lie near a further
-    /// element and be moved once more.
+    /// Returns
+    /// -------
+    /// SiteSymmetry
+    ///     The unit vector on the axis or plane, the operations that leave it unchanged by their
+    ///     indices in `exact_operations`, the group they form, and the multiplicity.
     ///
-    /// Raises `ZeroVectorError` for the zero vector, `NotFiniteError` for a component that is not
-    /// finite, `ToleranceBelowDeviationError` for a tolerance below `operator_deviation`, by which
-    /// the operations given move a direction otherwise than the exact ones, `InvalidToleranceError`
-    /// for a tolerance that is not above 0 and below 1
-    /// (`symcrys.tolerances.DIRECTIONS_TOLERANCE_BOUND`), `ValueError` for a direction of another
-    /// dimension, `OverflowError` for an `int` that no `float` holds exactly, such as
-    /// ``2**53 + 1``, and `TypeError` for a direction that is no array-like of numbers.
+    /// Raises
+    /// ------
+    /// ZeroVectorError
+    ///     For the zero vector.
+    /// NotFiniteError
+    ///     For a component that is not finite.
+    /// InvalidToleranceError
+    ///     For a tolerance that is not above 0 and below 1.
+    /// ToleranceBelowDeviationError
+    ///     For a tolerance below `operator_deviation`, by which the operations given move a
+    ///     direction otherwise than the exact ones, also where the tolerance is not given and 10⁻⁵
+    ///     is below it.
+    /// OverflowError
+    ///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+    /// ValueError
+    ///     For a direction of another dimension or shape.
+    /// TypeError
+    ///     For a direction that is no array-like of numbers, or a tolerance that is no number.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> group = CrystalClass.Mmm.standard_setting().cartesian_group()
-    /// >>> site = group.site_symmetry([1e-6, 0.0, 1.0])
-    /// >>> site.operations, site.multiplicity, site.site
-    /// ([0, 1, 6, 7], 2, array([0., 0., 1.]))
+    /// See Also
+    /// --------
+    /// CartesianGroup.orbit : The equivalent directions.
+    /// Setting.site_symmetry : The site symmetry of a lattice direction, exact.
+    ///
+    /// Notes
+    /// -----
+    /// The direction is set onto the axis or plane near it, of several onto the one that the most
+    /// operations leave unchanged, and of equal ones onto the nearest; the site is the unit vector
+    /// there. Do not pass the resulting `SiteSymmetry.site` again with this tolerance: it may lie
+    /// near a further element and be moved once more.
+    ///
+    /// Time reversal changes no direction.
+    ///
+    /// Examples
+    /// --------
+    /// The normal of a surface, measured to about half a degree on a crystal of the class ``4mm``
+    /// with its fourfold axis along z. Within 10⁻⁵, where no tolerance is given, the direction is a
+    /// general one. Within 0.01 it is the fourfold axis, and the surface has the full symmetry of
+    /// the class:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> group = CartesianGroup([
+    /// ...     CartesianOp([[0, -1, 0], [1, 0, 0], [0, 0, 1]]),
+    /// ...     CartesianOp([[-1, 0, 0], [0, 1, 0], [0, 0, 1]]),
+    /// ... ])
+    /// >>> normal = [0.005, 0.002, 1]
+    /// >>> group.site_symmetry(normal).multiplicity
+    /// 8
+    /// >>> site = group.site_symmetry(normal, tolerance=0.01)
+    /// >>> str(site.point_group().key()), site.multiplicity, site.site
+    /// ('4mm', 1, array([0., 0., 1.]))
+    ///
+    /// A direction between x and y lies on a mirror plane, and is one of four equivalent
+    /// directions:
+    ///
+    /// >>> site = group.site_symmetry([1, 1, 0])
+    /// >>> str(site.point_group().key()), site.multiplicity
+    /// ('m', 4)
     #[pyo3(signature = (direction, *, tolerance = Keyword::default()))]
     fn site_symmetry<'py>(
         &self,
@@ -1021,17 +1565,60 @@ impl CartesianGroup {
     /// The orbit of a direction in Cartesian coordinates: all directions that the group makes of
     /// it, as unit vectors, each with the operations that carry the direction onto it.
     ///
-    /// The `direction` and the `tolerance` are those of `site_symmetry`. The direction is first set
-    /// onto its symmetry element. The orbit is in the order in which `exact_operations` first reach
-    /// its directions, so that the direction given is the first where the identity is the first
-    /// operation.
+    /// Parameters
+    /// ----------
+    /// direction : array_like of float or int
+    ///     Any vector that is not zero, of the dimension of the group, as `site_symmetry` takes it.
+    /// tolerance : float, optional
+    ///     The distance from a rotation axis or a mirror plane below which the direction is first
+    ///     set onto it, above 0 and below 1, and not below `operator_deviation`, as in
+    ///     `site_symmetry`; 10⁻⁵ (`EPSILON`) where it is not given.
     ///
-    /// Raises the errors of `site_symmetry`.
+    /// Returns
+    /// -------
+    /// list of OrbitEntry
+    ///     The unit vectors, in the order in which `exact_operations` first reach them, so that the
+    ///     direction given is the first where the identity is the first operation. The indices of
+    ///     the operations are those of `exact_operations`.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> orbit = CrystalClass.FourMm.standard_setting().cartesian_group().orbit([1.0, 0.0, 0.0])
-    /// >>> [entry.image.tolist() for entry in orbit]
-    /// [[1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0]]
+    /// Raises
+    /// ------
+    /// ZeroVectorError
+    ///     For the zero vector.
+    /// NotFiniteError
+    ///     For a component that is not finite.
+    /// InvalidToleranceError
+    ///     For a tolerance that is not above 0 and below 1.
+    /// ToleranceBelowDeviationError
+    ///     For a tolerance below `operator_deviation`, also where it is not given and 10⁻⁵ is below
+    ///     it.
+    /// OverflowError
+    ///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+    /// ValueError
+    ///     For a direction of another dimension or shape.
+    /// TypeError
+    ///     For a direction that is no array-like of numbers, or a tolerance that is no number.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.site_symmetry : The operations that leave the direction unchanged.
+    ///
+    /// Examples
+    /// --------
+    /// The directions equivalent to x in the crystal class ``32``, whose twofold axes lie at 120°
+    /// to each other. The twofold axes are polar, so that −x is not among them:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> threefold = CartesianOp([[-0.5, -0.866025, 0],
+    /// ...                          [0.866025, -0.5, 0],
+    /// ...                          [0, 0, 1]])
+    /// >>> twofold = CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+    /// >>> group = CartesianGroup([threefold, twofold])
+    /// >>> for entry in group.orbit([1, 0, 0]):
+    /// ...     print(*entry.image.round(3))
+    /// 1.0 0.0 0.0
+    /// -0.5 0.866 0.0
+    /// -0.5 -0.866 0.0
     #[pyo3(signature = (direction, *, tolerance = Keyword::default()))]
     fn orbit<'py>(
         &self,
@@ -1065,16 +1652,63 @@ impl CartesianGroup {
     /// The form of a property tensor under the group, in the frame of its operations, a
     /// `TensorForm`: which components vanish, and which depend on others.
     ///
-    /// A group without time reversal takes a `TensorSpec`; one with it a `MagneticTensorSpec`,
-    /// whose time-odd tensor changes sign under an operation combined with time reversal.
+    /// Parameters
+    /// ----------
+    /// spec : TensorSpec or MagneticTensorSpec
+    ///     The kind of the tensor: a `TensorSpec` for a group without time reversal; for one with
+    ///     it a `MagneticTensorSpec`, whose time-odd tensor changes sign under an operation
+    ///     combined with time reversal. A named property gives its own, `TensorProperty.spec` and
+    ///     `MagneticTensorProperty.spec`.
     ///
-    /// Raises `FormUnresolvedError` where the operations deviate too much from the exact group to
-    /// tell which components are independent, `ValueError` for a group of the plane or of a line,
-    /// and `TypeError` for a specification of the other kind or a value that is no specification.
+    /// Returns
+    /// -------
+    /// TensorForm
+    ///     The independent components and how the others follow from them.
     ///
-    /// >>> two = CartesianOp([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]], time_reversal=True)
-    /// >>> CartesianGroup([two]).tensor_form(MagneticTensorProperty.Ferromagnetic.spec()).parameters()
-    /// [[0], [1]]
+    /// Raises
+    /// ------
+    /// FormUnresolvedError
+    ///     Where the operations deviate too much from the exact group to tell which components are
+    ///     independent.
+    /// ValueError
+    ///     For a group of the plane or of a line.
+    /// TypeError
+    ///     For a specification of the other kind, or a value that is no specification.
+    ///
+    /// See Also
+    /// --------
+    /// Setting.tensor_form : The form under a point group in the frame of its setting.
+    ///
+    /// Notes
+    /// -----
+    /// The entries of the form carry the rounding of the matrices from which the group was made.
+    /// Matrices given to more digits, or computed, give a form to more digits.
+    ///
+    /// Examples
+    /// --------
+    /// Tetragonal BaTiO₃, class ``4mm``, mounted with its fourfold axis along x of the laboratory.
+    /// In this frame the spontaneous polarization lies along x:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp, TensorProperty
+    /// >>> group = CartesianGroup([
+    /// ...     CartesianOp([[1, 0, 0], [0, 0, -1], [0, 1, 0]]),
+    /// ...     CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+    /// ... ])
+    /// >>> str(group.point_group().key())
+    /// '4mm'
+    /// >>> group.tensor_form(TensorProperty.Pyroelectric.spec()).basis()
+    /// array([[1., 0., 0.]])
+    ///
+    /// A magnetic group: a twofold rotation about z combined with time reversal, 2′, reverses a
+    /// magnetization along z and allows one in the plane of x and y:
+    ///
+    /// >>> from symcrys import MagneticTensorProperty
+    /// >>> twofold = CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
+    /// ...                       time_reversal=True)
+    /// >>> magnetization = MagneticTensorProperty.Ferromagnetic.spec()
+    /// >>> CartesianGroup([twofold]).tensor_form(magnetization).basis()
+    /// array([[1., 0., 0.],
+    ///        [0., 1., 0.]])
     fn tensor_form<'py>(
         &self,
         py: Python<'py>,
@@ -1092,15 +1726,43 @@ impl CartesianGroup {
 
     /// Whether the group allows a tensor property: a tensor of its kind that is not zero.
     ///
-    /// The `property` is a `TensorProperty` for a group without time reversal, a
-    /// `MagneticTensorProperty` for one with it.
+    /// Parameters
+    /// ----------
+    /// property : TensorProperty or MagneticTensorProperty
+    ///     A `TensorProperty` for a group without time reversal, a `MagneticTensorProperty` for one
+    ///     with it.
     ///
-    /// Raises `ValueError` for a group of the plane or of a line, and `TypeError` for a property of
-    /// the other kind.
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` where the symmetry allows the property.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> CrystalClass.FourMm.standard_setting().cartesian_group().allows_property(TensorProperty.Pyroelectric)
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     For a group of the plane or of a line.
+    /// TypeError
+    ///     For a property of the other kind.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.allowed_properties : All properties that the group allows.
+    /// CartesianGroup.tensor_form : The components of the tensor.
+    ///
+    /// Examples
+    /// --------
+    /// A crystal with a fourfold axis can have a spontaneous polarization along it, one with the
+    /// inversion besides cannot:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp, TensorProperty
+    /// >>> fourfold = CartesianOp([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    /// >>> inversion = CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, -1]])
+    /// >>> polarization = TensorProperty.Pyroelectric
+    /// >>> CartesianGroup([fourfold]).allows_property(polarization)
     /// True
+    /// >>> group = CartesianGroup([fourfold, inversion])
+    /// >>> group.allows_property(polarization)
+    /// False
     fn allows_property(&self, property: &Bound<'_, PyAny>) -> Result<bool> {
         fn of<const N: usize, T: GroupTensors<N>>(
             g: &Group<N, T>,
@@ -1114,11 +1776,43 @@ impl CartesianGroup {
     /// The tensor properties that the group allows, in the order of the members of `TensorProperty`
     /// or, for a group with time reversal, of `MagneticTensorProperty`.
     ///
-    /// Raises `ValueError` for a group of the plane or of a line.
+    /// Returns
+    /// -------
+    /// list of TensorProperty or list of MagneticTensorProperty
+    ///     The properties; the list may be empty.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> [str(p) for p in CrystalClass.Four22.standard_setting().cartesian_group().allowed_properties()]
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     For a group of the plane or of a line.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.allows_property : Whether the group allows one of them.
+    ///
+    /// Examples
+    /// --------
+    /// A crystal with a threefold axis along z and twofold axes normal to it, such as quartz, is
+    /// optically active and piezoelectric:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> threefold = [[-0.5, -0.866025, 0], [0.866025, -0.5, 0], [0, 0, 1]]
+    /// >>> twofold = [[1, 0, 0], [0, -1, 0], [0, 0, -1]]
+    /// >>> quartz = CartesianGroup([
+    /// ...     CartesianOp(threefold), CartesianOp(twofold)
+    /// ... ])
+    /// >>> [str(p) for p in quartz.allowed_properties()]
     /// ['gyrotropic', 'piezoelectric']
+    ///
+    /// The same rotations as operations of a magnetic group, without time reversal: a crystal with
+    /// magnetic order can have two properties more:
+    ///
+    /// >>> magnetic = CartesianGroup([
+    /// ...     CartesianOp(threefold, time_reversal=False),
+    /// ...     CartesianOp(twofold, time_reversal=False),
+    /// ... ])
+    /// >>> [str(p) for p in magnetic.allowed_properties()]
+    /// ['gyrotropic', 'piezoelectric', 'magnetoelectric', 'piezomagnetic']
     fn allowed_properties<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         fn of<'py, const N: usize, T: GroupTensors<N>>(
             g: &Group<N, T>,
@@ -1214,12 +1908,34 @@ where
 /// Given by `CartesianGroup.point_group` and, for the site symmetry of a Cartesian direction, by
 /// `SiteSymmetry.point_group`.
 ///
-/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+/// See Also
+/// --------
+/// Identified : The point group of operations in the basis of a lattice.
 ///
-/// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> found = CrystalClass.Mmm.standard_setting().cartesian_group().point_group()
-/// >>> found.key(), str(found.setting())
-/// (<CrystalClass.Mmm: 'mmm'>, '2/m 2/m 2/m')
+/// Notes
+/// -----
+/// For annotations the class is generic over the type of the key:
+/// ``CartesianIdentified[CrystalClass]``.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations>.
+///
+/// Examples
+/// --------
+/// A fourfold rotation about x and the reflection normal to y, operations of a crystal of the class
+/// ``4mm`` that is mounted with its fourfold axis along x. No setting of the class has this frame.
+/// The last column of the orientation gives the line of the fourfold axis, here x. Its sign is not
+/// the sense of a polarization, since the axis can be turned over without changing the group:
+///
+/// >>> from symcrys import CartesianGroup, CartesianOp
+/// >>> found = CartesianGroup([
+/// ...     CartesianOp([[1, 0, 0], [0, 0, -1], [0, 1, 0]]),
+/// ...     CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+/// ... ]).point_group()
+/// >>> str(found.key()), found.setting() is None
+/// ('4mm', True)
+/// >>> found.orientation()[:, 2]
+/// array([-1.,  0.,  0.])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -1231,8 +1947,28 @@ pub(crate) struct CartesianIdentified(Box<dyn IdentifiedData>);
 impl CartesianIdentified {
     /// The point group, such as a member of `CrystalClass`.
     ///
-    /// >>> CartesianGroup([CartesianOp([[-1.0]])]).point_group().key()
-    /// <LinePointGroup.M: 'm'>
+    /// Returns
+    /// -------
+    /// CrystalClass, MagneticPointGroup, PlanePointGroup or LinePointGroup
+    ///     The key. It names the group, not its orientation.
+    ///
+    /// Examples
+    /// --------
+    /// Two reflections in planes normal to each other, in space the class ``mm2``, in the plane the
+    /// plane point group ``2mm``:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> group = CartesianGroup([
+    /// ...     CartesianOp([[-1, 0, 0], [0, 1, 0], [0, 0, 1]]),
+    /// ...     CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+    /// ... ])
+    /// >>> group.point_group().key()
+    /// <CrystalClass.Mm2: 'mm2'>
+    /// >>> group = CartesianGroup([
+    /// ...     CartesianOp([[-1, 0], [0, 1]]), CartesianOp([[1, 0], [0, -1]])
+    /// ... ])
+    /// >>> group.point_group().key()
+    /// <PlanePointGroup.TwoMm: '2mm'>
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.key(py)
     }
@@ -1240,12 +1976,38 @@ impl CartesianIdentified {
     /// The setting whose Cartesian operations (`Setting.cartesian_operations`) the group has,
     /// within the tolerance; `None` for a group in another orientation.
     ///
-    /// A group that no rotation changes always has one: ``1`` and ``-1``, the rotations of the
-    /// plane, and the groups of the line.
+    /// Returns
+    /// -------
+    /// Setting or None
+    ///     The first setting of the group with these operations. A setting on rhombohedral axes has
+    ///     the same Cartesian operations as one on hexagonal axes, which stands before it.
     ///
-    /// >>> import math
-    /// >>> c, s = math.cos(math.pi / 3), math.sin(math.pi / 3)
-    /// >>> CartesianGroup([CartesianOp([[c, s], [s, -c]])]).point_group().setting() is None
+    /// See Also
+    /// --------
+    /// CartesianIdentified.orientation : How the group lies, also where it has no setting.
+    ///
+    /// Notes
+    /// -----
+    /// A group that no rotation changes has a setting in every orientation: ``1`` and ``-1``, also
+    /// with time reversal, the rotations of the plane, and the groups of the line.
+    ///
+    /// Examples
+    /// --------
+    /// A twofold rotation about y is that of the setting of the class ``2`` with unique axis b, one
+    /// about z that of the setting with unique axis c:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> about_y = CartesianOp([[-1, 0, 0], [0, 1, 0], [0, 0, -1]])
+    /// >>> about_z = CartesianOp([[-1, 0, 0], [0, -1, 0], [0, 0, 1]])
+    /// >>> for op in (about_y, about_z):
+    /// ...     print(CartesianGroup([op]).point_group().setting())
+    /// 1 2 1
+    /// 1 1 2
+    ///
+    /// About a direction between x and y, no setting has it:
+    ///
+    /// >>> between = CartesianOp([[0, 1, 0], [1, 0, 0], [0, 0, -1]])
+    /// >>> CartesianGroup([between]).point_group().setting() is None
     /// True
     fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         self.0.setting(py)
@@ -1254,10 +2016,44 @@ impl CartesianIdentified {
     /// The orientation of the group: a rotation R, an array, that turns the operations C of the
     /// standard setting (`Setting.cartesian_operations`) onto its operations, ``R·C·Rᵀ``.
     ///
-    /// R is not unique: for the class ``4``, any rotation about the axis can be added.
+    /// Returns
+    /// -------
+    /// ndarray of float
+    ///     The matrix R, of determinant 1. Its columns are the axes of the frame of the standard
+    ///     setting, in the frame of the operations: the first is x, along a, and in space the last
+    ///     is z, along c.
     ///
-    /// >>> CartesianGroup([CartesianOp([[-1.0]])]).point_group().orientation()
-    /// array([[1.]])
+    /// See Also
+    /// --------
+    /// CartesianIdentified.correspondence : Which operation is turned onto which.
+    ///
+    /// Notes
+    /// -----
+    /// R is not unique: for the class ``4``, any rotation about the axis can be added. It always
+    /// refers to the standard setting: for a group in another setting it turns the standard one
+    /// onto it, and for a group in the standard setting itself it need not be the identity, but is
+    /// one of the rotations that carry the group onto itself.
+    ///
+    /// The column of a symmetry axis gives its line; for the class ``4`` the two others are
+    /// arbitrary. The sign of a column is no polar direction of the crystal: a rotation by 180°
+    /// that turns the axis of a polar class over does not change the group. The sense of a
+    /// polarization is not known from the operations.
+    ///
+    /// Examples
+    /// --------
+    /// A threefold rotation about x. The threefold axis of the class ``3`` lies along z in its
+    /// standard setting. The last column of R gives its line here, the axis x; the sign has no
+    /// meaning for the crystal:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> group = CartesianGroup([
+    /// ...     CartesianOp([[1, 0, 0],
+    /// ...                  [0, -0.5, -0.866025],
+    /// ...                  [0, 0.866025, -0.5]]),
+    /// ... ])
+    /// >>> found = group.point_group()
+    /// >>> str(found.key()), found.orientation()[:, 2]
+    /// ('3', array([-1.,  0.,  0.]))
     fn orientation<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.orientation(py)
     }
@@ -1265,8 +2061,26 @@ impl CartesianIdentified {
     /// For each operation from which the group was made, in its order, the index of the operation
     /// of the standard setting that the `orientation` turns onto it, counted from 0.
     ///
-    /// >>> CartesianGroup([CartesianOp([[-1.0]])]).point_group().correspondence()
-    /// [1]
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices in the operations of the standard setting (`Setting.operations`), one for
+    ///     each of `CartesianGroup.operations`.
+    ///
+    /// Examples
+    /// --------
+    /// A fourfold rotation about x and the reflection normal to y, as operations of the standard
+    /// setting of ``4mm``. The orientation found turns the axis c of this setting onto −x, which it
+    /// could turn onto x as well, so that the rotation by 90° about x is one by −90° about c:
+    ///
+    /// >>> from symcrys import CartesianGroup, CartesianOp
+    /// >>> found = CartesianGroup([
+    /// ...     CartesianOp([[1, 0, 0], [0, 0, -1], [0, 1, 0]]),
+    /// ...     CartesianOp([[1, 0, 0], [0, -1, 0], [0, 0, 1]]),
+    /// ... ]).point_group()
+    /// >>> descriptions = found.key().standard_setting().describe_operations()
+    /// >>> [str(descriptions[k]) for k in found.correspondence()]
+    /// ['4-_001', 'm_1-10']
     fn correspondence(&self) -> Vec<usize> {
         self.0.correspondence()
     }

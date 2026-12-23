@@ -2,7 +2,7 @@
 "Documentation"): every class and module of the package but the kinds of errors has one, a line
 ``Guide: <…>.`` in the section *Notes*, or before the examples in a docstring without sections, to a
 page and a section that `docs/` of the checkout has; the npm package links the same place for the
-same item. A class or module may link a section of the conventions alike, in a line
+same item. A class or module may link the conventions alike, or sections of them, each in a line
 ``Conventions: <…>.`` of its *Notes*.
 """
 
@@ -22,7 +22,7 @@ TYPESCRIPT = ROOT / "crates" / "symcrys-wasm" / "ts"
 
 SITE = "https://manganite.github.io/symcrys/"
 LINK = re.compile(rf"^Guide: <{re.escape(SITE)}(\S*)>\.$", re.M)
-CONVENTIONS = re.compile(rf"^Conventions: <{re.escape(SITE)}(conventions\.html#\S+)>\.$", re.M)
+CONVENTIONS = re.compile(rf"^Conventions: <{re.escape(SITE)}(conventions\.html(?:#\S+)?)>\.$", re.M)
 
 # A doc comment of TypeScript with its link, and the item it documents.
 TYPESCRIPT_LINK = re.compile(
@@ -92,7 +92,7 @@ def test_a_link_to_the_conventions_stands_in_the_notes_of_a_class_or_module() ->
             continue
         assert inspect.ismodule(item) or isinstance(item, type), name
         assert CONVENTIONS.findall(dict(sections(item, name)).get("Notes", "")) == places, name
-        assert len(places) == 1 and has(places[0]), f"{name}: {places}"
+        assert len(set(places)) == len(places) and all(map(has, places)), f"{name}: {places}"
         checked += 1
     assert checked
 

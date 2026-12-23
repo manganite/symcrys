@@ -19,84 +19,46 @@ Each family of groups has a module with its key and with what classifies its gro
 
 The module `symcrys.lattices` holds cells and their parameters, the basis of a lattice and the
 Bravais lattices; the module `symcrys.tolerances` the fixed bounds behind results and errors. What
-all families share stands here:
+all families share stands here: settings and their answers (`Setting`, `SiteSymmetry`,
+`WyckoffPosition`, `CrystalForm`), operations and changes of coordinates (`SymOp`, `CartesianOp`,
+`CoordinateChange`), directions and faces (`Uvw`, `Hkl`), groups given by their operations
+(`AffineGroup`, `CartesianGroup`), property tensors (`TensorProperty`, `TensorForm`, `Tensor`) and
+the errors (`SymcrysError`).
 
-- groups given by their operations: `AffineGroup` in the basis of a lattice, `CartesianGroup` as
-  Cartesian matrices; the point group of a group with translations is a `PointGroupMap`;
-- operations: `SymOp`, without or with a translation, and `CartesianOp`;
-- directions and faces: `Uvw` and `Hkl`, with four indices `Uvtw` and `Hkil`; the crystal form of a
-  face, all faces equivalent to it: `CrystalForm`;
-- positions: `WyckoffPosition`, `SiteSymmetry`, `OrbitEntry`, `WyckoffDistance`, `SymmetryElement`,
-  `AsymmetricUnit`;
-- changes of coordinates: `CoordinateChange`;
-- property tensors: `TensorProperty` and `TensorSpec` say which tensor is asked, `TensorForm` is the
-  answer, `Tensor` a tensor with its values.
+Attributes
+----------
+EPSILON : float
+    The default of every tolerance, 10⁻⁵. Operations written to 6 decimals form a group within it in
+    any orientation.
 
-The space, rod and layer groups have no symbols and settings here; a space group can be given by its
-operations.
-
+Notes
+-----
 Matrices and vectors are NumPy arrays, fractions `fractions.Fraction`. Where a function compares
 numbers in floating point, its keyword `tolerance` is `EPSILON`, 10⁻⁵, unless it is given. A value
 that symcrys refuses raises a `SymcrysError`, one subclass per reason.
 
-The names for the annotations of a caller, and the default tolerance:
+Types such as `Site`, `Direction`, `Point`, `FloatArray` and `FloatArrayLike` are for the
+annotations of a caller; the page of this module in the reference describes each, under "Constants
+and type aliases".
 
-- `Site`: a lattice direction, a face or a point, as `Setting.site_symmetry` takes it.
-- `Direction`: a lattice direction, a `Uvw`, or a face, an `Hkl`.
-- `Point`: a point by its coordinates, exact or in floating point.
-- `DirectVector`: a direction, by its indices, a `Uvw`, or by its coefficients in the basis of the
-  lattice.
-- `ReciprocalVector`: a face, by its indices, an `Hkl`, or by its coefficients in the reciprocal
-  basis.
-- `PointOp`: a `SymOp` without a translation. Its parameter says whether it has a time reversal,
-  `bool`, or none, `None`, the default.
-- `AffineOp`: a `SymOp` with a translation, its parameter as that of `PointOp`.
-- `CatalogueKey`: a key of any family, a `BlackWhitePointGroup` included.
-- `PointGroupKey`: a key of a point group, a `CrystalClass`, `MagneticPointGroup`,
-  `PlanePointGroup` or `LinePointGroup`.
-- `AffineGroupKey`: a key of a group with translations, a `PlaneGroup`, `FriezeGroup` or
-  `LineGroup`.
-- `MagneticGroupKey`: a key of a magnetic group, a `MagneticPointGroup`.
-- `IntArray`: a matrix or vector of integers in a result, an array of ``int64`` that is not
-  writeable.
-- `FloatArray`: a matrix or vector in floating point in a result, an array of ``float64`` that is
-  not writeable.
-- `FractionArray`: a matrix or vector of exact fractions in a result, an array of ``object`` with
-  `fractions.Fraction` entries that is not writeable.
-- `IntArrayLike`: a matrix or vector of `int` as an input, an array or nested sequences.
-- `FloatArrayLike`: a matrix or vector of `float` as an input, an array or nested sequences; `int`
-  entries are allowed.
-- `FractionArrayLike`: a matrix or vector of `int` and `Fraction` as an input, an array or nested
-  sequences. Where a function takes exact input or input in floating point, `int` and `Fraction` are
-  exact; `float`, also with `int` beside it, is floating point, and `Fraction` beside `float` is
-  refused.
-- `EPSILON`: the default of every tolerance, 10⁻⁵. Operations written to 6 decimals form a group
-  within it in any orientation.
-
-The conventions of the package, with their print sources:
-<https://github.com/manganite/symcrys/blob/main/docs/conventions.md>.
+The space, rod and layer groups have no symbols and settings here; a space group can be given by its
+operations. The version of the package is ``symcrys.__version__``.
 
 Guide: <https://manganite.github.io/symcrys/>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html>.
+
+Examples
+--------
+From the symbol of a group to its setting, and from there to an answer: under the 48 operations of
+the class of the cube the direction [110] is one of 12 equivalent ones:
 
 >>> from symcrys import Uvw
 >>> from symcrys.crystal_classes import CrystalClass
->>> group = CrystalClass("m-3m")
->>> group.order()
+>>> setting = CrystalClass("m-3m").standard_setting()
+>>> len(setting.operations())
 48
->>> group.standard_setting().site_symmetry(Uvw(1, 1, 0)).multiplicity
+>>> setting.site_symmetry(Uvw(1, 1, 0)).multiplicity
 12
-
->>> import symcrys
->>> from fractions import Fraction
->>> change = symcrys.CoordinateChange([[1, 0], [0, 1]], [Fraction(1, 2), 0])
->>> change.point([1, 1])
-array([Fraction(1, 2), Fraction(1, 1)], dtype=object)
-
-The version of the package is ``__version__``:
-
->>> from importlib.metadata import version
->>> symcrys.__version__ == version("symcrys")
-True
 """
 
 from symcrys._arrays import (

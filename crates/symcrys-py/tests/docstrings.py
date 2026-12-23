@@ -8,7 +8,7 @@ import inspect
 import re
 
 #: The sections that a docstring of the package may have, in their order.
-SECTIONS = ("Parameters", "Returns", "Raises", "See Also", "Notes", "Examples")
+SECTIONS = ("Parameters", "Attributes", "Returns", "Raises", "See Also", "Notes", "Examples")
 
 # A heading: a line of text over a line of dashes.
 _HEADING = re.compile(r"^(\S.*)\n(-{3,})$", re.M)
@@ -31,9 +31,9 @@ def sections(item: object, name: str) -> list[tuple[str, str]]:
 
 
 def entries(section: str, name: str) -> list[tuple[str, str]]:
-    """The entries of a section of the docstring of `name` that lists some (*Parameters*, *Returns*,
-    *Raises*, *See Also*): the line that begins each and its description, the lines below it indented
-    by four spaces."""
+    """The entries of a section of the docstring of `name` that lists some (*Parameters*,
+    *Attributes*, *Returns*, *Raises*, *See Also*): the line that begins each and its description,
+    the lines below it indented by four spaces."""
     found: list[tuple[str, str]] = []
     for line in section.splitlines():
         if line and not line.startswith(" "):
