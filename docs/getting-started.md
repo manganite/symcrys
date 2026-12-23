@@ -2,13 +2,10 @@
 
 ## Installation
 
-The crate and the two packages are not yet published on crates.io, PyPI and npm. Until their first
-release, Cargo takes the crate from the repository, and each package is built from a clone of the
-repository; both need Rust 1.88 or later. What else a build needs is listed in the section
-"Development" of the
-[README of the repository](https://github.com/manganite/symcrys_rust#development). The packages
-named `symcrys` that PyPI and npm hold, up to version 0.17, are the predecessor of these and have a
-different API.
+The crate is on [crates.io](https://crates.io/crates/symcrys), the packages on
+[PyPI](https://pypi.org/project/symcrys/) and [npm](https://www.npmjs.com/package/symcrys). The
+versions of the packages up to 0.17 are another library with a different API
+([documentation](https://manganite.github.io/symcrys-ts/)).
 
 `````{tab-set}
 :sync-group: language
@@ -16,34 +13,30 @@ different API.
 ````{tab-item} Rust
 :sync: rust
 
-In `Cargo.toml`:
+The crate needs Rust 1.88 or later:
 
-```toml
-[dependencies]
-symcrys = { git = "https://github.com/manganite/symcrys_rust" }
+```bash
+cargo add symcrys
 ```
 ````
 
 ````{tab-item} Python
 :sync: python
 
-The package needs Python 3.10 or later and NumPy 2.2.6 or later, which pip installs with it. In the
-clone:
+The package needs Python 3.10 or later and NumPy 2.2.6 or later, which pip installs with it:
 
 ```bash
-python -m pip install ./crates/symcrys-py
+python -m pip install symcrys
 ```
 ````
 
 ````{tab-item} TypeScript
 :sync: typescript
 
-The package is an ES module for browsers, bundlers and Node 22.12 or later. In
-`crates/symcrys-wasm` of the clone, `npm ci` and `npm run build` build it and `npm pack` packs it;
-the project that uses it installs the archive:
+The package is an ES module for browsers, bundlers and Node 22.12 or later:
 
 ```bash
-npm install <clone>/crates/symcrys-wasm/symcrys-<version>.tgz
+npm install symcrys
 ```
 
 How a web application loads it: [below](#the-npm-package-in-a-web-application).
@@ -63,7 +56,7 @@ Its standard [setting](settings.md) answers the questions asked of the group in 
 ## The npm package in a web application
 
 The entry for browsers, bundlers and CDNs fetches the WebAssembly module next to it, of about
-3 MB (1 MB gzipped), and initialises it by a top-level `await`, so that every function is
+3.4 MB (1.1 MB gzipped), and initialises it by a top-level `await`, so that every function is
 synchronous once the import has resolved; the entry for Node reads it synchronously.
 
 **Vite 8 or later** needs no configuration, in development, in the build and under vitest in Node

@@ -18,7 +18,7 @@ bypassed. How work in this repository is done is in [`AGENTS.md`](AGENTS.md).
   family of crystallographic groups in one, two and three dimensions (§4), English throughout
   (identifiers, comments, documentation, commit messages).
 - **The domain is that of the International Tables** (§2). The TypeScript and Python library
-  [symcrys](https://github.com/manganite/symcrys) is its predecessor: its pins
+  [symcrys](https://github.com/manganite/symcrys-ts) is its predecessor: its pins
   ([`tests/pins/`](tests/pins/), version in [`tests/pins/SOURCE.md`](tests/pins/SOURCE.md)) are a
   regression test of computed results, and nothing more.
 - **Rust first, no legacy.** The crate is not a port. Its API, module layout, internal data flow

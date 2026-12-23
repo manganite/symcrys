@@ -57,7 +57,7 @@ Numbers in floating point are compared within the tolerance that is passed to a 
   the tolerance, at most `HALF_LEAST_DISTANCE`.
 
 The reasons of the bounds are stated in
-<https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>, "Tolerances", "Bounds",
+<https://github.com/manganite/symcrys/blob/main/docs/conventions.md>, "Tolerances", "Bounds",
 "Fractions written to rounding" and "Translations written as decimals".
 
 Guide: <https://manganite.github.io/symcrys/numbers.html#tolerances>.

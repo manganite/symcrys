@@ -72,7 +72,7 @@ The names for the annotations of a caller, and the default tolerance:
   within it in any orientation.
 
 The conventions of the package, with their print sources:
-<https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>.
+<https://github.com/manganite/symcrys/blob/main/docs/conventions.md>.
 
 Guide: <https://manganite.github.io/symcrys/>.
 

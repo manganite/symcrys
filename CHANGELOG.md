@@ -6,6 +6,17 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-23
+
+### Changed
+
+- The packages `symcrys` on PyPI and npm are new: they are the crate with an API in Python and in
+  TypeScript, and replace the versions up to 0.17, a library of its own in TypeScript with another
+  API. Code written for those does not run with this version; `pip install "symcrys<0.18"` and
+  `npm install symcrys@0.17` keep them. Their source is archived at
+  [symcrys-ts](https://github.com/manganite/symcrys-ts), their documentation lies at
+  <https://manganite.github.io/symcrys-ts/>.
+
 ### Added
 
 - The crate `symcrys`, the first published Rust version: crystallographic symmetry following the
@@ -485,4 +496,5 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
-[Unreleased]: https://github.com/manganite/symcrys_rust/commits/main
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/manganite/symcrys/releases/tag/v0.18.0

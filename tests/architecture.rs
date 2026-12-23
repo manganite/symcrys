@@ -986,7 +986,15 @@ fn names_symcrys(comment: &str) -> bool {
         let crate_name =
             before == Some(b'`') && after == Some(b'`') && lower[..i].ends_with("crate `");
         let path = lower[end..].starts_with("::");
-        word && !crate_name && !path
+        // A page of the repository or of the site of the crate, which have its name.
+        let address = after == Some(b'/')
+            && [
+                "https://github.com/manganite/",
+                "https://manganite.github.io/",
+            ]
+            .iter()
+            .any(|start| lower[..i].ends_with(start));
+        word && !crate_name && !path && !address
     })
 }
 
@@ -1379,6 +1387,15 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
     assert!(names_symcrys("// Symcrys reads it so"));
     assert!(names_symcrys("// a symcrys-like reading"));
     assert!(!names_symcrys("/// use symcrys::Rational;"));
+    assert!(!names_symcrys(
+        "//! <https://github.com/manganite/symcrys/blob/main/docs/conventions.md>."
+    ));
+    assert!(names_symcrys(
+        "// see https://github.com/manganite/symcrys-ts/"
+    ));
+    assert!(!names_symcrys(
+        "//! <https://manganite.github.io/symcrys/>."
+    ));
 
     assert!(family_module("analysis/orbits/plane.rs"));
     assert!(family_module("analysis/planes.rs"));

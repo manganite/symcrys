@@ -5,11 +5,11 @@
 members = ["crates/symcrys-py", "crates/symcrys-wasm", "docs/examples"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.18.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/manganite/symcrys_rust"
+repository = "https://github.com/manganite/symcrys"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -36,6 +36,7 @@ authors = ["Thomas Lottermoser <6277652+manganite@users.noreply.github.com>"]
 license.workspace = true
 description = "Crystallographic symmetry following the International Tables: point groups (crystallographic and magnetic), line, frieze and plane groups, Wyckoff positions, crystal forms and property tensors."
 repository.workspace = true
+homepage = "https://manganite.github.io/symcrys/"
 keywords = ["crystallography", "symmetry", "point-groups", "magnetic", "tensors"]
 categories = ["science", "mathematics"]
 exclude = [

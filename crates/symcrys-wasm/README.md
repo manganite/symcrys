@@ -23,32 +23,19 @@ identified as one of the 230 types.
 
 ## Installation
 
+```sh
+npm install symcrys
+```
+
 The package is an ES module for browsers, bundlers and Node 22.12 or later, where `require` loads it
-as well. It is not yet published: it is built from a clone of the repository, with Rust 1.88 or
-later and the other tools that the section
-[Development](https://github.com/manganite/symcrys_rust#development) of the README of the repository
-names for the npm package.
+as well.
 
-```sh
-git clone https://github.com/manganite/symcrys_rust
-cd symcrys_rust/crates/symcrys-wasm
-npm ci
-npm run build
-npm pack
-```
-
-The project that uses the package installs the archive that `npm pack` writes:
-
-```sh
-npm install <clone>/crates/symcrys-wasm/symcrys-<version>.tgz
-```
-
-`npm install symcrys` installs another package: the versions up to 0.17 on npm are the predecessor
-of this one and have a different API.
+The versions up to 0.17 are another library with a different API
+([documentation](https://manganite.github.io/symcrys-ts/)); `npm install symcrys@0.17` keeps them.
 
 Vite 8 or later needs no configuration. Vite 6 and 7, a progressive web app, and an application
-that renders before the module of about 3 MB (1 MB gzipped) has loaded:
-[The npm package in a web application](https://github.com/manganite/symcrys_rust/blob/main/docs/getting-started.md#the-npm-package-in-a-web-application).
+that renders before the module of about 3.4 MB (1.1 MB gzipped) has loaded:
+[The npm package in a web application](https://manganite.github.io/symcrys/getting-started.html#the-npm-package-in-a-web-application).
 
 ## Example
 
@@ -70,18 +57,16 @@ rows; // => ['8d 1 x,y', '4c ..m x,x+1/2', '2b 2.mm 1/2,0', '2a 4.. 0,0']
 
 ## Documentation
 
-- **Guide**: [Getting started](https://github.com/manganite/symcrys_rust/blob/main/docs/getting-started.md)
-  and the chapters beside it in
-  [`docs/`](https://github.com/manganite/symcrys_rust/tree/main/docs). They are the pages of a
-  documentation site that is not published yet; the examples it shows in them are the files of
-  [`docs/examples/`](https://github.com/manganite/symcrys_rust/tree/main/docs/examples).
-- **Reference**: the doc comments of the declarations, with examples, which an editor shows.
-- **Conventions**: [the frames, settings, symbols and tolerances](https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md)
+- **Guide**: [the documentation site](https://manganite.github.io/symcrys/), from
+  [Getting started](https://manganite.github.io/symcrys/getting-started.html) on.
+- **Reference**: [on the site](https://manganite.github.io/symcrys/ts/index.html), and the doc comments of the
+  declarations, with examples, which an editor shows.
+- **Conventions**: [the frames, settings, symbols and tolerances](https://manganite.github.io/symcrys/conventions.html)
   with their print sources.
 
-The library also exists for [Rust and Python](https://github.com/manganite/symcrys_rust), with an
+The library also exists for [Rust and Python](https://github.com/manganite/symcrys), with an
 API in the idiom of each language.
 
 ## Licence
 
-[MIT](https://github.com/manganite/symcrys_rust/blob/main/LICENSE)
+[MIT](https://github.com/manganite/symcrys/blob/main/LICENSE)
