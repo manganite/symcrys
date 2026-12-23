@@ -403,11 +403,11 @@ def test_the_docstring_of_a_class_describes_its_constructor() -> None:
             continue
         names = arguments(cls)
         doc = cls.__doc__ or ""
-        described = [
-            line.partition(" : ")[0] for line, _ in entries(dict(sections(cls)).get("Parameters", ""))
-        ]
+        name = cls.__qualname__
+        listed = dict(sections(cls, name)).get("Parameters", "")
+        described = [line.partition(" : ")[0] for line, _ in entries(listed, name)]
         assert [n for n in names if f"`{n}`" not in doc and n not in described] == [], cls
-        assert not names or says_what_it_raises(cls), cls
+        assert not names or says_what_it_raises(cls, name), cls
         checked += bool(names)
     assert checked >= 19
 
@@ -415,14 +415,14 @@ def test_the_docstring_of_a_class_describes_its_constructor() -> None:
 def test_what_takes_an_argument_says_what_it_raises() -> None:
     silent = [
         name for name, item, _ in documented()
-        if inspect.isroutine(item) and arguments(item) and not says_what_it_raises(item)
+        if inspect.isroutine(item) and arguments(item) and not says_what_it_raises(item, name)
     ]
     # A key and an enumeration made from a text, which `_missing_` reads.
     for cls in exported_classes():
         reads = issubclass(cls, enum.Enum) and any(
             "_missing_" in vars(base) for base in cls.__mro__ if base is not enum.Enum
         )
-        if reads and not says_what_it_raises(cls):
+        if reads and not says_what_it_raises(cls, cls.__qualname__):
             silent.append(cls.__qualname__)
     assert not silent, silent
 

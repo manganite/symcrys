@@ -208,7 +208,7 @@ pub(crate) fn equal_or_not(
 /// Examples
 /// --------
 /// The direction [111] of the class ``m-3m``, a body diagonal of the cube, has the site symmetry
-/// ``3m`` and eight equivalent directions, itself included:
+/// ``3m`` and is one of eight equivalent directions:
 ///
 /// >>> from symcrys import Uvw
 /// >>> from symcrys.crystal_classes import CrystalClass
@@ -393,8 +393,8 @@ impl SiteSymmetry {
     ///
     /// Examples
     /// --------
-    /// A face (123) of the class ``m-3m`` in general position has 48 equivalent faces, those of a
-    /// hexaoctahedron; the cube has six:
+    /// The face (123) of the class ``m-3m``, in general position, is one of 48 equivalent faces,
+    /// those of a hexaoctahedron, and the cube face (100) one of six:
     ///
     /// >>> from symcrys import Hkl
     /// >>> from symcrys.crystal_classes import CrystalClass
@@ -579,8 +579,9 @@ impl<X: SiteValue> OrbitData for CrateEntry<X> {
 ///
 /// Examples
 /// --------
-/// The direction [100] of the class ``mm2`` has one other equivalent direction, its opposite. Two
-/// operations map [100] onto it, the rotation about c and the reflection normal to a:
+/// The direction [100] of the class ``mm2`` is one of two equivalent directions, the other its
+/// opposite. Two operations map [100] onto that, the rotation about c and the reflection normal to
+/// a:
 ///
 /// >>> from symcrys import Uvw
 /// >>> from symcrys.crystal_classes import CrystalClass

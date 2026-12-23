@@ -314,9 +314,9 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 ///     `PlanePointGroup`, `LinePointGroup`, `PlaneGroup`, `FriezeGroup` or `LineGroup`.
 /// text : str
 ///     A short or full Hermann–Mauguin symbol, ``312`` or ``3 1 2``. Where the symbol alone does
-///     not tell the setting, its axes or its unique axis follow after a comma, as in ``3 2,
-///     rhombohedral axes`` and ``2, unique axis c``. A symbol that several settings share is read
-///     as the standard setting.
+///     not tell the setting, its axes or its unique axis follow after a comma, as in
+///     ``3 2, rhombohedral axes`` and ``2, unique axis c``. A symbol that several settings share is
+///     read as the standard setting.
 ///
 /// Raises
 /// ------
@@ -341,13 +341,14 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 /// Another cell of the same lattice is no setting, but a change of coordinates
 /// (`LatticeCell.change_to`).
 ///
-/// Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
-/// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
-/// frieze groups. They give the operations in the order used here, the tables of the plane and
-/// frieze groups with numbers from 1. The settings with unique axis a, ``2mm`` and ``m2m`` of
-/// ``mm2`` and ``11m`` of the plane point group ``m`` stand in no table.
+/// The operations of the crystal classes, the plane point groups and the plane and frieze groups
+/// stand in the order of the International Tables, whose numbers, where they print them, count from
+/// 1. The settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of the plane
+/// point group ``m`` are not printed there; symcrys derives them from the printed ones by a change
+/// of axes.
 ///
 /// Guide: <https://manganite.github.io/symcrys/settings.html>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#settings>.
 ///
 /// Examples
 /// --------
@@ -383,11 +384,16 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 /// >>> setting == Setting(CrystalClass, "1 1 2")
 /// True
 ///
-/// The family decides how a symbol is read. Here it is that of a plane group:
+/// The family decides how a symbol is read. ``p2mg`` names a plane group and a frieze group, which
+/// has no translation along y and one Wyckoff position less:
 ///
+/// >>> from symcrys.frieze_groups import FriezeGroup
 /// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> Setting(PlaneGroup, "p 2 m g").symbol()
-/// 'p2mg'
+/// >>> for family in (PlaneGroup, FriezeGroup):
+/// ...     setting = Setting(family, "p2mg")
+/// ...     print(repr(setting.key()), len(setting.wyckoff_positions()))
+/// <PlaneGroup.P2mg: 'p2mg'> 4
+/// <FriezeGroup.P2mg: 'p2mg'> 3
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash, generic)]
@@ -586,8 +592,8 @@ impl Setting {
     ///        [ 0, -1,  0],
     ///        [ 0,  0,  1]])
     ///
-    /// The general position of the plane group ``p2mg`` (ITA 2016, p. 182). The translation part
-    /// 1/2 of the last two belongs to a mirror line at x = 1/4 and to a glide line:
+    /// The operations of the plane group ``p2mg``. The translation part 1/2 of the last two belongs
+    /// to a mirror line at x = 1/4 and to a glide line:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> [str(op) for op in PlaneGroup("p2mg").standard_setting().operations()]
@@ -612,7 +618,8 @@ impl Setting {
     /// Returns
     /// -------
     /// list of SymOp
-    ///     The generators, without the identity and the lattice translations.
+    ///     The generators, a centring translation among them. The identity and the lattice
+    ///     translations are left out.
     ///
     /// See Also
     /// --------
@@ -867,8 +874,8 @@ impl Setting {
     ///
     /// Examples
     /// --------
-    /// The cube face (100) of the class ``m-3m`` has the face symmetry ``4mm``, and six faces are
-    /// equivalent to it:
+    /// The cube face (100) of the class ``m-3m`` has the face symmetry ``4mm`` and is one of six
+    /// equivalent faces:
     ///
     /// >>> from symcrys import Hkl, Uvw
     /// >>> from symcrys.crystal_classes import CrystalClass
@@ -878,16 +885,18 @@ impl Setting {
     /// ('4mm', 6)
     ///
     /// The direction [001] of the class ``4/mmm``. Half of its 16 operations reverse the direction;
-    /// the others leave it unchanged and form the group ``4mm``:
+    /// the others leave it unchanged and form the group ``4mm``. It is one of two equivalent
+    /// directions:
     ///
     /// >>> tetragonal = CrystalClass("4/mmm").standard_setting()
     /// >>> site = tetragonal.site_symmetry(Uvw(0, 0, 1))
     /// >>> str(site.point_group().key()), len(site.operations), site.multiplicity
     /// ('4mm', 8, 2)
     ///
-    /// An exact point: 1/2,0 of the plane group ``p4gm`` has the site symmetry ``2.mm`` and one
-    /// equivalent point in the cell (ITA 2016, p. 187, position 2b). The site-symmetry group holds
-    /// each operation with the lattice translation that brings the point back onto itself:
+    /// An exact point: 1/2,0 of the plane group ``p4gm`` has the site symmetry ``2.mm`` and is one
+    /// of two equivalent points in the cell, those of the Wyckoff position 2b. The site-symmetry
+    /// group holds each operation with the lattice translation that brings the point back onto
+    /// itself:
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.plane_groups import PlaneGroup
@@ -899,8 +908,8 @@ impl Setting {
     /// 2
     ///
     /// A point in floating point: the threefold rotation point 1/3,2/3 of ``p6mm``, rounded to four
-    /// places. It is farther than 10⁻⁵ from the exact one, and is moved onto it within a tolerance
-    /// of 10⁻⁴:
+    /// places. Within 10⁻⁵, where no tolerance is given, it lies on a mirror line only and is one
+    /// of six equivalent points. Within 10⁻⁴ it is moved onto the rotation point, one of two:
     ///
     /// >>> p6mm = PlaneGroup("p6mm").standard_setting()
     /// >>> p6mm.site_symmetry([0.3333, 0.6667]).multiplicity
@@ -1015,7 +1024,8 @@ impl Setting {
     ///
     /// Examples
     /// --------
-    /// The eight faces of the octahedron, equivalent to (111) in the class ``m-3m``:
+    /// The face (111) of the class ``m-3m`` is one of eight equivalent faces, those of the
+    /// octahedron:
     ///
     /// >>> from symcrys import Hkl
     /// >>> from symcrys.crystal_classes import CrystalClass
@@ -1036,8 +1046,8 @@ impl Setting {
     /// (010) by ['-y,x,z', 'y,x,z']
     /// (0-10) by ['y,-x,z', '-y,-x,z']
     ///
-    /// The four points of the plane group ``p4gm`` equivalent to 1/4,3/4, a point of the position
-    /// 4c on a mirror line (ITA 2016, p. 187):
+    /// The point 1/4,3/4 of the plane group ``p4gm``, on a mirror line, is one of four equivalent
+    /// points, those of the Wyckoff position 4c:
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.plane_groups import PlaneGroup
@@ -1056,9 +1066,9 @@ impl Setting {
     /// >>> [entry.image.tolist() for entry in pm.orbit([0.2])]
     /// [[0.2], [0.8]]
     ///
-    /// A point given to three places, close to the threefold rotation point of ``p6mm``. Its orbit
-    /// has six points, and the two threefold rotation points within a tolerance that takes it for
-    /// this point:
+    /// The threefold rotation point 1/3,2/3 of ``p6mm``, rounded to three places. Within 10⁻⁵,
+    /// where no tolerance is given, it lies on a mirror line only and is one of six equivalent
+    /// points; within 10⁻³ it is one of the two threefold rotation points:
     ///
     /// >>> p6mm = PlaneGroup("p6mm").standard_setting()
     /// >>> len(p6mm.orbit([0.333, 0.667]))
@@ -1160,8 +1170,7 @@ impl Setting {
     ///
     /// Examples
     /// --------
-    /// The point 1/4,3/4 of the plane group ``p4gm`` lies on a mirror line, position 4c (ITA 2016,
-    /// p. 187):
+    /// The point 1/4,3/4 of the plane group ``p4gm`` lies on a mirror line, position 4c:
     ///
     /// >>> from fractions import Fraction
     /// >>> from symcrys.plane_groups import PlaneGroup
@@ -1170,8 +1179,8 @@ impl Setting {
     /// >>> c.multiplicity(), c.letter(), c.site_symmetry_symbol()
     /// (4, 'c', '..m')
     ///
-    /// A point in floating point 10⁻³ away from this line is in the general position. With a
-    /// tolerance of 0.01 it belongs to the line:
+    /// The point 0.25,0.751 in floating point, close to this line, is in the general position.
+    /// Within a tolerance of 0.01 it belongs to the line:
     ///
     /// >>> p4gm.wyckoff_position([0.25, 0.751]).letter()
     /// 'd'
@@ -1234,7 +1243,8 @@ impl Setting {
     ///
     /// Examples
     /// --------
-    /// The positions of the plane group ``p4gm``, as the table prints them (ITA 2016, p. 187):
+    /// The Wyckoff positions of the plane group ``p4gm``, each with its site symmetry and its first
+    /// point:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> for p in PlaneGroup("p4gm").standard_setting().wyckoff_positions():
@@ -1280,7 +1290,7 @@ impl Setting {
     /// lattice_basis : LatticeBasis, optional
     ///     For a point in floating point only: the basis of the lattice, for the Euclidean
     ///     distance. The cell must have the symmetry of the group, a ⟂ b for a group with a mirror
-    ///     line along a.
+    ///     line along a. The distance is measured per coordinate where it is not given.
     /// tolerance : float, optional
     ///     With a `lattice_basis` only: how closely the cell must have the symmetry of the group.
     ///     For each operation R in Cartesian coordinates the entries of ``|RᵀR − 1|`` must be below
@@ -1340,26 +1350,28 @@ impl Setting {
     /// b 1/6 to 0 1/2
     /// a 1/3 to 0 0
     ///
-    /// The same in floating point, for a square cell with an edge of 5 Å. The distances are in Å:
+    /// The same point in floating point, in a square cell with an edge of 5 Å. The distances are
+    /// now Euclidean, in Å:
     ///
     /// >>> from symcrys.lattices import LatticeBasis
     /// >>> basis = LatticeBasis([[5.0, 0.0], [0.0, 5.0]])
-    /// >>> for d in p4gm.wyckoff_distances([0.1, 0.3], lattice_basis=basis):
+    /// >>> point = [0.1, 1 / 3]
+    /// >>> for d in p4gm.wyckoff_distances(point, lattice_basis=basis):
     /// ...     print(d.position.letter(), round(d.distance, 3))
     /// d 0.0
-    /// c 0.354
-    /// b 1.118
-    /// a 1.581
+    /// c 0.236
+    /// b 0.972
+    /// a 1.74
     ///
     /// A measured cell whose edges differ in the third decimal is square within a tolerance of
     /// 10⁻³. Without the tolerance it is refused with a `MetricNotKeptError`:
     ///
     /// >>> measured = LatticeBasis([[5.0, 0.0], [0.0, 5.001]])
     /// >>> distances = p4gm.wyckoff_distances(
-    /// ...     [0.1, 0.3], lattice_basis=measured, tolerance=1e-3
+    /// ...     point, lattice_basis=measured, tolerance=1e-3
     /// ... )
     /// >>> round(distances[1].distance, 3)
-    /// 0.354
+    /// 0.236
     #[pyo3(signature = (point, *, lattice_basis = None, tolerance = Keyword::default()))]
     fn wyckoff_distances<'py>(
         &self,
@@ -1440,8 +1452,7 @@ impl Setting {
     /// rotation 0,y,0
     /// mirror x,0,z
     ///
-    /// The plane group ``cm`` has mirror lines, and glide lines halfway between them (ITA 2016, p.
-    /// 180):
+    /// The plane group ``cm`` has mirror lines, and glide lines halfway between them:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> for e in PlaneGroup("cm").standard_setting().symmetry_elements():
@@ -1492,8 +1503,7 @@ impl Setting {
     ///
     /// Examples
     /// --------
-    /// The rotation points of the plane group ``p4`` in the unit cell, its boundary included (ITA
-    /// 2016, p. 185):
+    /// The rotation points of the plane group ``p4`` in the unit cell, its boundary included:
     ///
     /// >>> from symcrys.plane_groups import PlaneGroup
     /// >>> p4 = PlaneGroup("p4").standard_setting()
@@ -1641,8 +1651,9 @@ impl Setting {
     ///
     /// Notes
     /// -----
-    /// In a cubic class the faces (hhl) give two forms, one for ``|h| < |l|``, then one for ``|h| >
-    /// |l|``: both are basic forms in ``-43m`` and ``m-3m``, limiting forms in the other classes.
+    /// In a cubic class the faces (hhl) give two forms, one for ``|h| < |l|``, then one for
+    /// ``|h| > |l|``: both are basic forms in ``-43m`` and ``m-3m``, limiting forms in the other
+    /// classes.
     ///
     /// Examples
     /// --------
@@ -1749,9 +1760,9 @@ impl Setting {
     /// Returns
     /// -------
     /// LatticeBasis
-    ///     The basis, `LatticeBasis.basis` its matrix B. The vectors have the length 1, for
-    ///     rhombohedral axes those of the obverse cell of a hexagonal cell with edges 1: (2a + b +
-    ///     c)/3, (−a + b + c)/3 and (−a − 2b + c)/3.
+    ///     The basis, `LatticeBasis.basis` its matrix B. The vectors have the length 1. Those of
+    ///     rhombohedral axes have the length 2/3: they are the edges of the obverse cell of a
+    ///     hexagonal cell with edges 1, (2a + b + c)/3, (−a + b + c)/3 and (−a − 2b + c)/3.
     ///
     /// Raises
     /// ------
@@ -1939,8 +1950,8 @@ impl Setting {
     /// Examples
     /// --------
     /// A direction measured in the laboratory, almost along c of a crystal of the class ``mmm``.
-    /// Within 10⁻⁵, the tolerance where none is given, it lies on the twofold axis, and has the
-    /// opposite direction as its only equivalent one:
+    /// Within 10⁻⁵, the tolerance where none is given, it lies on the twofold axis and is one of
+    /// two equivalent directions, the other its opposite:
     ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> group = CrystalClass("mmm").standard_setting().cartesian_group()
@@ -1997,7 +2008,7 @@ impl Setting {
     /// -x+1/2,y+1/2 onto -x,y
     /// x+1/2,-y+1/2 onto x,-y
     ///
-    /// The faces, in the plane edges, equivalent to (10), asked of the map:
+    /// The map asked of a face, in the plane an edge: (10) is one of two equivalent edges:
     ///
     /// >>> from symcrys import Hkl
     /// >>> [str(entry.image) for entry in point_group.orbit(Hkl(1, 0))]
@@ -2133,7 +2144,7 @@ impl Setting {
     /// Examples
     /// --------
     /// The piezoelectric tensor of quartz, class ``32``, has two independent components, d_xxx and
-    /// d_xyz, in Voigt's notation d₁₁ and d₁₄:
+    /// d_xyz. In Voigt's notation they are d₁₁ = d_xxx and d₁₄ = 2 d_xyz:
     ///
     /// >>> from symcrys import TensorProperty
     /// >>> from symcrys.crystal_classes import CrystalClass

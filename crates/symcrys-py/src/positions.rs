@@ -233,16 +233,17 @@ dimensional!(
 ///
 /// Notes
 /// -----
-/// Printed source: ITA 2016 Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) for the point groups and
-/// Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010) Part 2 (pp. 32–38) for the
-/// frieze groups. The settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of
-/// the plane point group ``m`` stand in no table.
+/// The letters and the coordinates of the crystal classes, the plane point groups and the plane and
+/// frieze groups are those of the International Tables. The settings with unique axis a, ``2mm``
+/// and ``m2m`` of ``mm2`` and ``11m`` of the plane point group ``m`` are not printed there; their
+/// positions are those of the printed settings on the changed axes, with the same letters.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#wyckoff-positions>.
 ///
 /// Examples
 /// --------
-/// The position 4c of the plane group ``p4gm``, on the mirror lines (ITA 2016, p. 187):
+/// The position 4c of the plane group ``p4gm``, on the mirror lines:
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> c = PlaneGroup("p4gm").standard_setting().wyckoff_positions()[1]
@@ -323,8 +324,8 @@ impl WyckoffPosition {
     ///
     /// Examples
     /// --------
-    /// The positions of the frieze group ``p2mg`` (ITC Vol. E, p. 38). At ``.m.`` the mirror line
-    /// belongs to the first set of directions, at ``2..`` there is a rotation point alone:
+    /// The positions of the frieze group ``p2mg``. At ``.m.`` the mirror line belongs to the first
+    /// set of directions, at ``2..`` there is a rotation point alone:
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> for p in FriezeGroup("p2mg").standard_setting().wyckoff_positions():
@@ -344,12 +345,13 @@ impl WyckoffPosition {
     /// Returns
     /// -------
     /// list of Coordinates
-    ///     ``str()`` writes them as ITA does. In a centred group they are given without the
-    ///     centring: together with their translates by the centring they are all the points.
+    ///     ``str()`` writes the coordinates of one as text. In a centred group they are given
+    ///     without the centring: together with their translates by the centring they are all the
+    ///     points.
     ///
     /// Examples
     /// --------
-    /// The points on the mirror lines of the frieze group ``p2mg`` (ITC Vol. E, p. 38):
+    /// The points on the mirror lines of the frieze group ``p2mg``:
     ///
     /// >>> from symcrys.frieze_groups import FriezeGroup
     /// >>> b = FriezeGroup("p2mg").standard_setting().wyckoff_positions()[1]
@@ -450,6 +452,7 @@ dimensional!(
 /// Notes
 /// -----
 /// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#magnetic-moments-at-the-wyckoff-positions>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#magnetic-groups>.
 ///
 /// Examples
 /// --------
@@ -786,6 +789,7 @@ where
 /// `float` and an array of floats.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-distances>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#points-in-floating-point>.
 ///
 /// Examples
 /// --------

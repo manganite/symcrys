@@ -8,7 +8,8 @@ by its full name or by the shortest that the class and the package make plain (`
 ``Fraction``) is code. A class or a dotted name that is none of these is a warning, and so an error
 of the build; a word alone in lower case may be an argument or an attribute of what the text speaks
 of, and is code. The types in the sections of numpydoc link the classes of the package alike
-(`TYPES`), and the line ``Guide: <…>.`` links its place in the guide by the headings there.
+(`TYPES`), and the lines ``Guide: <…>.`` and ``Conventions: <…>.`` link their places by the headings
+there.
 """
 
 from __future__ import annotations
@@ -53,25 +54,28 @@ _OF_PYTHON = {*vars(builtins), "Fraction", "fractions.Fraction"}
 # What is passed over (a line of an example, a literal, a role with its text), or a name in single
 # backticks.
 _NAME = re.compile(
-    r"^\s*(?:>>>|\.\.\.) .*$|``.+?``|:[\w:]+:`[^`]*`|(?<!`)`([A-Za-z_][\w.]*)`(?![`_])",
+    r"^[^\S\n]*(?:>>>|\.\.\.) [^\n]*$|``.+?``|:[\w:]+:`[^`]*`|(?<!`)`([A-Za-z_][\w.]*)`(?![`_])",
     re.M | re.S,
 )
 
 
-# The line of a docstring that links the guide.
-_GUIDE = re.compile(rf"^Guide: <({re.escape(ADDRESS)}(?:([\w-]+)\.html(?:#([\w-]+))?)?)>\.$", re.M)
+# A line of a docstring that links the guide or the conventions.
+_PLACE = re.compile(
+    rf"^(Guide|Conventions): <({re.escape(ADDRESS)}(?:([\w-]+)\.html(?:#([\w-]+))?)?)>\.$", re.M
+)
 
 
-def _guide_link(found: re.Match[str]) -> str:
-    """The link to a place of the guide, named by its page and its section."""
-    address, page, section = found.groups()
+def _titled_link(found: re.Match[str]) -> str:
+    """The link to a place, named by its page and its section, of the conventions by its section."""
+    begins, address, page, section = found.groups()
     source = (DOCS / f"{page or 'index'}.md").read_text(encoding="utf-8")
     title, *headings = re.findall(r"^#{1,3} (.+)$", source, re.M)
     if section is not None:
         # The anchor that the site makes of a heading (`myst_heading_anchors` of `conf.py`).
         anchors = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-"): h for h in headings}
-        title = f'{title}, "{anchors[section]}"'
-    return f"Guide: `{title} <{address}>`__."
+        quoted = f'"{anchors[section]}"'
+        title = quoted if begins == title else f"{title}, {quoted}"
+    return f"{begins}: `{title} <{address}>`__."
 
 
 def _parameters(item: object) -> set[str]:
@@ -128,7 +132,7 @@ def _link_names(
         return f"``{written}``"
 
     text = _NAME.sub(marked, "\n".join(lines))
-    lines[:] = _GUIDE.sub(_guide_link, text).split("\n")
+    lines[:] = _PLACE.sub(_titled_link, text).split("\n")
 
 
 def setup(app: Sphinx) -> dict[str, object]:

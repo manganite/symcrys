@@ -2,7 +2,8 @@
 "Documentation"): every class and module of the package but the kinds of errors has one, a line
 ``Guide: <…>.`` in the section *Notes*, or before the examples in a docstring without sections, to a
 page and a section that `docs/` of the checkout has; the npm package links the same place for the
-same item.
+same item. A class or module may link a section of the conventions alike, in a line
+``Conventions: <…>.`` of its *Notes*.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ TYPESCRIPT = ROOT / "crates" / "symcrys-wasm" / "ts"
 
 SITE = "https://manganite.github.io/symcrys/"
 LINK = re.compile(rf"^Guide: <{re.escape(SITE)}(\S*)>\.$", re.M)
+CONVENTIONS = re.compile(rf"^Conventions: <{re.escape(SITE)}(conventions\.html#\S+)>\.$", re.M)
 
 # A doc comment of TypeScript with its link, and the item it documents.
 TYPESCRIPT_LINK = re.compile(
@@ -51,9 +53,10 @@ def linked() -> dict[str, set[str]]:
     for name, item, _ in documented():
         doc = inspect.cleandoc(item.__doc__ or "")
         places = LINK.findall(doc)
-        assert len(places) == doc.count(SITE) <= 1, f"{name}: one link, in the form of a line"
+        rest = CONVENTIONS.sub("", doc)
+        assert len(places) == rest.count(SITE) <= 1, f"{name}: one link, in the form of a line"
         if places:
-            found_in = dict(sections(item))
+            found_in = dict(sections(item, name))
             notes = found_in["Notes"] if "Examples" in found_in else doc.split("\n>>> ")[0]
             assert LINK.search(notes), f"{name}: the link in the notes, before the examples"
             found.setdefault(name.rsplit(".", 1)[-1], set()).update(places)
@@ -79,6 +82,19 @@ def has(place: str) -> bool:
 def test_every_link_to_the_guide_names_a_place_that_it_has() -> None:
     missing = [f"{n}: {p}" for n, places in linked().items() for p in places if not has(p)]
     assert not missing, "\n".join(missing)
+
+
+def test_a_link_to_the_conventions_stands_in_the_notes_of_a_class_or_module() -> None:
+    checked = 0
+    for name, item, _ in documented():
+        places = CONVENTIONS.findall(inspect.cleandoc(item.__doc__ or ""))
+        if not places:
+            continue
+        assert inspect.ismodule(item) or isinstance(item, type), name
+        assert CONVENTIONS.findall(dict(sections(item, name)).get("Notes", "")) == places, name
+        assert len(places) == 1 and has(places[0]), f"{name}: {places}"
+        checked += 1
+    assert checked
 
 
 def test_every_class_and_module_but_the_kinds_of_errors_links_the_guide() -> None:
