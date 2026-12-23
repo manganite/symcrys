@@ -7,6 +7,9 @@
   "name": "symcrys for TypeScript",
   "entryPoints": ["node_modules/symcrys/dist/index.d.ts"],
   "tsconfig": "tsconfig.json",
+  // The declarations lie below `node_modules/`, whose items TypeDoc takes for those of others by
+  // default, and leaves them out of its menu and its search.
+  "externalPattern": [],
   "readme": "none",
   "customCss": "typedoc.css",
   "navigationLinks": {
