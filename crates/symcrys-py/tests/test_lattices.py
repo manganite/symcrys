@@ -937,7 +937,9 @@ def test_the_options_of_the_distances_are_refused_where_they_do_not_apply() -> N
                                          "the setting is of dimension 2$"):
         p2mm.wyckoff_distances([0.5, 0.5], lattice_basis=LatticeBasis(np.eye(3)))
     # A basis that the mirrors of p2mm do not keep: a not at right angles to b.
-    with pytest.raises(symcrys.MetricNotKeptError):
+    with pytest.raises(symcrys.MetricNotKeptError, match="or, for a measured cell, a tolerance of "
+                                                         "six times, in the plane four times, its "
+                                                         "largest deviation from them"):
         p2mm.wyckoff_distances([0.5, 0.5], lattice_basis=LatticeBasis([[1.0, 0.5], [0.0, 1.0]]))
     with pytest.raises(symcrys.InvalidToleranceError):
         p2mm.wyckoff_distances([0.5, 0.5], tolerance=math.nan)
