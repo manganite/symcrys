@@ -1377,6 +1377,40 @@ fn space_turns(degrees: f64) -> (CartesianOp<3, NonMagnetic>, CartesianOp<3, Non
     )
 }
 
+/// The groups with one fivefold axis, along z: the rotation part of the product of the fivefold
+/// rotation and the reflection in the plane normal to it has order 10.
+#[test]
+fn a_group_with_a_fivefold_axis_has_no_mirror_plane_normal_to_it() {
+    let diagonal = |[x, y, z]: [f64; 3]| [[x, 0.0, 0.0], [0.0, y, 0.0], [0.0, 0.0, z]];
+    let five = turn([0.0, 0.0, 1.0], std::f64::consts::TAU / 5.0);
+    let (inversion, two) = (diagonal([-1.0; 3]), diagonal([1.0, -1.0, -1.0]));
+    let (vertical, normal) = (diagonal([-1.0, 1.0, 1.0]), diagonal([1.0, 1.0, -1.0]));
+    let order = |generators: &[[[f64; 3]; 3]]| {
+        let ops: Vec<_> = generators
+            .iter()
+            .map(|&m| CartesianOp::new(m, NonMagnetic).unwrap())
+            .collect();
+        CartesianGroup::new(&ops).map(|g| g.exact_operations().len())
+    };
+    assert_eq!(order(&[five]), Ok(5), "C5");
+    assert_eq!(order(&[five, vertical]), Ok(10), "C5v");
+    assert_eq!(order(&[five, two]), Ok(10), "D5");
+    assert_eq!(order(&[five, inversion]), Ok(10), "S10");
+    assert_eq!(order(&[five, inversion, two]), Ok(20), "D5d");
+    for (name, generators) in [
+        ("C5h", vec![five, normal]),
+        ("D5h", vec![five, normal, two]),
+    ] {
+        assert!(
+            matches!(
+                order(&generators),
+                Err(Error::NotCrystallographicOrder { index: None, .. })
+            ),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn a_cartesian_group_has_rotations_of_order_one_to_six_only() {
     let t = |v: f64| Tolerance::new(v).unwrap();

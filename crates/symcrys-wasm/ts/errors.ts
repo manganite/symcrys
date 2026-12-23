@@ -138,7 +138,7 @@ export const ToleranceDefect: {
 });
 
 /**
- * What of the operations of a group fits no conventional cell of its lattice.
+ * Why the operations of a group do not fit a conventional cell of its lattice.
  *
  * A plain object, its reasons told apart by `kind`; {@link ConventionalDefect.format} writes it in
  * words. It is the `conventionalDefect` of an error of the kind `NotConventional`.
@@ -187,7 +187,7 @@ export const ConventionalDefect: {
 });
 
 /**
- * The data of each kind of {@link SymcrysError}: when it is raised, and its fields.
+ * The data of each kind of {@link SymcrysError}: when it is thrown, and its fields.
  *
  * Every kind has `operation`, the function that was called, `CrystalClass.setting`, or the class
  * for a constructor.
@@ -208,8 +208,8 @@ export const ConventionalDefect: {
  */
 export interface SymcrysErrorData {
   /** An exact result, or a value on the way to it, does not fit: an integer, or the numerator or
-   * denominator of a fraction, beyond ±(2⁵³ − 1), up to which a `number` tells every integer
-   * from the next (`Number.MAX_SAFE_INTEGER`); also raised for such an integer in the input. */
+   * denominator of a fraction, beyond ±(2⁵³ − 1), up to which a `number` tells every integer from
+   * the next (`Number.MAX_SAFE_INTEGER`); also thrown for such an integer in the input. */
   readonly Overflow: { readonly operation: string };
   /** A matrix has no inverse where one is needed, its determinant being zero, or the basis of a
    * cell is degenerate: its edge vectors lie on one line or in one plane, or so nearly that
@@ -349,10 +349,11 @@ export interface SymcrysErrorData {
   };
   /** A Cartesian operation, or one that the operations generate, is a rotation of an order other
    * than 1 to 6, alone or combined with an inversion. A group of Cartesian operations is a
-   * crystallographic point group or an icosahedral group, whose rotations have these orders.
-   * `index` is the position of the operation in the list, counted from 0, or `undefined` for
-   * one that the operations generate, `deviation` how far the trace of the rotation lies from
-   * that of the nearest rotation of an order from 1 to 6. */
+   * crystallographic point group, or a group with fivefold axes whose operations all have a
+   * rotation part of order 1 to 6: C5 and the icosahedral groups are such groups, C5h and D5h are
+   * not. `index` is the position of the operation in the list, counted from 0, or `undefined` for
+   * one that the operations generate, `deviation` how far the trace of the rotation lies from that
+   * of the nearest rotation of an order from 1 to 6. */
   readonly NotCrystallographicOrder: {
     readonly operation: string;
     readonly index: number | undefined;
@@ -388,9 +389,10 @@ export interface SymcrysErrorData {
     readonly right: number;
     readonly product: number;
   };
-  /** The errors of the matrices of a group leave open which components of a tensor are
-   * independent. Give the matrices to more digits. `dimension` is the number of independent
-   * components, `pivots` the number of those that are independent beyond the errors. */
+  /** The errors of the matrices of a group leave open which components of a tensor are independent.
+   * Give the matrices to more digits. `dimension` is the number of independent components that the
+   * group allows, `pivots` the number found with the errors of the matrices, which differs from it.
+   */
   readonly FormUnresolved: {
     readonly operation: string;
     readonly dimension: number;

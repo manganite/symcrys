@@ -239,7 +239,9 @@ pub enum Error {
     },
     /// A Cartesian operation, or one that the operations generate, is a rotation of an order other
     /// than 1 to 6, alone or combined with an inversion. A group of Cartesian operations is a
-    /// crystallographic point group or an icosahedral group, whose rotations have these orders.
+    /// crystallographic point group, or a group with fivefold axes whose operations all have a
+    /// rotation part of order 1 to 6: C5 and the icosahedral groups are such groups, C5h and D5h
+    /// are not.
     // `docs/conventions.md`, "Tolerances".
     NotCrystallographicOrder {
         /// The method the caller called, as its path (`CartesianGroup::new`).
@@ -300,9 +302,9 @@ pub enum Error {
     FormUnresolved {
         /// The method the caller called, as its path (`CartesianGroup::tensor_form`).
         operation: &'static str,
-        /// The number of independent components.
+        /// The number of independent components that the group allows.
         dimension: usize,
-        /// The number of components that are independent beyond the errors.
+        /// The number found with the errors of the matrices, which differs from it.
         // `dimension` is the trace of the group average, rounded; `pivots` those above the
         // threshold.
         pivots: usize,
@@ -404,7 +406,7 @@ impl fmt::Display for ToleranceDefect {
     }
 }
 
-/// What of the operations of a group fits no conventional cell of its lattice.
+/// Why the operations of a group do not fit a conventional cell of its lattice.
 // The conventional cells: ITA 2016 Table 2.1.1.1, p. 143.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -784,8 +786,9 @@ impl fmt::Display for Error {
                      dimension times the distance of near copies, and made exact the dimension \
                      times {EXACT_GROUP_MATCH:.2e}, the most by which two products that stand for \
                      one element of a group made exact differ per entry); a Cartesian group is a \
-                     crystallographic point group or an icosahedral group, whose rotations have \
-                     these orders: give operations of such a group"
+                     crystallographic point group, or a group with fivefold axes whose operations \
+                     all have a rotation part of one of these orders (C5 and the icosahedral \
+                     groups, but not C5h and D5h): give operations of such a group"
                 )
             }
             Self::NotCrystallographic {
@@ -1191,8 +1194,9 @@ mod tests {
                  element of the group the dimension times the distance of near copies, and made \
                  exact the dimension times 1.44e-6, the most by which two products that stand for \
                  one element of a group made exact differ per entry); a Cartesian group is a \
-                 crystallographic point group or an icosahedral group, whose rotations have these \
-                 orders: give operations of such a group",
+                 crystallographic point group, or a group with fivefold axes whose operations all \
+                 have a rotation part of one of these orders (C5 and the icosahedral groups, but \
+                 not C5h and D5h): give operations of such a group",
             ),
             (
                 Error::NotCrystallographicOrder {
@@ -1206,8 +1210,9 @@ mod tests {
                  tolerance (for an element of the group the dimension times the distance of near \
                  copies, and made exact the dimension times 1.44e-6, the most by which two \
                  products that stand for one element of a group made exact differ per entry); a \
-                 Cartesian group is a crystallographic point group or an icosahedral group, whose \
-                 rotations have these orders: give operations of such a group",
+                 Cartesian group is a crystallographic point group, or a group with fivefold axes \
+                 whose operations all have a rotation part of one of these orders (C5 and the \
+                 icosahedral groups, but not C5h and D5h): give operations of such a group",
             ),
             (
                 Error::NoGroupWithin {
