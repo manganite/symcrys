@@ -237,6 +237,8 @@ class SymcrysError(ValueError):
     value of a wrong type raises a `TypeError` of Python instead, and one of a wrong shape a plain
     `ValueError`.
 
+    Guide: <https://manganite.github.io/symcrys/numbers.html#errors>.
+
     >>> from symcrys.crystal_classes import CrystalClass
     >>> try:
     ...     CrystalClass("4/mmmm")

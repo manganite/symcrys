@@ -456,6 +456,8 @@ impl Setting {
     /// setting it is the identity. The operations of the standard setting changed by it
     /// (`SymOp.transformed`) are those of this setting, for some settings in another order.
     ///
+    /// Guide: <https://manganite.github.io/symcrys/settings.html#the-change-from-the-standard-setting>.
+    ///
     /// >>> from symcrys.crystal_classes import CrystalClass
     /// >>> # 312: a′ = a − b, b′ = a + 2b, c′ = c, the triple hexagonal cell H₁.
     /// >>> CrystalClass.Three2.setting(2).change_from_standard().linear_part()
@@ -1026,6 +1028,8 @@ impl Setting {
     ///
     /// Raises `TypeError` for a setting of a group with translations.
     ///
+    /// Guide: <https://manganite.github.io/symcrys/operations.html#the-cartesian-frame-of-a-setting>.
+    ///
     /// >>> from symcrys.plane_point_groups import PlanePointGroup
     /// >>> PlanePointGroup.Three.standard_setting().cartesian_operations()[1].matrix()
     /// array([[-0.5      , -0.8660254],
@@ -1109,6 +1113,8 @@ impl Setting {
     /// with half of the operations, on axes that need not be those of one of its settings.
     ///
     /// Raises `TypeError` for a setting of a group without time reversal.
+    ///
+    /// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup>.
     ///
     /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
     /// >>> MagneticPointGroup("4'/mmm'").standard_setting().unitary_subgroup().key()

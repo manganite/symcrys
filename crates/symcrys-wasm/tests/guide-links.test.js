@@ -22,6 +22,8 @@ const LINK = /^\s*\* Guide: \{@link https:\/\/manganite\.github\.io\/symcrys\/(\
  * such place. */
 async function headingOf(place) {
   const [page, section] = place.split('#');
+  // The pages of the site lie beside each other, `docs/process/` and the sources not on it.
+  if (!/^(?:[\w-]+\.html)?$/.test(page)) return undefined;
   const source = new URL((page || 'index.html').replace(/\.html$/, '.md'), DOCS);
   if (!existsSync(source)) return undefined;
   const headings = [...(await readFile(source, 'utf8')).matchAll(/^#{1,3} (.+)$/gm)].map((m) => m[1]);

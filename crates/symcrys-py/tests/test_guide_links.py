@@ -1,5 +1,5 @@
 """The links of the docstrings to the guide of the documentation site (GUIDE.md §5,
-"Documentation"): every class and module of the package but those of the errors has one, a line
+"Documentation"): every class and module of the package but the kinds of errors has one, a line
 ``Guide: <…>.`` before the examples, to a page and a section that `docs/` of the checkout has; the
 npm package links the same place for the same item.
 """
@@ -60,6 +60,9 @@ def has(place: str) -> bool:
     """Whether the guide has the place: a page, or a section of a page, named by the anchor that the
     site makes of its heading (`docs/conf.py`, `myst_heading_anchors`)."""
     page, _, section = place.partition("#")
+    # The pages of the site lie beside each other, `docs/process/` and the sources not on it.
+    if not re.fullmatch(r"(?:[\w-]+\.html)?", page):
+        return False
     source = ROOT / "docs" / (page or "index.html").replace(".html", ".md")
     if not source.is_file():
         return False
@@ -74,13 +77,18 @@ def test_every_link_to_the_guide_names_a_place_that_it_has() -> None:
     assert not missing, "\n".join(missing)
 
 
-def test_every_class_and_module_but_those_of_the_errors_links_the_guide() -> None:
+def test_every_class_and_module_but_the_kinds_of_errors_links_the_guide() -> None:
     links = linked()
     missing = [
         name
         for name, item, _ in documented()
         if (inspect.ismodule(item) or isinstance(item, type))
-        and not (isinstance(item, type) and issubclass(item, symcrys.SymcrysError))
+        # The kinds of errors, but not their base.
+        and not (
+            isinstance(item, type)
+            and issubclass(item, symcrys.SymcrysError)
+            and item is not symcrys.SymcrysError
+        )
         # Why a value was refused, a part of an error.
         and not name.endswith("Defect")
         and name.rsplit(".", 1)[-1] not in links
