@@ -95,6 +95,12 @@ Schwarzenbach, _Kristallographie_ (2001), Bild 2.35, p. 88).
   crystal system has its kind of basis, whose metric its symmetry fixes (Schwarzenbach p. 61 and
   Tab. 2.9, p. 62). The symmetry directions refer to it (p. 63 and Tab. 2.10, p. 64), and so do the
   Bravais–Miller indices (§ 2.9, p. 91).
+- **Restrictions on a cell** (`CellRestrictions`). The restrictions on the parameters of the
+  conventional cell and the parameters to be determined are those of ITA Table 2.1.1.1 (p. 143), in
+  the coordinate system of the setting. The angle to be determined of a monoclinic cell and γ of an
+  oblique cell of the plane are by convention not acute (its footnote §); the angles of a triclinic
+  cell and α of rhombohedral axes have no such mark. The table lists the settings with unique axis b
+  and c; those with unique axis a have the restrictions alike, a rule of the crate.
 - **Lattice system** (`LatticeSystem`, `PlaneLatticeSystem`). It joins the Bravais lattices of one
   holohedry (ITA § 1.3.4.4.2 and Table 1.3.4.1, p. 39). It is a property of a lattice, the same on
   whatever axes the lattice is described: a lattice hR on hexagonal axes is rhombohedral (ITA
@@ -675,7 +681,8 @@ Part 7, "Symmetry operations").
   centring, C₁–C₃ and A₁–A₃, are numbered by their unique axis, not as cell choices: they are
   centred alike, their unique axes the three twofold axes of the lattice (ITA Figs. 1.5.1.9,
   1.5.1.10, p. 82), where a cell choice of a monoclinic lattice keeps the unique axis and changes
-  the centring. This naming is the crate's.
+  the centring. This naming is the crate's. The cell R from which Table 1.5.1.1 gives them (p. 79,
+  "Triple hexagonal cell R, obverse setting") is R₁, obverse (caption of Fig. 1.5.1.9, p. 82).
 - **Text form of a cell.** A cell that ITA Table 1.5.1.1 (pp. 77–79) names by a symbol is written by
   that symbol in ASCII (`C1`, `F2`, `H3`, `D1`, `R1`), the conventional and the primitive cell by
   `conventional` and `primitive`; both are read as every name is ("Names of the vocabulary"), a

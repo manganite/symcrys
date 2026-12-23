@@ -36,19 +36,44 @@ class AffineOperationKind(_Written, _Read):
     """The kind of a symmetry operation of a group with translations: the identity, a translation, a
     rotation, a screw rotation, the inversion, a rotoinversion, a reflection or a glide reflection.
 
-    The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
-    `AffineOperationDescription.kind`; made from its name,
-    ``AffineOperationKind("screw rotation")``, in any case and with white space around it, its words
-    also joined by ``-``.
+    Given by `AffineOperationDescription.kind`, or made from its name.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``screw rotation``, in any case and with white space around it, its words
+        also joined by ``-``.
+
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    OperationKind : The kind of a point operation.
+
+    Notes
+    -----
+    The inversion of the plane is a rotation, by 180°, that of the line a reflection.
 
     Guide: <https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+
+    Examples
+    --------
+    The operations of the plane group ``p2gg``, two of them glide reflections:
 
     >>> from symcrys.plane_groups import PlaneGroup
-    >>> PlaneGroup.Pg.standard_setting().describe_operations()[1].kind
-    <AffineOperationKind.GlideReflection: 'glide reflection'>
+    >>> setting = PlaneGroup("p2gg").standard_setting()
+    >>> [str(d.kind) for d in setting.describe_operations()]
+    ['identity', 'rotation', 'glide reflection', 'glide reflection']
+
+    A member from its name:
+
+    >>> from symcrys import AffineOperationKind
     >>> AffineOperationKind("Screw Rotation")
     <AffineOperationKind.ScrewRotation: 'screw rotation'>
     """
@@ -70,20 +95,43 @@ class SymmetryElementKind(_Written, _Read, _Ordered):
     """The kind of a symmetry element: a mirror, a glide plane or line, a rotation axis or point, a
     screw axis, a rotoinversion axis or an inversion centre.
 
-    A mirror is a plane in space, a line in the plane and a point on the line. Given by
-    `SymmetryElement.kind`; made from its name, ``SymmetryElementKind("mirror")``, or a fuller one
-    (``mirror plane``, ``rotation axis``, ``centre of symmetry``), in any case and with white space
-    around it, its words also joined by ``-``. ``<`` orders the kinds as listed here.
+    Given by `SymmetryElement.kind`, or made from its name.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``mirror``, or a fuller one (``mirror plane``, ``rotation axis``,
+        ``centre of symmetry``), in any case and with white space around it, its words also joined
+        by ``-``.
+
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    Notes
+    -----
+    A mirror is a plane in space, a line in the plane and a point on the line.
+
+    ``<`` orders the kinds as listed here.
 
     Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#symmetry-elements>.
 
-    >>> SymmetryElementKind.Mirror < SymmetryElementKind.Centre
-    True
-    >>> str(SymmetryElementKind.Centre)
-    'inversion centre'
+    Examples
+    --------
+    The kinds of the elements of the class ``-4``:
+
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> setting = CrystalClass("-4").standard_setting()
+    >>> [str(element.kind) for element in setting.symmetry_elements()]
+    ['rotoinversion', 'rotation']
+
+    A member from its name, in the words for the plane:
+
+    >>> from symcrys import SymmetryElementKind
     >>> SymmetryElementKind("Rotation Point")
     <SymmetryElementKind.Rotation: 'rotation'>
     """
@@ -103,20 +151,51 @@ class OperationKind(_Written, _Read):
     """The kind of a point operation: the identity, the inversion, a rotation, a rotoinversion or a
     reflection.
 
-    The inversion of the plane is a rotation, by 180°, that of the line a reflection. Given by
-    `OperationDescription.kind`; made from its name, ``OperationKind("reflection")``, in any case
-    and with white space around it.
+    Given by `OperationDescription.kind`, or made from its name.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``reflection``, in any case and with white space around it.
+
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    AffineOperationKind : The kind of an operation with a translation part.
+
+    Notes
+    -----
+    The inversion of the plane is a rotation, by 180°, that of the line a reflection.
 
     Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
 
-    >>> from symcrys import OperationDescription
-    >>> OperationDescription("m_001", dimension=3).kind
-    <OperationKind.Reflection: 'reflection'>
-    >>> str(OperationKind.Rotoinversion)
-    'rotoinversion'
+    Examples
+    --------
+    The operations of the class ``2/m``:
+
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> setting = CrystalClass("2/m").standard_setting()
+    >>> for description in setting.describe_operations():
+    ...     print(description, description.kind)
+    1 identity
+    2_010 rotation
+    -1 inversion
+    m_010 reflection
+
+    The reflections among the operations of the class ``m-3m``, those of its nine mirror planes:
+
+    >>> from symcrys import OperationKind
+    >>> setting = CrystalClass("m-3m").standard_setting()
+    >>> kinds = [d.kind for d in setting.describe_operations()]
+    >>> kinds.count(OperationKind.Reflection)
+    9
     """
 
     _value_: str
@@ -135,19 +214,40 @@ class Sense(_Written, _Read):
 
     ``+`` is counter-clockwise, seen from the tip of the axis towards the origin; for a
     rotoinversion it is the sense of its rotation. In the plane ``+`` turns a towards b, in
-    Cartesian coordinates x towards y. Given by `OperationDescription.sense`; made from its name,
-    ``Sense("positive")``, in any case and with white space around it.
+    Cartesian coordinates x towards y. Given by `OperationDescription.sense`, or made from its name.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, ``positive`` or ``negative``, in any case and with white space around it.
 
+    Raises
+    ------
+    ParseError
+        For a text that is neither of the names, such as ``+``.
+    TypeError
+        For a value that is no `str`.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+
+    Examples
+    --------
+    The two threefold rotations about c, by +120° and by −120°:
 
     >>> from symcrys import OperationDescription
+    >>> OperationDescription("3+_001", dimension=3).sense
+    <Sense.Plus: 'positive'>
     >>> OperationDescription("3-_001", dimension=3).sense
     <Sense.Minus: 'negative'>
-    >>> Sense("Positive")
-    <Sense.Plus: 'positive'>
+
+    A member from its name:
+
+    >>> from symcrys import Sense
+    >>> Sense("positive") is Sense.Plus
+    True
     """
 
     _value_: str

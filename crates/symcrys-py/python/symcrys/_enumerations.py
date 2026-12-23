@@ -78,8 +78,20 @@ class _Default(enum.Enum):
     def default(cls: type[_D]) -> _D:
         """The standard member, the one taken where none is given.
 
-        >>> from symcrys.lattices import UniqueAxis
+        Returns
+        -------
+        UniqueAxis, CellChoice or the enumeration asked
+            The member: unique axis b, cell choice 1, the setting ``abc``, the obverse setting, the
+            cell R₁, or the conventional cell of the classes of cells.
+
+        Examples
+        --------
+        The standard unique axis of a monoclinic cell and the standard cell of a cubic lattice:
+
+        >>> from symcrys.lattices import CentredCubicCell, UniqueAxis
         >>> UniqueAxis.default()
         <UniqueAxis.B: 'b'>
+        >>> CentredCubicCell.default()
+        <CentredCubicCell.Conventional: 'conventional'>
         """
         return cls[_native.member_default(cls.__name__)]

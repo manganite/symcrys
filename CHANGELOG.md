@@ -9,7 +9,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 ### Changed
 
 - Python: the docstrings of `Setting`, `SiteSymmetry`, `OrbitEntry`, `WyckoffPosition`,
-  `MagneticWyckoffPosition` and `WyckoffDistance` have the sections of numpydoc (parameters, returned
+  `MagneticWyckoffPosition` and `WyckoffDistance`, of the operations, their descriptions and the
+  changes of coordinates, of directions, faces, crystal forms, symmetry elements and asymmetric
+  units, and of the module `symcrys.lattices` have the sections of numpydoc (parameters, returned
   value, errors, related items, notes, examples), and every example says what it shows.
 
 ## [0.18.0] - 2026-12-23

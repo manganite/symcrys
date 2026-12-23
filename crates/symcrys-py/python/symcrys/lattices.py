@@ -16,16 +16,37 @@ Cartesian coordinates, the Bravais lattices with their cells, and the lattice sy
 - `AxialSystem` names the axes of a setting of a trigonal or hexagonal group.
 
 The crystal systems and crystal families, which classify point groups, are in
-`symcrys.crystal_classes` and `symcrys.plane_point_groups`. The conventions of the lattices follow
-the International Tables for Crystallography; they are stated, each with its source, in
-<https://github.com/manganite/symcrys/blob/main/docs/conventions.md>,
-"Classifications", "Changes of coordinates" (the cells), "Cartesian frame" and "Metric of a cell".
+`symcrys.crystal_classes` and `symcrys.plane_point_groups`.
+
+Notes
+-----
+The conventions of the lattices follow the International Tables for Crystallography.
 
 Guide: <https://manganite.github.io/symcrys/lattices.html>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html#classifications>.
 
->>> from symcrys.lattices import CellParameters, LatticeSystem
->>> CellParameters(4.0, 4.0, 6.0, 90.0, 90.0, 120.0).lattice_basis().metric()[0, 1]
-np.float64(-8.0)
+Examples
+--------
+The cubic cell of silicon, a = 5.431 Å, and the spacing of its lattice planes (111):
+
+>>> import numpy as np
+>>> from symcrys.lattices import CellParameters
+>>> silicon = CellParameters(5.431, 5.431, 5.431, 90, 90, 90)
+>>> vector = silicon.lattice_basis().reciprocal() @ [1, 1, 1]
+>>> round(1 / float(np.linalg.norm(vector)), 3)
+3.136
+
+The lattice of silicon is ``cF``. The axes of its primitive cell in those of the cube:
+
+>>> from symcrys.lattices import CentredCubicCell, LatticeCell
+>>> cube = LatticeCell.CF(CentredCubicCell.Conventional)
+>>> primitive = LatticeCell.CF(CentredCubicCell.Primitive)
+>>> str(cube.change_to(primitive))
+'1/2(b+c),1/2(a+c),1/2(a+b);0,0,0'
+
+The point symmetry of a rhombohedral lattice, such as that of calcite:
+
+>>> from symcrys.lattices import LatticeSystem
 >>> LatticeSystem.Rhombohedral.holohedry()
 <CrystalClass.Bar3M: '-3m'>
 """
@@ -89,24 +110,53 @@ class AxialSystem(_Written, _Read):
 
     Hexagonal axes have c along the threefold or sixfold axis, and a and b of equal length normal to
     it, at 120° to each other. Rhombohedral axes have equal lengths and equal angles, and the
-    threefold axis turns them into one another; only trigonal groups have settings on them. It
-    selects a setting (``setting_with(axes=...)``). Made from its text,
-    ``AxialSystem("rhombohedral axes")``, in any case, with white space around it and white space or
-    a ``-`` between its words.
+    threefold axis turns them into one another; only trigonal groups have settings on them. A member
+    selects a setting (``setting_with(axes=...)``), and `Setting.axes` gives that of a setting.
 
-    Raises `ParseError` for a text that is neither of the two and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The text, ``hexagonal axes`` or ``rhombohedral axes``, in any case, with white space around
+        it and white space or a ``-`` between its words.
 
+    Raises
+    ------
+    ParseError
+        For a text that is neither of the two.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.LatticeSystem : The classification of a lattice, whatever its axes.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-conventional-coordinate-system-of-a-setting>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#classifications>.
+
+    Examples
+    --------
+    The class ``-3m``, that of calcite, on rhombohedral axes, where its threefold axis lies along
+    [111]:
 
     >>> from symcrys.crystal_classes import CrystalClass
-    >>> CrystalClass.Three.setting(2).axes() is AxialSystem.Rhombohedral
-    True
-    >>> CrystalClass.Six.standard_setting().axes() is AxialSystem.Hexagonal
-    True
-    >>> str(AxialSystem.Rhombohedral)
-    'rhombohedral axes'
-    >>> AxialSystem(" Hexagonal  Axes ")
+    >>> from symcrys.lattices import AxialSystem
+    >>> axes = AxialSystem.Rhombohedral
+    >>> setting = CrystalClass("-3m").setting_with(axes=axes)
+    >>> str(setting)
+    '-3 2/m'
+    >>> str(setting.symbol_positions()[0].directions[0].direction())
+    '[111]'
+
+    The axes of the settings of a trigonal class:
+
+    >>> [str(setting.axes()) for setting in CrystalClass("3").settings()]
+    ['hexagonal axes', 'rhombohedral axes']
+
+    A member from its text:
+
+    >>> AxialSystem("Hexagonal Axes")
     <AxialSystem.Hexagonal: 'hexagonal axes'>
     """
 
@@ -123,13 +173,36 @@ class UniqueAxis(_Written, _Read, _Default):
     plane: a, b (the standard) or c.
 
     It selects a setting of a monoclinic group (``setting_with(unique_axis=...)``) and a cell of a
-    monoclinic lattice (`MonoclinicCell`). Made from its letter, ``UniqueAxis("c")``, in any case
-    and with white space around it.
+    monoclinic lattice (`MonoclinicCell`).
 
-    Raises `ParseError` for a text that is none of its letters and `TypeError` for a value that is
-    no `str`.
+    Parameters
+    ----------
+    value : str
+        The letter, ``a``, ``b`` or ``c``, in any case and with white space around it.
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the letters.
+    TypeError
+        For a value that is no `str`.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
+
+    Examples
+    --------
+    The class ``2/m`` with unique axis c. Its twofold rotation is about c:
+
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> from symcrys.lattices import UniqueAxis
+    >>> setting = CrystalClass("2/m").setting_with(unique_axis=UniqueAxis.C)
+    >>> setting.full_symbol(), str(setting.operations()[1])
+    ('1 1 2/m', '-x,-y,z')
+
+    A member from its letter:
 
     >>> UniqueAxis("c")
     <UniqueAxis.C: 'c'>
@@ -145,8 +218,18 @@ class UniqueAxis(_Written, _Read, _Default):
     def letter(self) -> str:
         """The letter: ``a``, ``b`` or ``c``.
 
-        >>> UniqueAxis.C.letter()
-        'c'
+        Returns
+        -------
+        str
+            The letter.
+
+        Examples
+        --------
+        The letter of the standard unique axis:
+
+        >>> from symcrys.lattices import UniqueAxis
+        >>> UniqueAxis.default().letter()
+        'b'
         """
         return _native.unique_axis_letter(self.name)
 
@@ -158,21 +241,54 @@ class LatticeSystem(_Written, _Read, _Ordered):
     It belongs to a lattice, not to the axes on which it is described: a lattice ``hR`` is
     rhombohedral on hexagonal axes too. A crystal is classified by its own symmetry, in a
     `CrystalSystem`; a trigonal crystal has a hexagonal or a rhombohedral lattice
-    (`CrystalClass.lattice_systems`). Made from its name, ``LatticeSystem("rhombohedral")``, in any
-    case and with white space around it; ``anorthic`` is read as triclinic. ``<`` orders them from
-    triclinic to cubic.
+    (`CrystalClass.lattice_systems`).
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``rhombohedral``, in any case and with white space around it; ``anorthic``
+        is read as triclinic.
+
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.BravaisLattice : The Bravais lattices.
+    symcrys.crystal_classes.CrystalSystem : The classification of a point group.
+
+    Notes
+    -----
+    ``<`` orders them from triclinic to cubic.
 
     Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#classifications>.
 
-    >>> list(LatticeSystem)[-1]
-    <LatticeSystem.Cubic: 'cubic'>
-    >>> str(LatticeSystem.Rhombohedral)
-    'rhombohedral'
-    >>> LatticeSystem("Anorthic")
-    <LatticeSystem.Triclinic: 'triclinic'>
+    Examples
+    --------
+    The lattice systems with the point symmetry of their lattices:
+
+    >>> from symcrys.lattices import LatticeSystem
+    >>> for system in LatticeSystem:
+    ...     print(system, system.holohedry())
+    triclinic -1
+    monoclinic 2/m
+    orthorhombic mmm
+    tetragonal 4/mmm
+    hexagonal 6/mmm
+    rhombohedral -3m
+    cubic m-3m
+
+    Quartz and calcite are both trigonal crystals. The lattice of quartz is hexagonal, that of
+    calcite rhombohedral, the two that a trigonal class acts on:
+
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> [str(system) for system in CrystalClass("32").lattice_systems()]
+    ['hexagonal', 'rhombohedral']
     """
 
     _value_: str
@@ -189,8 +305,19 @@ class LatticeSystem(_Written, _Read, _Ordered):
     def bravais_lattices(self) -> list[BravaisLattice]:
         """The Bravais lattices of the system, such as ``cP``, ``cI`` and ``cF`` of the cubic one.
 
-        >>> LatticeSystem.Cubic.bravais_lattices()
-        [<BravaisLattice.CP: 'cP'>, <BravaisLattice.CI: 'cI'>, <BravaisLattice.CF: 'cF'>]
+        Returns
+        -------
+        list of BravaisLattice
+            The lattices, in the order of the members of `BravaisLattice`.
+
+        Examples
+        --------
+        The four orthorhombic lattices:
+
+        >>> from symcrys.lattices import LatticeSystem
+        >>> lattices = LatticeSystem.Orthorhombic.bravais_lattices()
+        >>> [str(lattice) for lattice in lattices]
+        ['oP', 'oS', 'oI', 'oF']
         """
         return cast("list[BravaisLattice]", _native.lattice_system_bravais_lattices(self.name))
 
@@ -198,6 +325,17 @@ class LatticeSystem(_Written, _Read, _Ordered):
         """The holohedry, the point symmetry of the lattices of the system: ``-1``, ``2/m``,
         ``mmm``, ``4/mmm``, ``6/mmm``, ``-3m`` (rhombohedral) or ``m-3m``.
 
+        Returns
+        -------
+        CrystalClass
+            The holohedry, a crystal class.
+
+        Examples
+        --------
+        A hexagonal lattice has the point symmetry ``6/mmm``, also in a trigonal crystal such as
+        quartz:
+
+        >>> from symcrys.lattices import LatticeSystem
         >>> LatticeSystem.Hexagonal.holohedry()
         <CrystalClass.SixOverMmm: '6/mmm'>
         """
@@ -209,21 +347,43 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
     holohedry.
 
     A crystal of the plane is classified by its own symmetry, in a `PlaneCrystalSystem`; it has a
-    lattice of the lattice system of the same name. Made from its name,
-    ``PlaneLatticeSystem("rectangular")``, in any case and with white space around it. ``<`` orders
-    them from oblique to hexagonal.
+    lattice of the lattice system of the same name.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``rectangular``, in any case and with white space around it.
+
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.PlaneBravaisLattice : The Bravais lattices of the plane.
+    symcrys.plane_point_groups.PlaneCrystalSystem : The classification of a point group.
+
+    Notes
+    -----
+    ``<`` orders them from oblique to hexagonal.
 
     Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#classifications>.
 
-    >>> PlaneLatticeSystem.Oblique < PlaneLatticeSystem.Hexagonal
-    True
-    >>> str(PlaneLatticeSystem.Square)
-    'square'
-    >>> PlaneLatticeSystem("Rectangular")
-    <PlaneLatticeSystem.Rectangular: 'rectangular'>
+    Examples
+    --------
+    The lattice systems of the plane with the point symmetry of their lattices:
+
+    >>> from symcrys.lattices import PlaneLatticeSystem
+    >>> for system in PlaneLatticeSystem:
+    ...     print(system, system.holohedry())
+    oblique 2
+    rectangular 2mm
+    square 4mm
+    hexagonal 6mm
     """
 
     _value_: str
@@ -237,8 +397,19 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
     def bravais_lattices(self) -> list[PlaneBravaisLattice]:
         """The Bravais lattices of the system, such as ``op`` and ``oc`` of the rectangular one.
 
-        >>> PlaneLatticeSystem.Rectangular.bravais_lattices()
-        [<PlaneBravaisLattice.Op: 'op'>, <PlaneBravaisLattice.Oc: 'oc'>]
+        Returns
+        -------
+        list of PlaneBravaisLattice
+            The lattices, a primitive one and in the rectangular system a centred one.
+
+        Examples
+        --------
+        The rectangular lattices, primitive and centred:
+
+        >>> from symcrys.lattices import PlaneLatticeSystem
+        >>> lattices = PlaneLatticeSystem.Rectangular.bravais_lattices()
+        >>> [str(lattice) for lattice in lattices]
+        ['op', 'oc']
         """
         return cast(
             "list[PlaneBravaisLattice]", _native.plane_lattice_system_bravais_lattices(self.name)
@@ -248,6 +419,16 @@ class PlaneLatticeSystem(_Written, _Read, _Ordered):
         """The holohedry, the point symmetry of the lattices of the system: ``2``, ``2mm``, ``4mm``
         or ``6mm``.
 
+        Returns
+        -------
+        PlanePointGroup
+            The holohedry, a plane point group.
+
+        Examples
+        --------
+        The point symmetry of a square lattice:
+
+        >>> from symcrys.lattices import PlaneLatticeSystem
         >>> PlaneLatticeSystem.Square.holohedry()
         <PlanePointGroup.FourMm: '4mm'>
         """
@@ -258,15 +439,43 @@ class PlaneBravaisLattice(_Written, _Read):
     """One of the 5 Bravais lattices of the plane, by its symbol: ``mp`` oblique, ``op``
     rectangular, ``oc`` rectangular and centred, ``tp`` square, ``hp`` hexagonal.
 
-    `PlaneGroup.bravais_lattice` gives the lattice of a plane group. Made from its symbol,
-    ``PlaneBravaisLattice("oc")``, with white space around it but in its own case: ``mp`` is a
-    lattice of the plane, ``mP`` one of space.
+    `PlaneGroup.bravais_lattice` gives the lattice of a plane group.
 
-    Raises `ParseError` for a text that is none of its symbols and `TypeError` for a value that is
-    no `str`.
+    Parameters
+    ----------
+    value : str
+        The symbol, such as ``oc``, with white space around it but in its own case: ``mp`` is a
+        lattice of the plane, ``mP`` one of space.
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the symbols.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.BravaisLattice : The Bravais lattices of space.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#classifications>.
 
+    Examples
+    --------
+    The lattices of a primitive and of a centred plane group with mirror lines:
+
+    >>> from symcrys.plane_groups import PlaneGroup
+    >>> str(PlaneGroup("pm").bravais_lattice())
+    'op'
+    >>> str(PlaneGroup("cm").bravais_lattice())
+    'oc'
+
+    A member from its symbol:
+
+    >>> from symcrys.lattices import PlaneBravaisLattice
     >>> PlaneBravaisLattice("oc")
     <PlaneBravaisLattice.Oc: 'oc'>
     """
@@ -283,6 +492,16 @@ class PlaneBravaisLattice(_Written, _Read):
     def symbol(self) -> str:
         """The symbol, such as ``oc``.
 
+        Returns
+        -------
+        str
+            The symbol: a letter for the crystal family and one for the centring.
+
+        Examples
+        --------
+        The symbol of the hexagonal lattice:
+
+        >>> from symcrys.lattices import PlaneBravaisLattice
         >>> PlaneBravaisLattice.Hp.symbol()
         'hp'
         """
@@ -292,10 +511,20 @@ class PlaneBravaisLattice(_Written, _Read):
         """Whether the conventional cell holds a lattice point at its centre: `True` for ``oc``
         alone.
 
-        >>> PlaneBravaisLattice.Oc.is_centred()
-        True
+        Returns
+        -------
+        bool
+            `True` for the centred rectangular lattice.
+
+        Examples
+        --------
+        The two rectangular lattices:
+
+        >>> from symcrys.lattices import PlaneBravaisLattice
         >>> PlaneBravaisLattice.Op.is_centred()
         False
+        >>> PlaneBravaisLattice.Oc.is_centred()
+        True
         """
         return _native.plane_bravais_lattice_is_centred(self.name)
 
@@ -306,17 +535,52 @@ class BravaisLattice(_Written, _Read):
 
     The first letter is ``a`` triclinic, ``m`` monoclinic, ``o`` orthorhombic, ``t`` tetragonal,
     ``h`` hexagonal or ``c`` cubic; the second ``P`` primitive, ``S`` centred on one pair of faces,
-    ``I`` body centred, ``F`` centred on all faces or ``R`` rhombohedral. Made from its symbol,
-    ``BravaisLattice("hR")``, with white space around it but in its own case: ``mP`` is a lattice of
-    space, ``mp`` one of the plane.
+    ``I`` body centred, ``F`` centred on all faces or ``R`` rhombohedral.
 
-    Raises `ParseError` for a text that is none of its symbols and `TypeError` for a value that is
-    no `str`.
+    Parameters
+    ----------
+    value : str
+        The symbol, such as ``hR``, with white space around it but in its own case: ``mP`` is a
+        lattice of space, ``mp`` one of the plane.
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the symbols.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.PlaneBravaisLattice : The Bravais lattices of the plane.
+    symcrys.lattices.LatticeCell : A cell of a Bravais lattice.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#classifications>.
 
-    >>> BravaisLattice("hR")
-    <BravaisLattice.HR: 'hR'>
+    Examples
+    --------
+    The lattice of copper and of silicon, cubic and centred on all faces, from its symbol:
+
+    >>> from symcrys.lattices import BravaisLattice
+    >>> lattice = BravaisLattice("cF")
+    >>> lattice, lattice.is_centred()
+    (<BravaisLattice.CF: 'cF'>, True)
+
+    The 14 lattices by their systems:
+
+    >>> from symcrys.lattices import LatticeSystem
+    >>> for system in LatticeSystem:
+    ...     print(system, *system.bravais_lattices())
+    triclinic aP
+    monoclinic mP mS
+    orthorhombic oP oS oI oF
+    tetragonal tP tI
+    hexagonal hP
+    rhombohedral hR
+    cubic cP cI cF
     """
 
     _value_: str
@@ -340,6 +604,16 @@ class BravaisLattice(_Written, _Read):
     def symbol(self) -> str:
         """The symbol, such as ``mS``.
 
+        Returns
+        -------
+        str
+            The symbol: a letter for the crystal family and one for the centring.
+
+        Examples
+        --------
+        The symbol of the body-centred tetragonal lattice:
+
+        >>> from symcrys.lattices import BravaisLattice
         >>> BravaisLattice.TI.symbol()
         'tI'
         """
@@ -349,14 +623,21 @@ class BravaisLattice(_Written, _Read):
         """Whether the conventional cell holds lattice points besides its corners: `False` for
         ``aP``, ``mP``, ``oP``, ``tP``, ``hP`` and ``cP``, `True` for the others.
 
-        The conventional cell of ``hR`` is the triple hexagonal cell R₁, so that ``hR`` is centred.
+        Returns
+        -------
+        bool
+            `True` for a centred lattice. The conventional cell of ``hR`` is the triple hexagonal
+            cell R₁, so that ``hR`` is centred.
 
-        >>> BravaisLattice.OI.is_centred()
-        True
-        >>> BravaisLattice.HR.is_centred()
-        True
+        Examples
+        --------
+        The primitive and the centred lattices of the crystal family h:
+
+        >>> from symcrys.lattices import BravaisLattice
         >>> BravaisLattice.HP.is_centred()
         False
+        >>> BravaisLattice.HR.is_centred()
+        True
         """
         return _native.bravais_lattice_is_centred(self.name)
 
@@ -364,8 +645,23 @@ class BravaisLattice(_Written, _Read):
         """The conventional cell of the lattice in its standard setting: for a monoclinic lattice
         with unique axis b and cell choice 1, for ``hR`` the triple hexagonal cell R₁, obverse.
 
-        >>> BravaisLattice.OI.conventional_cell()
-        LatticeCell.OI(centred_orthorhombic_cell=CentredOrthorhombicCell.Conventional(orthorhombic_setting=<OrthorhombicSetting.Abc: 'abc'>))
+        Returns
+        -------
+        LatticeCell
+            The cell, from which `LatticeCell.change_to` leads to the others.
+
+        Examples
+        --------
+        The conventional cell of the lattice ``cI``, that of iron, and the change to its primitive
+        cell:
+
+        >>> from symcrys.lattices import BravaisLattice
+        >>> from symcrys.lattices import CentredCubicCell, LatticeCell
+        >>> cube = BravaisLattice("cI").conventional_cell()
+        >>> cube == LatticeCell.CI(CentredCubicCell.Conventional)
+        True
+        >>> str(cube.change_to(LatticeCell.CI(CentredCubicCell.Primitive)))
+        '1/2(-a+b+c),1/2(a-b+c),1/2(a+b-c);0,0,0'
         """
         return cast("LatticeCell", _native.bravais_lattice_conventional_cell(self.name))
 
@@ -374,15 +670,42 @@ class CellParameter(_Written, _Read, _Ordered):
     """A parameter of a unit cell: the length of an edge, a, b or c, or an angle between two edges,
     α between b and c, β between a and c, γ between a and b.
 
-    Made from its symbol or, for an angle, its name, ``CellParameter("α")`` or
-    ``CellParameter("alpha")``, in any case and with white space around it, or from a `CellAngle`.
-    ``<`` orders them a, b, c, α, β, γ.
+    Parameters
+    ----------
+    value : str or CellAngle
+        The symbol or, for an angle, its name, ``α`` or ``alpha``, in any case and with white space
+        around it, or the angle as a `CellAngle`.
 
-    Raises `ParseError` for a text that is none of its symbols and names and `TypeError` for a value
-    that is neither a `str` nor a `CellAngle`.
+    Raises
+    ------
+    ParseError
+        For a text that is none of the symbols and names.
+    TypeError
+        For a value that is neither a `str` nor a `CellAngle`.
+
+    See Also
+    --------
+    symcrys.lattices.CellParameters : The values of the parameters.
+    symcrys.lattices.CellRestrictions : What the symmetry fixes of them.
+
+    Notes
+    -----
+    ``<`` orders them a, b, c, α, β, γ.
 
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
 
+    Examples
+    --------
+    The parameters that a cubic crystal leaves to be determined:
+
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> setting = CrystalClass("m-3m").standard_setting()
+    >>> setting.cell_restrictions().parameters
+    [<CellParameter.A: 'a'>]
+
+    A member from its name, and from an angle:
+
+    >>> from symcrys.lattices import CellAngle, CellParameter
     >>> CellParameter("alpha")
     <CellParameter.Alpha: 'α'>
     >>> CellParameter(CellAngle.Gamma)
@@ -408,6 +731,16 @@ class CellParameter(_Written, _Read, _Ordered):
     def symbol(self) -> str:
         """The symbol: ``a``, ``b``, ``c``, ``α``, ``β`` or ``γ``.
 
+        Returns
+        -------
+        str
+            The symbol.
+
+        Examples
+        --------
+        The symbol of the monoclinic angle:
+
+        >>> from symcrys.lattices import CellParameter
         >>> CellParameter.Beta.symbol()
         'β'
         """
@@ -418,14 +751,43 @@ class CellAngle(_Written, _Read, _Ordered):
     """An angle between two edges of a unit cell: α between b and c, β between a and c, γ between a
     and b.
 
-    Made from its symbol or its name, ``CellAngle("γ")`` or ``CellAngle("gamma")``. Both are read in
-    any case and with white space around them; ``<`` orders them α, β, γ.
+    Parameters
+    ----------
+    value : str
+        The symbol or the name, ``γ`` or ``gamma``, in any case and with white space around it.
 
-    Raises `ParseError` for a text that is none of its symbols and names and `TypeError` for a value
-    that is no `str`.
+    Raises
+    ------
+    ParseError
+        For a text that is none of the symbols and names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.CellAngles : The values of the angles of a cell.
+
+    Notes
+    -----
+    ``<`` orders them α, β, γ.
 
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
 
+    Examples
+    --------
+    The angles that a hexagonal crystal fixes, with their values:
+
+    >>> from symcrys.crystal_classes import CrystalClass
+    >>> setting = CrystalClass("6").standard_setting()
+    >>> for angle, value in setting.cell_restrictions().fixed_angles:
+    ...     print(repr(angle), value)
+    <CellAngle.Alpha: 'α'> 90.0
+    <CellAngle.Beta: 'β'> 90.0
+    <CellAngle.Gamma: 'γ'> 120.0
+
+    A member from its name:
+
+    >>> from symcrys.lattices import CellAngle
     >>> CellAngle("gamma")
     <CellAngle.Gamma: 'γ'>
     """
@@ -440,6 +802,16 @@ class CellAngle(_Written, _Read, _Ordered):
     def symbol(self) -> str:
         """The symbol: ``α``, ``β`` or ``γ``.
 
+        Returns
+        -------
+        str
+            The symbol.
+
+        Examples
+        --------
+        The symbol of the angle between b and c:
+
+        >>> from symcrys.lattices import CellAngle
         >>> CellAngle.Alpha.symbol()
         'α'
         """
@@ -452,18 +824,42 @@ class CellChoice(_Written, _Read, _Default):
     numbered 1 (the standard), 2 and 3.
 
     They give the centred lattice ``mS`` a cell of another centring each: C, A and I with unique
-    axis b; A, B and I with unique axis c; B, C and I with unique axis a. Made from its number,
-    ``CellChoice(2)`` or ``CellChoice("2")``, the text with white space around it.
+    axis b; A, B and I with unique axis c; B, C and I with unique axis a.
 
-    Raises `ValueError` for another number, as an `int` or as a text (then its subclass
-    `ParseError`), and `TypeError` for a value that is neither a `str` nor an `int`.
+    Parameters
+    ----------
+    value : int or str
+        The number, 1, 2 or 3, or its text, ``2``, with white space around it.
 
+    Raises
+    ------
+    InvalidInputError
+        For another number.
+    ParseError
+        For a text that is none of the numbers.
+    TypeError
+        For a value that is neither a `str` nor an `int`.
+
+    See Also
+    --------
+    symcrys.lattices.MonoclinicCell : The cell, with its unique axis.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> CellChoice(2)
-    <CellChoice.Two: '2'>
-    >>> CellChoice("3").number()
-    3
+    Examples
+    --------
+    The change from cell choice 1 to 3 of a monoclinic lattice with unique axis b. For the space
+    group P2₁/c it leads to P2₁/a:
+
+    >>> from symcrys.lattices import CellChoice, LatticeCell
+    >>> from symcrys.lattices import MonoclinicCell, UniqueAxis
+    >>> first = LatticeCell.MP(MonoclinicCell(UniqueAxis.B, CellChoice.One))
+    >>> third = LatticeCell.MP(MonoclinicCell(UniqueAxis.B, CellChoice(3)))
+    >>> str(first.change_to(third))
+    'c,b,-a-c;0,0,0'
     """
 
     _value_: str
@@ -482,6 +878,16 @@ class CellChoice(_Written, _Read, _Default):
     def number(self) -> int:
         """The number: 1, 2 or 3.
 
+        Returns
+        -------
+        int
+            The number.
+
+        Examples
+        --------
+        The number of the second cell choice:
+
+        >>> from symcrys.lattices import CellChoice
         >>> CellChoice.Two.number()
         2
         """
@@ -493,17 +899,35 @@ class OrthorhombicSetting(_Written, _Read, _Default):
     """One of the six ways to name the axes of an orthorhombic cell.
 
     Its symbol gives the new axes a′, b′, c′ in the standard axes a, b, c, a reversed one with
-    ``-``: ``cab`` is a′ = c, b′ = a, c′ = b, and ``ba-c`` is a′ = b, b′ = a, c′ = −c. Made from its
-    symbol, ``OrthorhombicSetting("ba-c")``, in any case and with white space around it, but none in
-    place of the ``-``, which is a sign.
+    ``-``: ``cab`` is a′ = c, b′ = a, c′ = b, and ``ba-c`` is a′ = b, b′ = a, c′ = −c.
 
-    Raises `ParseError` for a text that is none of its symbols and `TypeError` for a value that is
-    no `str`.
+    Parameters
+    ----------
+    value : str
+        The symbol, such as ``ba-c``, in any case and with white space around it, but none in place
+        of the ``-``, which is a sign.
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the symbols.
+    TypeError
+        For a value that is no `str`.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> OrthorhombicSetting("ba-c")
-    <OrthorhombicSetting.BaMinusC: 'ba-c'>
+    Examples
+    --------
+    The space group Pnma is called Pbnm on the axes ``cab``. The change of coordinates between the
+    two:
+
+    >>> from symcrys.lattices import LatticeCell, OrthorhombicSetting
+    >>> standard = LatticeCell.OP(OrthorhombicSetting.Abc)
+    >>> str(standard.change_to(LatticeCell.OP(OrthorhombicSetting("cab"))))
+    'c,a,b;0,0,0'
     """
 
     _value_: str
@@ -520,6 +944,16 @@ class OrthorhombicSetting(_Written, _Read, _Default):
         """The matrix whose columns are the axes a′, b′, c′ of the setting in the standard axes a,
         b, c.
 
+        Returns
+        -------
+        ndarray of int
+            The matrix, of the determinant 1.
+
+        Examples
+        --------
+        The axes of the setting ``cab``, c, a and b:
+
+        >>> from symcrys.lattices import OrthorhombicSetting
         >>> OrthorhombicSetting.Cab.basis()
         array([[0, 1, 0],
                [0, 0, 1],
@@ -530,8 +964,18 @@ class OrthorhombicSetting(_Written, _Read, _Default):
     def symbol(self) -> str:
         """The symbol, such as ``ba-c``.
 
-        >>> OrthorhombicSetting.MinusCba.symbol()
-        '-cba'
+        Returns
+        -------
+        str
+            The symbol: the three new axes in the standard ones.
+
+        Examples
+        --------
+        The symbols of the six settings:
+
+        >>> from symcrys.lattices import OrthorhombicSetting
+        >>> [setting.symbol() for setting in OrthorhombicSetting]
+        ['abc', 'ba-c', 'cab', '-cba', 'bca', 'a-cb']
         """
         return _native.orthorhombic_setting_symbol(self.name)
 
@@ -543,16 +987,44 @@ class RhombohedralSetting(_Written, _Read, _Default):
 
     The obverse cell has lattice points at 0, 0, 0; 2/3, 1/3, 1/3 and 1/3, 2/3, 2/3, the reverse
     one, with the axes −a, −b, c of the obverse cell, at 0, 0, 0; 1/3, 2/3, 1/3 and 2/3, 1/3, 2/3.
-    Made from its name, ``RhombohedralSetting("reverse")``, in any case and with white space around
-    it.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, ``obverse`` or ``reverse``, in any case and with white space around it.
 
+    Raises
+    ------
+    ParseError
+        For a text that is neither of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.RhombohedralCell : The cells of a rhombohedral lattice.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> RhombohedralSetting("reverse")
-    <RhombohedralSetting.Reverse: 'reverse'>
+    Examples
+    --------
+    The centring point 2/3, 1/3, 1/3 of the obverse cell has the coordinates −2/3, −1/3, 1/3 in the
+    reverse one, which are 1/3, 2/3, 1/3 modulo the lattice:
+
+    >>> from fractions import Fraction
+    >>> from symcrys.lattices import LatticeCell, RhombohedralCell
+    >>> from symcrys.lattices import RhombohedralSetting, TripleHexagonalCell
+    >>> reverse = RhombohedralCell.Hexagonal(
+    ...     TripleHexagonalCell.R1, RhombohedralSetting.Reverse
+    ... )
+    >>> obverse = LatticeCell.HR(RhombohedralCell.default())
+    >>> change = obverse.change_to(LatticeCell.HR(reverse))
+    >>> third = Fraction(1, 3)
+    >>> print(*change.point([2 * third, third, third]))
+    -2/3 -1/3 1/3
     """
 
     _value_: str
@@ -568,19 +1040,43 @@ class TripleHexagonalCell(_Written, _Read, _Default):
     have the axis c in common.
 
     In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
-    the cell is obverse or reverse, a `RhombohedralSetting` says. Made from its name,
-    ``TripleHexagonalCell("R1")``, in any case and with white space around it, the number also as a
-    subscript (``R₁``).
+    the cell is obverse or reverse, a `RhombohedralSetting` says.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, such as ``R1``, in any case and with white space around it, the number also as a
+        subscript (``R₁``).
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.RhombohedralCell : The cells of a rhombohedral lattice.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> TripleHexagonalCell.default()
-    <TripleHexagonalCell.R1: 'R1'>
-    >>> TripleHexagonalCell("R₂")
-    <TripleHexagonalCell.R2: 'R2'>
+    Examples
+    --------
+    The axes of the cell R₂ in those of the conventional cell R₁, turned by 120° about c:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> from symcrys.lattices import RhombohedralSetting, TripleHexagonalCell
+    >>> second = RhombohedralCell.Hexagonal(
+    ...     TripleHexagonalCell("R2"), RhombohedralSetting.Obverse
+    ... )
+    >>> conventional = BravaisLattice("hR").conventional_cell()
+    >>> str(conventional.change_to(LatticeCell.HR(second)))
+    'b,-a-b,c;0,0,0'
     """
 
     _value_: str
@@ -596,19 +1092,39 @@ class PrimitiveTetragonalCell(_Written, _Read, _Default):
     """A cell of a primitive tetragonal lattice ``tP``: the conventional cell, or a C-centred cell
     C₁ or C₂ of twice its volume.
 
-    C₁ has the axes a′ = a − b, b′ = a + b, c′ = c, C₂ a′ = a + b, b′ = −a + b, c′ = c. Made from
-    its name, ``PrimitiveTetragonalCell("conventional")`` or ``PrimitiveTetragonalCell("C1")``, in
-    any case and with white space around it, the number also as a subscript (``C₁``).
+    C₁ has the axes a′ = a − b, b′ = a + b, c′ = c, C₂ a′ = a + b, b′ = −a + b, c′ = c.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, ``conventional``, ``C1`` or ``C2``, in any case and with white space around it,
+        the number also as a subscript (``C₁``).
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.LatticeCell : The cell with its lattice, and the change to another cell.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> PrimitiveTetragonalCell.default()
-    <PrimitiveTetragonalCell.Conventional: 'conventional'>
-    >>> PrimitiveTetragonalCell("C₁")
-    <PrimitiveTetragonalCell.C1: 'C1'>
+    Examples
+    --------
+    The axes of the C-centred cell C₁, turned by 45° about c:
+
+    >>> from symcrys.lattices import LatticeCell, PrimitiveTetragonalCell
+    >>> cell = LatticeCell.TP(PrimitiveTetragonalCell.Conventional)
+    >>> centred = LatticeCell.TP(PrimitiveTetragonalCell("C1"))
+    >>> str(cell.change_to(centred))
+    'a-b,a+b,c;0,0,0'
     """
 
     _value_: str
@@ -625,20 +1141,41 @@ class BodyCentredTetragonalCell(_Written, _Read, _Default):
     F₁ or F₂ of twice its volume, or a primitive cell.
 
     F₁ has the axes a′ = a − b, b′ = a + b, c′ = c, F₂ a′ = a + b, b′ = −a + b, c′ = c; the
-    primitive cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2. Made from its
-    name, ``BodyCentredTetragonalCell("conventional")``, ``BodyCentredTetragonalCell("F1")`` or
-    ``BodyCentredTetragonalCell("primitive")``, in any case and with white space around it, the
-    number also as a subscript (``F₁``).
+    primitive cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, ``conventional``, ``F1``, ``F2`` or ``primitive``, in any case and with white
+        space around it, the number also as a subscript (``F₁``).
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.LatticeCell : The cell with its lattice, and the change to another cell.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> BodyCentredTetragonalCell.default()
-    <BodyCentredTetragonalCell.Conventional: 'conventional'>
-    >>> str(BodyCentredTetragonalCell.F2)
-    'F2'
+    Examples
+    --------
+    The axes of the F-centred cell F₁ and of the primitive cell:
+
+    >>> from symcrys.lattices import BodyCentredTetragonalCell, LatticeCell
+    >>> cell = LatticeCell.TI(BodyCentredTetragonalCell.Conventional)
+    >>> for name in ("F1", "primitive"):
+    ...     other = LatticeCell.TI(BodyCentredTetragonalCell(name))
+    ...     print(cell.change_to(other))
+    a-b,a+b,c;0,0,0
+    1/2(-a+b+c),1/2(a-b+c),1/2(a+b-c);0,0,0
     """
 
     _value_: str
@@ -655,25 +1192,46 @@ class HexagonalCell(_Written, _Read, _Default):
     """A cell of a hexagonal lattice ``hP``: the conventional cell, or one of the larger cells C₁ to
     C₃, H₁ to H₃, D₁ and D₂.
 
-    - C₁, C₂ and C₃ are orthohexagonal, C-centred with right angles, and have c′ = c:
-      C₁ a′ = a, b′ = a + 2b; C₂ a′ = a + b, b′ = −a + b; C₃ a′ = b, b′ = −2a − b.
-    - H₁, H₂ and H₃ are triple hexagonal and have c′ = c:
-      H₁ a′ = a − b, b′ = a + 2b; H₂ a′ = 2a + b, b′ = −a + b; H₃ a′ = a + 2b, b′ = −2a − b.
-    - D₁ and D₂ are triple rhombohedral:
-      D₁ a′ = a + c, b′ = b + c, c′ = −a − b + c; D₂ a′ = −a + c, b′ = −b + c, c′ = a + b + c.
+    - C₁, C₂ and C₃ are orthohexagonal, C-centred with right angles, and have c′ = c: C₁ a′ = a, b′
+      = a + 2b; C₂ a′ = a + b, b′ = −a + b; C₃ a′ = b, b′ = −2a − b.
+    - H₁, H₂ and H₃ are triple hexagonal and have c′ = c: H₁ a′ = a − b, b′ = a + 2b; H₂ a′ = 2a +
+      b, b′ = −a + b; H₃ a′ = a + 2b, b′ = −2a − b.
+    - D₁ and D₂ are triple rhombohedral: D₁ a′ = a + c, b′ = b + c, c′ = −a − b + c; D₂ a′ = −a + c,
+      b′ = −b + c, c′ = a + b + c.
 
-    Made from its name, ``HexagonalCell("conventional")`` or ``HexagonalCell("H1")``, in any case
-    and with white space around it, the number also as a subscript (``C₁``).
+    Parameters
+    ----------
+    value : str
+        The name, such as ``conventional`` or ``H1``, in any case and with white space around it,
+        the number also as a subscript (``C₁``).
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
 
+    See Also
+    --------
+    symcrys.lattices.LatticeCell : The cell with its lattice, and the change to another cell.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> HexagonalCell.default()
-    <HexagonalCell.Conventional: 'conventional'>
-    >>> HexagonalCell("d1")
-    <HexagonalCell.D1: 'D1'>
+    Examples
+    --------
+    The axes of the orthohexagonal cell C₁ and of the triple hexagonal cell H₁, which is turned by
+    30° about c:
+
+    >>> from symcrys.lattices import HexagonalCell, LatticeCell
+    >>> cell = LatticeCell.HP(HexagonalCell.Conventional)
+    >>> str(cell.change_to(LatticeCell.HP(HexagonalCell("C1"))))
+    'a,a+2b,c;0,0,0'
+    >>> str(cell.change_to(LatticeCell.HP(HexagonalCell("H1"))))
+    'a-b,a+2b,c;0,0,0'
     """
 
     _value_: str
@@ -695,20 +1253,43 @@ class CentredCubicCell(_Written, _Read, _Default):
     """A cell of a centred cubic lattice, ``cI`` or ``cF``: the conventional cell or a primitive
     cell.
 
-    The primitive cell has for ``cI`` the axes a′ = (−a + b + c)/2, b′ = (a − b + c)/2,
-    c′ = (a + b − c)/2, for ``cF`` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2. Made from its
-    name, ``CentredCubicCell("conventional")`` or ``CentredCubicCell("primitive")``, in any case and
-    with white space around it.
+    The primitive cell has for ``cI`` the axes a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b
+    − c)/2, for ``cF`` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2.
 
-    Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
-    `str`.
+    Parameters
+    ----------
+    value : str
+        The name, ``conventional`` or ``primitive``, in any case and with white space around it.
 
+    Raises
+    ------
+    ParseError
+        For a text that is none of the names.
+    TypeError
+        For a value that is no `str`.
+
+    See Also
+    --------
+    symcrys.lattices.LatticeCell : The cell with its lattice, and the change to another cell.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> CentredCubicCell.default()
-    <CentredCubicCell.Conventional: 'conventional'>
-    >>> str(CentredCubicCell.Primitive)
-    'primitive'
+    Examples
+    --------
+    The primitive cell of the lattice ``cF``, that of copper, whose volume is a quarter of the cube:
+
+    >>> import numpy as np
+    >>> from symcrys.lattices import CentredCubicCell, LatticeCell
+    >>> cube = LatticeCell.CF(CentredCubicCell.Conventional)
+    >>> primitive = LatticeCell.CF(CentredCubicCell("primitive"))
+    >>> change = cube.change_to(primitive)
+    >>> str(change)
+    '1/2(b+c),1/2(a+c),1/2(a+b);0,0,0'
+    >>> round(float(np.linalg.det(change.linear_part().astype(float))), 3)
+    0.25
     """
 
     _value_: str
@@ -722,18 +1303,41 @@ class CentredOrthorhombicCell(_HashedVariant):
     """A cell of a centred orthorhombic lattice, ``oI`` or ``oF``: the conventional cell in one of
     the six settings, or a primitive cell.
 
-    Made as one of its variants, ``CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Cab)``
-    or ``CentredOrthorhombicCell.Primitive()``.
+    It is made as one of its variants, ``CentredOrthorhombicCell.Conventional(setting)`` or
+    ``CentredOrthorhombicCell.Primitive()``.
 
+    Raises
+    ------
+    TypeError
+        For a field of another type, or where the class itself is called in place of a variant.
+
+    See Also
+    --------
+    symcrys.lattices.LatticeCell : The cell with its lattice, and the change to another cell.
+
+    Notes
+    -----
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
+    Examples
+    --------
+    The conventional cell of the lattice ``oI``, and the axes of its primitive cell:
+
+    >>> from symcrys.lattices import CentredOrthorhombicCell, LatticeCell
+    >>> conventional = LatticeCell.OI(CentredOrthorhombicCell.default())
+    >>> primitive = LatticeCell.OI(CentredOrthorhombicCell.Primitive())
+    >>> str(conventional.change_to(primitive))
+    '1/2(-a+b+c),1/2(a-b+c),1/2(a+b-c);0,0,0'
+
+    A cell in another setting. ``match`` reads the setting back:
+
+    >>> from symcrys.lattices import OrthorhombicSetting
     >>> cell = CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Cab)
     >>> match cell:
     ...     case CentredOrthorhombicCell.Conventional(setting):
     ...         print(setting)
     cab
-    >>> CentredOrthorhombicCell.default() == CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Abc)
-    True
     """
 
     __slots__ = ()
@@ -748,8 +1352,18 @@ class CentredOrthorhombicCell(_HashedVariant):
     def default() -> CentredOrthorhombicCell:
         """The standard cell, the conventional one in the setting ``abc``.
 
-        >>> CentredOrthorhombicCell.default()
-        CentredOrthorhombicCell.Conventional(orthorhombic_setting=<OrthorhombicSetting.Abc: 'abc'>)
+        Returns
+        -------
+        CentredOrthorhombicCell
+            The cell.
+
+        Examples
+        --------
+        The setting of the standard cell:
+
+        >>> from symcrys.lattices import CentredOrthorhombicCell
+        >>> CentredOrthorhombicCell.default().orthorhombic_setting
+        <OrthorhombicSetting.Abc: 'abc'>
         """
         return cast("CentredOrthorhombicCell", _native.centred_orthorhombic_cell_default())
 
@@ -759,8 +1373,20 @@ class CentredOrthorhombicCell(_HashedVariant):
 class _CentredOrthorhombicCellConventional(CentredOrthorhombicCell):
     """The conventional cell in the setting `orthorhombic_setting`.
 
-    >>> CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Bca).orthorhombic_setting
-    <OrthorhombicSetting.Bca: 'bca'>
+    Parameters
+    ----------
+    orthorhombic_setting : OrthorhombicSetting
+        How the axes are named.
+
+    Examples
+    --------
+    The conventional cell on the axes ``bca``:
+
+    >>> from symcrys.lattices import CentredOrthorhombicCell
+    >>> from symcrys.lattices import OrthorhombicSetting
+    >>> cell = CentredOrthorhombicCell.Conventional(OrthorhombicSetting.Bca)
+    >>> str(cell.orthorhombic_setting)
+    'bca'
     """
 
     orthorhombic_setting: OrthorhombicSetting
@@ -769,12 +1395,18 @@ class _CentredOrthorhombicCellConventional(CentredOrthorhombicCell):
 @final
 @dataclass(frozen=True, eq=False)
 class _CentredOrthorhombicCellPrimitive(CentredOrthorhombicCell):
-    """The primitive cell of the setting ``abc``: for ``oI`` a′ = (−a + b + c)/2,
-    b′ = (a − b + c)/2, c′ = (a + b − c)/2, for ``oF`` a′ = (b + c)/2, b′ = (a + c)/2,
-    c′ = (a + b)/2.
+    """The primitive cell of the setting ``abc``: for ``oI`` a′ = (−a + b + c)/2, b′ = (a − b +
+    c)/2, c′ = (a + b − c)/2, for ``oF`` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2.
 
-    >>> CentredOrthorhombicCell.Primitive() == CentredOrthorhombicCell.Primitive()
-    True
+    Examples
+    --------
+    The axes of the primitive cell of the lattice ``oF``:
+
+    >>> from symcrys.lattices import CentredOrthorhombicCell, LatticeCell
+    >>> conventional = LatticeCell.OF(CentredOrthorhombicCell.default())
+    >>> primitive = LatticeCell.OF(CentredOrthorhombicCell.Primitive())
+    >>> str(conventional.change_to(primitive))
+    '1/2(b+c),1/2(a+c),1/2(a+b);0,0,0'
     """
 
 
@@ -786,28 +1418,65 @@ class RhombohedralCell(_HashedVariant):
     """A cell of a rhombohedral lattice ``hR``: the primitive cell of rhombohedral axes, a triple
     hexagonal cell R₁ to R₃, or a centred monoclinic cell C₁ to C₃, A₁ to A₃.
 
-    In the axes a, b, c of the triple hexagonal cell R₁, obverse, the primitive cell has
-    a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b + c)/3, and the C-centred cells with
-    unique axis b have c′ = c and
+    In the axes a, b, c of the triple hexagonal cell R₁, obverse, the primitive cell has a′ = (2a +
+    b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b + c)/3, and the C-centred cells with unique axis b
+    have c′ = c and
 
     - C₁: a′ = (2a + b − 2c)/3, b′ = b;
     - C₂: a′ = (−a + b − 2c)/3, b′ = −a − b;
     - C₃: a′ = (−a − 2b − 2c)/3, b′ = a.
 
-    The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′. ITA
-    calls the three cells of a centring cell choices 1 to 3; unlike those of a `CellChoice`, they
-    are centred alike.
+    The A-centred cells A₁ to A₃, with unique axis c, are C₁ to C₃ with the axes c′, a′, b′.
 
-    Made as one of its variants, ``RhombohedralCell.Rhombohedral()``,
-    ``RhombohedralCell.Hexagonal(TripleHexagonalCell.R2, RhombohedralSetting.Reverse)`` or
-    ``RhombohedralCell.C1()``.
+    It is made as one of its variants, such as ``RhombohedralCell.Rhombohedral()``,
+    ``RhombohedralCell.C1()`` or ``RhombohedralCell.Hexagonal(cell, setting)``.
+
+    Raises
+    ------
+    TypeError
+        For a field of another type, or where the class itself is called in place of a variant.
+
+    See Also
+    --------
+    symcrys.lattices.LatticeCell : The cell with its lattice, and the change to another cell.
+
+    Notes
+    -----
+    The International Tables call the three cells of a centring cell choices 1 to 3; unlike those of
+    a `CellChoice`, they are centred alike.
 
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> cell = RhombohedralCell.Hexagonal(TripleHexagonalCell.R2, RhombohedralSetting.Reverse)
+    Examples
+    --------
+    The rhombohedral cell of calcite from its hexagonal one, a = 4.990 Å and c = 17.062 Å. The
+    change of coordinates gives the metric tensor, and this the edge and the angle:
+
+    >>> import numpy as np
+    >>> from symcrys.lattices import CellParameters, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = LatticeCell.HR(RhombohedralCell.default())
+    >>> primitive = LatticeCell.HR(RhombohedralCell.Rhombohedral())
+    >>> change = hexagonal.change_to(primitive)
+    >>> str(change)
+    '1/3(2a+b+c),1/3(-a+b+c),1/3(-a-2b+c);0,0,0'
+    >>> calcite = CellParameters(4.990, 4.990, 17.062, 90, 90, 120)
+    >>> g = change.metric(calcite.lattice_basis().metric())
+    >>> round(float(np.sqrt(g[0, 0])), 3)
+    6.375
+    >>> round(float(np.degrees(np.arccos(g[0, 1] / g[0, 0]))), 2)
+    46.08
+
+    A triple hexagonal cell. ``match`` reads its fields back:
+
+    >>> from symcrys.lattices import RhombohedralSetting, TripleHexagonalCell
+    >>> cell = RhombohedralCell.Hexagonal(
+    ...     TripleHexagonalCell.R2, RhombohedralSetting.Reverse
+    ... )
     >>> match cell:
     ...     case RhombohedralCell.Hexagonal(triple, setting):
-    ...         print(triple.name, setting)
+    ...         print(triple, setting)
     R2 reverse
     """
 
@@ -829,8 +1498,19 @@ class RhombohedralCell(_HashedVariant):
     def default() -> RhombohedralCell:
         """The standard cell, the triple hexagonal cell R₁, obverse.
 
-        >>> RhombohedralCell.default()
-        RhombohedralCell.Hexagonal(triple_hexagonal_cell=<TripleHexagonalCell.R1: 'R1'>, rhombohedral_setting=<RhombohedralSetting.Obverse: 'obverse'>)
+        Returns
+        -------
+        RhombohedralCell
+            The cell.
+
+        Examples
+        --------
+        The fields of the standard cell:
+
+        >>> from symcrys.lattices import RhombohedralCell
+        >>> cell = RhombohedralCell.default()
+        >>> str(cell.triple_hexagonal_cell), str(cell.rhombohedral_setting)
+        ('R1', 'obverse')
         """
         return cast("RhombohedralCell", _native.rhombohedral_cell_default())
 
@@ -838,11 +1518,19 @@ class RhombohedralCell(_HashedVariant):
 @final
 @dataclass(frozen=True, eq=False)
 class _RhombohedralCellRhombohedral(RhombohedralCell):
-    """The primitive cell of rhombohedral axes: a′ = (2a + b + c)/3, b′ = (−a + b + c)/3,
-    c′ = (−a − 2b + c)/3 in the axes of the triple hexagonal cell R₁, obverse.
+    """The primitive cell of rhombohedral axes: a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a −
+    2b + c)/3 in the axes of the triple hexagonal cell R₁, obverse.
 
-    >>> RhombohedralCell.Rhombohedral() == RhombohedralCell.Rhombohedral()
-    True
+    Examples
+    --------
+    Its axes in those of the conventional cell:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = BravaisLattice("hR").conventional_cell()
+    >>> cell = LatticeCell.HR(RhombohedralCell.Rhombohedral())
+    >>> str(hexagonal.change_to(cell))
+    '1/3(2a+b+c),1/3(-a+b+c),1/3(-a-2b+c);0,0,0'
     """
 
 
@@ -852,8 +1540,24 @@ class _RhombohedralCellHexagonal(RhombohedralCell):
     """The triple hexagonal cell `triple_hexagonal_cell`, obverse or reverse as
     `rhombohedral_setting` says.
 
-    >>> RhombohedralCell.default().rhombohedral_setting
-    <RhombohedralSetting.Obverse: 'obverse'>
+    Parameters
+    ----------
+    triple_hexagonal_cell : TripleHexagonalCell
+        Which of the cells R₁, R₂ and R₃.
+    rhombohedral_setting : RhombohedralSetting
+        How it is centred, obverse or reverse.
+
+    Examples
+    --------
+    The conventional cell is the cell R₁, obverse:
+
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> from symcrys.lattices import RhombohedralSetting, TripleHexagonalCell
+    >>> cell = RhombohedralCell.Hexagonal(
+    ...     TripleHexagonalCell.R1, RhombohedralSetting.Obverse
+    ... )
+    >>> cell == RhombohedralCell.default()
+    True
     """
 
     triple_hexagonal_cell: TripleHexagonalCell
@@ -866,8 +1570,16 @@ class _RhombohedralCellC1(RhombohedralCell):
     """The C-centred monoclinic cell C₁, unique axis b: a′ = (2a + b − 2c)/3, b′ = b, c′ = c. The
     axes a, b, c are those of the triple hexagonal cell R₁, obverse.
 
-    >>> RhombohedralCell.C1() == RhombohedralCell.C2()
-    False
+    Examples
+    --------
+    Its axes in those of the conventional cell:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = BravaisLattice("hR").conventional_cell()
+    >>> cell = LatticeCell.HR(RhombohedralCell.C1())
+    >>> str(hexagonal.change_to(cell))
+    '1/3(2a+b-2c),b,c;0,0,0'
     """
 
 
@@ -877,8 +1589,16 @@ class _RhombohedralCellC2(RhombohedralCell):
     """The C-centred monoclinic cell C₂, unique axis b: a′ = (−a + b − 2c)/3, b′ = −a − b, c′ = c.
     The axes a, b, c are those of the triple hexagonal cell R₁, obverse.
 
-    >>> RhombohedralCell.C2()
-    RhombohedralCell.C2()
+    Examples
+    --------
+    Its axes in those of the conventional cell:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = BravaisLattice("hR").conventional_cell()
+    >>> cell = LatticeCell.HR(RhombohedralCell.C2())
+    >>> str(hexagonal.change_to(cell))
+    '1/3(-a+b-2c),-a-b,c;0,0,0'
     """
 
 
@@ -888,8 +1608,16 @@ class _RhombohedralCellC3(RhombohedralCell):
     """The C-centred monoclinic cell C₃, unique axis b: a′ = (−a − 2b − 2c)/3, b′ = a, c′ = c. The
     axes a, b, c are those of the triple hexagonal cell R₁, obverse.
 
-    >>> RhombohedralCell.C3()
-    RhombohedralCell.C3()
+    Examples
+    --------
+    Its axes in those of the conventional cell:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = BravaisLattice("hR").conventional_cell()
+    >>> cell = LatticeCell.HR(RhombohedralCell.C3())
+    >>> str(hexagonal.change_to(cell))
+    '1/3(-a-2b-2c),a,c;0,0,0'
     """
 
 
@@ -898,8 +1626,16 @@ class _RhombohedralCellC3(RhombohedralCell):
 class _RhombohedralCellA1(RhombohedralCell):
     """The A-centred monoclinic cell A₁, unique axis c: the axes c′, a′, b′ of C₁.
 
-    >>> RhombohedralCell.A1()
-    RhombohedralCell.A1()
+    Examples
+    --------
+    Its axes in those of the conventional cell:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = BravaisLattice("hR").conventional_cell()
+    >>> cell = LatticeCell.HR(RhombohedralCell.A1())
+    >>> str(hexagonal.change_to(cell))
+    'c,1/3(2a+b-2c),b;0,0,0'
     """
 
 
@@ -908,8 +1644,16 @@ class _RhombohedralCellA1(RhombohedralCell):
 class _RhombohedralCellA2(RhombohedralCell):
     """The A-centred monoclinic cell A₂, unique axis c: the axes c′, a′, b′ of C₂.
 
-    >>> RhombohedralCell.A2()
-    RhombohedralCell.A2()
+    Examples
+    --------
+    Its axes in those of the conventional cell:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = BravaisLattice("hR").conventional_cell()
+    >>> cell = LatticeCell.HR(RhombohedralCell.A2())
+    >>> str(hexagonal.change_to(cell))
+    'c,1/3(-a+b-2c),-a-b;0,0,0'
     """
 
 
@@ -918,8 +1662,16 @@ class _RhombohedralCellA2(RhombohedralCell):
 class _RhombohedralCellA3(RhombohedralCell):
     """The A-centred monoclinic cell A₃, unique axis c: the axes c′, a′, b′ of C₃.
 
-    >>> RhombohedralCell.A3()
-    RhombohedralCell.A3()
+    Examples
+    --------
+    Its axes in those of the conventional cell:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> from symcrys.lattices import RhombohedralCell
+    >>> hexagonal = BravaisLattice("hR").conventional_cell()
+    >>> cell = LatticeCell.HR(RhombohedralCell.A3())
+    >>> str(hexagonal.change_to(cell))
+    'c,1/3(-a-2b-2c),a;0,0,0'
     """
 
 
@@ -937,25 +1689,50 @@ class LatticeCell(_HashedVariant):
     """A cell of a Bravais lattice of space: it names the lattice and one of its usual cells.
 
     One lattice is described in many cells, the conventional one, primitive ones and larger ones;
-    `change_to` gives the change of coordinates from one to another. Made as the variant of the
-    lattice with its cell, ``LatticeCell.CF(CentredCubicCell.Primitive)``;
+    `change_to` gives the change of coordinates from one to another. A cell is made as the variant
+    of the lattice with its cell, ``LatticeCell.CF(CentredCubicCell.Primitive)``;
     `BravaisLattice.conventional_cell` gives the conventional cell of a lattice.
 
-    Printed source: ITA 2016 Table 1.5.1.1 (pp. 77–80), which prints the main changes; the cell R
-    from which it gives the monoclinic cells of ``hR`` is R₁, obverse.
+    Raises
+    ------
+    TypeError
+        For a field of another type, or where the class itself is called in place of a variant.
+
+    See Also
+    --------
+    symcrys.CoordinateChange : The change of points, directions, faces and metric tensors.
+    symcrys.lattices.BravaisLattice : The lattice alone.
+
+    Notes
+    -----
+    The cells and their names are those of the International Tables.
 
     Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 
-    >>> conventional = LatticeCell.CF(CentredCubicCell.Conventional)
+    Examples
+    --------
+    The axes of the primitive cell of the cubic F lattice in those of the cube:
+
+    >>> from symcrys.lattices import CentredCubicCell, LatticeCell
+    >>> cube = LatticeCell.CF(CentredCubicCell.Conventional)
     >>> primitive = LatticeCell.CF(CentredCubicCell.Primitive)
-    >>> conventional.change_to(primitive).linear_part()
-    array([[Fraction(0, 1), Fraction(1, 2), Fraction(1, 2)],
-           [Fraction(1, 2), Fraction(0, 1), Fraction(1, 2)],
-           [Fraction(1, 2), Fraction(1, 2), Fraction(0, 1)]], dtype=object)
+    >>> change = cube.change_to(primitive)
+    >>> str(change)
+    '1/2(b+c),1/2(a+c),1/2(a+b);0,0,0'
+
+    An atom at 1/4, 1/4, 1/4 of the cube, as in silicon, has the same coordinates in it, since the
+    axes of the primitive cell add up to the diagonal of the cube:
+
+    >>> change.point([0.25, 0.25, 0.25])
+    array([0.25, 0.25, 0.25])
+
+    ``match`` reads the cell back from a cell of this lattice:
+
     >>> match primitive:
     ...     case LatticeCell.CF(cell):
-    ...         print(cell.name)
-    Primitive
+    ...         print(cell)
+    primitive
     """
 
     __slots__ = ()
@@ -981,7 +1758,18 @@ class LatticeCell(_HashedVariant):
     def lattice(self) -> BravaisLattice:
         """The Bravais lattice of the cell.
 
-        >>> LatticeCell.TI(BodyCentredTetragonalCell.Primitive).lattice()
+        Returns
+        -------
+        BravaisLattice
+            The lattice, the same for all of its cells.
+
+        Examples
+        --------
+        The lattice of a primitive cell of a body-centred tetragonal lattice:
+
+        >>> from symcrys.lattices import BodyCentredTetragonalCell, LatticeCell
+        >>> cell = LatticeCell.TI(BodyCentredTetragonalCell.Primitive)
+        >>> cell.lattice()
         <BravaisLattice.TI: 'tI'>
         """
         return cast("BravaisLattice", _native.lattice_cell_lattice(self))
@@ -990,10 +1778,28 @@ class LatticeCell(_HashedVariant):
         """The basis vectors of the cell, the columns of the matrix, in the axes a, b, c of the
         conventional cell of the lattice in its standard setting.
 
-        >>> LatticeCell.CI(CentredCubicCell.Primitive).basis()
-        array([[Fraction(-1, 2), Fraction(1, 2), Fraction(1, 2)],
-               [Fraction(1, 2), Fraction(-1, 2), Fraction(1, 2)],
-               [Fraction(1, 2), Fraction(1, 2), Fraction(-1, 2)]], dtype=object)
+        Returns
+        -------
+        ndarray of Fraction
+            The matrix. Its determinant is the volume of the cell, in units of the conventional one.
+
+        See Also
+        --------
+        LatticeCell.change_to : The change of coordinates between two cells.
+
+        Examples
+        --------
+        The primitive cell of the lattice ``cI``, half as large as the cube:
+
+        >>> import numpy as np
+        >>> from symcrys.lattices import CentredCubicCell, LatticeCell
+        >>> basis = LatticeCell.CI(CentredCubicCell.Primitive).basis()
+        >>> basis.astype(float)
+        array([[-0.5,  0.5,  0.5],
+               [ 0.5, -0.5,  0.5],
+               [ 0.5,  0.5, -0.5]])
+        >>> round(float(np.linalg.det(basis.astype(float))), 3)
+        0.5
         """
         return cast("FractionArray", _native.lattice_cell_basis(self))
 
@@ -1001,16 +1807,43 @@ class LatticeCell(_HashedVariant):
         """The change of coordinates from this cell to the cell `to` of the same lattice, exact and
         with the same origin.
 
-        Its linear part P gives the axes of `to` in those of this cell, (a′, b′, c′) = (a, b, c)·P;
-        the change back is ``to.change_to(cell)``.
+        Parameters
+        ----------
+        to : LatticeCell
+            The other cell, of the same Bravais lattice.
 
-        Raises `InvalidInputError` for a cell of another lattice and `TypeError` for a value that is
-        no `LatticeCell`.
+        Returns
+        -------
+        CoordinateChange
+            The change. Its linear part P gives the axes of `to` in those of this cell, (a′, b′, c′)
+            = (a, b, c)·P; the change back is ``to.change_to(cell)``.
 
-        >>> LatticeCell.OP(OrthorhombicSetting.BaMinusC).change_to(LatticeCell.OP(OrthorhombicSetting.Abc)).linear_part()
-        array([[Fraction(0, 1), Fraction(1, 1), Fraction(0, 1)],
-               [Fraction(1, 1), Fraction(0, 1), Fraction(0, 1)],
-               [Fraction(0, 1), Fraction(0, 1), Fraction(-1, 1)]], dtype=object)
+        Raises
+        ------
+        InvalidInputError
+            For a cell of another lattice.
+        TypeError
+            For a value that is no `LatticeCell`.
+
+        Examples
+        --------
+        From the hexagonal cell of a rhombohedral lattice to its rhombohedral axes, and back:
+
+        >>> from symcrys.lattices import LatticeCell, RhombohedralCell
+        >>> hexagonal = LatticeCell.HR(RhombohedralCell.default())
+        >>> primitive = LatticeCell.HR(RhombohedralCell.Rhombohedral())
+        >>> str(hexagonal.change_to(primitive))
+        '1/3(2a+b+c),1/3(-a+b+c),1/3(-a-2b+c);0,0,0'
+        >>> str(primitive.change_to(hexagonal))
+        'a-b,b-c,a+b+c;0,0,0'
+
+        The face (104) of the hexagonal cell, along which calcite cleaves, is (211) on the
+        rhombohedral axes:
+
+        >>> from symcrys import Hkl
+        >>> change = hexagonal.change_to(primitive)
+        >>> print(*change.face(Hkl(1, 0, 4)))
+        2 1 1
         """
         return cast("CoordinateChange", _native.lattice_cell_change_to(self, to))
 
@@ -1020,8 +1853,13 @@ class LatticeCell(_HashedVariant):
 class _LatticeCellAP(LatticeCell):
     """The conventional cell of the lattice ``aP``.
 
-    >>> LatticeCell.AP().lattice()
-    <BravaisLattice.AP: 'aP'>
+    Examples
+    --------
+    The one cell of a triclinic lattice:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> BravaisLattice("aP").conventional_cell() == LatticeCell.AP()
+    True
     """
 
 
@@ -1030,8 +1868,21 @@ class _LatticeCellAP(LatticeCell):
 class _LatticeCellMP(LatticeCell):
     """A cell of the lattice ``mP``: the monoclinic cell `monoclinic_cell`.
 
-    >>> LatticeCell.MP(MonoclinicCell.default()).monoclinic_cell.cell_choice
-    <CellChoice.One: '1'>
+    Parameters
+    ----------
+    monoclinic_cell : MonoclinicCell
+        The unique axis and the cell choice.
+
+    Examples
+    --------
+    The axes of the cell with unique axis c in those of the standard one:
+
+    >>> from symcrys.lattices import CellChoice, LatticeCell
+    >>> from symcrys.lattices import MonoclinicCell, UniqueAxis
+    >>> standard = LatticeCell.MP(MonoclinicCell.default())
+    >>> other = LatticeCell.MP(MonoclinicCell(UniqueAxis.C, CellChoice.One))
+    >>> str(standard.change_to(other))
+    'c,a,b;0,0,0'
     """
 
     monoclinic_cell: MonoclinicCell
@@ -1042,8 +1893,21 @@ class _LatticeCellMP(LatticeCell):
 class _LatticeCellMS(LatticeCell):
     """A cell of the lattice ``mS``: the monoclinic cell `monoclinic_cell`.
 
-    >>> LatticeCell.MS(MonoclinicCell.default()).lattice()
-    <BravaisLattice.MS: 'mS'>
+    Parameters
+    ----------
+    monoclinic_cell : MonoclinicCell
+        The unique axis and the cell choice.
+
+    Examples
+    --------
+    The axes of the I-centred cell, cell choice 3, in those of the C-centred one:
+
+    >>> from symcrys.lattices import CellChoice, LatticeCell
+    >>> from symcrys.lattices import MonoclinicCell, UniqueAxis
+    >>> standard = LatticeCell.MS(MonoclinicCell.default())
+    >>> other = LatticeCell.MS(MonoclinicCell(UniqueAxis.B, CellChoice.Three))
+    >>> str(standard.change_to(other))
+    'c,b,-a-c;0,0,0'
     """
 
     monoclinic_cell: MonoclinicCell
@@ -1054,8 +1918,20 @@ class _LatticeCellMS(LatticeCell):
 class _LatticeCellOP(LatticeCell):
     """A cell of the lattice ``oP``: the conventional cell in the setting `orthorhombic_setting`.
 
-    >>> LatticeCell.OP(OrthorhombicSetting.Cab).orthorhombic_setting
-    <OrthorhombicSetting.Cab: 'cab'>
+    Parameters
+    ----------
+    orthorhombic_setting : OrthorhombicSetting
+        How the axes are named.
+
+    Examples
+    --------
+    The axes ``cab`` in the standard ones:
+
+    >>> from symcrys.lattices import LatticeCell, OrthorhombicSetting
+    >>> standard = LatticeCell.OP(OrthorhombicSetting.Abc)
+    >>> other = LatticeCell.OP(OrthorhombicSetting.Cab)
+    >>> str(standard.change_to(other))
+    'c,a,b;0,0,0'
     """
 
     orthorhombic_setting: OrthorhombicSetting
@@ -1066,8 +1942,19 @@ class _LatticeCellOP(LatticeCell):
 class _LatticeCellOS(LatticeCell):
     """A cell of the lattice ``oS``: the conventional cell in the setting `orthorhombic_setting`.
 
-    >>> LatticeCell.OS(OrthorhombicSetting.Abc).lattice()
-    <BravaisLattice.OS: 'oS'>
+    Parameters
+    ----------
+    orthorhombic_setting : OrthorhombicSetting
+        How the axes are named.
+
+    Examples
+    --------
+    The conventional cell on the axes ``bca``:
+
+    >>> from symcrys.lattices import LatticeCell, OrthorhombicSetting
+    >>> cell = LatticeCell.OS(OrthorhombicSetting.Bca)
+    >>> str(cell.lattice()), str(cell.orthorhombic_setting)
+    ('oS', 'bca')
     """
 
     orthorhombic_setting: OrthorhombicSetting
@@ -1078,8 +1965,20 @@ class _LatticeCellOS(LatticeCell):
 class _LatticeCellOI(LatticeCell):
     """A cell of the lattice ``oI``: `centred_orthorhombic_cell`.
 
-    >>> LatticeCell.OI(CentredOrthorhombicCell.Primitive()).lattice()
-    <BravaisLattice.OI: 'oI'>
+    Parameters
+    ----------
+    centred_orthorhombic_cell : CentredOrthorhombicCell
+        The conventional cell in a setting, or the primitive one.
+
+    Examples
+    --------
+    The axes of the primitive cell in those of the conventional one:
+
+    >>> from symcrys.lattices import CentredOrthorhombicCell, LatticeCell
+    >>> conventional = LatticeCell.OI(CentredOrthorhombicCell.default())
+    >>> primitive = LatticeCell.OI(CentredOrthorhombicCell.Primitive())
+    >>> str(conventional.change_to(primitive))
+    '1/2(-a+b+c),1/2(a-b+c),1/2(a+b-c);0,0,0'
     """
 
     centred_orthorhombic_cell: CentredOrthorhombicCell
@@ -1090,8 +1989,20 @@ class _LatticeCellOI(LatticeCell):
 class _LatticeCellOF(LatticeCell):
     """A cell of the lattice ``oF``: `centred_orthorhombic_cell`.
 
-    >>> LatticeCell.OF(CentredOrthorhombicCell.default()).lattice()
-    <BravaisLattice.OF: 'oF'>
+    Parameters
+    ----------
+    centred_orthorhombic_cell : CentredOrthorhombicCell
+        The conventional cell in a setting, or the primitive one.
+
+    Examples
+    --------
+    The axes of the primitive cell in those of the conventional one:
+
+    >>> from symcrys.lattices import CentredOrthorhombicCell, LatticeCell
+    >>> conventional = LatticeCell.OF(CentredOrthorhombicCell.default())
+    >>> primitive = LatticeCell.OF(CentredOrthorhombicCell.Primitive())
+    >>> str(conventional.change_to(primitive))
+    '1/2(b+c),1/2(a+c),1/2(a+b);0,0,0'
     """
 
     centred_orthorhombic_cell: CentredOrthorhombicCell
@@ -1102,8 +2013,20 @@ class _LatticeCellOF(LatticeCell):
 class _LatticeCellTP(LatticeCell):
     """A cell of the lattice ``tP``: `primitive_tetragonal_cell`.
 
-    >>> LatticeCell.TP(PrimitiveTetragonalCell.C1).lattice()
-    <BravaisLattice.TP: 'tP'>
+    Parameters
+    ----------
+    primitive_tetragonal_cell : PrimitiveTetragonalCell
+        The conventional cell, or a C-centred one.
+
+    Examples
+    --------
+    The axes of the C-centred cell C₁ in those of the conventional one:
+
+    >>> from symcrys.lattices import LatticeCell, PrimitiveTetragonalCell
+    >>> conventional = LatticeCell.TP(PrimitiveTetragonalCell.Conventional)
+    >>> other = LatticeCell.TP(PrimitiveTetragonalCell.C1)
+    >>> str(conventional.change_to(other))
+    'a-b,a+b,c;0,0,0'
     """
 
     primitive_tetragonal_cell: PrimitiveTetragonalCell
@@ -1114,8 +2037,20 @@ class _LatticeCellTP(LatticeCell):
 class _LatticeCellTI(LatticeCell):
     """A cell of the lattice ``tI``: `body_centred_tetragonal_cell`.
 
-    >>> LatticeCell.TI(BodyCentredTetragonalCell.F1).lattice()
-    <BravaisLattice.TI: 'tI'>
+    Parameters
+    ----------
+    body_centred_tetragonal_cell : BodyCentredTetragonalCell
+        The conventional cell, an F-centred one or the primitive one.
+
+    Examples
+    --------
+    The axes of the F-centred cell F₁ in those of the conventional one:
+
+    >>> from symcrys.lattices import BodyCentredTetragonalCell, LatticeCell
+    >>> conventional = LatticeCell.TI(BodyCentredTetragonalCell.Conventional)
+    >>> other = LatticeCell.TI(BodyCentredTetragonalCell.F1)
+    >>> str(conventional.change_to(other))
+    'a-b,a+b,c;0,0,0'
     """
 
     body_centred_tetragonal_cell: BodyCentredTetragonalCell
@@ -1126,8 +2061,20 @@ class _LatticeCellTI(LatticeCell):
 class _LatticeCellHP(LatticeCell):
     """A cell of the lattice ``hP``: `hexagonal_cell`.
 
-    >>> LatticeCell.HP(HexagonalCell.H1).lattice()
-    <BravaisLattice.HP: 'hP'>
+    Parameters
+    ----------
+    hexagonal_cell : HexagonalCell
+        The conventional cell, or a larger one.
+
+    Examples
+    --------
+    The axes of the triple hexagonal cell H₁ in those of the conventional one:
+
+    >>> from symcrys.lattices import HexagonalCell, LatticeCell
+    >>> conventional = LatticeCell.HP(HexagonalCell.Conventional)
+    >>> other = LatticeCell.HP(HexagonalCell.H1)
+    >>> str(conventional.change_to(other))
+    'a-b,a+2b,c;0,0,0'
     """
 
     hexagonal_cell: HexagonalCell
@@ -1138,8 +2085,20 @@ class _LatticeCellHP(LatticeCell):
 class _LatticeCellHR(LatticeCell):
     """A cell of the lattice ``hR``: `rhombohedral_cell`.
 
-    >>> LatticeCell.HR(RhombohedralCell.Rhombohedral()).lattice()
-    <BravaisLattice.HR: 'hR'>
+    Parameters
+    ----------
+    rhombohedral_cell : RhombohedralCell
+        The primitive cell, a triple hexagonal or a centred monoclinic one.
+
+    Examples
+    --------
+    The axes of the primitive cell in those of the hexagonal one:
+
+    >>> from symcrys.lattices import LatticeCell, RhombohedralCell
+    >>> hexagonal = LatticeCell.HR(RhombohedralCell.default())
+    >>> primitive = LatticeCell.HR(RhombohedralCell.Rhombohedral())
+    >>> str(hexagonal.change_to(primitive))
+    '1/3(2a+b+c),1/3(-a+b+c),1/3(-a-2b+c);0,0,0'
     """
 
     rhombohedral_cell: RhombohedralCell
@@ -1150,8 +2109,13 @@ class _LatticeCellHR(LatticeCell):
 class _LatticeCellCP(LatticeCell):
     """The conventional cell of the lattice ``cP``.
 
-    >>> LatticeCell.CP().lattice()
-    <BravaisLattice.CP: 'cP'>
+    Examples
+    --------
+    The one cell of a primitive cubic lattice:
+
+    >>> from symcrys.lattices import BravaisLattice, LatticeCell
+    >>> BravaisLattice("cP").conventional_cell() == LatticeCell.CP()
+    True
     """
 
 
@@ -1160,8 +2124,20 @@ class _LatticeCellCP(LatticeCell):
 class _LatticeCellCI(LatticeCell):
     """A cell of the lattice ``cI``: `centred_cubic_cell`.
 
-    >>> LatticeCell.CI(CentredCubicCell.Conventional).lattice()
-    <BravaisLattice.CI: 'cI'>
+    Parameters
+    ----------
+    centred_cubic_cell : CentredCubicCell
+        The conventional cell, or the primitive one.
+
+    Examples
+    --------
+    The axes of the primitive cell in those of the cube:
+
+    >>> from symcrys.lattices import CentredCubicCell, LatticeCell
+    >>> conventional = LatticeCell.CI(CentredCubicCell.Conventional)
+    >>> other = LatticeCell.CI(CentredCubicCell.Primitive)
+    >>> str(conventional.change_to(other))
+    '1/2(-a+b+c),1/2(a-b+c),1/2(a+b-c);0,0,0'
     """
 
     centred_cubic_cell: CentredCubicCell
@@ -1172,8 +2148,20 @@ class _LatticeCellCI(LatticeCell):
 class _LatticeCellCF(LatticeCell):
     """A cell of the lattice ``cF``: `centred_cubic_cell`.
 
-    >>> LatticeCell.CF(CentredCubicCell.Primitive).lattice()
-    <BravaisLattice.CF: 'cF'>
+    Parameters
+    ----------
+    centred_cubic_cell : CentredCubicCell
+        The conventional cell, or the primitive one.
+
+    Examples
+    --------
+    The axes of the primitive cell in those of the cube:
+
+    >>> from symcrys.lattices import CentredCubicCell, LatticeCell
+    >>> conventional = LatticeCell.CF(CentredCubicCell.Conventional)
+    >>> other = LatticeCell.CF(CentredCubicCell.Primitive)
+    >>> str(conventional.change_to(other))
+    '1/2(b+c),1/2(a+c),1/2(a+b);0,0,0'
     """
 
     centred_cubic_cell: CentredCubicCell

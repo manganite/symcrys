@@ -71,23 +71,55 @@ fn entries_of(text: &str) -> usize {
 /// points of a Wyckoff position or of a symmetry element.
 ///
 /// Each coordinate is a sum of the parameters with integer coefficients and of a constant, a
-/// fraction: the point M·(x, y, z) + c, with the coefficients of a coordinate in its row of M and
-/// the constants in c. In the plane the parameters are x and y, on a line x. Made from M, the
-/// `linear`, and c, the `constant`, or from a text by `parse`; ``str()`` writes the text.
+/// fraction: the point M·(x, y, z) + c. In the plane the parameters are x and y, on a line x.
+/// Coordinates are given by `WyckoffPosition.coordinates` and `SymmetryElement.location`, or made
+/// from M and c or from a text (`parse`).
 ///
-/// Raises `ValueError` for a shape that is not that of 1, 2 or 3 coordinates, `TypeError` for an
-/// entry of another type, and `OverflowError` for an integer or a fraction with a part of magnitude
-/// 2⁶³ or more.
+/// Parameters
+/// ----------
+/// linear : array_like of int
+///     The matrix M, a square matrix of 1, 2 or 3 rows, with the coefficients of a coordinate in
+///     its row.
+/// constant : array_like of int and Fraction
+///     The constants c, one for each coordinate.
+///
+/// Raises
+/// ------
+/// OverflowError
+///     For an integer or a part of a fraction of magnitude 2⁶³ or more.
+/// ValueError
+///     For a matrix that is not square of 1, 2 or 3 rows, or constants of another number.
+/// TypeError
+///     For an entry of M that is no `int`, or a constant that is neither an `int` nor a `Fraction`.
+///
+/// See Also
+/// --------
+/// SymOp : An operation, whose text looks alike.
+///
+/// Notes
+/// -----
+/// ``str()`` writes the text.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#linear-forms>.
+///
+/// Examples
+/// --------
+/// The line x = 1/4 of the plane, on which y is free:
 ///
 /// >>> from fractions import Fraction
-/// >>> str(Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0]))
+/// >>> from symcrys import Coordinates
+/// >>> line = Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0])
+/// >>> str(line)
 /// '1/4,y'
-/// >>> Coordinates.parse("1/4,y") == Coordinates([[0, 0], [0, 1]], [Fraction(1, 4), 0])
+/// >>> Coordinates.parse("1/4,y") == line
 /// True
-/// >>> str(Coordinates([[1, 0], [-1, 0]], [0, 0]))
-/// 'x,-x'
+///
+/// A point on it, for y = 0.3:
+///
+/// >>> import numpy as np
+/// >>> print(line.linear @ [0, 0.3] + line.constant.astype(float))
+/// [0.25 0.3 ]
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -112,8 +144,30 @@ impl Coordinates {
 
     /// The coordinates M·(x, y, z), with every constant zero.
     ///
-    /// Raises the errors of the constructor.
+    /// Parameters
+    /// ----------
+    /// linear : array_like of int
+    ///     The matrix M, as in the constructor.
     ///
+    /// Returns
+    /// -------
+    /// Coordinates
+    ///     The coordinates.
+    ///
+    /// Raises
+    /// ------
+    /// OverflowError
+    ///     For an integer of magnitude 2⁶³ or more.
+    /// ValueError
+    ///     For a matrix that is not square of 1, 2 or 3 rows.
+    /// TypeError
+    ///     For an entry that is no `int`.
+    ///
+    /// Examples
+    /// --------
+    /// The diagonal mirror plane x = y of space, on which x and z are free:
+    ///
+    /// >>> from symcrys import Coordinates
     /// >>> str(Coordinates.from_linear([[1, 0, 0], [1, 0, 0], [0, 0, 1]]))
     /// 'x,x,z'
     #[staticmethod]
@@ -125,19 +179,37 @@ impl Coordinates {
     }
 
     /// Reads coordinates as ``str()`` writes them, ``-x+y,-x,z+1/3``, with the terms of a
-    /// coordinate in any order (``1/2-x``) and with white space around the commas. Their number
-    /// gives the dimension.
+    /// coordinate in any order (``1/2-x``) and with white space around the commas.
     ///
-    /// A constant that is zero may be written, ``x+0``. Other constants are integers and fractions,
-    /// not decimals.
+    /// Parameters
+    /// ----------
+    /// text : str
+    ///     The text. The number of coordinates gives the dimension. A constant that is zero may be
+    ///     written, ``x+0``. Other constants are integers and fractions, not decimals.
     ///
-    /// Raises `ParseError` for a text of another form, `DivisionByZeroError` for a denominator of 0
-    /// (``x+1/0``), `OverflowError` for a number that does not fit, and `TypeError` for a value
-    /// that is no `str`.
+    /// Returns
+    /// -------
+    /// Coordinates
+    ///     The coordinates.
     ///
-    /// >>> Coordinates.parse("x,2x").linear
-    /// array([[1, 0],
-    ///        [2, 0]])
+    /// Raises
+    /// ------
+    /// ParseError
+    ///     For a text of another form.
+    /// DivisionByZeroError
+    ///     For a denominator of 0 (``x+1/0``).
+    /// OverflowError
+    ///     For a number that does not fit.
+    /// TypeError
+    ///     For a value that is no `str`.
+    ///
+    /// Examples
+    /// --------
+    /// A diagonal line of the plane through the point 1/2, 0:
+    ///
+    /// >>> from symcrys import Coordinates
+    /// >>> str(Coordinates.parse("1/2+x, -x"))
+    /// 'x+1/2,-x'
     #[staticmethod]
     fn parse(text: &Bound<'_, PyAny>) -> Result<Self> {
         const OPERATION: &str = "Coordinates.parse";
@@ -154,6 +226,16 @@ impl Coordinates {
 
     /// The coefficients of the parameters, a row for each coordinate.
     ///
+    /// Returns
+    /// -------
+    /// ndarray of int
+    ///     The matrix M.
+    ///
+    /// Examples
+    /// --------
+    /// The line x, −x of the plane:
+    ///
+    /// >>> from symcrys import Coordinates
     /// >>> Coordinates.parse("x,-x").linear
     /// array([[ 1,  0],
     ///        [-1,  0]])
@@ -164,8 +246,18 @@ impl Coordinates {
 
     /// The constant of each coordinate, exact.
     ///
-    /// >>> Coordinates.parse("1/4,y").constant
-    /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
+    /// Returns
+    /// -------
+    /// ndarray of Fraction
+    ///     The constants c.
+    ///
+    /// Examples
+    /// --------
+    /// The line x = 1/4 of the plane:
+    ///
+    /// >>> from symcrys import Coordinates
+    /// >>> [str(c) for c in Coordinates.parse("1/4,y").constant]
+    /// ['1/4', '0']
     #[getter]
     fn constant<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         with_dimension!(&self.0, AnyCoordinates, |c| vector_result(py, &c.constant))
