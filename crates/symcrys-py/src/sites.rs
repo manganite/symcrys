@@ -745,12 +745,43 @@ where
 /// (`SiteSymmetry.point_group`) or of the operations without time reversal of a magnetic group
 /// (`Setting.unitary_subgroup`). Operations that carry time reversal have a magnetic point group.
 ///
-/// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-point-group-of-a-list>.
+/// See Also
+/// --------
+/// AffineIdentified : The plane group or the line group of a list of operations.
+/// CartesianIdentified : The point group of Cartesian matrices, with their orientation.
 ///
-/// >>> from symcrys.crystal_classes import CrystalClass
-/// >>> identified = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
-/// >>> identified.key(), str(identified.setting())
-/// (<CrystalClass.Mm2: 'mm2'>, 'm m 2')
+/// Notes
+/// -----
+/// For annotations the class is generic over the type of the key: ``Identified[CrystalClass]``.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-point-group-of-a-list>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations>.
+///
+/// Examples
+/// --------
+/// The point group of quartz from two operations of its space group P3₁21. The operations are those
+/// of the setting ``321``, so that the tensors of quartz are asked of this setting:
+///
+/// >>> from symcrys import AffineGroup, SymOp, TensorProperty
+/// >>> texts = ["-y,x-y,z+1/3", "y,x,-z"]
+/// >>> quartz = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+/// >>> found = quartz.point_group()
+/// >>> str(found.key()), found.setting().symbol()
+/// ('32', '321')
+/// >>> spec = TensorProperty.Piezoelectric.spec()
+/// >>> found.setting().tensor_form(spec).parameters()
+/// [[0, 0, 0], [0, 1, 2]]
+///
+/// A group in a primitive basis has a point group, but no setting. The change gives its basis
+/// vectors by those of the standard setting of ``m``, as halves of the diagonals of a rectangular
+/// cell:
+///
+/// >>> primitive = AffineGroup([SymOp.parse("y,x", affine=True)])
+/// >>> found = primitive.point_group()
+/// >>> str(found.key()), found.setting() is None
+/// ('m', True)
+/// >>> str(found.change_from_standard())
+/// '1/2(a+b),1/2(-a+b);0,0'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -762,10 +793,21 @@ pub(crate) struct Identified(Box<dyn IdentifiedData>);
 impl Identified {
     /// The point group.
     ///
-    /// >>> from symcrys.plane_point_groups import PlanePointGroup
-    /// >>> site = PlanePointGroup.FourMm.standard_setting().site_symmetry(Uvw(1, 1))
-    /// >>> site.point_group().key()
-    /// <PlanePointGroup.M: 'm'>
+    /// Returns
+    /// -------
+    /// CrystalClass, MagneticPointGroup, PlanePointGroup or LinePointGroup
+    ///     The key. It names the group, not its orientation.
+    ///
+    /// Examples
+    /// --------
+    /// The space group P4₂/mnm of rutile belongs to the class ``4/mmm``:
+    ///
+    /// >>> from symcrys import AffineGroup, SymOp
+    /// >>> texts = ["-x,-y,z", "-y+1/2,x+1/2,z+1/2",
+    /// ...          "-x+1/2,y+1/2,-z+1/2", "-x,-y,-z"]
+    /// >>> rutile = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+    /// >>> rutile.point_group().key()
+    /// <CrystalClass.FourOverMmm: '4/mmm'>
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.key(py)
     }
@@ -773,10 +815,36 @@ impl Identified {
     /// The setting whose operations they are, matrix and time reversal; `None` where they are those
     /// of the group on other axes, such as the reflection y, x of the plane.
     ///
+    /// Returns
+    /// -------
+    /// Setting or None
+    ///     The setting of the group with these operations, whatever their order.
+    ///
+    /// See Also
+    /// --------
+    /// Identified.change_from_standard : How the axes lie, also where there is no setting.
+    ///
+    /// Examples
+    /// --------
+    /// A group with a fourfold rotoinversion and a reflection normal to a. That is the second
+    /// orientation of the class ``-42m``, the setting ``-4m2``:
+    ///
+    /// >>> from symcrys import AffineGroup, SymOp
+    /// >>> texts = ["y,-x,-z", "-x,y,z"]
+    /// >>> group = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+    /// >>> found = group.point_group()
+    /// >>> str(found.key()), found.setting().symbol()
+    /// ('-42m', '-4m2')
+    ///
+    /// The site symmetry of the direction [110] in the class ``4/mmm`` is ``mm2`` with its twofold
+    /// axis along [110], and no setting of ``mm2`` has this axis:
+    ///
+    /// >>> from symcrys import Uvw
     /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.FourOverMmm.standard_setting().site_symmetry(Uvw(1, 1, 0))
-    /// >>> site.point_group().setting() is None
-    /// True
+    /// >>> setting = CrystalClass("4/mmm").standard_setting()
+    /// >>> found = setting.site_symmetry(Uvw(1, 1, 0)).point_group()
+    /// >>> str(found.key()), found.setting() is None
+    /// ('mm2', True)
     fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         self.0.setting(py)
     }
@@ -785,17 +853,49 @@ impl Identified {
     /// identified: each is P⁻¹WP for an operation W of the standard setting, with the same time
     /// reversal (`SymOp.transformed`).
     ///
-    /// Where they are the operations of a `setting`, it is the change of that setting from the
-    /// standard one (`Setting.change_from_standard`), the identity for the standard setting itself.
-    /// Otherwise the columns of P⁻¹ are the edge vectors, in the basis of the operations, of the
-    /// smallest cell of their lattice in which the group has the operations of its standard
-    /// setting: for a cubic group given in a primitive basis, the cubic cell. Several changes do
-    /// this; which one is given is stated in the conventions, "Groups of a list of operations".
+    /// Returns
+    /// -------
+    /// CoordinateChange
+    ///     The change, without a shift of origin. Where the operations are those of a `setting`, it
+    ///     is the change of that setting from the standard one (`Setting.change_from_standard`),
+    ///     the identity for the standard setting itself.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
-    /// >>> site.point_group().change_from_standard() == CoordinateChange.identity(3)
-    /// True
+    /// See Also
+    /// --------
+    /// Identified.correspondence : Which operation is carried onto which.
+    /// CoordinateChange.inverse : The way back, to the standard setting.
+    ///
+    /// Notes
+    /// -----
+    /// Where the operations are those of no setting, the columns of P⁻¹ are the edge vectors, in
+    /// the basis of the operations, of the smallest cell of their lattice in which the group has
+    /// the operations of its standard setting: for a cubic group given in a primitive basis, the
+    /// cubic cell. Several changes do this; which one is given is stated in the conventions,
+    /// "Groups of a list of operations".
+    ///
+    /// Examples
+    /// --------
+    /// The class ``m-3m`` in a primitive basis of a face-centred cubic lattice, from three of its
+    /// operations. The columns of P⁻¹ are the edges of the cubic cell in this basis:
+    ///
+    /// >>> from symcrys import AffineGroup, Hkl, SymOp
+    /// >>> texts = ["z,x,y", "x+y+z,-z,-x", "-x,-y,-z"]
+    /// >>> group = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+    /// >>> found = group.point_group()
+    /// >>> str(found.key())
+    /// 'm-3m'
+    /// >>> change = found.change_from_standard()
+    /// >>> for row in change.inverse_linear_part():
+    /// ...     print(*row)
+    /// 1 1 1
+    /// 1 -1 -1
+    /// -1 1 -1
+    ///
+    /// The inverse of the change carries a face of this basis to the cubic axes, where it is a face
+    /// of the octahedron:
+    ///
+    /// >>> print(*change.inverse().face(Hkl(1, 0, 0)))
+    /// 1 1 1
     fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.change_from_standard(py)
     }
@@ -803,15 +903,37 @@ impl Identified {
     /// For each operation identified, in its order, the index of the operation of the standard
     /// setting that the change carries onto it, counted from 0.
     ///
-    /// The operations are for `AffineGroup.point_group` those of the `AffineGroup.point_group_map`,
-    /// for `SiteSymmetry.point_group` those of the `SiteSymmetry.group` of the site, and for
-    /// `Setting.unitary_subgroup` the operations of the setting without time reversal, each in its
-    /// order.
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices in `Setting.operations` of the standard setting. The operations identified
+    ///     are for `AffineGroup.point_group` those of the `AffineGroup.point_group_map`, for
+    ///     `SiteSymmetry.point_group` those of the `SiteSymmetry.group` of the site, and for
+    ///     `Setting.unitary_subgroup` the operations of the setting without time reversal, each in
+    ///     its order.
     ///
-    /// >>> from symcrys.crystal_classes import CrystalClass
-    /// >>> site = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1))
-    /// >>> site.point_group().correspondence()
-    /// [0, 1, 2, 3]
+    /// Examples
+    /// --------
+    /// A group with a fourfold rotoinversion and a reflection normal to a. Its operations beside
+    /// those of the standard setting ``-42m`` of its class, in which the mirror planes lie between
+    /// a and b:
+    ///
+    /// >>> from symcrys import AffineGroup, SymOp
+    /// >>> texts = ["y,-x,-z", "-x,y,z"]
+    /// >>> group = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+    /// >>> found = group.point_group()
+    /// >>> standard = found.key().standard_setting().operations()
+    /// >>> operations = group.point_group_map().operations()
+    /// >>> for op, k in zip(operations, found.correspondence()):
+    /// ...     print(op, "from", standard[k])
+    /// x,y,z from x,y,z
+    /// y,-x,-z from y,-x,-z
+    /// -x,y,z from y,x,z
+    /// -x,-y,z from -x,-y,z
+    /// y,x,-z from x,-y,-z
+    /// -y,-x,-z from -x,y,-z
+    /// -y,x,-z from -y,x,-z
+    /// x,-y,z from -y,-x,z
     fn correspondence(&self) -> Vec<usize> {
         self.0.correspondence()
     }
@@ -890,12 +1012,39 @@ where
 ///
 /// Given by `AffineGroup.space_group`.
 ///
-/// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-plane-group-of-a-list>.
+/// See Also
+/// --------
+/// Identified : The point group of a list of operations.
 ///
-/// >>> from symcrys.plane_groups import PlaneGroup
-/// >>> found = AffineGroup(PlaneGroup.P2mg.standard_setting().operations()).space_group()
-/// >>> found.key(), str(found.setting())
-/// (<PlaneGroup.P2mg: 'p2mg'>, 'p 2 m g')
+/// Notes
+/// -----
+/// For annotations the class is generic over the type of the key: ``AffineIdentified[PlaneGroup]``.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-plane-group-of-a-list>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations>.
+///
+/// Examples
+/// --------
+/// A pattern described with a mirror line along a through the origin and a twofold rotation point
+/// at 0,1/4. It has the plane group ``p2mg``, on other axes and with another origin than the
+/// standard setting:
+///
+/// >>> from symcrys import AffineGroup, SymOp
+/// >>> texts = ["x,-y", "-x,-y+1/2"]
+/// >>> pattern = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+/// >>> found = pattern.space_group()
+/// >>> str(found.key()), found.setting() is None
+/// ('p2mg', True)
+///
+/// By the inverse of the change a point of the pattern is described in the standard setting, which
+/// knows its Wyckoff position. The point 1/3,0 on the mirror line belongs to 2c:
+///
+/// >>> from fractions import Fraction
+/// >>> to_standard = found.change_from_standard().inverse()
+/// >>> point = to_standard.point([Fraction(1, 3), 0])
+/// >>> position = found.key().standard_setting().wyckoff_position(point)
+/// >>> position.multiplicity(), position.letter()
+/// (2, 'c')
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, generic)]
@@ -907,8 +1056,25 @@ pub(crate) struct AffineIdentified(Box<dyn IdentifiedData>);
 impl AffineIdentified {
     /// The plane group or the line group.
     ///
-    /// >>> from symcrys.line_groups import LineGroup
-    /// >>> AffineGroup(LineGroup.Pm.standard_setting().operations()).space_group().key()
+    /// Returns
+    /// -------
+    /// PlaneGroup or LineGroup
+    ///     The key. It names the group, not its axes or its origin.
+    ///
+    /// Examples
+    /// --------
+    /// A fourfold rotation and a glide reflection of a pattern on a square lattice:
+    ///
+    /// >>> from symcrys import AffineGroup, SymOp
+    /// >>> texts = ["-y,x", "-x+1/2,y+1/2"]
+    /// >>> pattern = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+    /// >>> pattern.space_group().key()
+    /// <PlaneGroup.P4gm: 'p4gm'>
+    ///
+    /// A chain with a mirror point, on a line:
+    ///
+    /// >>> chain = AffineGroup([SymOp.parse("-x", affine=True)])
+    /// >>> chain.space_group().key()
     /// <LineGroup.Pm: 'pm'>
     fn key<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.key(py)
@@ -917,9 +1083,26 @@ impl AffineIdentified {
     /// The setting whose operations the group has, translations modulo the lattice; `None` where
     /// the group has another origin or other axes.
     ///
-    /// >>> from fractions import Fraction
-    /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
-    /// >>> AffineGroup([moved]).space_group().setting() is None
+    /// Returns
+    /// -------
+    /// Setting or None
+    ///     The setting of the group.
+    ///
+    /// See Also
+    /// --------
+    /// AffineIdentified.change_from_standard : The axes and the origin where there is no setting.
+    ///
+    /// Examples
+    /// --------
+    /// A pattern with a mirror line x = 0 has the operations of the standard setting of ``pm``, and
+    /// one with a mirror line x = 1/4 has not:
+    ///
+    /// >>> from symcrys import AffineGroup, SymOp
+    /// >>> at_origin = AffineGroup([SymOp.parse("-x,y", affine=True)])
+    /// >>> str(at_origin.space_group().setting())
+    /// 'p 1 m 1'
+    /// >>> moved = AffineGroup([SymOp.parse("-x+1/2,y", affine=True)])
+    /// >>> moved.space_group().setting() is None
     /// True
     fn setting<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
         self.0.setting(py)
@@ -928,13 +1111,38 @@ impl AffineIdentified {
     /// The change of coordinates (P, p) that carries the operations of the standard setting onto
     /// those of the group, modulo the lattice (`SymOp.transformed`).
     ///
+    /// Returns
+    /// -------
+    /// CoordinateChange
+    ///     The change. Its origin shift p is the origin of the group in the standard setting, and
+    ///     the columns of P are its basis vectors there.
+    ///
+    /// See Also
+    /// --------
+    /// CoordinateChange.inverse : The way back, to the standard setting.
+    ///
+    /// Notes
+    /// -----
     /// The change is not unique: another one that maps the group onto itself can be put before it.
     /// How the one given is chosen is stated at `AffineGroup.space_group`.
     ///
-    /// >>> from fractions import Fraction
-    /// >>> moved = SymOp([[-1, 0], [0, 1]], [Fraction(1, 2), 0])
-    /// >>> AffineGroup([moved]).space_group().change_from_standard().origin_shift()
-    /// array([Fraction(1, 4), Fraction(0, 1)], dtype=object)
+    /// Examples
+    /// --------
+    /// A pattern with a mirror line x = 1/4. In the standard setting of ``pm`` the mirror lines are
+    /// x = 0 and x = 1/2, and the origin of the pattern lies at 1/4,0:
+    ///
+    /// >>> from symcrys import AffineGroup, SymOp
+    /// >>> moved = AffineGroup([SymOp.parse("-x+1/2,y", affine=True)])
+    /// >>> change = moved.space_group().change_from_standard()
+    /// >>> print(*change.origin_shift())
+    /// 1/4 0
+    ///
+    /// A mirror line along a, where the standard setting has it along b. The text of the change
+    /// gives a and b of the pattern in the standard axes:
+    ///
+    /// >>> along_a = AffineGroup([SymOp.parse("x,-y", affine=True)])
+    /// >>> str(along_a.space_group().change_from_standard())
+    /// 'b,-a;0,0'
     fn change_from_standard<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
         self.0.change_from_standard(py)
     }
@@ -942,9 +1150,27 @@ impl AffineIdentified {
     /// For each element of the group, in the order of `AffineGroup.reduced_operations`, the index
     /// of the operation of the standard setting that the change carries onto it, counted from 0.
     ///
-    /// >>> from symcrys.plane_groups import PlaneGroup
-    /// >>> AffineGroup(PlaneGroup.P2.standard_setting().operations()).space_group().correspondence()
-    /// [0, 1]
+    /// Returns
+    /// -------
+    /// list of int
+    ///     The indices in `Setting.operations` of the standard setting.
+    ///
+    /// Examples
+    /// --------
+    /// The operations of a pattern with its mirror line along a and those of the standard setting
+    /// of ``p2mg``, whose mirror lines run along b:
+    ///
+    /// >>> from symcrys import AffineGroup, SymOp
+    /// >>> texts = ["x,y", "x,-y", "-x,-y+1/2", "-x,y+1/2"]
+    /// >>> pattern = AffineGroup([SymOp.parse(t, affine=True) for t in texts])
+    /// >>> found = pattern.space_group()
+    /// >>> standard = found.key().standard_setting().operations()
+    /// >>> for op, k in zip(texts, found.correspondence()):
+    /// ...     print(op, "from", standard[k])
+    /// x,y from x,y
+    /// x,-y from -x+1/2,y
+    /// -x,-y+1/2 from -x,-y
+    /// -x,y+1/2 from x+1/2,-y
     fn correspondence(&self) -> Vec<usize> {
         self.0.correspondence()
     }
