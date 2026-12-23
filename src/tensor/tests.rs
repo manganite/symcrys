@@ -443,6 +443,42 @@ fn a_turned_frame_gives_the_turned_forms() {
     }
 }
 
+/// A component independent of those before it by more than the threshold of the deviation is a
+/// parameter, also where the form then has a large coefficient; one by less is none.
+#[test]
+fn a_component_independent_by_more_than_the_deviation_allows_is_a_parameter() {
+    use crate::cartesian::{CartesianGroup, CartesianOp};
+    use crate::op::NonMagnetic;
+    use crate::tolerances::Tolerance;
+    // The reflection with the normal (1, 0, q), its entry yy off by 10⁻⁵, the deviation from the
+    // group made exact. A polar vector v has v_x + q·v_z = 0, and the remainder of x, the first
+    // component, is |P·e_x| = |e_x − n_x·n| = q to first order. The threshold at rank 1 in three
+    // dimensions is 3 times the deviation, 3·10⁻⁵: x is a parameter for q = 5·10⁻⁵, with
+    // z = −x/q, and none for q = 2·10⁻⁵, with x = −q·z.
+    let form = |q: f64| {
+        let m = [
+            [-1.0, 0.0, -2.0 * q],
+            [0.0, 1.00001, 0.0],
+            [-2.0 * q, 0.0, 1.0],
+        ];
+        let op = CartesianOp::new(m, NonMagnetic).unwrap();
+        let g = CartesianGroup::new_with(&[op], Tolerance::new(1e-4).unwrap()).unwrap();
+        let spec = TensorSpec::new(
+            TensorRank::One,
+            TensorKind::Polar,
+            IntrinsicSymmetry::General,
+        )
+        .unwrap();
+        g.tensor_form(spec).unwrap().clone()
+    };
+    let above = form(5e-5);
+    assert_eq!(above.parameters().concat(), [0, 1]);
+    assert!((above.basis()[0][2] / -2e4 - 1.0).abs() < 1e-6);
+    let below = form(2e-5);
+    assert_eq!(below.parameters().concat(), [1, 2]);
+    assert!((below.basis()[1][0] / -2e-5 - 1.0).abs() < 1e-6);
+}
+
 fn shareable<G: Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>(_: &G) {}
 
 #[test]
