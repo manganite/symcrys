@@ -774,7 +774,7 @@ impl fmt::Display for Error {
                  tolerance; give a basis that meets the restrictions the group puts on its cell \
                  (such as equal edges and angles of 90° or 120°), or, for a measured cell, a \
                  tolerance of six times, in the plane four times, its largest deviation from them \
-                 (the relative difference of two edges, or that of an angle in radians); \
+                 (the relative difference of two edges, or the deviation of an angle in radians); \
                  rhombohedral axes and very oblique cells can need more"
             ),
             Self::SymmetryElementsExceeded { count, bound, .. } => {
@@ -1155,8 +1155,8 @@ mod tests {
                  not below the tolerance; give a basis that meets the restrictions the group puts \
                  on its cell (such as equal edges and angles of 90° or 120°), or, for a measured \
                  cell, a tolerance of six times, in the plane four times, its largest deviation \
-                 from them (the relative difference of two edges, or that of an angle in radians); \
-                 rhombohedral axes and very oblique cells can need more",
+                 from them (the relative difference of two edges, or the deviation of an angle in \
+                 radians); rhombohedral axes and very oblique cells can need more",
             ),
             (
                 Error::SymmetryElementsExceeded {

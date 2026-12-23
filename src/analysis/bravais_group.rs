@@ -171,8 +171,8 @@ impl<const N: usize> LatticeBasis<N> {
     /// linear part.
     ///
     /// A measured cell may need a larger tolerance than 10⁻⁵: at 0.001, two edges at 90° or 120°
-    /// that an operation exchanges may differ by about 0.05 %, or an angle that it fixes at 90° by
-    /// about 0.03°, where nothing else deviates. Otherwise a tolerance of six times the largest
+    /// that an operation exchanges may differ by 0.04 %, or an angle that it fixes at 90° by
+    /// 0.02°, where nothing else deviates. Otherwise a tolerance of six times the largest
     /// deviation, that of an angle in radians, takes the conventional cell, on hexagonal axes for a
     /// rhombohedral lattice and with a monoclinic angle of at most 135°; in the plane four times
     /// are enough.
