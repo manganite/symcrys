@@ -80,7 +80,7 @@ dl.field-list > dt {
 /* The members of an enumeration, in as many columns as fit. */
 .members {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
 }
 .members dl.py {
   margin-bottom: 0.25rem;
@@ -93,6 +93,7 @@ dl.field-list > dt {
 }
 .members .sig-name {
   font-size: inherit;
+  overflow-wrap: anywhere;
 }
 /* The page and its title name the class. */
 .members .sig-prename {
@@ -104,14 +105,14 @@ dl.field-list > dt {
   overflow-wrap: anywhere;
 }
 
-/* On a narrow screen so does one in the signature, and in the tables of classes and methods the text
-   of an item stands below its name. */
+/* On a narrow screen so does one in a signature or in the text, and in the tables of classes and
+   methods the text of an item stands below its name. */
 @media (max-width: 599.98px) {
   .bd-article h1 {
     font-size: 1.75rem;
   }
   dl.py > dt.sig,
-  dl.py > dt.sig .pre {
+  .bd-article :is(dt, dd, p, li) :is(a, code, .pre) {
     overflow-wrap: anywhere;
     white-space: normal;
   }
@@ -131,4 +132,30 @@ dl.field-list dt :is(a, code) {
   background: none;
   border: none;
   padding: 0;
+}
+
+/* A line of 75 characters of an example fits beside the menu and the contents of the page. Where the
+   window has no room for the three, the contents stand behind their button in the header, as the
+   theme puts them in a narrower one. */
+html {
+  --pst-sidebar-secondary: 14rem;
+}
+@media (min-width: 1200px) and (max-width: 1359.98px) {
+  .bd-sidebar-secondary {
+    position: fixed;
+    right: 0;
+    visibility: hidden;
+  }
+  .bd-header button.secondary-toggle {
+    display: flex;
+  }
+}
+/* A long name in the contents breaks as well. */
+.bd-sidebar-secondary code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+/* A page without the contents begins where one with them does. */
+.bd-main .bd-content {
+  justify-content: start;
 }
