@@ -177,7 +177,7 @@ pub(crate) fn normal_of<const N: usize>(vectors: &[Vector<f64, N>]) -> Vector<f6
 }
 
 /// The basis vector `e_j`.
-fn basis_vector<const N: usize>(j: usize) -> Vector<f64, N> {
+pub(super) fn basis_vector<const N: usize>(j: usize) -> Vector<f64, N> {
     Vector::new(std::array::from_fn(|i| if i == j { 1.0 } else { 0.0 }))
 }
 
@@ -301,7 +301,7 @@ pub(crate) fn check_crystallographic_order<const N: usize>(
         return Ok(());
     };
     #[allow(clippy::cast_precision_loss)]
-    let twice_cos = (0..N).map(|i| r.rows()[i][i]).sum::<f64>() - (N as f64 - 2.0);
+    let twice_cos = r.rounded_trace() - (N as f64 - 2.0);
     let root5 = 5.0_f64.sqrt();
     let fivefold = [(root5 - 1.0) / 2.0, -(root5 + 1.0) / 2.0]
         .into_iter()

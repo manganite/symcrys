@@ -16,10 +16,10 @@
 
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
-use crate::math::exact::{BigFraction, Rows, difference};
+use crate::math::exact::{BigFraction, Rows, difference, integer, integer_dot};
 use crate::math::matrix::assert_small;
 use crate::math::normal_form::{hermite, nullspace};
-use crate::math::reduction::{Quadratic, dot, integer, reduced_basis, solve};
+use crate::math::reduction::{Quadratic, dot, reduced_basis, solve};
 use crate::math::wide::BigInt;
 use std::cmp::Ordering;
 
@@ -102,11 +102,7 @@ fn onto_hyperplane<const N: usize>(
     x: &[BigFraction; N],
     n: &[i64; N],
 ) -> ([BigFraction; N], BigFraction) {
-    let s = n
-        .iter()
-        .zip(x)
-        .fold(integer(0), |s, (&ni, xi)| s.add(&integer(ni).mul(xi)))
-        .lowest();
+    let s = integer_dot(n, x).lowest();
     if s.is_zero() {
         return (x.clone(), s);
     }
@@ -529,10 +525,7 @@ pub(crate) fn lower_bound<const N: usize>(
     let x = difference(q, through);
     let mut bound = integer(0);
     for n in nullspace(directions) {
-        let y = n
-            .iter()
-            .zip(&x)
-            .fold(integer(0), |s, (&ni, xi)| s.add(&integer(ni).mul(xi)));
+        let y = integer_dot(&n, &x);
         let g = lattice.basis().iter().fold(BigInt::from_i64(0), |g, b| {
             let image = n
                 .iter()

@@ -201,11 +201,7 @@ impl<const N: usize> sealed::TranslationPart<N> for Vector<Rational, N> {
         *self
     }
     fn translated(&self, t: &Vector<i64, N>) -> Result<Self> {
-        let mut sum = [Rational::ZERO; N];
-        for ((s, &w), &x) in sum.iter_mut().zip(self.components()).zip(t.components()) {
-            *s = w.checked_add(Rational::try_from(x)?)?;
-        }
-        Ok(Vector::new(sum))
+        self.checked_add(&t.to_rational()?)
     }
     fn from_vector(w: Vector<Rational, N>) -> Option<Self> {
         Some(w)

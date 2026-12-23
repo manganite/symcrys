@@ -100,6 +100,10 @@ impl<K: AffineGroupKey> Setting<K> {
     ///
     /// Where the linear parts are no setting of a point group of the family, a fault of the crate's
     /// data.
+    // A `Setting`, where a caller's group and a site symmetry give an `Identified` as their point
+    // group: the linear parts of a setting of the catalogue are themselves a setting of a point
+    // group, with the operations in the same order, so that no change of basis has to be found,
+    // the one from the standard setting is that of the setting, and nothing can fail.
     pub fn point_group<const N: usize>(self) -> Setting<K::PointGroup>
     where
         K: AffineGroupKey<Operation = AffineOp<N>>,

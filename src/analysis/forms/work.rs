@@ -5,7 +5,7 @@
 use std::convert::Infallible;
 
 use super::faces::{fixed_faces, format_face};
-use super::types::{form_type, over_common_denominator, primitive};
+use super::types::{form_type, primitive};
 use super::{FaceOrder, FormFamily, FormFrame, FormTypeData};
 use crate::analysis::wyckoff::point::positions_of;
 use crate::analysis::wyckoff::subspaces::{
@@ -17,6 +17,7 @@ use crate::catalogue::Setting;
 use crate::group::action;
 use crate::math::Matrix;
 use crate::math::normal_form::{nullspace, primitive_echelon};
+use crate::math::rational::over_common_denominator;
 
 /// The diagonal of a positive definite form whose average over a holohedry is the metric of the
 /// faces of a cell of its crystal family with no special ratio of lengths and no special angle, so
@@ -72,8 +73,8 @@ fn nullspace_n<const N: usize>(equations: &[Vec<i64>], n: usize) -> Vec<Vec<i64>
 /// The primitive indices of the face h in the basis the change leads to.
 fn carried<const N: usize>(h: [i64; N], change: &CoordinateChange<N>) -> [i64; N] {
     let face = change.face(Hkl(h)).expect(SMALL);
-    let ([indices], _) = over_common_denominator([*face.components()]);
-    primitive(indices)
+    let (indices, _) = over_common_denominator(&[*face.components()]).expect(SMALL);
+    primitive(indices[0])
 }
 
 /// A setting prepared for the computation, in its working basis: its own, or that of its

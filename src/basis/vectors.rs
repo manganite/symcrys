@@ -7,9 +7,8 @@
 
 use crate::basis::{Hkl, Uvw};
 use crate::error::Result;
-use crate::math::exact::{self, BigFraction};
+use crate::math::exact;
 use crate::math::matrix::real::Real as _;
-use crate::math::wide::BigInt;
 use crate::math::{Matrix, Rational, Real, Vector};
 
 mod sealed {
@@ -73,7 +72,7 @@ fn image_of_indices<const N: usize>(
     operation: &'static str,
 ) -> Result<Vector<Rational, N>> {
     if v.contains(&i64::MIN) {
-        let x = v.map(|c| BigFraction::integer(&BigInt::from_i64(c)));
+        let x = v.map(exact::integer);
         let image = exact::image(&exact::rows(m.rows()), &x);
         return exact::to_rationals(&image, operation).map(Vector::new);
     }

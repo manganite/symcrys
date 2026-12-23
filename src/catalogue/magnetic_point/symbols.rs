@@ -16,9 +16,7 @@ use crate::catalogue::{Cache, CrystalClass, Setting};
 use crate::error::{Error, Result};
 use crate::notation::reading::{Index, ReadingFamily, read_group};
 use crate::notation::shubnikov::shubnikov;
-use crate::notation::symbols::{
-    SettingSymbols, SymbolFamily, Symbols, entries, full, key, setting_positions, short,
-};
+use crate::notation::symbols::{PointStyle, SettingSymbols, SymbolFamily, Symbols, point_symbols};
 
 /// The operation of an error made in this module, which the public method that the caller
 /// called names after itself.
@@ -74,28 +72,14 @@ impl SymbolFamily for MagneticPointGroup {
             }
             Self::BlackWhite(_) => {
                 let conventions = group.crystal_system().symbol_conventions();
-                let key = key(
-                    &setting_positions(group.standard_setting(), conventions),
-                    conventions,
-                );
-                let settings = group
-                    .settings()
-                    .iter()
-                    .map(|&s| {
-                        let p = setting_positions(s, conventions);
-                        let rule = short(&p, conventions);
-                        SettingSymbols {
-                            short: if s.is_standard() { &key } else { &rule }.as_str().into(),
-                            full: full(&p).into(),
-                            rule: rule.into(),
-                            entries: entries(&p, s.coordinate_system()),
-                        }
-                    })
-                    .collect();
-                Symbols {
-                    settings,
-                    key: key.into(),
-                }
+                let style = PointStyle {
+                    printed_full: true,
+                    distinct_short: false,
+                };
+                let mut symbols = point_symbols(group, conventions, style);
+                // The first setting is the standard one.
+                symbols.settings[0].short = symbols.key.clone();
+                symbols
             }
         }
     }

@@ -286,7 +286,6 @@ fn a_translation_part_of_a_site_symmetry_group_that_does_not_fit_is_an_overflow(
             1,
             vec![0],
             vec![Vector::new([1])],
-            false
         ),
         Err(Error::Overflow { .. })
     ));

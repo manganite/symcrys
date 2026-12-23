@@ -32,9 +32,10 @@ use crate::catalogue::sealed::Operations;
 use crate::catalogue::{CatalogueKey, PointGroupKey, Setting};
 use crate::error::{Error, Result};
 use crate::group::translations::TranslationLattice;
-use crate::math::exact::{self, BigFraction};
-use crate::math::integer::{gcd_i64, lcm_i64};
+use crate::math::exact::{self, BigFraction, integer, integer_dot};
+use crate::math::integer::gcd_i64;
 use crate::math::normal_form::{hermite, nullspace, relations};
+use crate::math::rational::over_common_denominator;
 use crate::math::wide::BigInt;
 use crate::math::{Rational, Vector};
 use crate::notation::names::read_name;
@@ -256,13 +257,6 @@ fn translations<const N: usize>(
         .collect()
 }
 
-/// The least common multiple of the denominators of the values.
-fn denominator<'a>(values: impl IntoIterator<Item = &'a Rational>) -> i64 {
-    values
-        .into_iter()
-        .fold(1, |l, x| lcm_i64(l, x.denom()).expect(DATA))
-}
-
 /// The Hermite basis of the translations along the directions: of the lattice of the
 /// translations of the group that lie in their span, the rows of its Hermite normal form.
 fn translations_along<const N: usize>(
@@ -273,12 +267,7 @@ fn translations_along<const N: usize>(
     if along.is_empty() {
         return Vec::new();
     }
-    let generators = translations(lattice, centring);
-    let d = denominator(generators.iter().flatten());
-    let scaled: Vec<[i64; N]> = generators
-        .iter()
-        .map(|g| g.map(|x| x.checked_mul(r(d)).expect(DATA).numer()))
-        .collect();
+    let (scaled, d) = over_common_denominator(&translations(lattice, centring)).expect(DATA);
     // The combinations of the generators that every normal of the span annuls.
     let normals = nullspace(along);
     let dots: Vec<Vec<i64>> = scaled
@@ -685,7 +674,7 @@ fn face<const N: usize>(
     lattice: &TranslationLattice<N>,
     centring: &[Vector<Rational, N>],
 ) -> Face<N> {
-    let exact_d = |m: usize| BigFraction::of(r(d[m]));
+    let exact_d = |m: usize| integer(d[m]);
     let lambda = side.sub(&c[i]).div(&exact_d(i)).expect("dᵢ ≠ 0");
     let base: [BigFraction; N] = std::array::from_fn(|m| {
         if m == i {
@@ -766,28 +755,11 @@ impl<const N: usize> Translates<N> {
             return Self::Lines(faces);
         }
         let normal = normals[0];
-        let dot = |x: &[BigFraction; N]| {
-            normal
-                .iter()
-                .zip(x)
-                .fold(BigFraction::of(Rational::ZERO), |s, (&n, x)| {
-                    s.add(&BigFraction::of(r(n)).mul(x))
-                })
-        };
-        // The values n·s of the translations s: the multiples of their greatest common divisor.
-        let values: Vec<Rational> = translations(lattice, centring)
-            .iter()
-            .map(|t| {
-                normal
-                    .iter()
-                    .zip(t)
-                    .map(|(&n, x)| x.checked_mul(r(n)).expect(DATA))
-                    .fold(Rational::ZERO, |s, x| s.checked_add(x).expect(DATA))
-            })
-            .collect();
-        let d = denominator(&values);
-        let g = values.iter().fold(0, |g, v| {
-            gcd_i64(g, v.checked_mul(r(d)).expect(DATA).numer()).expect(DATA)
+        // The values n·s of the translations s: the multiples of their greatest common divisor g/d.
+        let (scaled, d) = over_common_denominator(&translations(lattice, centring)).expect(DATA);
+        let g = scaled.iter().fold(0, |g, s| {
+            let value = Vector::new(normal).dot(&Vector::new(*s)).expect(DATA);
+            gcd_i64(g, value).expect(DATA)
         });
         let step = (g != 0).then(|| BigFraction::of(Rational::new(g, d).expect(DATA)));
         let corners: Vec<BigFraction> = (0..1_usize << N)
@@ -799,7 +771,7 @@ impl<const N: usize> Translates<N> {
                         bounds[j].1.clone()
                     }
                 });
-                dot(&corner)
+                integer_dot(&normal, &corner)
             })
             .collect();
         let lo = corners
@@ -814,7 +786,10 @@ impl<const N: usize> Translates<N> {
             .clone();
         Self::Planes(Box::new(Hyperplanes {
             normal,
-            base: dot(&exact::components(e.location.constant.components())),
+            base: integer_dot(
+                &normal,
+                &exact::components(e.location.constant.components()),
+            ),
             step,
             lo,
             hi,
@@ -925,7 +900,7 @@ impl<const N: usize> Translates<N> {
                         let mut a: exact::Rows<N> =
                             std::array::from_fn(|_| std::array::from_fn(|_| zero()));
                         let mut t: [BigFraction; N] = std::array::from_fn(|_| zero());
-                        a[0] = normal.map(|n| BigFraction::of(r(n)));
+                        a[0] = normal.map(integer);
                         t[0] = v;
                         Ok(SymmetryElement {
                             location: location(&a, &t, OPERATION)?,

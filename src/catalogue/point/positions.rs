@@ -57,7 +57,7 @@ impl Family<3> for CrystalClass {
             } else {
                 Symbol::oriented(setting.coordinate_system(), SetOrder::Directions)
             },
-            derivation: setting.derivation(),
+            derived_from: setting.derivation().map(|(from, _)| from),
         }
     }
 

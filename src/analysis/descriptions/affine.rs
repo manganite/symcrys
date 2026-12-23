@@ -14,8 +14,7 @@ use crate::catalogue::affine_group::sealed::Affine;
 use crate::catalogue::{PointGroupKey, Setting};
 use crate::error::Result;
 use crate::group::AffineGroup;
-use crate::math::exact::{self, BigFraction};
-use crate::math::wide::BigInt;
+use crate::math::exact::{self, BigFraction, integer};
 use crate::math::{Matrix, Rational, Vector};
 use crate::notation::names::read_name;
 use crate::op::{AffineOp, PointOp};
@@ -205,11 +204,6 @@ impl<const N: usize> AffineOperationDescription<N> {
 }
 
 const OPERATION: &str = "description of an affine operation";
-
-/// An integer as an exact fraction.
-fn integer(x: i64) -> BigFraction {
-    BigFraction::integer(&BigInt::from_i64(x))
-}
 
 /// The matrix d·I + f·W as exact fractions.
 fn combination<const N: usize>(d: i64, f: i64, w: &Matrix<i64, N>) -> exact::Rows<N> {

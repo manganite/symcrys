@@ -5,7 +5,7 @@
 
 use std::cmp::Ordering;
 
-use super::exact::{BigFraction, Equation, reduced};
+use super::exact::{BigFraction, Equation, integer, reduced};
 use super::wide::BigInt;
 
 /// The parameter δ = 3/4 of the condition of Lovász, dₖ ≥ (δ − μₖ,ₖ₋₁²)·dₖ₋₁, part of the
@@ -13,10 +13,6 @@ use super::wide::BigInt;
 /// 515–534): with it the reduction ends after a number of swaps bounded by the sizes of the basis.
 /// No tolerance: every comparison is exact.
 const LOVASZ: (i64, i64) = (3, 4);
-
-pub(crate) fn integer(n: i64) -> BigFraction {
-    BigFraction::integer(&BigInt::from_i64(n))
-}
 
 /// The scalar product, in lowest terms: the values of nested computations would grow with each
 /// step otherwise.

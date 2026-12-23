@@ -302,7 +302,8 @@ pub const NEAR_COPIES_FACTOR: f64 = 10.0;
 /// [`CALLER_GROUP_ORDER`] and N = 3, the largest dimension, so that one bound serves every
 /// dimension and order.
 #[allow(clippy::cast_precision_loss)]
-pub const EXACT_GROUP_MATCH: f64 = 2.0 * (CALLER_GROUP_ORDER * 3) as f64 * EXACT_GROUP_RESIDUAL;
+pub const EXACT_GROUP_MATCH: f64 =
+    2.0 * (CALLER_GROUP_ORDER * LARGEST_DIMENSION) as f64 * EXACT_GROUP_RESIDUAL;
 
 /// A catalogue group turned onto a caller's group made exact matches it to this per entry, and
 /// axes of the two groups are parallel, or at the same angle, to this in their dot products. A

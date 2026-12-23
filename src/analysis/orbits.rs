@@ -7,6 +7,7 @@
 
 use crate::analysis::Identified;
 use crate::analysis::identification::identified_group;
+use crate::analysis::orbits::caller::fixes_every_point;
 use crate::basis::{Hkl, Uvw};
 use crate::catalogue::point_group::family::PointGroups;
 use crate::catalogue::sealed::Operations;
@@ -207,7 +208,7 @@ where
     T: TimeReversal,
     W: TranslationPart<N>,
 {
-    /// The site symmetry of a site of a group of `order` operations, modulo its lattice, whose
+    /// The site symmetry of a point of a group of `order` operations, modulo its lattice, whose
     /// `operations`, indices into `elements`, fix it, each with its translation.
     ///
     /// # Errors
@@ -219,7 +220,6 @@ where
         order: usize,
         operations: Vec<usize>,
         translations: Vec<Vector<i64, N>>,
-        is_general: bool,
     ) -> Result<Self> {
         let group = operations
             .iter()
@@ -229,10 +229,10 @@ where
         Ok(Self {
             site,
             multiplicity: order / operations.len().max(1),
+            is_general: operations.iter().all(|&i| fixes_every_point(&elements[i])),
             operations,
             group,
             translations,
-            is_general,
         })
     }
 }

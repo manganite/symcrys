@@ -14,8 +14,7 @@ use crate::error::{Error, Result};
 use crate::group::AffineGroup;
 use crate::group::translations::TranslationLattice;
 use crate::math::Vector;
-use crate::math::exact::{self, BigFraction};
-use crate::math::wide::BigInt;
+use crate::math::exact::{self, BigFraction, integer};
 use crate::op::{AffineOp, SymOp, TimeReversal, TranslationPart};
 use crate::tolerances::{Points, Tolerance};
 use std::cmp::Ordering;
@@ -77,16 +76,7 @@ pub(crate) fn located_f64<const N: usize, T: TimeReversal, W: TranslationPart<N>
     found: Found<N>,
     lattice: &TranslationLattice<N>,
 ) -> Result<Found<N, Vector<f64, N>>> {
-    let rounded = found.point.clone().map(|c| c.to_f64());
-    if !rounded.iter().all(|c| c.is_finite()) {
-        return Err(Error::OutOfRange {
-            operation: OPERATION,
-        });
-    }
-    let wrapped: [bool; N] = std::array::from_fn(|i| lattice.periodic(i) && rounded[i] >= 1.0);
-    let point = Vector::new(std::array::from_fn(|i| {
-        if wrapped[i] { 0.0 } else { rounded[i] }
-    }));
+    let (point, wrapped) = rounded(&found.point, lattice, OPERATION)?;
     let mut translations = Vec::with_capacity(found.translations.len());
     for (&index, t) in found.operations.iter().zip(&found.translations) {
         let w = ops[index].linear_part().rows();
@@ -122,19 +112,30 @@ pub(crate) fn to_f64<const N: usize>(
     lattice: &TranslationLattice<N>,
     operation: &'static str,
 ) -> Result<Vector<f64, N>> {
-    let mut point = [0.0; N];
-    for (i, c) in point.iter_mut().enumerate() {
-        let v = x[i].to_f64();
-        if !v.is_finite() {
-            return Err(Error::OutOfRange { operation });
-        }
-        *c = if lattice.periodic(i) && v >= 1.0 {
-            0.0
-        } else {
-            v
-        };
+    rounded(x, lattice, operation).map(|(point, _)| point)
+}
+
+/// [`to_f64`], with whether each coordinate rounds to 1 and is written 0.
+///
+/// # Errors
+///
+/// As [`to_f64`].
+fn rounded<const N: usize>(
+    x: &[BigFraction; N],
+    lattice: &TranslationLattice<N>,
+    operation: &'static str,
+) -> Result<(Vector<f64, N>, [bool; N])> {
+    let mut point = x.each_ref().map(BigFraction::to_f64);
+    if !point.iter().all(|c| c.is_finite()) {
+        return Err(Error::OutOfRange { operation });
     }
-    Ok(Vector::new(point))
+    let wrapped = std::array::from_fn(|i| lattice.periodic(i) && point[i] >= 1.0);
+    for (c, wrapped) in point.iter_mut().zip(wrapped) {
+        if wrapped {
+            *c = 0.0;
+        }
+    }
+    Ok((Vector::new(point), wrapped))
 }
 
 /// A point in floating point as the binary fractions of its coordinates, modulo the lattice.
@@ -216,11 +217,11 @@ pub(crate) fn cmp_near<const N: usize>(a: &Near<N>, b: &Near<N>) -> Ordering {
 ///
 /// The point set onto a fixed set is a fraction whose terms grow with the steps of [`nearest`];
 /// it is taken in lowest terms before its site symmetry is decided, as the coordinates of an exact
-/// point are. An integer of any length that fits in an `i128` is held as one ([`BigInt`]), so that
-/// where the point in lowest terms fits, its site symmetry and orbit are computed in `i128`, as
-/// for an exact point, and a value on the way that does not fit goes on in integers of any length;
-/// where the point does not fit, its terms are the least of its value. The value is the same either
-/// way, and so is every result.
+/// point are. An integer of any length that fits in an `i128` is held as one
+/// ([`BigInt`](crate::math::wide::BigInt)), so that where the point in lowest terms fits, its site
+/// symmetry and orbit are computed in `i128`, as for an exact point, and a value on the way that
+/// does not fit goes on in integers of any length; where the point does not fit, its terms are the
+/// least of its value. The value is the same either way, and so is every result.
 ///
 /// # Errors
 ///
@@ -279,7 +280,7 @@ pub(crate) fn choose<'a, const N: usize, L: Copy>(
 ) -> Result<(usize, [BigFraction; N], Option<L>)> {
     let q = exact_point(p, lattice, OPERATION)?;
     let bound = BigFraction::from_f64(tolerance.value());
-    let zero = BigFraction::integer(&BigInt::from_i64(0));
+    let zero = integer(0);
     // The best so far: the order of its site-symmetry group, the point set onto it and its label;
     // the whole space, at distance 0, fixed pointwise by the identity alone, first.
     let mut best: (usize, Near<N>, Option<L>) = (
