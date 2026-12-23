@@ -51,6 +51,8 @@ initialise();
  * package}; those of the lattices and cells in its sections "Classifications", "Changes of
  * coordinates", "Cartesian frame" and "Metric of a cell".
  *
+ * Guide: {@link https://manganite.github.io/symcrys/ | symcrys}.
+ *
  * @example
  * ```ts
  * import { CrystalClass, Uvw } from 'symcrys';

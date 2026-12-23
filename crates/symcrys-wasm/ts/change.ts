@@ -68,6 +68,8 @@ export function readChange(r: Flat): CoordinateChange {
  * A change is written and read as the new basis vectors in the old ones, followed by the shift of
  * origin: `a-b,a+b,2c;0,0,1/2`. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/operations.html#changes-of-coordinates | Changes of coordinates}.
+ *
  * @example
  * ```ts
  * import { CoordinateChange, Rational } from 'symcrys';

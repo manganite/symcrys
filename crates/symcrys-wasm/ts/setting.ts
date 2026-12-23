@@ -125,6 +125,8 @@ function settingOfData<K extends Exclude<CatalogueKey, BlackWhitePointGroup>>(da
  * frieze groups with numbers from 1. The settings with unique axis a, `2mm` and `m2m` of `mm2` and
  * `11m` of the plane point group `m` stand in no table.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/settings.html | Settings}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -1420,6 +1422,8 @@ function familyGroupMapOf(data: Float64Array): FamilyGroupMap<Exclude<CatalogueK
  *
  * That of a magnetic point group is its crystal class: `4/mmm` of `4'/mmm'`, `4` of the grey group
  * `41'`. Given by {@link Setting.familyGroupMap}.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup | The family group and the unitary subgroup}.
  *
  * @example
  * ```ts

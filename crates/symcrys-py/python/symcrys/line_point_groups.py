@@ -2,6 +2,8 @@
 the pinacoid. The line has one crystal system, one crystal family and one Bravais lattice, which
 have no name.
 
+Guide: <https://manganite.github.io/symcrys/point-groups.html>.
+
 >>> from symcrys.line_point_groups import LinePointGroup
 >>> LinePointGroup("-1")
 <LinePointGroup.M: 'm'>
@@ -35,6 +37,8 @@ class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     Raises `ParseError` for a text that is no symbol of a point group of the line and `TypeError`
     for a value that is no `str`.
 
+    Guide: <https://manganite.github.io/symcrys/families.html#keys>.
+
     >>> LinePointGroup("1") is LinePointGroup.One
     True
     >>> str(LinePointGroup.M)
@@ -58,6 +62,8 @@ class LineCrystalFormType(_Written, _Read, _Ordered):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line>.
 
     >>> LineCrystalFormType("pinacoid")
     <LineCrystalFormType.Pinacoid: 'pinacoid'>

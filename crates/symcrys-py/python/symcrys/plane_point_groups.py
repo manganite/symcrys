@@ -1,6 +1,8 @@
 """The 10 plane point groups, the crystallographic point groups of the plane, with what classifies
 them: the crystal systems, the crystal families and the types of edge form of the plane.
 
+Guide: <https://manganite.github.io/symcrys/point-groups.html>.
+
 >>> from symcrys.plane_point_groups import PlanePointGroup
 >>> PlanePointGroup("4mm")
 <PlanePointGroup.FourMm: '4mm'>
@@ -49,6 +51,8 @@ class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
 
     Printed source: ITA 2016 Table 3.2.3.1 (pp. 742–744), with the Wyckoff positions and edge forms
     of each group.
+
+    Guide: <https://manganite.github.io/symcrys/families.html#keys>.
 
     >>> PlanePointGroup("2mm") is PlanePointGroup.TwoMm
     True
@@ -105,6 +109,8 @@ class PlaneCrystalFamily(_Written, _Read, _Ordered):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families>.
+
     >>> PlaneCrystalFamily.Oblique < PlaneCrystalFamily.Square
     True
     >>> str(PlaneCrystalFamily.Oblique)
@@ -143,6 +149,8 @@ class PlaneCrystalSystem(_Written, _Read, _Ordered):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/lattices.html#crystal-systems-and-crystal-families>.
 
     >>> PlaneCrystalSystem.Square > PlaneCrystalSystem.Rectangular
     True
@@ -193,6 +201,8 @@ class PlaneCrystalFormType(_Written, _Read, _Ordered):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line>.
 
     >>> PlaneCrystalFormType("pair of parallel edges")
     <PlaneCrystalFormType.PairOfParallelEdges: 'pair of parallel edges'>

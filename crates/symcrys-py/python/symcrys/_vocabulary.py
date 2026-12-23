@@ -44,6 +44,8 @@ class AffineOperationKind(_Written, _Read):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part>.
+
     >>> from symcrys.plane_groups import PlaneGroup
     >>> PlaneGroup.Pg.standard_setting().describe_operations()[1].kind
     <AffineOperationKind.GlideReflection: 'glide reflection'>
@@ -76,6 +78,8 @@ class SymmetryElementKind(_Written, _Read, _Ordered):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements>.
+
     >>> SymmetryElementKind.Mirror < SymmetryElementKind.Centre
     True
     >>> str(SymmetryElementKind.Centre)
@@ -106,6 +110,8 @@ class OperationKind(_Written, _Read):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
+
     >>> from symcrys import OperationDescription
     >>> OperationDescription("m_001", dimension=3).kind
     <OperationKind.Reflection: 'reflection'>
@@ -134,6 +140,8 @@ class Sense(_Written, _Read):
 
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
+
+    Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
 
     >>> from symcrys import OperationDescription
     >>> OperationDescription("3-_001", dimension=3).sense
@@ -173,6 +181,8 @@ class TensorProperty(_Written, _Read):
 
     Printed source: ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity,
     piezoelectricity and optical activity.
+
+    Guide: <https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows>.
 
     >>> TensorProperty("piezoelectric")
     <TensorProperty.Piezoelectric: 'piezoelectric'>
@@ -226,6 +236,8 @@ class MagneticTensorProperty(_Written, _Read):
     Table 1.5.2.4 (p. 113) for ferromagnetism, Table 1.5.8.1 (p. 139) for the magnetoelectric
     effect, with footnote 3 (p. 140) for the toroidal moment, and Table 1.5.7.1 (p. 135) for
     piezomagnetism.
+
+    Guide: <https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows>.
 
     >>> MagneticTensorProperty("ferromagnetic")
     <MagneticTensorProperty.Ferromagnetic: 'ferromagnetic'>
@@ -292,6 +304,8 @@ class TensorKind(_Written, _Read):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+
     >>> TensorKind("axial")
     <TensorKind.Axial: 'axial'>
     """
@@ -312,6 +326,8 @@ class TensorRank(_Ordered):
     Raises `InvalidInputError` for a number above 4, `ValueError` for a negative one or an
     array-like, `OverflowError` for one beyond the 64-bit integers, and `TypeError` for any other
     value.
+
+    Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
 
     >>> TensorRank(3)
     <TensorRank.Three: 'Three'>
@@ -370,6 +386,8 @@ class IntrinsicSymmetry(_Written, _Read):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+
     >>> IntrinsicSymmetry("symmetric pairs exchangeable")
     <IntrinsicSymmetry.SymmetricPairsExchangeable: 'symmetric pairs exchangeable'>
     """
@@ -408,6 +426,8 @@ class TimeParity(_Written, _Read):
     Raises `ParseError` for a text that is none of its names and `TypeError` for a value that is no
     `str`.
 
+    Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+
     >>> TimeParity("odd")
     <TimeParity.Odd: 'odd'>
     """
@@ -431,6 +451,8 @@ class VoigtFactor(enum.Enum):
 
     Printed source: ITC Vol. D, 2nd ed. (2013), § 1.1.4.10 (pp. 24–27); for the susceptibility
     § 1.7.2.2.1.3 (p. 185).
+
+    Guide: <https://manganite.github.io/symcrys/tensors.html#voigts-notation>.
 
     >>> VoigtFactor.Two.factor()
     2.0

@@ -20,6 +20,8 @@ import { frozen } from './values.js';
  * A string, `'A'`, `'B'`, `'C'`, `'Alpha'`, `'Beta'` or `'Gamma'`; {@link CellParameter.parse}
  * makes it from its symbol or, for an angle, its name, `α` or `alpha`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
+ *
  * @example
  * ```ts
  * import { CellParameter } from 'symcrys';
@@ -108,6 +110,8 @@ export const CellParameter: {
  *
  * A string, `'Alpha'`, `'Beta'` or `'Gamma'`, and a {@link CellParameter} as well;
  * {@link CellAngle.parse} makes it from its symbol or its name, `γ` or `gamma`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
  *
  * @example
  * ```ts
@@ -202,6 +206,8 @@ export const CellAngle: {
  *
  * Printed source: ITA 2016 Table 2.1.1.1 (p. 143), for the non-acute angles its footnote §.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -238,6 +244,8 @@ export interface CellRestrictions {
  * hexagonal or `c` cubic; the second `P` primitive, `S` centred on one pair of faces, `I` body
  * centred, `F` centred on all faces or `R` rhombohedral. A string, the symbol in upper case, such
  * as `'HR'`; {@link BravaisLattice.symbol} gives the symbol, {@link BravaisLattice.parse} reads it.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
  *
  * @example
  * ```ts
@@ -348,6 +356,8 @@ export const BravaisLattice: {
  * its first letter in upper case, such as `'Oc'`; {@link PlaneBravaisLattice.symbol} gives the
  * symbol, {@link PlaneBravaisLattice.parse} reads it.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
+ *
  * @example
  * ```ts
  * import { PlaneBravaisLattice } from 'symcrys';
@@ -440,6 +450,8 @@ export const PlaneBravaisLattice: {
  * selects a setting (`settingWith({ axes })`). A string, `'Hexagonal'` or `'Rhombohedral'`;
  * {@link AxialSystem.parse} makes it from its text, `rhombohedral axes`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-conventional-coordinate-system-of-a-setting | The conventional coordinate system of a setting}.
+ *
  * @example
  * ```ts
  * import { CrystalClass } from 'symcrys';
@@ -505,6 +517,8 @@ export const AxialSystem: {
  * trigonal crystal has a hexagonal or a rhombohedral lattice ({@link CrystalClass.latticeSystems}).
  * A string such as `'Rhombohedral'`; {@link LatticeSystem.parse} makes it from its name,
  * `rhombohedral`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
  *
  * @example
  * ```ts
@@ -613,6 +627,8 @@ export const LatticeSystem: {
  * A crystal of the plane is classified by its own symmetry, in a {@link PlaneCrystalSystem}; it has
  * a lattice of the lattice system of the same name. A string such as `'Rectangular'`;
  * {@link PlaneLatticeSystem.parse} makes it from its name, `rectangular`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#lattice-systems-and-bravais-lattices | Lattice systems and Bravais lattices}.
  *
  * @example
  * ```ts
@@ -724,6 +740,8 @@ export const PlaneLatticeSystem: {
  * `'Three'`; {@link CellChoice.from} makes it from its number, {@link CellChoice.parse} from the
  * number as a text.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
  * @example
  * ```ts
  * import { CellChoice } from 'symcrys';
@@ -824,6 +842,8 @@ export const CellChoice: {
  * monoclinic lattice ({@link MonoclinicCell}). A string, `'A'`, `'B'` or `'C'`;
  * {@link UniqueAxis.parse} makes it from its letter, `c`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
  * @example
  * ```ts
  * import { UniqueAxis } from 'symcrys';
@@ -910,6 +930,8 @@ export const UniqueAxis: {
  * `cab` is a′ = c, b′ = a, c′ = b, and `ba-c` is a′ = b, b′ = a, c′ = −c. A string, such as
  * `'BaMinusC'` for `ba-c`; {@link OrthorhombicSetting.symbol} gives the symbol,
  * {@link OrthorhombicSetting.parse} reads it.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
  * @example
  * ```ts
@@ -1015,6 +1037,8 @@ export const OrthorhombicSetting: {
  * string, `'Obverse'` or `'Reverse'`; {@link RhombohedralSetting.parse} makes it from its name,
  * `reverse`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
  * @example
  * ```ts
  * import { RhombohedralSetting } from 'symcrys';
@@ -1089,6 +1113,8 @@ export const RhombohedralSetting: {
  * In the axes of R₁ (the standard), R₂ has a′ = b, b′ = −a − b and R₃ a′ = −a − b, b′ = a. Whether
  * the cell is obverse or reverse, a {@link RhombohedralSetting} says. A string, `'R1'`, `'R2'` or
  * `'R3'`; {@link TripleHexagonalCell.parse} makes it from its name, `R1`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
  * @example
  * ```ts
@@ -1165,6 +1191,8 @@ export const TripleHexagonalCell: {
  * C₁ has the axes a′ = a − b, b′ = a + b, c′ = c, C₂ a′ = a + b, b′ = −a + b, c′ = c. A string,
  * `'Conventional'`, `'C1'` or `'C2'`; {@link PrimitiveTetragonalCell.parse} makes it from its name,
  * `conventional` or `C1`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
  * @example
  * ```ts
@@ -1243,6 +1271,8 @@ export const PrimitiveTetragonalCell: {
  * cell has a′ = (−a + b + c)/2, b′ = (a − b + c)/2, c′ = (a + b − c)/2. A string, `'Conventional'`,
  * `'F1'`, `'F2'` or `'Primitive'`; {@link BodyCentredTetragonalCell.parse} makes it from its name,
  * `conventional` or `F1`.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
  * @example
  * ```ts
@@ -1329,6 +1359,8 @@ export const BodyCentredTetragonalCell: {
  * A string such as `'Conventional'` or `'H1'`; {@link HexagonalCell.parse} makes it from its name,
  * `conventional` or `H1`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
  * @example
  * ```ts
  * import { HexagonalCell } from 'symcrys';
@@ -1405,6 +1437,8 @@ export const HexagonalCell: {
  * `'Conventional'` or `'Primitive'`; {@link CentredCubicCell.parse} makes it from its name,
  * `primitive`.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
  * @example
  * ```ts
  * import { CentredCubicCell } from 'symcrys';
@@ -1474,6 +1508,8 @@ export const CentredCubicCell: {
 /**
  * A cell of a monoclinic lattice, given by its unique axis and its cell choice.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
+ *
  * @example
  * ```ts
  * import type { MonoclinicCell } from 'symcrys';
@@ -1513,6 +1549,8 @@ export const MonoclinicCell: {
  * The primitive cell is that of the setting `abc`: for `oI` a′ = (−a + b + c)/2,
  * b′ = (a − b + c)/2, c′ = (a + b − c)/2, for `oF` a′ = (b + c)/2, b′ = (a + c)/2, c′ = (a + b)/2.
  * The `kind` of the object tells the two apart.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
  * @example
  * ```ts
@@ -1569,6 +1607,8 @@ export const CentredOrthorhombicCell: {
  * they are centred alike.
  *
  * The `kind` of the object tells the cells apart.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
  * @example
  * ```ts
@@ -1645,6 +1685,8 @@ export const RhombohedralCell: {
  *
  * Printed source: ITA 2016 Table 1.5.1.1 (pp. 77–80), which prints the main changes; the cell R
  * from which it gives the monoclinic cells of `hR` is R₁, obverse.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices | The cells of the Bravais lattices}.
  *
  * @example
  * ```ts

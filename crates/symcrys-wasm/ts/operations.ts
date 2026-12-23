@@ -120,6 +120,8 @@ function timeReversalOption(value: unknown, operation: string): unknown {
  * x, y, z: `-x,-y,z+1/2`. That of a magnetic group adds the image of the magnetic moment, in whose
  * signs time reversal shows: `-x,y,-z [u,-v,w]` for 2′ along b.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations | Operations}.
+ *
  * @example
  * ```ts
  * import { SymOp } from 'symcrys';

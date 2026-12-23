@@ -36,6 +36,8 @@ function argument(value: unknown, name: string, operation: string): Rational {
  * text ({@link Rational.parse}) or from a `number` ({@link Rational.fromNumber}). Written `1/2`, or
  * `2` for an integer. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/numbers.html#fractions | Fractions}.
+ *
  * @example
  * ```ts
  * import { Rational } from 'symcrys';

@@ -57,6 +57,8 @@ export function writeCoordinates(w: Input, c: Coordinates): void {
  * the constants in c. In the plane the parameters are x and y, on a line x. Made from M and c, or
  * from a text by {@link Coordinates.parse}. Immutable.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions | Wyckoff positions}.
+ *
  * @example
  * ```ts
  * import { Coordinates } from 'symcrys';

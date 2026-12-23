@@ -36,6 +36,8 @@ use crate::vocabulary::Member;
 /// Raises `InvalidInputError` for an intrinsic symmetry that does not apply at the rank
 /// (`IntrinsicSymmetry.applies_at`), and `TypeError` for a part of another type.
 ///
+/// Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
+///
 /// >>> spec = TensorSpec(TensorRank.Three, TensorKind.Polar, IntrinsicSymmetry.SymmetricLastPair)
 /// >>> spec == TensorProperty.Piezoelectric.spec()
 /// True
@@ -141,6 +143,8 @@ impl TensorSpec {
 /// it is not given; two of the same parts are equal.
 ///
 /// Raises `TypeError` for a part of another type, ``None`` as the time parity included.
+///
+/// Guide: <https://manganite.github.io/symcrys/tensors.html#the-kind-of-a-tensor>.
 ///
 /// >>> spec = MagneticTensorSpec(TensorProperty.Ferroaxial.spec(), TimeParity.Odd)
 /// >>> spec == MagneticTensorProperty.Ferromagnetic.spec()
@@ -277,6 +281,8 @@ impl TakesSpec for Magnetic {
 /// (`Setting.cartesian_operations`) or of the matrices of a caller's group. A tensor of rank n has
 /// 3ⁿ of them, listed with the last index varying fastest (xx, xy, xz, yx, … at rank 2). Given by
 /// `Setting.tensor_form` and `CartesianGroup.tensor_form`.
+///
+/// Guide: <https://manganite.github.io/symcrys/tensors.html#the-form-of-a-tensor>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> form = CrystalClass.SixMm.standard_setting().tensor_form(TensorProperty.Pyroelectric.spec())
@@ -453,6 +459,8 @@ dimensional!(
 /// of components that fits no dimension, for rank 0 without `dimension` and for a dimension other
 /// than 1, 2 and 3, `OverflowError` for an `int` that no `float` holds exactly, such as
 /// ``2**53 + 1``, and `TypeError` for a value of another type.
+///
+/// Guide: <https://manganite.github.io/symcrys/tensors.html#tensors-with-values>.
 ///
 /// >>> spec = TensorSpec(TensorRank.Two, TensorKind.Polar, IntrinsicSymmetry.TotallySymmetric)
 /// >>> tensor = Tensor(spec, [1.0, 2.0, 2.0, 3.0])
@@ -823,6 +831,8 @@ impl Tensor {
 /// `ValueError` for a matrix that is not square of 1, 2 or 3 rows, `OverflowError` for an `int`
 /// that no `float` holds exactly, such as ``2**53 + 1``, and `TypeError` for an entry that is no
 /// number.
+///
+/// Guide: <https://manganite.github.io/symcrys/tensors.html#a-tensor-in-another-frame>.
 ///
 /// >>> OrthogonalMatrix([[0.0, 1.0], [1.0, 0.0]]).is_proper()
 /// False

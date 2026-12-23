@@ -1,6 +1,8 @@
 """The 2 line groups, the space groups of the line: ``p1``, with translations only, and ``pm``, with
 reflections as well.
 
+Guide: <https://manganite.github.io/symcrys/groups-with-translations.html>.
+
 >>> from symcrys.line_groups import LineGroup
 >>> LineGroup("p-1")
 <LineGroup.Pm: 'pm'>
@@ -34,6 +36,8 @@ class LineGroup(_AffineGroupKey):
     that is no `str`.
 
     Printed source: D. B. Litvin, *Magnetic Space Groups* (2007), Table 3-1D.
+
+    Guide: <https://manganite.github.io/symcrys/families.html#keys>.
 
     >>> LineGroup("p1") is LineGroup.P1
     True

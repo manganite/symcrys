@@ -322,6 +322,8 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 /// families in which it is read, if any. Raises `TypeError` for a family that is not the class of a
 /// family with settings, or a text that is no `str`.
 ///
+/// Guide: <https://manganite.github.io/symcrys/settings.html>.
+///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> setting = Setting(CrystalClass, "-3 2/m 1")
 /// >>> setting.key(), setting.number()
@@ -1287,6 +1289,8 @@ where
 ///
 /// That of a magnetic point group is its crystal class: ``4/mmm`` of ``4'/mmm'``, ``4`` of the grey
 /// group ``41'``. Given by `Setting.family_group_map`.
+///
+/// Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-family-group-and-the-unitary-subgroup>.
 ///
 /// >>> from symcrys.magnetic_point_groups import MagneticPointGroup
 /// >>> map = MagneticPointGroup("4'").standard_setting().family_group_map()

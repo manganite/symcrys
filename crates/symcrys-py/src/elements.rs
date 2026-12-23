@@ -29,6 +29,8 @@ dimensional!(
 /// beside the rotation axis on the same line: ``-4`` has 4̄ and 2 along 0,0,z. Given by
 /// `Setting.symmetry_elements` and `Setting.symmetry_elements_in`.
 ///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#symmetry-elements>.
+///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> [str(e.location) for e in PlaneGroup.Cm.standard_setting().symmetry_elements()]
 /// ['0,y', '1/4,y']
@@ -197,6 +199,8 @@ dimensional!(
 /// The numbers are integers without a common factor, so that x ≤ 1/2 is 2x ≤ 1. Given by
 /// `AsymmetricUnit.inequalities`.
 ///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units>.
+///
 /// >>> from symcrys.frieze_groups import FriezeGroup
 /// >>> upper = FriezeGroup.P2mm.standard_setting().asymmetric_unit().inequalities()[1]
 /// >>> upper.coefficients, upper.bound
@@ -257,6 +261,8 @@ impl Inequality {
 /// A side of an asymmetric unit: in the plane an edge, on the line an end point.
 ///
 /// Given by `AsymmetricUnit.facets`.
+///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units>.
 ///
 /// >>> from symcrys.line_groups import LineGroup
 /// >>> [(f.inequality, f.vertices) for f in LineGroup.Pm.standard_setting().asymmetric_unit().facets()]
@@ -335,6 +341,8 @@ dimensional!(
 /// Printed source: ITA 2016 Chapter 2.2 (pp. 176–192) for the plane groups, ITC Vol. E (2010)
 /// Part 2 (pp. 32–38) for the frieze groups, D. B. Litvin, *Magnetic Space Groups* (2007),
 /// Table 3-1D for the line groups.
+///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> unit = PlaneGroup.P4mm.standard_setting().asymmetric_unit()

@@ -83,6 +83,8 @@ export function wyckoffPositionsOf(data: Float64Array): readonly WyckoffPosition
  * frieze groups. The settings with unique axis a, `2mm` and `m2m` of `mm2` and `11m` of the plane
  * point group `m` stand in no table.
  *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions | Wyckoff positions}.
+ *
  * @example
  * ```ts
  * import { PlaneGroup } from 'symcrys';
@@ -332,6 +334,8 @@ export function magneticWyckoffPositionsOf(data: Float64Array): readonly Magneti
  * Time reversal moves no point, so that the letter, the multiplicity and the coordinates are those
  * of the family group. Given by {@link Setting.wyckoffPositions} and
  * {@link Setting.wyckoffPosition}.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#magnetic-moments-at-the-wyckoff-positions | Magnetic moments at the Wyckoff positions}.
  *
  * @example
  * ```ts
@@ -612,6 +616,8 @@ export function distancesOf(
  *
  * Given by {@link Setting.wyckoffDistances}, one for each position. Exact for an exact point, a
  * {@link Rational} and an array of them; in floating point a number and an array of numbers.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-distances | Wyckoff distances}.
  *
  * @example
  * ```ts

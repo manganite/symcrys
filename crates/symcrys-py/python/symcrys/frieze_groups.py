@@ -1,6 +1,8 @@
 """The 7 frieze groups, the symmetry groups of patterns of the plane that repeat along one direction
 only.
 
+Guide: <https://manganite.github.io/symcrys/groups-with-translations.html>.
+
 >>> from symcrys.frieze_groups import FriezeGroup
 >>> FriezeGroup("p2mg")
 <FriezeGroup.P2mg: 'p2mg'>
@@ -46,6 +48,8 @@ class FriezeGroup(_AffineGroupKey):
     that is no `str`.
 
     Printed source: ITC Vol. E, 2nd ed. (2010), Part 2 (pp. 32–38), the tables of the 7 groups.
+
+    Guide: <https://manganite.github.io/symcrys/families.html#keys>.
 
     >>> FriezeGroup("p11m") is FriezeGroup.P11m
     True

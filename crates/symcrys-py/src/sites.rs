@@ -194,6 +194,8 @@ pub(crate) fn equal_or_not(
 /// `CartesianGroup.site_symmetry`. Generic over the type of the site and that of the operations of
 /// the group: ``SiteSymmetry[Uvw, PointOp]`` for a direction under a point group.
 ///
+/// Guide: <https://manganite.github.io/symcrys/point-groups.html#site-symmetry>.
+///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> site = CrystalClass.MBar3M.standard_setting().site_symmetry(Uvw(1, 1, 1))
 /// >>> site.multiplicity, site.is_general
@@ -392,6 +394,8 @@ impl<X: SiteValue> OrbitData for CrateEntry<X> {
 /// Given by `Setting.orbit`, `PointGroupMap.orbit`, `AffineGroup.orbit` and `CartesianGroup.orbit`.
 /// Generic over the type of the site.
 ///
+/// Guide: <https://manganite.github.io/symcrys/point-groups.html#orbits>.
+///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> entry = CrystalClass.Mm2.standard_setting().orbit(Uvw(1, 0, 0))[1]
 /// >>> entry.image, entry.operations
@@ -510,6 +514,8 @@ where
 /// It names the point group of a group with translations (`AffineGroup.point_group`), of a site
 /// (`SiteSymmetry.point_group`) or of the operations without time reversal of a magnetic group
 /// (`Setting.unitary_subgroup`). Operations that carry time reversal have a magnetic point group.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-point-group-of-a-list>.
 ///
 /// >>> from symcrys.crystal_classes import CrystalClass
 /// >>> identified = CrystalClass.Mmm.standard_setting().site_symmetry(Uvw(0, 0, 1)).point_group()
@@ -653,6 +659,8 @@ where
 /// coordinates that carries its standard setting onto them.
 ///
 /// Given by `AffineGroup.space_group`.
+///
+/// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-plane-group-of-a-list>.
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> found = AffineGroup(PlaneGroup.P2mg.standard_setting().operations()).space_group()

@@ -60,6 +60,8 @@ The reasons of the bounds are stated in
 <https://github.com/manganite/symcrys_rust/blob/main/docs/conventions.md>, "Tolerances", "Bounds",
 "Fractions written to rounding" and "Translations written as decimals".
 
+Guide: <https://manganite.github.io/symcrys/numbers.html#tolerances>.
+
 >>> from symcrys import tolerances
 >>> tolerances.CRYSTAL_CLASS_ORDER
 48
