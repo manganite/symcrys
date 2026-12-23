@@ -12,6 +12,7 @@ on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
+  pull_request: # TEMPORARY: the rehearsal of this pull request
 
 concurrency:
   group: release-${{ github.ref }}
