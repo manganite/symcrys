@@ -343,9 +343,9 @@ fn decided_exactly(operation: &str, what: &str) -> Refusal {
 ///
 /// The operations of the crystal classes, the plane point groups and the plane and frieze groups
 /// stand in the order of the International Tables, whose numbers, where they print them, count from
-/// 1. The settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of the plane
-/// point group ``m`` are not printed there; symcrys derives them from the printed ones by a change
-/// of axes.
+/// 1. For the settings with unique axis a, ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of the
+/// plane point group ``m`` they list no operations; symcrys derives these from those of the listed
+/// settings by a change of axes.
 ///
 /// Guide: <https://manganite.github.io/symcrys/settings.html>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#settings>.
@@ -618,8 +618,8 @@ impl Setting {
     /// Returns
     /// -------
     /// list of SymOp
-    ///     The generators, a centring translation among them. The identity and the lattice
-    ///     translations are left out.
+    ///     The generators, in a centred group with the centring translation. The identity and the
+    ///     translations along the basis vectors are left out.
     ///
     /// See Also
     /// --------
@@ -1237,6 +1237,9 @@ impl Setting {
     ///
     /// Notes
     /// -----
+    /// The letters of the crystal classes, the plane point groups and the plane and frieze groups
+    /// are those of the International Tables.
+    ///
     /// In a point group the origin is a position of its own, the last, with the letter ``o``, where
     /// it is the only point that every operation leaves unchanged; in a polar group such as ``4mm``
     /// it lies on the axis, the position ``a``.

@@ -234,9 +234,9 @@ dimensional!(
 /// Notes
 /// -----
 /// The letters and the coordinates of the crystal classes, the plane point groups and the plane and
-/// frieze groups are those of the International Tables. The settings with unique axis a, ``2mm``
-/// and ``m2m`` of ``mm2`` and ``11m`` of the plane point group ``m`` are not printed there; their
-/// positions are those of the printed settings on the changed axes, with the same letters.
+/// frieze groups are those of the International Tables. For the settings with unique axis a,
+/// ``2mm`` and ``m2m`` of ``mm2`` and ``11m`` of the plane point group ``m`` they list no
+/// positions; these are those of the listed settings on the changed axes, with the same letters.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#wyckoff-positions>.

@@ -29,8 +29,10 @@ CONVERTED = {
 
 # A place in print: a table, a page, a chapter, a part, a figure or a section with its number.
 CITATION = re.compile(
-    r"\b(?:Tables?|pp?\.|pages?|Chapters?|Ch\.|Parts?|Figures?|Figs?\.|Vol\.)\s*\d|§"
-    r"|\bVol\. [A-E]\b|\bPrinted source\b"
+    # A fraction after a word ("a part 1/2 of the cell") is no number of a part.
+    r"\b(?:tables?|pp?\.|pages?|chapters?|ch\.|sections?|parts?|figures?|figs?\.|vol\.)"
+    r"\s*(?:[A-E]\d?|\d+)(?![\w/])|§|\bprinted source\b",
+    re.IGNORECASE,
 )
 
 
