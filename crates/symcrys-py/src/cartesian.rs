@@ -917,7 +917,8 @@ no_group_tensors!(
 ///     it is not given. That takes matrices written to six decimals in every orientation; those
 ///     written to three need 10⁻². For the operations of a distorted crystal it lies above the
 ///     largest entry of ``|MᵀM − 1|`` over the matrices M given. Six times the largest deviation of
-///     the conventional cell is enough: the relative difference of two edges that are equal in the
+///     the conventional cell is enough, on hexagonal axes for a rhombohedral lattice and for a
+///     monoclinic angle of at most 135°: the relative difference of two edges that are equal in the
 ///     ideal crystal, or the deviation of an angle from its ideal value, in radians, which gives
 ///     0.053 for half a degree. Where a single edge or angle deviates, less than half of that is.
 ///

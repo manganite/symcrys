@@ -250,16 +250,18 @@ cell are measured as 4.000 and 4.002, a relative difference of 5·10⁻⁴; the 
 the metric by 10⁻³, and a tolerance above that takes the cell. An angle measured as 90.1° or 120.1°
 for 90° or 120° changes it by 3.5·10⁻³, twice 0.1° in radians. Where several edges and angles
 deviate at once the change is larger. A tolerance of six times the largest deviation, a relative
-difference of edges or an error of an angle in radians, takes the conventional cell in space, and
-one of four times in the plane: 7·10⁻³ for 0.1°. The Wyckoff distances are then those in the cell as
-measured.
+difference of edges or an error of an angle in radians, takes the conventional cell in space, on
+hexagonal axes for a rhombohedral lattice and with a monoclinic angle of at most 135°, and one of
+four times takes that in the plane: 7·10⁻³ for 0.1°. The Wyckoff distances are then those in the
+cell as measured.
 
 ```{example} tolerance_of_a_cell
 ```
 
-The Cartesian matrices of the operations of such a cell, those of a slightly distorted crystal, are
-not orthogonal by the same amount, and make a group within the same tolerance. Computed from the
-matrices, it lies above the largest entry of |MᵀM − 1| over all matrices M given.
+The Cartesian matrices of the operations of such a cell, those of a slightly distorted crystal,
+deviate from orthogonality by the same amount, and form a group within the same tolerance. It can be
+computed from the matrices themselves: it lies above the largest entry of |MᵀM − 1| over all
+matrices M given.
 
 ### Refused tolerances
 
