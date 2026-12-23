@@ -405,7 +405,9 @@ def test_the_docstring_of_a_class_describes_its_constructor() -> None:
         doc = cls.__doc__ or ""
         name = cls.__qualname__
         listed = dict(sections(cls, name)).get("Parameters", "")
-        described = [line.partition(" : ")[0] for line, _ in entries(listed, name)]
+        described = [
+            n for line, _ in entries(listed, name) for n in line.partition(" : ")[0].split(", ")
+        ]
         assert [n for n in names if f"`{n}`" not in doc and n not in described] == [], cls
         assert not names or says_what_it_raises(cls, name), cls
         checked += bool(names)

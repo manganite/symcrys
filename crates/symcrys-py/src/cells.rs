@@ -27,20 +27,38 @@ fn class<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
 
 /// A cell of a monoclinic lattice, given by its unique axis and its cell choice.
 ///
-/// Made from `unique_axis`, a `UniqueAxis`, and `cell_choice`, a `CellChoice`.
+/// Parameters
+/// ----------
+/// unique_axis : UniqueAxis
+///     The axis along the twofold axis or normal to the mirror plane.
+/// cell_choice : CellChoice
+///     Which edges are chosen normal to it.
 ///
-/// Raises `TypeError` for a value of another type.
+/// Raises
+/// ------
+/// TypeError
+///     For a value of another type.
 ///
+/// See Also
+/// --------
+/// symcrys.lattices.LatticeCell : The cell with its lattice, and the change to another cell.
+///
+/// Notes
+/// -----
 /// Guide: <https://manganite.github.io/symcrys/lattices.html#the-cells-of-the-bravais-lattices>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#changes-of-coordinates>.
 ///
-/// >>> from symcrys.lattices import CellChoice, UniqueAxis
-/// >>> cell = MonoclinicCell(UniqueAxis.C, CellChoice.Two)
-/// >>> cell.unique_axis, cell.cell_choice
-/// (<UniqueAxis.C: 'c'>, <CellChoice.Two: '2'>)
-/// >>> MonoclinicCell.default() == MonoclinicCell(UniqueAxis.B, CellChoice.One)
-/// True
-/// >>> MonoclinicCell(UniqueAxis.A, CellChoice.Three).cell_choice
-/// <CellChoice.Three: '3'>
+/// Examples
+/// --------
+/// A centred monoclinic lattice with unique axis b has a C-centred cell in cell choice 1, the
+/// standard one, and an I-centred cell in cell choice 3. The change from one to the other:
+///
+/// >>> from symcrys.lattices import CellChoice, LatticeCell
+/// >>> from symcrys.lattices import MonoclinicCell, UniqueAxis
+/// >>> c_centred = LatticeCell.MS(MonoclinicCell.default())
+/// >>> i_centred = MonoclinicCell(UniqueAxis.B, CellChoice.Three)
+/// >>> str(c_centred.change_to(LatticeCell.MS(i_centred)))
+/// 'c,b,-a-c;0,0,0'
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys.lattices", frozen, eq, hash)]
@@ -65,8 +83,19 @@ impl MonoclinicCell {
 
     /// The standard cell, unique axis b and cell choice 1.
     ///
-    /// >>> MonoclinicCell.default()
-    /// MonoclinicCell(unique_axis=<UniqueAxis.B: 'b'>, cell_choice=<CellChoice.One: '1'>)
+    /// Returns
+    /// -------
+    /// MonoclinicCell
+    ///     The cell.
+    ///
+    /// Examples
+    /// --------
+    /// Its unique axis and its cell choice:
+    ///
+    /// >>> from symcrys.lattices import MonoclinicCell
+    /// >>> cell = MonoclinicCell.default()
+    /// >>> str(cell.unique_axis), str(cell.cell_choice)
+    /// ('b', '1')
     #[staticmethod]
     fn default() -> Self {
         Self(CrateMonoclinicCell::default())
@@ -74,6 +103,16 @@ impl MonoclinicCell {
 
     /// The unique axis.
     ///
+    /// Returns
+    /// -------
+    /// UniqueAxis
+    ///     The axis.
+    ///
+    /// Examples
+    /// --------
+    /// The unique axis of the standard cell:
+    ///
+    /// >>> from symcrys.lattices import MonoclinicCell
     /// >>> MonoclinicCell.default().unique_axis
     /// <UniqueAxis.B: 'b'>
     #[getter]
@@ -83,6 +122,16 @@ impl MonoclinicCell {
 
     /// The cell choice.
     ///
+    /// Returns
+    /// -------
+    /// CellChoice
+    ///     The choice of the edges normal to the unique axis.
+    ///
+    /// Examples
+    /// --------
+    /// The cell choice of the standard cell:
+    ///
+    /// >>> from symcrys.lattices import MonoclinicCell
     /// >>> MonoclinicCell.default().cell_choice
     /// <CellChoice.One: '1'>
     #[getter]
