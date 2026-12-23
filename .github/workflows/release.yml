@@ -1,6 +1,6 @@
 name: Release
 
-# The release of the crate and its packages (README.md, "Releases"): on a tag vX.Y.Z on `main`,
+# The release of the crate and its packages (docs/process/releases.md): on a tag vX.Y.Z on `main`,
 # every gate and the packages as they are published, built and tested; then, each once it is
 # approved, crates.io, PyPI and npm by trusted publishing, without a stored token; last the
 # documentation site and the release on GitHub. On demand (`workflow_dispatch`) it is a rehearsal:
@@ -137,8 +137,8 @@ jobs:
           path: ${{ runner.temp }}/npm/
           if-no-files-found: error
 
-  # crates.io takes the first version of a crate only from a person with a token (README.md,
-  # "Releases"): a version that is there already is left as it is.
+  # crates.io takes the first version of a crate only from a person with a token
+  # (docs/process/releases.md): a version that is there already is left as it is.
   crates-io:
     needs: [gates, python-package, npm-package]
     if: github.event_name == 'push'
@@ -162,7 +162,7 @@ jobs:
           case "$status" in
             200) ;;
             404)
-              echo "::error::symcrys is not on crates.io yet: publish its first version by hand (README.md, Releases), then run this job again"
+              echo "::error::symcrys is not on crates.io yet: publish its first version by hand (docs/process/releases.md), then run this job again"
               exit 1 ;;
             *)
               echo "::error::the index of crates.io answers $status"
@@ -209,8 +209,8 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   # Stages the version: npm publishes it once it is approved there with the second factor
-  # (README.md, "Releases"). The trusted publisher allows nothing but staging; the environment needs
-  # no reviewer of its own, and binds the token to the tags of releases.
+  # (docs/process/releases.md). The trusted publisher allows nothing but staging; the environment
+  # needs no reviewer of its own, and binds the token to the tags of releases.
   npm:
     needs: [gates, python-package, npm-package]
     if: github.event_name == 'push'

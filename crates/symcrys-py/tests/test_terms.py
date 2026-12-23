@@ -37,7 +37,9 @@ RUST = [
 
 
 # What names a document for the development of the bindings, or a rule or a decision of one.
-DEVELOPMENT = re.compile(r"\b(?:MAPPING|GUIDE|CLAUDE)\.md\b|\brules? [A-Z]\b|\bdecisions? \d")
+DEVELOPMENT = re.compile(
+    r"\b(?:MAPPING|GUIDE|AGENTS|CLAUDE)\.md\b|\bdocs/process/|\brules? [A-Z]\b|\bdecisions? \d"
+)
 
 
 def spellings_of_rust(text: str) -> list[str]:

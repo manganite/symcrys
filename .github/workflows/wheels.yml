@@ -4,7 +4,7 @@ name: Wheels
 # wheel per platform, for Python 3.10 and later, built and tested on that platform; Linux in the
 # manylinux container of its architecture, so that the wheel runs on every Linux of glibc 2.28 or
 # later. And the source distribution, which pip builds on any other platform. It publishes nothing:
-# the files are kept as artefacts of the run. Not a gate (CLAUDE.md, "Git and pull requests"): on a
+# the files are kept as artefacts of the run. Not a gate (docs/process/gates.md): on a
 # pull request that changes what the paths below list, on demand, and for a release (release.yml),
 # which publishes the artefacts.
 on:

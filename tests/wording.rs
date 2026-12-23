@@ -45,8 +45,13 @@ fn is_reference(path: &str) -> bool {
     path.starts_with("references/")
 }
 
+/// The rules of the work here, which name the maintainer.
+fn is_rules_of_work(path: &str) -> bool {
+    path == "AGENTS.md" || path.starts_with("docs/process/")
+}
+
 fn is_process(path: &str) -> bool {
-    path == "CLAUDE.md" || path.starts_with(".github/")
+    is_rules_of_work(path) || path.starts_with(".github/")
 }
 
 fn is_word_byte(b: u8) -> bool {
@@ -238,7 +243,7 @@ fn rules_for(path: &str) -> Vec<Rule> {
     if is_reference(path) {
         return rules;
     }
-    if path != "CLAUDE.md" {
+    if !is_rules_of_work(path) {
         rules.push(("\"maintainer\"", maintainer));
     }
     if is_test(path) || is_process(path) {
@@ -558,10 +563,12 @@ fn each_rule_finds_its_pattern_and_leaves_lookalikes_alone() {
     );
     assert_eq!(check_text("src/a.rs", "// as of 2026-11-29").len(), 1);
     assert_eq!(check_text("src/a.rs", "// the maintainer said").len(), 1);
-    assert_eq!(
-        check_text("CLAUDE.md", "the maintainer decides, #12, 2026-11-29"),
-        [] as [std::string::String; 0]
-    );
+    for path in ["AGENTS.md", "docs/process/changes.md"] {
+        assert_eq!(
+            check_text(path, "the maintainer decides, #12, 2026-11-29"),
+            [] as [std::string::String; 0]
+        );
+    }
     assert_eq!(
         check_text("tests/a.rs", "// pins of #318, 2026-11-29"),
         [] as [std::string::String; 0]
@@ -602,7 +609,7 @@ fn each_rule_finds_its_pattern_and_leaves_lookalikes_alone() {
     ));
     assert!(one("src/a.rs", "// undecided on 3, maintainer decisions"));
     assert_eq!(check_text("src/a.rs", "// see #12  item  B3").len(), 2);
-    assert!(one("AGENTS.md", "the maintainer"));
+    assert!(one("GUIDE.md", "the maintainer"));
     assert!(one(".github/a.yml", "the maintainer"));
     assert!(one("src/a.rs", "// authorship by Thomas"));
 }

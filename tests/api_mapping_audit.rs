@@ -436,7 +436,7 @@ impl Rustdoc {
             Some(FORMAT_VERSION),
             "{} is of the format {version:?} of the JSON of rustdoc; this test reads the format \
              {FORMAT_VERSION}, which `{TOOLCHAIN}` writes. Write it with that toolchain, or pin \
-             a new one ({PIN}, and CLAUDE.md) and check what the new format changes",
+             a new one ({PIN}, and docs/process/gates.md) and check what the new format changes",
             path.display()
         );
         let Value::Object(index) = json["index"].clone() else {
