@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use super::orbits::PlaceOrbits;
 use super::property::{MagneticTensorProperty, TensorProperty};
-use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec, TimeParity};
+use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec};
 use crate::cartesian::{CartesianGroup, CartesianOp, is_proper};
 use crate::catalogue::{Cache, PointGroupKey, Setting};
 use crate::error::{Error, Result};
@@ -17,7 +17,6 @@ use crate::tolerances::{
     EXACT_GROUP_RESIDUAL, FIT_PASSES, FORM_DENOMINATOR, FORM_SNAP, ROUNDED_ENTRY,
     form_pivot_threshold,
 };
-use family::Tensors as _;
 
 /// The operation of an error of a tensor form, which the public method that asks for it names
 /// after itself.
@@ -669,12 +668,11 @@ impl<K: PointGroupKey> Setting<K> {
 /// (`docs/conventions.md`, "Tensors"); a refusal is kept too.
 fn kept_form<const N: usize, T: family::Tensors>(
     group: &CartesianGroup<N, T>,
-    spec: TensorSpec,
-    time_odd: bool,
-    index: usize,
+    spec: T::Spec,
 ) -> Result<&TensorForm> {
+    let (spec, time_odd, ordinal) = T::resolve(spec);
     // One thread computes it; the others wait for its result, the refusal too.
-    kept(group).forms[index]
+    kept(group).forms[ordinal]
         .get_or_init(|| {
             form_of(
                 &signed(group.exact_operations(), spec, time_odd),
@@ -685,6 +683,17 @@ fn kept_form<const N: usize, T: family::Tensors>(
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+/// The properties kept with a caller's group that it allows, in the order of the properties of its
+/// family, computed on the first call.
+fn kept_properties<const N: usize, T: family::Tensors>(
+    group: &CartesianGroup<N, T>,
+) -> &[T::Property] {
+    kept(group).properties.get_or_init(|| {
+        let ops = group.exact_operations();
+        allowed(ops, T::PROPERTIES.iter().copied(), T::of_property)
+    })
 }
 
 /// The deviation per entry of the operations of a caller's group from an exact group that the
@@ -716,6 +725,9 @@ fn kept<const N: usize, T: family::Tensors>(group: &CartesianGroup<N, T>) -> &Ke
     })
 }
 
+// A block for the groups without and one for those with time reversal, so that the reference of
+// each names the types of its specifications and properties and says how the tensor behaves under
+// its operations. What the two compute is the same code, `kept_form` and `kept_properties`.
 impl CartesianGroup<3, NonMagnetic> {
     /// The form of a property tensor under the group, in the frame of its operations: which
     /// components vanish, and which depend on others.
@@ -729,9 +741,7 @@ impl CartesianGroup<3, NonMagnetic> {
     /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
     /// which components are independent; give the matrices to more digits.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
-        crate::error::named("CartesianGroup::tensor_form", || {
-            kept_form(self, spec, false, spec.ordinal())
-        })
+        crate::error::named("CartesianGroup::tensor_form", || kept_form(self, spec))
     }
 
     /// Whether the group allows a tensor property: a tensor of its kind that is not zero.
@@ -743,10 +753,7 @@ impl CartesianGroup<3, NonMagnetic> {
     /// The tensor properties that the group allows, in the order of [`TensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(&self) -> &[TensorProperty] {
-        kept(self).properties.get_or_init(|| {
-            let ops = self.exact_operations();
-            allowed(ops, TensorProperty::ALL, NonMagnetic::of_property)
-        })
+        kept_properties(self)
     }
 }
 
@@ -764,10 +771,7 @@ impl CartesianGroup<3, Magnetic> {
     /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
     /// which components are independent; give the matrices to more digits.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
-        crate::error::named("CartesianGroup::tensor_form", || {
-            let odd = spec.time_parity() == TimeParity::Odd;
-            kept_form(self, spec.spec(), odd, spec.ordinal())
-        })
+        crate::error::named("CartesianGroup::tensor_form", || kept_form(self, spec))
     }
 
     /// Whether the group allows a tensor property: a tensor of its kind that is not zero.
@@ -780,9 +784,6 @@ impl CartesianGroup<3, Magnetic> {
     /// [`MagneticTensorProperty::ALL`].
     #[must_use]
     pub fn allowed_properties(&self) -> &[MagneticTensorProperty] {
-        kept(self).properties.get_or_init(|| {
-            let ops = self.exact_operations();
-            allowed(ops, MagneticTensorProperty::ALL, Magnetic::of_property)
-        })
+        kept_properties(self)
     }
 }
