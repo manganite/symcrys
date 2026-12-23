@@ -433,6 +433,8 @@ def test_the_refusals_of_the_symbolic_indices() -> None:
     )
     with pytest.raises(TypeError):
         SymbolicIndices("h,k,l")  # type: ignore[call-arg]
+    with pytest.raises(symcrys.InvalidInputError, match="^SymbolicIndices: the third index, i of "):
+        SymbolicIndices("h,k,l,0", dimension=3)
 
 
 # Descriptions and their elements.
@@ -458,8 +460,6 @@ def test_a_description_has_the_fields_of_its_seitz_symbol() -> None:
 def test_values_that_give_no_face_are_refused() -> None:
     with pytest.raises(symcrys.InvalidInputError, match="^SymbolicIndices.substitute: "):
         SymbolicIndices("h,k,l", dimension=3).substitute(Hkl(0, 0, 0))
-    with pytest.raises(symcrys.InvalidInputError, match="^SymbolicIndices.substitute: "):
-        SymbolicIndices("h,k,h,l", dimension=3).substitute(Hkl(1, 0, 0))
 
 
 def test_the_elements_of_a_direction_of_the_plane_have_no_rotation_of_space() -> None:
