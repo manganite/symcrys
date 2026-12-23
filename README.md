@@ -117,7 +117,7 @@ of the version that `Cargo.lock` holds for `wasm-bindgen`
 
 ```bash
 cd crates/symcrys-wasm
-npm ci                                     # the tools (TypeScript, the types of Node)
+npm ci                                     # the tools (TypeScript, the types of Node, Vite)
 cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
 npm run build                              # the module (profile `wasm`) and its glue in pkg/,
                                            #   the unions of ts/ checked against members.txt,
@@ -131,6 +131,9 @@ npm test                                   # node --test: the API, the declarati
                                            #   module against its budget
 npm run typecheck                          # tsc on a caller of the declarations
 npm run test:package                       # tsc and node --test on the packed tarball, installed
+npm run test:browser                       # the packed tarball in a headless Chrome or Chromium,
+                                           #   bundled by Vite and unbundled (`CHROME` names
+                                           #   another browser of the kind)
 npm run benchmark -- --runs 3              # not a gate: the calls of the groups of a caller and
                                            #   small calls of a setting with the JIT warm timed,
                                            #   each case in fresh processes (scripts/benchmark.mjs)

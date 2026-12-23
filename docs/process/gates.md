@@ -7,27 +7,28 @@ the step runs on stable but for the JSON output of rustdoc, which the pinned too
 `nightly-2026-12-15` writes, `RUSTDOC_NIGHTLY` of the job and `TOOLCHAIN` of
 `tests/api_mapping_audit.rs`); job `msrv`: build and test with the `rust-version` of `Cargo.toml`;
 job `wasm`: the npm package built and tested in Node, from the checkout and as installed from its
-tarball (there also on the oldest Node that `engines` names), its layer in TypeScript compiled by
-`tsc` under `strict` against the declarations that wasm-bindgen generates, its declarations checked
-with a caller of them, compared with the exports of the module and their examples run, both against
-`crates/MAPPING.md`, and the module against its budget of size, 4 MiB (`crates/MAPPING.md`, decision
-18); job `python`: the wheel built and installed into Python 3.10 and the latest Python, each
-checked by `pytest` (the package against `crates/MAPPING.md` and the examples of its documentation
-included), `mypy --strict` and `stubtest`; job `docs`: the code of the site checked by `mypy
---strict`, the documentation site built from the checkout with both packages, every example of the
-guide run, the outputs of its three languages compared, and every cross-reference and link to a file
-of the site resolved (`nitpicky`, warnings as errors), kept as an artefact of the run, which the
-workflow `release` publishes. The examples of the guide (`docs/examples/`) are checked by the tools
-of their languages in the gates of those, each failing on a failure or a word on the standard error:
-Rust by `clippy` and `test` (the package `symcrys-guide`), Python by `pytest` and `mypy --strict` in
-`python`, TypeScript by `tsc` under `strict` and Node in `wasm`. A report names all eleven with
-their result, a skipped one as skipped. Not gates: `coverage` (a report of untested paths, no
-percentage to reach), run on demand, and `wheels` (the wheel of the Python package for each platform
-it is published for, built and tested there, and its source distribution, nothing published), run on
-demand, for a release and on a pull request that changes the Python package, the crate (`src/`,
-`Cargo.toml`, `Cargo.lock`), `crates/MAPPING.md` or `crates/members.txt`, the transcriptions of
-print (`references/`), the Python examples of the guide (`docs/examples/*.py`), the licence or the
-workflow itself. The commands: `README.md`, "Development".
+tarball (there also on the oldest Node that `engines` names), and the tarball loaded in a headless
+Chrome, bundled by Vite and unbundled, where it answers as in Node; its layer in TypeScript compiled
+by `tsc` under `strict` against the declarations that wasm-bindgen generates, its declarations
+checked with a caller of them, compared with the exports of the module and their examples run, both
+against `crates/MAPPING.md`, and the module against its budget of size, 4 MiB (`crates/MAPPING.md`,
+decision 18); job `python`: the wheel built and installed into Python 3.10 and the latest Python,
+each checked by `pytest` (the package against `crates/MAPPING.md` and the examples of its
+documentation included), `mypy --strict` and `stubtest`; job `docs`: the code of the site checked by
+`mypy --strict`, the documentation site built from the checkout with both packages, every example of
+the guide run, the outputs of its three languages compared, and every cross-reference and link to a
+file of the site resolved (`nitpicky`, warnings as errors), kept as an artefact of the run, which
+the workflow `release` publishes. The examples of the guide (`docs/examples/`) are checked by the
+tools of their languages in the gates of those, each failing on a failure or a word on the standard
+error: Rust by `clippy` and `test` (the package `symcrys-guide`), Python by `pytest` and `mypy
+--strict` in `python`, TypeScript by `tsc` under `strict` and Node in `wasm`. A report names all
+eleven with their result, a skipped one as skipped. Not gates: `coverage` (a report of untested
+paths, no percentage to reach), run on demand, and `wheels` (the wheel of the Python package for
+each platform it is published for, built and tested there, and its source distribution, nothing
+published), run on demand, for a release and on a pull request that changes the Python package, the
+crate (`src/`, `Cargo.toml`, `Cargo.lock`), `crates/MAPPING.md` or `crates/members.txt`, the
+transcriptions of print (`references/`), the Python examples of the guide (`docs/examples/*.py`),
+the licence or the workflow itself. The commands: `README.md`, "Development".
 
 **CI** runs on every pull request and every push to `main`, and on demand; a newer push cancels the
 run it makes obsolete. `msrv` runs locally only where that toolchain is installed. A pull request is
