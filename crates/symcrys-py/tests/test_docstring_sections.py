@@ -56,7 +56,7 @@ CONVERTED = {
 CITATION = re.compile(
     # A fraction after a word ("a part 1/2 of the cell") is no number of a part.
     r"\b(?:tables?|pp?\.|pages?|chapters?|ch\.|sections?|parts?|figures?|figs?\.|vol\.)"
-    r"\s*(?:[A-E]\d?|\d+)(?![\w/])|§|\bprinted source\b",
+    r"\s*(?:(?-i:[A-E])\d?|\d+)(?![\w/])|§|\bprinted source\b",
     re.IGNORECASE,
 )
 
