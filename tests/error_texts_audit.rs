@@ -264,15 +264,6 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
             "Hkil::new: the third index i is not −(h + k): pass i = −(h + k)",
         ),
         (
-            text(PlaneGroup::P2.standard_setting().wyckoff_distances_with(
-                Vector::new([0.1, 0.2]),
-                WyckoffDistanceOptions::default().tolerance(Tolerance::default()),
-            )),
-            "Setting::wyckoff_distances_with: no lattice basis is given, and the tolerance says \
-             only how closely the cell of a basis must have the symmetry of the group: pass a \
-             lattice basis too, or leave the tolerance out",
-        ),
-        (
             text(Uvtw::new([1, 0, 0, 0])),
             "Uvtw::new: the third index t is not −(u + v): pass t = −(u + v)",
         ),
@@ -427,6 +418,19 @@ fn the_texts_of_settings_say_what_is_wrong_and_how_to_pass_it() {
         ),
     ];
     check(&cases);
+}
+
+#[test]
+fn the_text_of_a_tolerance_without_a_lattice_basis_says_what_to_pass() {
+    check(&[(
+        text(PlaneGroup::P2.standard_setting().wyckoff_distances_with(
+            Vector::new([0.1, 0.2]),
+            WyckoffDistanceOptions::default().tolerance(Tolerance::default()),
+        )),
+        "Setting::wyckoff_distances_with: no lattice basis is given, and the tolerance says \
+             only how closely the cell of a basis must have the symmetry of the group: pass a \
+             lattice basis too, or leave the tolerance out",
+    )]);
 }
 
 #[test]

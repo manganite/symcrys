@@ -318,7 +318,8 @@ metric of a basis: `WyckoffDistanceOptions::default().lattice_basis(basis)`.
 
 `wyckoff_distances(x)` gives a list of {py:class}`~symcrys.WyckoffDistance`, each with its
 `position`, its nearest `point` and its `distance`, a `Fraction` for an exact point and a `float`
-for a point in floating point, which also takes the keywords `lattice_basis` and `tolerance`.
+for a point in floating point, which also takes the keyword `lattice_basis` and, with it,
+`tolerance`.
 ````
 
 ````{tab-item} TypeScript
@@ -326,7 +327,7 @@ for a point in floating point, which also takes the keywords `lattice_basis` and
 
 `wyckoffDistances(x)` gives an array of `WyckoffDistance`, each with its `position`, its nearest
 `point` and its `distance`, a `Rational` for an exact point and a `number` for a point in floating
-point, which also takes the options `{ latticeBasis, tolerance }`.
+point, which also takes the option `latticeBasis` and, with it, `tolerance`.
 ````
 `````
 

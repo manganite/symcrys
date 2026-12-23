@@ -605,7 +605,6 @@ fn the_results_of_the_catalogue_are_written() {
         );
     }
     round_trip(&WyckoffDistanceOptions::<2>::default());
-    round_trip(&WyckoffDistanceOptions::<2>::default().tolerance(Tolerance::default()));
     round_trip(
         &WyckoffDistanceOptions::default().lattice_basis(
             PlaneCellParameters {
@@ -954,6 +953,10 @@ fn every_crystal_system_family_and_lattice_system_is_written_in_its_text_form_an
 fn options_read_from_what_is_given_and_default_the_rest() {
     let read: WyckoffDistanceOptions<2> = serde_json::from_value(json!({})).expect("defaults");
     assert_eq!(read, WyckoffDistanceOptions::default());
+    // A tolerance that was given stays given, also where it is the default.
+    let given = WyckoffDistanceOptions::<2>::default().tolerance(Tolerance::default());
+    assert_ne!(given, read);
+    round_trip(&given);
 }
 
 #[test]

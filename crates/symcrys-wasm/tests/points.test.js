@@ -291,6 +291,9 @@ test('a basis whose metric the group does not keep is refused', () => {
   throwsKind(() => FriezeGroup.of('p2mm').standardSetting().wyckoffDistances([0.2, 0.5], { tolerance: -1 }), 'InvalidTolerance');
   throwsKind(() => FriezeGroup.of('p2mm').standardSetting().wyckoffDistances([0.2, 0.5], { tolerance: 0.1 }), 'InvalidInput', {
     operation: 'Setting.wyckoffDistances',
+    reason:
+      'no lattice basis is given, and the tolerance says only how closely the cell of a basis must have the symmetry ' +
+      'of the group: pass a lattice basis too, or leave the tolerance out',
   });
 });
 
