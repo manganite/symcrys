@@ -451,7 +451,7 @@ impl Family<1> for LinePointGroup {
     fn frame(setting: Setting<Self>) -> Frame<Self, 1> {
         Frame {
             symbol: Symbol::oriented(setting.coordinate_system(), SetOrder::Directions),
-            derivation: None,
+            derived_from: None,
         }
     }
 
