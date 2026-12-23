@@ -1,0 +1,30 @@
+/* On a narrow screen TypeDoc shows the links of its toolbar, the way to the page of the project and
+   to the other references, in the menu only; here they stand in a second row of the toolbar. */
+@media (max-width: 769px) {
+  :root {
+    --dim-toolbar-contents-height: 4.5rem;
+  }
+  /* The title, the search and the menu, and below them the links over the whole width. */
+  .tsd-toolbar-contents {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-content: space-evenly;
+  }
+  .tsd-toolbar-contents > .title {
+    white-space: nowrap;
+  }
+  #tsd-toolbar-links {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    order: 1;
+    grid-column: 1 / -1;
+    margin-right: 0;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 400px) {
+  .tsd-toolbar-contents.container {
+    padding: 0 1rem;
+  }
+}

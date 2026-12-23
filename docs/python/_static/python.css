@@ -1,0 +1,122 @@
+/* The reference of the Python package, on top of the theme (pydata-sphinx-theme). */
+
+/* The font of the page around a character with a combining mark (`combining_marks.css`). */
+:root {
+  --font-stack: var(--pst-font-family-base);
+}
+
+/* The way to the page of the project and to the other references (`project-links.html`). */
+.project-links {
+  display: flex;
+  gap: 1.5rem;
+}
+/* They stand in the header, and on a narrow screen above the text instead. */
+@media (min-width: 960px) {
+  .bd-header-article .header-article-item:has(.project-links) {
+    display: none;
+  }
+}
+@media (max-width: 959.98px) {
+  .bd-header-article .header-article-items__start {
+    flex-wrap: wrap;
+  }
+  .bd-header-article .header-article-item:has(.project-links) {
+    flex-basis: 100%;
+    height: auto;
+  }
+  .bd-header-article .project-links {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    max-width: 30rem;
+    /* Smaller where the four links would not fit in one line. */
+    font-size: min(0.92rem, 4vw);
+    white-space: nowrap;
+  }
+}
+.project-links a {
+  color: var(--pst-color-text-muted);
+  text-decoration: none;
+}
+.project-links a:hover {
+  color: var(--pst-color-primary);
+}
+.project-links a.current {
+  color: var(--pst-color-primary);
+  font-weight: 600;
+}
+
+/* The menu (`sidebar-tree.html`). */
+.bd-links ul {
+  list-style: none;
+  padding-left: 0.9rem;
+}
+.bd-links > div > ul {
+  padding-left: 0;
+}
+.bd-links li {
+  margin: 0.3rem 0;
+}
+.bd-links a {
+  color: var(--pst-color-text-muted);
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+.bd-links li.current > a.current {
+  color: var(--pst-color-primary);
+  font-weight: 600;
+}
+
+/* The signature of an item set apart from its text. */
+dl.py > dt.sig {
+  background: var(--pst-color-surface);
+  border-left: 4px solid var(--pst-color-primary);
+  padding: 0.5rem 0.75rem;
+}
+dl.field-list > dt {
+  margin-top: 1rem;
+}
+
+/* The members of an enumeration, in as many columns as fit. */
+.members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+.members dl.py {
+  margin-bottom: 0.25rem;
+}
+.members dl.py > dt.sig {
+  background: none;
+  border-left: none;
+  padding: 0;
+  font-size: 0.9rem;
+}
+.members .sig-name {
+  font-size: inherit;
+}
+/* The page and its title name the class. */
+.members .sig-prename {
+  display: none;
+}
+
+/* On a narrow screen a long name, in the title and the signature, breaks where it does not fit, and in
+   the tables of classes and methods the text of an item stands below its name. */
+@media (max-width: 599.98px) {
+  .bd-article h1 {
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+  }
+  dl.py > dt.sig,
+  dl.py > dt.sig .pre {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  table.autosummary,
+  table.autosummary :is(tbody, tr, td) {
+    display: block;
+    width: auto;
+  }
+  table.autosummary td {
+    border: none;
+  }
+}

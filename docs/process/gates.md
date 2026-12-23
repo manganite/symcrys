@@ -15,10 +15,11 @@ against `crates/MAPPING.md`, and the module against its budget of size, 4 MiB (`
 decision 18); job `python`: the wheel built and installed into Python 3.10 and the latest Python,
 each checked by `pytest` (the package against `crates/MAPPING.md` and the examples of its
 documentation included), `mypy --strict` and `stubtest`; job `docs`: the code of the site checked by
-`mypy --strict`, the documentation site built from the checkout with both packages, every example of
-the guide run, the outputs of its three languages compared, and every cross-reference and link to a
-file of the site resolved (`nitpicky`, warnings as errors), kept as an artefact of the run, which
-the workflow `release` publishes. The examples of the guide (`docs/examples/`) are checked by the
+`mypy --strict`, the documentation site built from the checkout with both packages, the page of the
+project and the reference of each language, every example of the guide run, the outputs of its three
+languages compared, every public item of the Python package found in its reference, and every
+cross-reference (`nitpicky`, warnings as errors) and every link of a page, in all parts, to a file of
+the site resolved, kept as an artefact of the run, which the workflow `release` publishes. The examples of the guide (`docs/examples/`) are checked by the
 tools of their languages in the gates of those, each failing on a failure or a word on the standard
 error: Rust by `clippy` and `test` (the package `symcrys-guide`), Python by `pytest` and `mypy
 --strict` in `python`, TypeScript by `tsc` under `strict` and Node in `wasm`. A report names all
