@@ -6,6 +6,15 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- npm: the constructors of `SymOp` and `CartesianOp` gave the result a type with a time reversal or a
+  translation part that it does not have, where a type argument or the type of the variable claimed
+  one, as in `const x: CartesianOp<boolean> = new CartesianOp(m)`; such a call no longer compiles.
+  Options that may be absent give the kind `boolean | undefined`.
+  `LatticeBasis.operationsInBravaisGroup` takes a list made where it is passed, as
+  `matrices.map((w) => new SymOp(w))`, which did not compile.
+
 ## [0.18.1] - 2026-12-24
 
 The computed results and the API are those of 0.18.0, except that the Python package refuses numbers
