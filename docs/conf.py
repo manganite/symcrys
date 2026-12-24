@@ -2,7 +2,7 @@
 Rust, Python and TypeScript (`_ext/examples.py`), and the conventions. The references of the three
 languages lie beside it, each made by the tool of its language: rustdoc, a Sphinx project of its own
 for Python (`python/conf.py`), and TypeDoc; the build of this page builds them (`_ext/references.py`).
-How to build the site: `README.md`, "Development"; the tools: `requirements.txt` and
+How to build the site: `CONTRIBUTING.md`; the tools: `requirements.txt` and
 `package.json`."""
 
 import sys
@@ -22,6 +22,7 @@ extensions = [
     "examples",
     "references",
     "combining_marks",
+    "icons",
 ]
 
 source_suffix = {".md": "markdown"}
@@ -48,5 +49,8 @@ nitpicky = True
 intersphinx_mapping = {"python": INVENTORIES["python"]}
 
 html_theme = "furo"
-html_static_path = ["_static"]
+html_static_path = ["_static", "logo"]
+html_logo = "logo/favicon.svg"
+html_favicon = "logo/favicon.ico"
+html_css_files = ["site.css"]
 html_title = f"symcrys {release}"

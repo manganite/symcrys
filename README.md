@@ -1,41 +1,119 @@
-# symcrys
+![symcrys: crystallographic symmetry for Rust, Python and TypeScript](https://raw.githubusercontent.com/manganite/symcrys/main/docs/logo/banner.png)
 
-Crystallographic symmetry in Rust, following the _International Tables for Crystallography_ (ITC). A
-group read from its Hermann–Mauguin symbol has its settings, operations and symbols; from these the
-crate computes Wyckoff positions, site symmetry and orbits, symmetry elements, crystal forms,
-changes of coordinates and the forms of property tensors. Operations in a lattice basis are exact:
-integer matrices with rational translations.
+[![crates.io](https://img.shields.io/crates/v/symcrys)](https://crates.io/crates/symcrys)
+[![PyPI](https://img.shields.io/pypi/v/symcrys)](https://pypi.org/project/symcrys/)
+[![npm](https://img.shields.io/npm/v/symcrys)](https://www.npmjs.com/package/symcrys)<br>
+[![CI](https://github.com/manganite/symcrys/actions/workflows/ci.yml/badge.svg)](https://github.com/manganite/symcrys/actions/workflows/ci.yml)
+[![Documentation](https://img.shields.io/badge/docs-manganite.github.io%2Fsymcrys-2f7ed0)](https://manganite.github.io/symcrys/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/manganite/symcrys/blob/main/LICENSE)
 
-The families of groups that symcrys reads from their symbols:
+**Crystallographic symmetry following the _International Tables for Crystallography_: read a group
+from its symbol, and ask it for its operations, Wyckoff positions, symmetry elements, crystal forms
+and property tensors.** One library in Rust, and the same results in Python and TypeScript, from the
+notebook to the browser. Operations in the basis of a lattice are exact, integer matrices with
+rational translations.
 
-- in space, the 32 crystal classes and the 122 magnetic point groups;
-- in the plane, the 10 plane point groups, the 17 plane groups and the 7 frieze groups;
-- in one dimension, the 2 point groups and the 2 space groups.
+### [Documentation: manganite.github.io/symcrys](https://manganite.github.io/symcrys/)
 
-A group can also be given by its operations: a line, plane or space group as an `AffineGroup`, which
-gives its point group and the site symmetry and orbits of points, and a point group of space in any
-orientation as a `CartesianGroup`, which gives the forms of its tensors and the site symmetry and
-orbits of directions. The space, rod and layer groups and the magnetic groups with translations have
-no symbols, settings or Wyckoff positions here, and a space group given by its operations is not
-identified as one of the 230 types.
+## Features
 
-The library also exists for [Python](crates/symcrys-py/README.md) and
-[TypeScript](crates/symcrys-wasm/README.md), with an API in the idiom of each language.
+### Groups in the plane and in space
+
+<table>
+<tr><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/plane-group.svg" alt="Symmetry elements of p4gm with a flag and its images"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/wyckoff-positions.svg" alt="One point of each Wyckoff position of p6mm with its images"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/crystal-form.svg" alt="The crystal form {321} of m-3m with its 48 faces"></td></tr>
+<tr><td><i>p</i>4<i>gm</i>: symmetry elements and a flag<br>with its images, orange where reflected</td><td><i>p</i>6<i>mm</i>: a point of each Wyckoff position</td><td><i>m</i>3̅<i>m</i>: the form {321}, a hexaoctahedron</td></tr>
+</table>
+
+- **Groups by their symbols:** the 32 crystal classes and 122 magnetic point groups, the 10 plane
+  point groups, 17 plane groups and 7 frieze groups, and the 2 point groups and 2 space groups of
+  one dimension, each with its settings, operations, generators and symbols.
+- **Wyckoff positions, site symmetry and orbits** of points, directions and faces: letter,
+  multiplicity, site symmetry and coordinates as the International Tables print them, and the
+  distance of a point from each position.
+- **Symmetry elements** with their place in the cell: the mirror line `x+1/2,-x` and the glide lines
+  of `p4gm` that its symbol does not name.
+- **Crystal forms** of the 32 classes with their names, faces and face symmetry.
+- **Settings and changes of coordinates**, exact, in fractions: other axes, another origin,
+  rhombohedral or hexagonal axes.
+
+### Magnetic groups and property tensors
+
+<table>
+<tr><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="Moments of the six Mn atoms around the sixfold axis of YMnO₃, group 6'mm'"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Scheme of the 6 × 6 elastic constants of the class 32"></td></tr>
+<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>6′<i>mm</i>′: the moments of Mn in YMnO₃<br>(<i>P</i>6₃′<i>cm</i>′), blue at <i>z</i> = 0, orange at <i>z</i> = <i>c</i>/2</td><td>32 (quartz): the elastic constants <i>c<sub>ij</sub></i>, equal ones<br>in one colour, open with opposite sign,<br>× = (<i>c</i><sub>11</sub> − <i>c</i><sub>12</sub>)/2</td></tr>
+</table>
+
+- **Magnetic point groups:** what a magnetic moment becomes under each operation, with time reversal
+  or without, and which moments a point may have.
+- **Property tensors** up to rank 4, polar and axial, even and odd under time reversal: which
+  components vanish, which are independent, and how the others follow. Named properties are the
+  piezoelectric, the magnetoelectric and others.
+- **Tensors with values:** Voigt's notation in both directions, and rotation into the frame of the
+  laboratory.
+
+### Groups of your own
+
+- **From operations to the group:** give Cartesian matrices in any orientation, or operations in the
+  basis of a lattice, and symcrys names the point group, in one and two dimensions also the line or
+  plane group, with the way to the standard setting.
+- **Measured cells and distorted crystals** within a tolerance that you choose; a wrong input is an
+  error that says what is wrong, never a silent answer.
+
+Not covered so far: symbols, settings and Wyckoff positions of the space, rod and layer groups and
+of magnetic groups with translations. A space group can be given by its operations, which gives its
+point group and the site symmetry and orbits of points; it is not identified as one of the 230
+types.
+
+Each figure is computed by symcrys itself
+([`readme_figures.py`](https://github.com/manganite/symcrys/blob/main/docs/scripts/readme_figures.py)).
 
 ## Installation
 
 ```sh
-cargo add symcrys
+cargo add symcrys        # Rust 1.88 or later
+pip install symcrys      # Python 3.10 or later, with NumPy
+npm install symcrys      # browsers, bundlers and Node 22.12 or later
 ```
 
-The crate needs Rust 1.88 or later and has no required dependencies. The feature `serde` implements
-`Serialize` and `Deserialize` for the value types.
+The crate has no required dependencies; its feature `serde` implements `Serialize` and `Deserialize`
+for the value types. More on the packages: [Python](crates/symcrys-py/README.md),
+[TypeScript](crates/symcrys-wasm/README.md).
 
 ## Example
 
 The Wyckoff positions of the plane group `p4gm`, computed from its operations: the multiplicity and
-letter of each, its site symmetry and the first of its coordinates, as ITC prints them (Vol. A,
-2016, p. 187).
+letter of each, its site symmetry and the first of its coordinates, as the International Tables
+print them (Vol. A, 2016, p. 187).
+
+In Python:
+
+```pycon
+>>> from symcrys.plane_groups import PlaneGroup
+>>> setting = PlaneGroup("p4gm").standard_setting()
+>>> for p in setting.wyckoff_positions():
+...     place = f"{p.multiplicity()}{p.letter()}"
+...     print(place, p.site_symmetry_symbol(), p.coordinates()[0])
+8d 1 x,y
+4c ..m x,x+1/2
+2b 2.mm 1/2,0
+2a 4.. 0,0
+```
+
+In TypeScript:
+
+```ts
+import { PlaneGroup } from 'symcrys';
+
+const setting = PlaneGroup.of('p4gm').standardSetting();
+const rows = setting.wyckoffPositions().map((p) => {
+  const place = `${p.multiplicity()}${p.letter()}`;
+  return `${place} ${p.siteSymmetrySymbol()} ${p.coordinates()[0]}`;
+});
+
+rows; // => ['8d 1 x,y', '4c ..m x,x+1/2', '2b 2.mm 1/2,0', '2a 4.. 0,0']
+```
+
+In Rust:
 
 ```rust
 use symcrys::plane_groups::PlaneGroup;
@@ -60,149 +138,19 @@ fn main() -> Result<(), symcrys::Error> {
 
 ## Documentation
 
-- **Guide**: [the documentation site](https://manganite.github.io/symcrys/), from
-  [Getting started](https://manganite.github.io/symcrys/getting-started.html) on, with every example
-  in Rust, Python and TypeScript.
-- **Reference**: [docs.rs](https://docs.rs/symcrys), the rustdoc of the crate, which says what each
-  item gives.
-- **Conventions**: [the frames, settings, symbols and tolerances](https://manganite.github.io/symcrys/conventions.html)
-  with their print sources.
+- **[Getting started](https://manganite.github.io/symcrys/getting-started.html)** and the guide, with every example in the three
+  languages.
+- **Reference:** [Rust](https://docs.rs/symcrys), [Python](https://manganite.github.io/symcrys/python/index.html),
+  [TypeScript](https://manganite.github.io/symcrys/ts/index.html).
+- **[Conventions](https://manganite.github.io/symcrys/conventions.html):** the frames, settings, symbols and tolerances, with
+  their print sources.
+- **[Changes](CHANGELOG.md)** of each version.
 
-## Development
+## Contributing
 
-The oldest supported Rust is `rust-version` in `Cargo.toml`. The gates, as CI runs them on every
-pull request:
-
-```bash
-cargo fmt --all -- --check                                           # fmt
-cargo clippy --workspace --all-targets --all-features -- -D warnings # clippy
-cargo test --workspace --no-default-features                         # test (includes tests/wording.rs)
-cargo test --workspace --all-features                                # test (all features)
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --document-private-items
-                                           # doc: public and private items
-cargo package --locked -p symcrys          # package: the published crate builds alone
-                                           #   (add --allow-dirty on uncommitted changes)
-cargo +<nightly> rustdoc -p symcrys --lib --all-features --locked -- -Z unstable-options \
-  --output-format json --document-hidden-items
-cargo test --test api_mapping_audit -- --ignored  # mapping: the public API, read from the JSON of
-                                           #   rustdoc, against crates/MAPPING.md
-cargo +<rust-version> test --workspace --all-features --locked       # msrv
-cargo +<rust-version> check -p symcrys-py -p symcrys-wasm --all-features --locked
-                                           #   and the bindings, tested in their languages
-                                           #   (symcrys-wasm's conversions by the line above)
-cargo bench                                # timings of the heavy calls (benches/), each case in
-                                           #   a fresh process; not a gate
-```
-
-The gate `mapping` reads the JSON output of rustdoc, which only a nightly toolchain writes, in the
-version of its format that the test reads: `<nightly>` is the toolchain pinned in
-`tests/api_mapping_audit.rs` (`TOOLCHAIN`) and in the job `gates` of `.github/workflows/ci.yml`
-(`RUSTDOC_NIGHTLY`). The test reads the JSON from the target directory of Cargo
-(`CARGO_TARGET_DIR`, or `target`), or from the path in `SYMCRYS_RUSTDOC_JSON`. After a change of
-the keys or enumerations of the crate, `SYMCRYS_WRITE_MEMBERS=1 cargo test --test
-api_mapping_audit` writes `crates/members.txt`, their members, which the tests of the bindings
-read, `npm run members` in `crates/symcrys-wasm` writes their unions into the layer in
-TypeScript, which the build checks, and `python scripts/members.py` in `crates/symcrys-py` writes
-the members and the unions of the symbols of the keys into the modules of the Python package, which
-its tests check.
-
-The gates `wasm` and `python` build and test the bindings, each from the root of the checkout. The
-npm package, `wasm`, needs the Rust target `wasm32-unknown-unknown`, Node, and the wasm-bindgen CLI
-of the version that `Cargo.lock` holds for `wasm-bindgen`
-(`cargo install wasm-bindgen-cli --version <version> --locked`):
-
-```bash
-cd crates/symcrys-wasm
-npm ci                                     # the tools (TypeScript, the types of Node, Vite)
-cargo clippy -p symcrys-wasm --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
-npm run build                              # the module (profile `wasm`) and its glue in pkg/,
-                                           #   the unions of ts/ checked against members.txt,
-                                           #   then the layer in TypeScript (ts/) compiled by
-                                           #   tsc into dist/
-npm test                                   # node --test: the API, the declarations against the
-                                           #   exports, the examples of the docs, of the
-                                           #   package's README and of the guide of the site (the
-                                           #   files of an application in it compiled), the
-                                           #   package against crates/MAPPING.md, the size of the
-                                           #   module against its budget
-npm run typecheck                          # tsc on a caller of the declarations
-npm run test:package                       # tsc and node --test on the packed tarball, installed
-npm run test:browser                       # the packed tarball in a headless Chrome or Chromium,
-                                           #   bundled by Vite and unbundled (`CHROME` names
-                                           #   another browser of the kind)
-npm run benchmark -- --runs 3              # not a gate: the calls of the groups of a caller and
-                                           #   small calls of a setting with the JIT warm timed,
-                                           #   each case in fresh processes (scripts/benchmark.mjs)
-```
-
-The Python package, `python`, in a virtual environment of Python 3.10 (CI runs the latest Python
-as well):
-
-```bash
-cd crates/symcrys-py
-python -m pip install --group dev          # maturin, pytest, mypy (pip 25.1 or later)
-rm -rf ../../target/wheels                 # so that the next line builds the one wheel there
-maturin build --release --locked --out ../../target/wheels
-python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
-python -m pytest                           # with the package against crates/MAPPING.md, the
-                                           #   examples of the docs, of the package's README and
-                                           #   of the guide of the site
-python -m mypy --strict python tests scripts ../../docs/examples
-python -m mypy.stubtest symcrys            # the stubs against the native module
-python scripts/benchmark.py --runs 3       # not a gate: the calls of the groups of a caller, of
-                                           #   the tensors and small calls of a setting timed, each
-                                           #   case in fresh processes; --symcrys PYTHON times those
-                                           #   of symcrys 0.17.0 installed for that interpreter
-```
-
-maturin builds the Python package. A plain `cargo build` of `symcrys-py` (or of the workspace) links
-the native module against libpython and needs Python's development library; no gate runs it. The
-workflow `wheels` (`.github/workflows/wheels.yml`) builds and tests the source distribution and the
-wheel of each platform the package is published for, Linux in the manylinux container of its
-architecture (`maturin build --release --locked --manylinux 2_28`).
-
-The documentation site, `docs`, is the page of the project with the guide (Sphinx, `docs/conf.py`)
-and beside it a reference for each language, made by the tool of that language; that of Python is a
-Sphinx project of its own (`docs/python/conf.py`), whose pages are written from the package as
-installed (`docs/_ext/python_pages.py`). One command builds them all. The site is built from the
-checkout with the two packages built as above and the tools of the site, which are no dependencies
-of the crate or of its packages: those in Python at the versions of `docs/requirements.txt`, in a
-virtual environment of the latest Python into which the wheel of the Python package and mypy of its
-group `dev` are installed as well, and those in TypeScript of `docs/package.json`, which link the
-npm package of the checkout. The examples of the guide, `docs/examples/<name>.rs`, `.py` and `.ts`,
-are run while the site is built, which fails where the three print different texts, and checked by
-the tools of their languages in the gates `test` and `clippy` (the binaries of the package
-`symcrys-guide` of `docs/examples/Cargo.toml`, run by its test `examples`), `python` and `wasm`
-(above):
-
-```bash
-python -m pip install -r docs/requirements.txt  # Sphinx, MyST, sphinx-design, numpydoc, the themes
-                                           #   Furo and pydata-sphinx-theme, docutils stubs
-python -m pip install --group crates/symcrys-py/pyproject.toml:dev  # mypy
-python -m pip install --force-reinstall target/wheels/symcrys-*.whl
-python -m mypy --strict docs/_ext docs/conf.py  # docs: the code of the site
-python -m mypy --strict docs/_ext docs/python/conf.py  #   (a run for each of the two conf.py)
-npm ci --prefix docs                       # tsc and TypeDoc, after `npm run build` of the package
-sphinx-build -W --keep-going -b html -d docs/_build/doctrees docs docs/_build/html
-                                           # docs: the pages, every example run, and the
-                                           #   references: of the crate (rustdoc, under rust/), of
-                                           #   the Python package (Sphinx, under python/) and of the
-                                           #   npm package (TypeDoc, under ts/); every reference and
-                                           #   link resolves
-```
-
-The build reads the inventories of the references of Python and NumPy that its annotations link from
-`docs/_inventories/` and needs no network; with a new version of Python or NumPy to link,
-`curl -fL -o docs/_inventories/<name>.inv <base URL>/objects.inv` refreshes one, from the base URL of
-`INVENTORIES` in `docs/_ext/project_site.py`, which names the version. The links between the parts
-of the site are relative, so that a build is read in place, from a server or from its files: where a
-source can name a page by its published address only, as the bar above rustdoc does
-(`docs/rustdoc/`), the build makes the link relative (`docs/_ext/references.py`). CI keeps the build
-of each run as its artefact `site`; the workflow `release` publishes that of a release.
-
-The rules for everyone who works here, human or agent: [`AGENTS.md`](AGENTS.md); those for code and
-documentation: [`GUIDE.md`](GUIDE.md); how a release is made:
-[`docs/process/releases.md`](docs/process/releases.md).
+Questions, bugs and wishes are welcome as [issues](https://github.com/manganite/symcrys/issues). How
+to build and check the crate, the packages and the site:
+[`CONTRIBUTING.md`](https://github.com/manganite/symcrys/blob/main/CONTRIBUTING.md).
 
 ## Licence
 

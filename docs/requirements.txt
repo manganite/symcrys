@@ -1,7 +1,7 @@
 # The tools of the documentation site in Python, at exact versions: they build the site and are no
 # dependencies of the crate or of its packages. The package `symcrys` that the site documents and
 # whose examples it runs is the one of this checkout, built by maturin and installed beside them
-# (`README.md`, "Development").
+# (`CONTRIBUTING.md`).
 furo==2025.12.19
 myst-parser==5.2.1
 numpydoc==1.11.0

@@ -18,6 +18,7 @@ the documentation and the messages of some errors change.
   a reference of its own, that of Python with a page for each class and each method. The Python
   reference and its `objects.inv` for intersphinx are now under
   <https://manganite.github.io/symcrys/python/>; the old pages forward to it.
+- The READMEs show what symcrys gives by figures that it computes itself; the project has a logo.
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
 - npm: the doc comments cite no tables and pages; those of most classes and types link the

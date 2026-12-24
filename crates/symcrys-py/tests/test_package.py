@@ -192,6 +192,21 @@ def test_the_examples_of_the_readme_run() -> None:
     assert runner.summarize(verbose=False).failed == 0, "the examples of the README run"
 
 
+def test_the_sessions_of_the_readme_of_the_repository_run() -> None:
+    # It shows the example in the three languages; the other two are run by the tests of theirs.
+    readme = (WORKSPACE_MANIFEST.parent / "README.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"^```(\w*)\n(.*?)^```$", readme, re.M | re.S)
+    # A block fenced otherwise, such as `python`, would be run by none of the three.
+    assert {info for info, _ in blocks} == {"sh", "pycon", "ts", "rust"}
+    sessions = [text for info, text in blocks if info == "pycon"]
+    runner = doctest.DocTestRunner()
+    for text in sessions:
+        session = doctest.DocTestParser().get_doctest(text, {}, "README.md", None, None)
+        assert session.examples and session.examples[-1].want, "a session shows its result"
+        runner.run(session)
+    assert runner.summarize(verbose=False).failed == 0
+
+
 def test_no_class_names_a_private_module() -> None:
     # Every class the package exports, and every variant nested in it, names a module that a
     # caller imports, in a message of the package, its `repr` and its pickle.

@@ -24,6 +24,7 @@ extensions = [
     "docstring_names",
     "exported_data",
     "combining_marks",
+    "icons",
 ]
 
 # Every cross-reference resolves; a warning is an error (`_ext/references.py`). The names of typing
@@ -65,13 +66,19 @@ guide_address = ADDRESS
 templates_path = [str(Path(__file__).parent / "_templates")]
 html_theme = "pydata_sphinx_theme"
 html_title = f"symcrys for Python {release}"
-html_static_path = ["_static", "../_static"]
+html_static_path = ["_static", "../_static", "../logo/favicon.svg"]
 html_css_files = ["python.css"]
+html_favicon = "../logo/favicon.ico"
 html_context = {"project_address": ADDRESS}
 html_copy_source = False
 html_sidebars = {"**": ["sidebar-tree"]}
 html_theme_options = {
-    "logo": {"text": "symcrys for Python"},
+    "logo": {
+        "text": "symcrys for Python",
+        "image_light": "../logo/favicon.svg",
+        "image_dark": "../logo/favicon.svg",
+        "alt_text": "symcrys",
+    },
     # The way back is in the header, and on a narrow screen, where the header has no room for it,
     # above the text (`_static/python.css`).
     "article_header_start": ["project-links", "breadcrumbs"],
