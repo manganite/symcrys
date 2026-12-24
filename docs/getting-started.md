@@ -85,6 +85,12 @@ while another is still loading it resolves too early, and its first call fails. 
 imports the package dynamically therefore does so once, as below; static imports from one entry are
 not affected.
 
+**Without a bundler**, an application serves copies of the directories `dist` and `pkg` of the
+package, side by side, and imports `dist/index.js` by its path; `.wasm` files are served as
+`application/wasm`. The same import works in Node, so that tests and tools of the application need no
+other, where the nearest `package.json` has `"type": "module"`, as that of the package, which can be
+copied beside the two directories.
+
 **Vite 8 or later** needs no configuration, in development, in the build and under vitest in Node
 and jsdom. Vite 7 needs `optimizeDeps.exclude: ['symcrys']`, so that the development server finds
 the `.wasm` file next to the module; Vite 6 needs `build.target: 'es2022'` as well, for the

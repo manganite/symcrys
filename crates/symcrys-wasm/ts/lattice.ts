@@ -368,6 +368,14 @@ export class LatticeBasis {
    * ```
    */
   operationsInBravaisGroup(
+    operations: readonly PointOp[],
+    options?: { readonly tolerance?: number | undefined },
+  ): readonly number[];
+  operationsInBravaisGroup(
+    operations: readonly PointOp[] | readonly PointOp<boolean>[],
+    options?: { readonly tolerance?: number | undefined },
+  ): readonly number[];
+  operationsInBravaisGroup(
     operations: readonly PointOp[] | readonly PointOp<boolean>[],
     options?: { readonly tolerance?: number | undefined },
   ): readonly number[] {

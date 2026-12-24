@@ -127,12 +127,17 @@ export class CartesianOp<
   // `T` is `undefined` or `boolean`; it has no bound, so that the constructor makes the kind
   // `boolean` of a value `true` or `false`. The constructor's signatures: a time reversal given
   // makes `T` its type (`boolean`, or `boolean | undefined` of a value of that type); none, or
-  // `undefined`, makes `undefined`; an options value whose time reversal is optional makes
-  // `boolean | undefined` (the union of the property required and optional: TypeScript infers `T`
-  // with its `undefined` from the required one, and takes the options value as the optional one),
-  // but `boolean` for a caller with `exactOptionalPropertyTypes` whose property is declared
-  // without `undefined` (`timeReversal?: boolean`), whose type has none to infer. A type other
-  // than a boolean is refused by the last part of each.
+  // `undefined`, makes `undefined`; options or a time reversal that may be absent make
+  // `boolean | undefined`, where TypeScript can infer the `undefined`: from the property required of
+  // the union, taking the options value as the optional one, and from `Extract` where the options may
+  // be absent. It has none to infer from other options, such as `flag ? { timeReversal: true } : {}`
+  // in the call or, for a caller with `exactOptionalPropertyTypes`, options declared
+  // `{ timeReversal?: boolean }`: the last signature takes them where the caller states the kind
+  // `boolean | undefined`.
+  //
+  // Each signature by which a part may be absent takes no matrix (`never`) where the caller states a
+  // kind that has it, by a type argument or by the type of the variable: TypeScript would otherwise
+  // take the kind from there. A type other than a boolean is refused by the last part of the options.
   T = undefined,
 > {
   readonly #matrix: readonly (readonly number[])[];
@@ -140,7 +145,9 @@ export class CartesianOp<
 
   /**
    * The operation of its `matrix`, by its rows; with the option `timeReversal` an operation of a
-   * magnetic group, combined with time reversal or not.
+   * magnetic group, combined with time reversal or not. Options of which TypeScript does not see
+   * that the time reversal may be absent, such as `flag ? { timeReversal: true } : {}` in the call,
+   * need the kind stated: `new CartesianOp<boolean | undefined>(matrix, options)`.
    *
    * @throws TypeError where an entry is no number or the time reversal no boolean; a `RangeError`
    * for a matrix that is not square of 1, 2 or 3 rows; a {@link SymcrysError} of the kind
@@ -157,10 +164,17 @@ export class CartesianOp<
     matrix: readonly (readonly number[])[],
     options: { readonly timeReversal: T } & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
   );
-  constructor(matrix: readonly (readonly number[])[], options?: { readonly timeReversal?: undefined });
   constructor(
-    matrix: readonly (readonly number[])[],
-    options?: ({ readonly timeReversal: T } | { readonly timeReversal?: T | undefined }) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never }),
+    matrix: readonly (readonly number[])[] & ([undefined] extends [T] ? unknown : never),
+    options?: { readonly timeReversal?: undefined },
+  );
+  constructor(
+    matrix: readonly (readonly number[])[] & ([undefined] extends [T] ? unknown : never),
+    options: (({ readonly timeReversal: T } | { readonly timeReversal?: T | undefined }) & ([T] extends [boolean | undefined] ? unknown : { readonly timeReversal: never })) | Extract<T, undefined>,
+  );
+  constructor(
+    matrix: readonly (readonly number[])[] & ([boolean | undefined] extends [T] ? unknown : never),
+    options: { readonly timeReversal?: boolean | undefined } | undefined,
   );
   constructor(...args: unknown[]) {
     const [matrix, timeReversal] =
