@@ -15,7 +15,7 @@ pub fn linear<const N: usize>(coordinates: &str) -> [[i64; N]; N] {
             match c {
                 '-' => sign = -1,
                 '+' => sign = 1,
-                'x' | 'y' | 'z' if usize::from(c as u8 - b'x') < N => {
+                'x'..='z' if usize::from(c as u8 - b'x') < N => {
                     row[usize::from(c as u8 - b'x')] += sign;
                     sign = 1;
                     letters += 1;
