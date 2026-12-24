@@ -393,7 +393,10 @@ const heldMatrices = new WeakMap<OrthogonalMatrix, HeldOrthogonalMatrix>();
  * to `operation` (`Tensor.rotated`), taken as `unknown`, so that the declarations name no type of
  * the native module: a `TypeError` for a value that is no `OrthogonalMatrix`. */
 export function heldMatrixOf(value: unknown, name: string, operation: string): unknown {
-  return heldMatrices.get(instance(value, OrthogonalMatrix, name, operation));
+  const held = heldMatrices.get(instance(value, OrthogonalMatrix, name, operation));
+  // An object made of the prototype without the constructor holds none.
+  if (held === undefined) throw new TypeError(`${operation}: ${name} must be made by the constructor of OrthogonalMatrix`);
+  return held;
 }
 
 /**

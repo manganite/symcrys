@@ -315,6 +315,7 @@ test('a tensor is checked within the tolerance and turned into another frame', (
   assert.deepEqual(xx.rotated(turn).components(), [0, 0, 0, 0, 1, 0, 0, 0, 0]);
   assert.ok(xx.rotated(turn).spec().equals(symmetric));
   throwsError(() => xx.rotated(new OrthogonalMatrix([[0, 1], [1, 0]])), RangeError, 'Tensor.rotated');
+  throwsError(() => xx.rotated(Object.create(OrthogonalMatrix.prototype)), TypeError, 'Tensor.rotated');
   assert.throws(
     () => xx.rotated(new OrthogonalMatrix([[0, 1], [1, 0]])),
     new RangeError('Tensor.rotated: the matrix is of dimension 2, and the dimension is 3: pass one of dimension 3'),

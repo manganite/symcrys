@@ -116,26 +116,43 @@ export default defineConfig({
 **The first render.** The top-level `await` holds every module that imports the package
 statically until the module is loaded and initialised, the entry of an application included, so
 that its interface waits for the module. An application that shows its interface first imports
-the package dynamically, in a function it calls once the interface has rendered, and keeps the one
-import for every later call:
+the package dynamically once the interface has rendered, by one function that keeps the import for
+every later call:
 
 ```ts
 let symcrys: Promise<typeof import('symcrys')> | undefined;
 
+// The one import of the package in the application.
+function load(): Promise<typeof import('symcrys')> {
+  symcrys ??= import('symcrys');
+  return symcrys;
+}
+
 // Called after the first render; the package loads while the interface is shown.
 async function order(symbol: string): Promise<number> {
-  symcrys ??= import('symcrys');
-  const { CrystalClass } = await symcrys;
+  const { CrystalClass } = await load();
   return CrystalClass.of(symbol).order();
 }
 
 await order('4/mmm'); // => 16
 ```
 
-In React, the components that use the package are loaded by `lazy`, and only they import it. Where
-several of them can load at the same time, each waits for the one import first, as in
-`lazy(() => load().then(() => import('./Order')))` with a function `load` that keeps the import as
-above. `lazy` takes a module whose default export is the component:
+In React, the components that use the package are loaded by `lazy`, and only they import it. Each is
+loaded after the same function `load`, so that several of them, or one of them and a call as above,
+can load at the same time:
+
+```{code-block} ts
+:caption: src/load.ts
+
+let symcrys: Promise<typeof import('symcrys')> | undefined;
+
+export function load(): Promise<typeof import('symcrys')> {
+  symcrys ??= import('symcrys');
+  return symcrys;
+}
+```
+
+`lazy` takes a module whose default export is the component:
 
 ```{code-block} tsx
 :caption: src/Order.tsx
@@ -151,9 +168,10 @@ export default function Order() {
 :caption: src/App.tsx
 
 import { lazy, Suspense } from 'react';
+import { load } from './load';
 
-// `./Order` imports symcrys; nothing else of the application does.
-const Order = lazy(() => import('./Order'));
+// `./Order` imports symcrys by its name: it is loaded once the package is there.
+const Order = lazy(() => load().then(() => import('./Order')));
 
 export function App() {
   return (
