@@ -109,6 +109,7 @@ NUMBERS: list[tuple[str, Reader]] = [
     ("Setting.orbit: tolerance", lambda n: CLASS.orbit([0.0, 0.0, 0.0], tolerance=n)),
 ]
 
+
 class Holder:
     """An object that NumPy reads as an array, as a series of pandas is."""
 
@@ -293,6 +294,15 @@ def test_an_attribute_mask_that_is_no_mask_is_not_read_as_one() -> None:
         column: Any = np.rec.array([(0.17, 1)], dtype=[("x", float), ("mask", kind)])
         refused("Setting.orbit: entry 0 of x is a sequence or an array, where a number is asked",
                 lambda: CLASS.orbit(column))
+
+
+def test_an_error_in_reading_a_mask_is_passed_on() -> None:
+    class Failing:
+        def __array__(self, dtype: Any = None, copy: Any = None) -> Any:
+            raise RuntimeError("the mask is not there")
+
+    with pytest.raises(RuntimeError, match="the mask is not there"):
+        CLASS.orbit(marked([0.17, 0, 1], Failing()))
 
 
 def test_a_masked_array_without_masked_entries_is_an_array() -> None:

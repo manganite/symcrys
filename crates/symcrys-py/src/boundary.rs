@@ -11,7 +11,7 @@ use numpy::{
     PyUntypedArrayMethods,
 };
 use pyo3::IntoPyObjectExt;
-use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::{
     Borrowed, Bound, FromPyObject, IntoPyObject, Py, PyAny, PyAnyMethods, PyErr, Python,
 };
@@ -320,7 +320,12 @@ fn has_masked_entry(array: &Bound<'_, PyUntypedArray>) -> Result<bool> {
     let mask = match ASARRAY.import(py, "numpy", "asarray")?.call1((mask,)) {
         Ok(mask) => mask.cast_into::<PyUntypedArray>().map_err(PyErr::from)?,
         // What `NumPy` reads as no array is no mask.
-        Err(error) if error.is_instance_of::<PyException>(py) => return Ok(false),
+        Err(error)
+            if error.is_instance_of::<PyValueError>(py)
+                || error.is_instance_of::<PyTypeError>(py) =>
+        {
+            return Ok(false);
+        }
         Err(error) => return Err(error.into()),
     };
     if !(mask.ndim() == 0 || mask.shape() == array.shape())
