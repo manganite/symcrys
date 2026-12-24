@@ -182,15 +182,19 @@ to them.
   any object that NumPy reads as one (`__array__`: an array of NumPy, a series of pandas), read as
   its entries; an entry is read by its type, NumPy's integers as `int` and its floating-point
   scalars of every precision as `float`, and `bool`, also NumPy's, is no number, where a `bool` is
-  taken NumPy's as well (`numpy.bool_`, as `time_reversal` or an option of a kind); a number where a
-  vector or a matrix is asked, a sequence where a number is asked and an array of another number
-  of dimensions are a wrong shape (`ValueError`), any other value a wrong type. A list of
-  the crate in an input is a `Sequence`. In TypeScript every array of this file is `readonly`, in
-  inputs and results alike, so that a result can be passed back: `number[]` stands for
-  `readonly number[]`, `number[][]` for `readonly (readonly number[])[]`, `Rational[]` likewise,
-  and a list of objects as well (`WyckoffPosition[]` for `readonly WyckoffPosition[]`); every list
-  of a result is frozen, lists of objects included, so that no caller changes what the package
-  gave.
+  taken NumPy's as well (`numpy.bool_`, as `time_reversal` or an option of a kind); NumPy's times
+  and durations (`numpy.datetime64`, `numpy.timedelta64`) are no numbers in any unit; a number where
+  a vector or a matrix is asked, a sequence where a number is asked and an array of another number
+  of dimensions are a wrong shape (`ValueError`), any other value a wrong type. A masked array
+  (`numpy.ma.MaskedArray`, or another subclass of `numpy.ndarray` whose `mask` is a boolean, or one
+  for each entry) is read as an array where no entry is masked; a masked entry, wherever it stands,
+  is a missing value and a `ValueError`, whatever value the mask hides, since the class is taken and
+  the mask is not. A list of the crate in an input is a `Sequence`. In TypeScript every array of
+  this file is `readonly`, in inputs and results alike, so that a result can be passed back:
+  `number[]` stands for `readonly number[]`, `number[][]` for `readonly (readonly number[])[]`,
+  `Rational[]` likewise, and a list of objects as well (`WyckoffPosition[]` for `readonly
+  WyckoffPosition[]`); every list of a result is frozen, lists of objects included, so that no
+  caller changes what the package gave.
   Integers are `int` and `number`, `f64` is `float` and `number`, `Rational` is `Fraction` and
   `Rational`. An integer beyond the range of `i64`, in TypeScript one beyond ±(2⁵³ − 1), in the
   input or in a result, and, where a `Fraction` is taken, a `Fraction` with a part of magnitude
