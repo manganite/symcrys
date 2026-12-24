@@ -28,6 +28,9 @@ errors change.
 - The message of `Error::FormUnresolved` (`FormUnresolvedError`, the kind `'FormUnresolved'`) names
   the way out for a group tilted by a very small angle, about 10⁻⁸ rad, against a setting, where more
   digits do not help: the form in the frame of the setting, turned.
+- The message of `Error::OrderExceeded` (`OrderExceededError`, the kind `'OrderExceeded'`) says that
+  a space group has at most 192 operations modulo the lattice in its conventional cell, and that in
+  the basis of a supercell it can have more than the 240 accepted.
 - The guide shows how the tensors of a crystal that lies tilted in the laboratory are computed: the
   form of the setting, turned (`Tensor::rotated`). In a slightly tilted frame the form of the turned
   group has large factors, so that rounded values of its independent components lose the others; the

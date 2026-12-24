@@ -763,11 +763,13 @@ impl fmt::Display for Error {
                 f,
                 "the operations generate more than {bound} elements, the largest order of a \
                  group given by a caller (the icosahedral point groups with time reversal have \
-                 240, a space group at most 192 modulo the lattice): they generate an infinite \
-                 group (a rotation of infinite order, a shear), or more translations modulo the \
-                 lattice than the bound (one with a large denominator), or, in floating point, \
-                 copies of one operation whose errors exceed the tolerance; pass the operations of \
-                 a finite group, and, in floating point, a tolerance above their errors"
+                 240, a space group in its conventional cell at most 192 modulo the lattice): they \
+                 generate an infinite group (a rotation of infinite order, a shear), or too many \
+                 translations modulo the lattice (one with a large denominator, or, in the basis \
+                 of a supercell, those of the smaller cell), or, in floating point, copies of one \
+                 operation whose errors exceed the tolerance; pass the operations of a finite \
+                 group, those of a space group in the basis of its conventional cell, and, in \
+                 floating point, a tolerance above their errors"
             ),
             Self::MetricNotKept {
                 index, deviation, ..
@@ -1143,12 +1145,13 @@ mod tests {
                 },
                 "AffineGroup::new: the operations generate more than 240 elements, the largest \
                  order of a group given by a caller (the icosahedral point groups with time \
-                 reversal have 240, a space group at most 192 modulo the lattice): they generate \
-                 an infinite group (a rotation of infinite order, a shear), or more translations \
-                 modulo the lattice than the bound (one with a large denominator), or, in floating \
-                 point, copies of one operation whose errors exceed the tolerance; pass the \
-                 operations of a finite group, and, in floating point, a tolerance above their \
-                 errors",
+                 reversal have 240, a space group in its conventional cell at most 192 modulo the \
+                 lattice): they generate an infinite group (a rotation of infinite order, a \
+                 shear), or too many translations modulo the lattice (one with a large \
+                 denominator, or, in the basis of a supercell, those of the smaller cell), or, in \
+                 floating point, copies of one operation whose errors exceed the tolerance; pass \
+                 the operations of a finite group, those of a space group in the basis of its \
+                 conventional cell, and, in floating point, a tolerance above their errors",
             ),
             (
                 Error::MetricNotKept {

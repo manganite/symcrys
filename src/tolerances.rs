@@ -230,7 +230,8 @@ pub(crate) const FLAT_CELL_RADICAND: f64 = FLAT_CELL_RATIO * FLAT_CELL_RATIO;
 /// its lattice.
 ///
 /// A convention of the crate (`docs/conventions.md`, "Bounds"): the icosahedral point groups with
-/// time reversal have 240 elements, a space group 192 at most modulo ℤ³.
+/// time reversal have 240 elements, a space group in its conventional cell 192 at most modulo ℤ³;
+/// in the basis of a supercell it has more.
 pub const CALLER_GROUP_ORDER: usize = 240;
 
 /// The bound of a tolerance of [`Operations`], √2/6 ≈ 0.236: a matrix lies within a smaller

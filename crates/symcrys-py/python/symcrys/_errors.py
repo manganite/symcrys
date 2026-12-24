@@ -1121,7 +1121,8 @@ class OrderExceededError(SymcrysError):
     """A group has more elements than are accepted, such as the infinite one that a shear generates,
     or one whose operations count several times because their errors are larger than the tolerance.
 
-    Look for a misprinted operation in the list; for Cartesian matrices, a larger tolerance can help
+    Look for a misprinted operation in the list; give a space group in the basis of its conventional
+    cell, not of a supercell; for Cartesian matrices, a larger tolerance can help
     (`NoGroupWithinError`).
 
     Attributes
