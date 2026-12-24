@@ -66,7 +66,7 @@ fn indices(text: &str) -> [Index; 3] {
                 out.push(Index::Number(sign * i64::from(c.to_digit(10).unwrap())));
                 sign = 1;
             }
-            'u' | 'v' | 'w' => {
+            'u'..='w' => {
                 let at = "uvw".find(c).unwrap();
                 out.push(Index::Variable(sign * factor.unwrap_or(1), at));
                 sign = 1;
