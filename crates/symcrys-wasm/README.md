@@ -72,8 +72,8 @@ Each figure is computed by symcrys itself
 npm install symcrys
 ```
 
-The package is an ES module for browsers, bundlers and Node 22.12 or later, where `require` loads it
-as well.
+The package is an ES module for browsers (Chrome and Edge from version 96, Firefox from 93, Safari
+from 16.4), bundlers and Node 22.12 or later, where `require` loads it as well.
 
 The versions up to 0.17 are another library with a different API
 ([documentation](https://manganite.github.io/symcrys-ts/)); `npm install symcrys@0.17` keeps them.

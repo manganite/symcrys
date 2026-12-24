@@ -6,6 +6,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,
+  Firefox from 93 and Safari from 16.4, and the guide shows how an application avoids a fault of
+  Safari before 27 with several imports at once.
+
 ### Fixed
 
 - npm: `dist/index.js`, the entry for browsers, loads in Node as well where it is imported by its
