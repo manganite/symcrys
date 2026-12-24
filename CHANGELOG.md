@@ -26,8 +26,8 @@ errors change.
   the group, in the plane four times; rhombohedral axes and very oblique cells can need more. It
   advised a tolerance above the rounding of the cell parameters, which is too small.
 - The message of `Error::FormUnresolved` (`FormUnresolvedError`, the kind `'FormUnresolved'`) names
-  the way out for a group tilted by a very small angle, about 10⁻⁸ rad, against a setting, where more
-  digits do not help: the form in the frame of the setting, turned.
+  the way out for a group tilted by a small angle against a setting, where more digits need not help:
+  the form in the frame of the setting, turned.
 - The message of `Error::OrderExceeded` (`OrderExceededError`, the kind `'OrderExceeded'`) says that
   a space group has at most 192 operations modulo the lattice in its conventional cell, and that in
   the basis of a supercell it can have more than the 240 accepted.

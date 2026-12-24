@@ -472,23 +472,30 @@ setting in the laboratory.
 The form can also be asked of the group of the turned operations. It is another basis of the same
 space, that of the components that are independent in the laboratory, the first ones in their order.
 In a slightly tilted frame these are nearly dependent on each other, and the other components follow
-from them by large factors. The basis is right, but the values of its independent components are no
-good way to fit or to store the tensor: rounded, they lose the other components. The example turns
-the piezoelectric tensor of BaTiO₃, of the class 4mm, by 0.2° about y. With d₁₅ = 392 pC/N, d₃₁ =
-−34.5 pC/N and d₃₃ = 85.6 pC/N (Newnham 2005, Table 12.3, p. 94), d_zzz is 85.603 pC/N in the
-laboratory; from the values of the three independent components there, rounded to three decimals, it
-comes out as 7617 pC/N. At a tilt of about 10⁻⁸ rad the form of the turned group can be refused,
-since a component is then independent by about as little as symcrys takes for an error of the
-matrices.
+from them by large factors. In the example below the largest factor is 24 million at 0.2°, still 1500
+at 5° and 180 at 10°; a tilt about a general axis or a tensor of rank 4 can give larger ones. The
+basis is right, but the values of its independent components are no good way to fit or to store the
+tensor: rounded, they lose the other components. The example turns the piezoelectric tensor of
+BaTiO₃, of the class 4mm, by 0.2° about y. With d₁₅ = 392 pC/N, d₃₁ = −34.5 pC/N and d₃₃ = 85.6 pC/N
+(Newnham 2005, Table 12.3, p. 94), d_zzz is 85.603 pC/N in the laboratory; from the values of the
+three independent components there, rounded to three decimals, it comes out as 7617 pC/N. At some
+tilts the form of the turned group is refused even for exact matrices, for this class at about 10⁻⁸
+rad, for `222` tilted about [110] at 0.16°, since a component is then independent by about as little
+as symcrys takes for an error of the matrices.
 
 A group known only by its matrices is identified first, and the form of the standard setting of its
 class is turned by the orientation that the identification gives. That orientation is one of several
 rotations that carry the setting onto the group. Its choice does not change the space of the form,
-but it does not tell the sense of a polar axis: in the example it turns z of the setting nearly onto
-−z, and the three values have the opposite sign of those above. Values from a table need the
-orientation of the crystal itself. A caller who works with linear algebra can also take the form of
-the turned group and make the rows of its basis orthonormal, by a QR or a singular value
-decomposition; the values then belong to combinations of components, no longer to single ones.
+but it can change the values: it does not tell the sense of a polar axis, nor which of the
+equivalent choices of axes a table refers to. In the example it turns z of the setting nearly onto
+−z, and the three values change their sign; for `32` d_xxx can change its sign, for `mm2` d_zxx and
+d_zyy can change places. Values from a table need the orientation of the crystal itself.
+
+The values of a tensor in a turned basis are found by least squares, or, where the rows of the basis
+are orthogonal to each other, as they are in the example, by projection onto each row. A caller who
+works with linear algebra can also take the form of the turned group and make the rows of its basis
+orthonormal, by a QR or a singular value decomposition; the values then belong to combinations of
+components, no longer to single ones.
 
 ```{example} tilted_crystal
 ```

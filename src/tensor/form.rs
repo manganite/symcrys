@@ -756,8 +756,9 @@ impl CartesianGroup<3, NonMagnetic> {
     ///
     /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
     /// which components are independent; give the matrices to more digits. Matrices exact to
-    /// rounding can be refused where they are tilted against a setting by about 10⁻⁸ rad: turn the
-    /// form of the setting.
+    /// rounding can be refused as well, at some small tilts against a setting: which ones depends on
+    /// the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to some degrees. Turn the
+    /// form of the setting there.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || kept_form(self, spec))
     }
@@ -790,8 +791,9 @@ impl CartesianGroup<3, Magnetic> {
     ///
     /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
     /// which components are independent; give the matrices to more digits. Matrices exact to
-    /// rounding can be refused where they are tilted against a setting by about 10⁻⁸ rad: turn the
-    /// form of the setting.
+    /// rounding can be refused as well, at some small tilts against a setting: which ones depends on
+    /// the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to some degrees. Turn the
+    /// form of the setting there.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || kept_form(self, spec))
     }

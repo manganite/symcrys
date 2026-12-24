@@ -307,8 +307,9 @@ pub enum Error {
     /// The errors of the matrices of a group leave open which components of a tensor are
     /// independent. Give the matrices to more digits.
     ///
-    /// Matrices exact to rounding can be refused where they are tilted against a setting by about
-    /// 10⁻⁸ rad: take the form of the setting and turn its tensors
+    /// Matrices exact to rounding can be refused as well, at some small tilts against a setting:
+    /// which ones depends on the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to
+    /// some degrees. Take the form of the setting there and turn its tensors
     /// ([`Tensor::rotated`](crate::Tensor::rotated)).
     FormUnresolved {
         /// The method the caller called, as its path (`CartesianGroup::tensor_form`).
@@ -885,7 +886,7 @@ impl fmt::Display for Error {
                 "the tensor form is not resolved: the invariant tensors have the dimension \
                  {dimension}, but the number of components independent beyond the deviation of \
                  the operations from the group made exact is {pivots}; give the operations to \
-                 more digits, or, for a group tilted by a very small angle against a setting, take \
+                 more digits, or, for a group tilted by a small angle against a setting, take \
                  the form in the frame of the setting and turn its tensors into the frame of the \
                  operations"
             ),
@@ -1365,7 +1366,7 @@ mod tests {
                 "CartesianGroup::tensor_form: the tensor form is not resolved: the invariant \
                  tensors have the dimension 2, but the number of components independent beyond the \
                  deviation of the operations from the group made exact is 3; give the operations \
-                 to more digits, or, for a group tilted by a very small angle against a setting, \
+                 to more digits, or, for a group tilted by a small angle against a setting, \
                  take the form in the frame of the setting and turn its tensors into the frame of \
                  the operations",
             ),

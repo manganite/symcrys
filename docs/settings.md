@@ -136,7 +136,9 @@ setting, or given to the query. The two settings differ in every result that dep
 `3m1` a mirror plane is normal to a, and so to x; in `31m` one contains a and is normal to y. The
 piezoelectric tensor has four independent components in either, with d_xxy in `3m1` where `31m` has
 d_xxx. The same holds for `312`, `-31m`, `-4m2`, `-62m`, `2mm` and `m2m`, which are read as the
-classes `32`, `-3m`, `-42m`, `-6m2` and `mm2`.
+classes `32`, `-3m`, `-42m`, `-6m2` and `mm2`, and for the monoclinic symbols that tell another
+unique axis than b: `112` and `211` are read as `2`, whose standard setting is `121`, and those of
+`m` and `2/m` alike.
 
 ```{example} symbol_with_orientation
 ```

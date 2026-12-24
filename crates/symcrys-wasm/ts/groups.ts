@@ -75,7 +75,8 @@ export class AffineGroup {
    * or is of a magnetic group; a `RangeError` for an empty list or operations of different
    * dimensions; a {@link SymcrysError} of the kind `OrderExceeded` for a group of more than 240
    * elements, an infinite group, as `x+y,y` generates it, a translation with a large denominator, or
-   * a space group of high order in the basis of a supercell, `Overflow` where an entry of a product does not fit.
+   * a space group of high order in the basis of a supercell, `Overflow` where an entry of a product
+   * does not fit.
    * @example
    * ```ts
    * import { AffineGroup, PlaneGroup } from 'symcrys';

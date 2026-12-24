@@ -1744,10 +1744,12 @@ class FormUnresolvedError(SymcrysError):
     """The errors of the matrices of a group leave open which components of a tensor are
     independent. Give the matrices to more digits.
 
-    It is raised for matrices with large errors, taken with a large tolerance, and can be for
-    matrices exact to rounding that are tilted against a setting by about 10⁻⁸ rad. Where the group
-    is recognized all the same, ask a setting of its crystal class for the form, which then refers
-    to the axes of that setting; `Tensor.rotated` turns its tensors into the frame of the matrices.
+    It is raised for matrices with large errors, taken with a large tolerance. Matrices exact to
+    rounding can be refused as well, at some small tilts against a setting: which ones depends on
+    the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to some degrees. Where the
+    group is recognized all the same, ask a setting of its crystal class for the form, which then
+    refers to the axes of that setting; `Tensor.rotated` turns its tensors into the frame of the
+    matrices.
 
     Attributes
     ----------
