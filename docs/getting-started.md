@@ -39,7 +39,8 @@ The package is an ES module for browsers, bundlers and Node 22.12 or later:
 npm install symcrys
 ```
 
-How a web application loads it: [below](#the-npm-package-in-a-web-application).
+The browsers it runs in and how a web application loads it:
+[below](#the-npm-package-in-a-web-application).
 ````
 `````
 
@@ -76,6 +77,20 @@ The entry for browsers, bundlers and CDNs fetches the WebAssembly module next to
 3.4 MB (1.1 MB gzipped), and initialises it by a top-level `await`, so that every function is
 synchronous once the import has resolved; the entry for Node reads it synchronously.
 
+**Browsers.** Chrome and Edge from version 96, Firefox from 93 and Safari from 16.4, on iPhone and
+iPad as well, have the features of JavaScript and WebAssembly that the package uses. Before
+version 27, Safari has a fault with a top-level `await` ([WebKit bug
+242740](https://bugs.webkit.org/show_bug.cgi?id=242740)): an `import()` of the package that begins
+while another is still loading it resolves too early, and its first call fails. An application that
+imports the package dynamically therefore does so once, as below; static imports from one entry are
+not affected.
+
+**Without a bundler**, an application serves copies of the directories `dist` and `pkg` of the
+package, side by side, and imports `dist/index.js` by its path; `.wasm` files are served as
+`application/wasm`. The same import works in Node, so that tests and tools of the application need no
+other, where the nearest `package.json` has `"type": "module"`, as that of the package, which can be
+copied beside the two directories.
+
 **Vite 8 or later** needs no configuration, in development, in the build and under vitest in Node
 and jsdom. Vite 7 needs `optimizeDeps.exclude: ['symcrys']`, so that the development server finds
 the `.wasm` file next to the module; Vite 6 needs `build.target: 'es2022'` as well, for the
@@ -107,19 +122,42 @@ export default defineConfig({
 **The first render.** The top-level `await` holds every module that imports the package
 statically until the module is loaded and initialised, the entry of an application included, so
 that its interface waits for the module. An application that shows its interface first imports
-the package dynamically, in a function it calls once the interface has rendered:
+the package dynamically once the interface has rendered, by one function that keeps the import for
+every later call:
 
 ```ts
+let symcrys: Promise<typeof import('symcrys')> | undefined;
+
+// The one import of the package in the application.
+function load(): Promise<typeof import('symcrys')> {
+  symcrys ??= import('symcrys');
+  return symcrys;
+}
+
 // Called after the first render; the package loads while the interface is shown.
 async function order(symbol: string): Promise<number> {
-  const { CrystalClass } = await import('symcrys');
+  const { CrystalClass } = await load();
   return CrystalClass.of(symbol).order();
 }
 
 await order('4/mmm'); // => 16
 ```
 
-In React, the components that use the package are loaded by `lazy`, and only they import it.
+In React, the components that use the package are loaded by `lazy`, and only they import it. Each is
+loaded after the same function `load`, so that several of them, or one of them and a call as above,
+can load at the same time:
+
+```{code-block} ts
+:caption: src/load.ts
+
+let symcrys: Promise<typeof import('symcrys')> | undefined;
+
+export function load(): Promise<typeof import('symcrys')> {
+  symcrys ??= import('symcrys');
+  return symcrys;
+}
+```
+
 `lazy` takes a module whose default export is the component:
 
 ```{code-block} tsx
@@ -136,9 +174,10 @@ export default function Order() {
 :caption: src/App.tsx
 
 import { lazy, Suspense } from 'react';
+import { load } from './load';
 
-// `./Order` imports symcrys; nothing else of the application does.
-const Order = lazy(() => import('./Order'));
+// `./Order` imports symcrys by its name: it is loaded once the package is there.
+const Order = lazy(() => load().then(() => import('./Order')));
 
 export function App() {
   return (

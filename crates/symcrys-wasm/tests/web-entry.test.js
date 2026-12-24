@@ -1,5 +1,7 @@
 // The entry for browsers, bundlers and CDNs (the condition `default` of `exports`), run in Node
-// with a `fetch` that serves the files of the package as a web server serves them.
+// as in a browser: without the modules of Node that a program finds by `process`, and with a `fetch`
+// that serves the files of the package as a web server serves them. How it loads in Node itself is
+// in `web-entry-in-node.test.js`, a process of its own, since a process holds the module once.
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -11,6 +13,8 @@ const manifest = JSON.parse(await readFile(new URL('package.json', packageDirect
 test('the web entry initialises the module before its import resolves', async () => {
   const fetches = [];
   const nodeFetch = globalThis.fetch;
+  const { getBuiltinModule } = process;
+  process.getBuiltinModule = undefined;
   globalThis.fetch = async (url) => {
     fetches.push(new URL(url));
     return new Response(await readFile(new URL(url)), {
@@ -27,5 +31,6 @@ test('the web entry initialises the module before its import resolves', async ()
     assert.deepEqual(Object.keys(web).sort(), Object.keys(node).sort());
   } finally {
     globalThis.fetch = nodeFetch;
+    process.getBuiltinModule = getBuiltinModule;
   }
 });
