@@ -51,9 +51,9 @@ errors change.
   `datetime64` as an entry, which was a `ValueError`.
 - Python: an array with a unit (Astropy, pint, unyt) was read without it, so that a length counted
   as a coordinate; every value with a unit is now a `TypeError`, but for a dimensionless one, such
-  as the ratio of two lengths in the same unit. A table that is no array of NumPy (pandas, polars),
-  in which NumPy makes integers beside floating-point numbers floating-point ones, was read with
-  integers beyond 2⁵³ rounded; a number that large in it is now an `OverflowError`.
+  as the ratio of two lengths in the same unit. An integer beyond 2⁵³ in a table or series of
+  another package (pandas, polars) was read rounded where NumPy makes floating-point numbers of it;
+  a floating-point number that large there, whatever it was, is now an `OverflowError`.
 - Documentation of the crate and the npm package, as of the Python package, among others:
   - the order in which a Cartesian group lists the elements that it generates: each new operation of
     the list followed by the products that it adds (the order itself is unchanged);

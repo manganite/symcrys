@@ -192,15 +192,16 @@ to them.
   the mask is not. A value with a unit, its attribute `unit` or `units` that is an object with
   powers (Astropy, pint, unyt), or that of the array it holds as `data` (xarray), is a `TypeError`
   wherever it stands, as a duration of NumPy is, since the unit says what kind of value the numbers
-  are; the dimensionless unit without a scale, that of a ratio of two lengths, is none. An object
-  that is no array of NumPy itself (a table of pandas), of which NumPy makes floating-point numbers,
-  is an overflow where one of them is 2⁵³ or more in magnitude, as it may be a rounded integer; an
-  array of NumPy is read as it is. A list of the crate in an input is a `Sequence`. In TypeScript
-  every array of this file is `readonly`, in inputs and results alike, so that a result can be
-  passed back: `number[]` stands for `readonly number[]`, `number[][]` for `readonly (readonly
-  number[])[]`, `Rational[]` likewise, and a list of objects as well (`WyckoffPosition[]` for
-  `readonly WyckoffPosition[]`); every list of a result is frozen, lists of objects included, so
-  that no caller changes what the package gave.
+  are; the dimensionless unit without a scale, that of a ratio of two lengths, is none, and the mask
+  of such an object, or of its `data`, is read as that of an array. An object that is no array of
+  NumPy itself (a table of pandas), of which NumPy makes floating-point numbers, is an overflow
+  where one of them is 2⁵³ or more in magnitude, also where it was a floating-point number before,
+  since nothing tells it from a rounded integer; an array of NumPy is read as it is. A list of the
+  crate in an input is a `Sequence`. In TypeScript every array of this file is `readonly`, in inputs
+  and results alike, so that a result can be passed back: `number[]` stands for `readonly number[]`,
+  `number[][]` for `readonly (readonly number[])[]`, `Rational[]` likewise, and a list of objects as
+  well (`WyckoffPosition[]` for `readonly WyckoffPosition[]`); every list of a result is frozen,
+  lists of objects included, so that no caller changes what the package gave.
   Integers are `int` and `number`, `f64` is `float` and `number`, `Rational` is `Fraction` and
   `Rational`. An integer beyond the range of `i64`, in TypeScript one beyond ±(2⁵³ − 1), in the
   input or in a result, and, where a `Fraction` is taken, a `Fraction` with a part of magnitude

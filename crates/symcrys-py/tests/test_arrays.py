@@ -406,7 +406,8 @@ def length(number: float, unit: object) -> Length:
     return result
 
 
-ADVICE = "pass plain numbers in the unit asked for, for coordinates the ratios to the cell edges"
+ADVICE = "pass plain numbers in the unit asked for, for coordinates the ratios to the cell " \
+         "edges, both in the same unit"
 NM = Unit("nm")
 
 
@@ -455,9 +456,82 @@ def test_a_unit_is_refused_but_for_the_dimensionless_one_without_a_scale() -> No
     holder.data = quantity(point, NM)
     refused_unit("Setting.orbit: x", "nm", lambda: CLASS.orbit(holder))
     refused_unit("Setting.orbit: x", "nm", lambda: CLASS.orbit(Holder(quantity(point, NM))))
+    # An array of 0 dimensions that holds one, as an entry.
+    single: Any = Holder(np.array(0.17))
+    single.data = quantity(0.17, NM)
+    refused_unit("Setting.orbit: entry 0 of x", "nm", lambda: CLASS.orbit([single, 0, 1]))
     # A unit that is a single value of the class of the array.
     two = quantity(2.0, None)
     refused_unit("Setting.orbit: x", "2.0", lambda: CLASS.orbit(quantity(point, two)))
+
+
+def test_the_mask_that_an_object_with_a_unit_passes_on_is_read() -> None:
+    # The dimensionless quantity of pint, which gives NumPy the values that its mask hides.
+    message = f"Setting.orbit: x {ENTRIES}"
+    one = Unit("")
+    for hidden in (0.17, 0.0):
+        array = masked([hidden, 0, 1], [1, 0, 0])
+        ratio = held([hidden, 0, 1], one)
+        ratio.mask = array.mask
+        refused(message, lambda: CLASS.orbit(ratio))
+        # Its numbers as the attribute `magnitude`, and the object in another that holds it.
+        ratio = held([hidden, 0, 1], one)
+        ratio.magnitude = array
+        refused(message, lambda: CLASS.orbit(ratio))
+        ratio.mask = array.mask
+        holder: Any = Holder(np.array([hidden, 0, 1]))
+        holder.data = ratio
+        refused(message, lambda: CLASS.orbit(holder))
+    # No entry masked, and an attribute `mask` of an object without a unit, a coordinate.
+    ratio = held([0.17, 0, 1], one)
+    ratio.mask = np.array([False] * 3)
+    ratio.magnitude = masked([0.17, 0, 1], False)
+    assert len(CLASS.orbit(ratio)) == 4
+    holder = Holder(np.array([0.17, 0, 1]))
+    holder.mask = holder.data = np.array([True, False, False])
+    assert len(CLASS.orbit(holder)) == 4
+
+
+def test_the_numbers_of_an_object_with_a_unit_are_read_without_its_warning() -> None:
+    class Warns(Holder):
+        """A quantity whose conversion warns that it drops the unit, as that of pint."""
+
+        units = Unit("")
+
+        def __array__(self, dtype: object = None, copy: object = None) -> Any:
+            warnings.warn("the unit is stripped", stacklevel=2)
+            return self.array
+
+        @property
+        def magnitude(self) -> Any:
+            return self.array
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert len(CLASS.orbit(Warns(np.array([0.17, 0, 1])))) == 4
+
+
+@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt])
+def test_an_error_in_a_look_that_the_caller_has_not_asked_for(error: type[BaseException]) -> None:
+    class Unprintable(Unit):
+        def __str__(self) -> str:
+            raise error
+
+    class Holding(Holder):
+        @property
+        def data(self) -> Any:
+            raise error
+
+    point = np.array([0.17, 0, 1])
+    if error is KeyboardInterrupt:
+        with pytest.raises(KeyboardInterrupt):
+            CLASS.orbit(held(point, Unprintable("nm")))
+        with pytest.raises(KeyboardInterrupt):
+            CLASS.orbit(Holding(point))
+    else:
+        with pytest.raises(TypeError, match="^Setting.orbit: x has a unit: pass plain numbers"):
+            CLASS.orbit(held(point, Unprintable("nm")))
+        assert len(CLASS.orbit(Holding(point))) == 4
 
 
 def test_another_attribute_unit_is_no_unit() -> None:
@@ -476,11 +550,41 @@ def test_another_attribute_unit_is_no_unit() -> None:
             lambda: CLASS.orbit(column))
 
 
-def test_an_integer_that_may_be_rounded_is_refused_in_an_object_that_is_no_array() -> None:
+class Table:
+    """A table of columns, each of a type of its own, as that of pandas."""
+
+    def __init__(self, *columns: list[Any]) -> None:
+        self.columns = [np.array(c) for c in columns]
+
+    def __array__(self, dtype: Any = None, copy: object = None) -> Any:
+        columns = [c.astype(object) for c in self.columns] if dtype == object else self.columns
+        return np.column_stack(columns)
+
+
+def test_what_the_error_of_a_large_number_advises_is_taken() -> None:
+    change: Any = CoordinateChange.identity(2)
+    mixed = Table([1, 2**53 + 1], [0.5, 1.0])
+    with pytest.raises(symcrys.OverflowError, match="pass numpy.asarray of it"):
+        change.metric(mixed)
+    # Its numbers as they are, rounded; the exact integer beside a float is refused.
+    assert change.metric(np.asarray(mixed)).tolist() == [[1.0, 0.5], [float(2**53), 1.0]]
+    with pytest.raises(symcrys.OverflowError, match="an integer beyond 2\\*\\*53 that no float"):
+        change.metric(np.asarray(mixed, dtype=object))
+    # Integers alone, of which NumPy makes floats as well where their types differ.
+    integers = Table([2**53 + 1, 0], [0, 1])
+    integers.columns[1] = integers.columns[1].astype(np.uint64)
+    with pytest.raises(symcrys.OverflowError, match="pass numpy.asarray of it"):
+        CoordinateChange.from_linear(integers)  # type: ignore[arg-type]
+    exact = CoordinateChange.from_linear(np.asarray(integers, dtype=object))
+    assert exact.linear_part().tolist() == [[2**53 + 1, 0], [0, 1]]
+
+
+def test_a_large_float_in_an_object_that_is_no_array_is_refused() -> None:
     bound = 2**53
-    message = ("in the array that NumPy makes of the test_arrays.Holder, and may be a rounded "
-               "integer beyond 2**53: pass an array of NumPy, of the type object for exact "
-               "integers")
+    message = ("in the array that NumPy makes of the test_arrays.Holder, where an integer beyond "
+               "2**53 is rounded and not told from a float: pass numpy.asarray of it to take the "
+               "numbers as they are, or, where all are integers or fractions, an array of the "
+               "type object")
     # A table of integers beside floating-point numbers, as pandas gives it to NumPy.
     table = np.array([[1, 0.5], [bound + 1, 1.0]])
     assert table[1, 0] == bound  # NumPy has rounded it.
@@ -493,7 +597,7 @@ def test_an_integer_that_may_be_rounded_is_refused_in_an_object_that_is_no_array
             f"CoordinateChange.metric: {entry} is 9007199254740992.0 {message}")
         assert raised.value.operation == "CoordinateChange.metric"
     for x in (float(bound), -float(bound), 1e300, np.float32(2.0**60)):
-        with pytest.raises(symcrys.OverflowError, match="entry 1 of x is .* a rounded integer"):
+        with pytest.raises(symcrys.OverflowError, match="entry 1 of x is .* is rounded and"):
             change.point(Holder(np.array([0.5, x])))
         # An array of NumPy is as its caller made it, and so is a list.
         assert change.point(np.array([0.5, x])).tolist() == [0.5, float(x)]

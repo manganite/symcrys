@@ -342,9 +342,29 @@ fn is_plain_unit(unit: &Bound<'_, PyAny>) -> pyo3::PyResult<bool> {
     Ok(unit.eq(&one)? && unit.str()?.to_str()? == one.str()?.to_str()?)
 }
 
-/// The unit of `value` other than that of a plain number, its attribute `unit` or `units`
-/// (Astropy, pint, unyt).
-fn unit_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>>> {
+/// The result of a look at an object of a caller that the caller has not asked for: `None` where it
+/// raises an exception, but for one that no program catches as an error (`KeyboardInterrupt`).
+fn if_any<T>(py: Python<'_>, result: pyo3::PyResult<T>) -> Result<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.is_instance_of::<PyException>(py) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// What `value`, an object other than an array of `NumPy`, holds as its attribute `data` (the
+/// array of xarray).
+fn data_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>>> {
+    if value.cast::<PyUntypedArray>().is_ok() {
+        return Ok(None);
+    }
+    Ok(if_any(value.py(), value.getattr_opt("data"))?.flatten())
+}
+
+/// The unit of `value`, its attribute `unit` or `units` (Astropy, pint, unyt), and whether it is
+/// that of a plain number.
+fn unit_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<(Bound<'py, PyAny>, bool)>> {
+    let mut plain = None;
     for name in ["unit", "units"] {
         let Some(unit) = value.getattr_opt(name)? else {
             continue;
@@ -352,39 +372,38 @@ fn unit_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>>> 
         if !is_unit(&unit, value)? {
             continue;
         }
-        match is_plain_unit(&unit) {
-            Ok(true) => {}
-            // A unit without a power 0 is no unit of a plain number.
-            Err(error) if !error.is_instance_of::<PyException>(value.py()) => {
-                return Err(error.into());
-            }
-            _ => return Ok(Some(unit)),
+        // A unit without a power 0 is no unit of a plain number.
+        if if_any(value.py(), is_plain_unit(&unit))? != Some(true) {
+            return Ok(Some((unit, false)));
         }
+        plain = Some((unit, true));
     }
-    Ok(None)
+    Ok(plain)
 }
 
-/// Refuses the value at `place` where it has a unit ([`unit_of`]), which its conversion to numbers
-/// drops: a `TypeError`, as for a duration of `NumPy`, since the unit says what kind of value all
-/// its numbers are.
-fn refuse_unit(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<()> {
-    let Some(unit) = unit_of(value)? else {
-        return Ok(());
+/// Refuses the value at `place` where it has a unit other than that of a plain number
+/// ([`unit_of`]), which its conversion to numbers drops: a `TypeError`, as for a duration of
+/// `NumPy`, since the unit says what kind of value all its numbers are. Whether it has that of a
+/// plain number is the result.
+fn refuse_unit(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<bool> {
+    let unit = match unit_of(value)? {
+        None => return Ok(false),
+        Some((_, true)) => return Ok(true),
+        Some((unit, false)) => unit,
     };
-    let written = unit
-        .str()
-        .map_or_else(|_| String::new(), |u| format!(" ({u})"));
+    let written = if_any(value.py(), unit.str())?.map_or(String::new(), |u| format!(" ({u})"));
     Err(Refusal::Type(format!(
         "{}: {place} has a unit{written}: pass plain numbers in the unit asked for, for \
-         coordinates the ratios to the cell edges",
+         coordinates the ratios to the cell edges, both in the same unit",
         place.operation
     )))
 }
 
 /// Refuses the array `array` that `NumPy` has made of `value` at `place`, an object that is no
-/// array of `NumPy` itself, where it holds a floating-point number of magnitude 2⁵³ or more:
-/// integers beside floating-point numbers (a table of pandas) become such numbers, rounded, and
-/// nothing tells them from others. An overflow, as such an integer is in a sequence (rule N).
+/// array of `NumPy` itself, where it holds a floating-point number of magnitude 2⁵³ or more, also
+/// where the object held it as one: integers beside floating-point numbers (a table of pandas)
+/// become such numbers, rounded, and nothing tells them from others. An overflow, as such an
+/// integer is in a sequence (rule N).
 fn refuse_rounded(
     value: &Bound<'_, PyAny>,
     array: &Bound<'_, PyUntypedArray>,
@@ -399,9 +418,10 @@ fn refuse_rounded(
                 return Err(Refusal::Overflow {
                     operation: place.operation,
                     message: format!(
-                        "{}: {} is {entry} in the array that NumPy makes of the {}, and may be a \
-                         rounded integer beyond 2**53: pass an array of NumPy, of the type object \
-                         for exact integers",
+                        "{}: {} is {entry} in the array that NumPy makes of the {}, where an \
+                         integer beyond 2**53 is rounded and not told from a float: pass \
+                         numpy.asarray of it to take the numbers as they are, or, where all are \
+                         integers or fractions, an array of the type object",
                         place.operation,
                         place.entry(i),
                         type_name(value)
@@ -438,13 +458,14 @@ fn is_boolean_type(dtype: &Bound<'_, PyArrayDescr>) -> Result<bool> {
     Ok(true)
 }
 
-/// Whether an entry of `array` is masked. A subclass of `numpy.ndarray` has its mask as the
-/// attribute `mask`: what `NumPy` reads as booleans, for an array of records as records of them,
+/// Whether an entry of `array` is masked by the mask of `value`, the array itself or an object with
+/// a unit that it was made of. A subclass of `numpy.ndarray` has its mask as the attribute `mask`,
+/// which pint passes on from the array it holds: what `NumPy` reads as booleans, for an array of records as records of them,
 /// one for each entry or a single one for all. An attribute `mask` of another type or shape is no
 /// mask, as is a column of an array of records that has this name.
-fn has_masked_entry(array: &Bound<'_, PyUntypedArray>) -> Result<bool> {
+fn has_masked_entry(value: &Bound<'_, PyAny>, array: &Bound<'_, PyUntypedArray>) -> Result<bool> {
     let py = array.py();
-    let Some(mask) = array.getattr_opt("mask")? else {
+    let Some(mask) = value.getattr_opt("mask")? else {
         return Ok(false);
     };
     let mask = match ASARRAY.import(py, "numpy", "asarray")?.call1((mask,)) {
@@ -479,7 +500,17 @@ fn refuse_masked(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<()> {
     let Ok(array) = value.cast::<PyUntypedArray>() else {
         return Ok(());
     };
-    if !has_masked_entry(array)? {
+    refuse_mask_of(value, array, place)
+}
+
+/// Refuses the array `array` at `place` with an entry masked by the mask of `value`
+/// ([`has_masked_entry`]), as [`refuse_masked`] does.
+fn refuse_mask_of(
+    value: &Bound<'_, PyAny>,
+    array: &Bound<'_, PyUntypedArray>,
+    place: Place<'_>,
+) -> Result<()> {
+    if !has_masked_entry(value, array)? {
         return Ok(());
     }
     let masked = if array.ndim() == 0 {
@@ -502,7 +533,7 @@ fn is_array(value: &Bound<'_, PyAny>) -> Result<bool> {
 
 /// The array that `NumPy` reads in `value` at `place`, an object with `__array__`, as a plain
 /// `numpy.ndarray`; one with a unit ([`refuse_unit`]), with a masked entry ([`refuse_masked`]) or
-/// with an integer that may be rounded ([`refuse_rounded`]) is refused. Every array of a caller is
+/// with a number that may be a rounded integer ([`refuse_rounded`]) is refused. Every array of a caller is
 /// read here.
 fn array_of<'py>(
     value: &Bound<'py, PyAny>,
@@ -513,14 +544,22 @@ fn array_of<'py>(
     }
     let py = value.py();
     let foreign = value.cast::<PyUntypedArray>().is_err();
-    refuse_unit(value, place)?;
+    let has_unit = refuse_unit(value, place)?;
     // An object that holds an array with a unit gives the plain numbers of it (xarray).
-    if foreign && let Some(data) = value.getattr_opt("data")? {
-        refuse_unit(&data, place)?;
-    }
+    let data = data_of(value)?;
+    let data_has_unit = match &data {
+        Some(data) => refuse_unit(data, place)?,
+        None => false,
+    };
+    // The numbers of pint, whose conversion warns of the unit also where there is none.
+    let magnitude = if foreign && has_unit {
+        if_any(py, value.getattr_opt("magnitude"))?.flatten()
+    } else {
+        None
+    };
     let array = ASANYARRAY
         .import(py, "numpy", "asanyarray")?
-        .call1((value,))?;
+        .call1((magnitude.as_ref().unwrap_or(value),))?;
     if array.cast_exact::<PyUntypedArray>().is_err() {
         refuse_unit(&array, place)?;
         refuse_masked(&array, place)?;
@@ -531,6 +570,13 @@ fn array_of<'py>(
         .cast_into::<PyUntypedArray>()
         .map_err(PyErr::from)?;
     if foreign {
+        // The conversion of an object with a unit drops its mask, as that of an array does.
+        if has_unit {
+            refuse_mask_of(value, &array, place)?;
+        }
+        if data_has_unit && let Some(data) = &data {
+            refuse_mask_of(data, &array, place)?;
+        }
         refuse_rounded(value, &array, place)?;
     }
     Ok(array)
@@ -706,6 +752,9 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
         return Err(wrong_type());
     }
     if is_sequence(value)? {
+        if let Some(data) = data_of(value)? {
+            refuse_unit(&data, place)?;
+        }
         refuse_masked(value, place)?;
         return Err(Refusal::Value(format!(
             "{}: {place} is a sequence or an array, where a number is asked",
