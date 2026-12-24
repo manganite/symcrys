@@ -17,6 +17,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         "selecting_a_setting",
         env!("CARGO_BIN_EXE_selecting_a_setting"),
     ),
+    (
+        "symbol_with_orientation",
+        env!("CARGO_BIN_EXE_symbol_with_orientation"),
+    ),
     ("setting_change", env!("CARGO_BIN_EXE_setting_change")),
     ("setting_refusals", env!("CARGO_BIN_EXE_setting_refusals")),
     ("setting_text", env!("CARGO_BIN_EXE_setting_text")),

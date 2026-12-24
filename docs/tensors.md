@@ -20,9 +20,11 @@ group ([Magnetic point groups](magnetic-point-groups.md)), or of a group of Cart
 that the caller gives ([Groups of your own, "Matrices in a Cartesian
 frame"](own-groups.md#matrices-in-a-cartesian-frame)). A form depends on the orientation of the
 group and is asked of a setting; whether the group allows a property at all does not, and is asked
-of the key. The tensors of a space group are those of its point group, since a translation changes
-no component of a tensor ([Groups with translations, "The point group as a
-map"](groups-with-translations.md#the-point-group-as-a-map)).
+of the key. A symbol such as `31m` names its setting only where it is read as a setting; read as a
+key it is `3m`, with the standard setting `3m1` and another form ([Settings, "A symbol that tells an
+orientation"](settings.md#a-symbol-that-tells-an-orientation)). The tensors of a space group are
+those of its point group, since a translation changes no component of a tensor ([Groups with
+translations, "The point group as a map"](groups-with-translations.md#the-point-group-as-a-map)).
 
 Which group it is depends on the magnetic order of the crystal:
 

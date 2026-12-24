@@ -35,6 +35,8 @@ errors change.
   form of the setting, turned (`Tensor::rotated`). In a slightly tilted frame the form of the turned
   group has large factors, so that rounded values of its independent components lose the others; the
   documentation of `TensorForm::basis` and `CartesianGroup::tensor_form` says so.
+- The guide says that a symbol read as a key keeps no orientation: `31m` is the class `3m`, whose
+  standard setting is `3m1`, with other tensor forms; read as a setting it keeps it.
 
 ### Fixed
 

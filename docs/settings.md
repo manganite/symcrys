@@ -128,6 +128,19 @@ value: two settings compare with `equals()`.
 ````
 `````
 
+### A symbol that tells an orientation
+
+A key names a group without its orientation. The symbol `31m` read as a crystal class is `3m`, and
+the standard setting of that class is `3m1`. A symbol that is to keep its orientation is read as a
+setting, or given to the query. The two settings differ in every result that depends on the axes: in
+`3m1` a mirror plane is normal to a, and so to x; in `31m` one contains a and is normal to y. The
+piezoelectric tensor has four independent components in either, with d_xxy in `3m1` where `31m` has
+d_xxx. The same holds for `312`, `-31m`, `-4m2`, `-62m`, `2mm` and `m2m`, which are read as the
+classes `32`, `-3m`, `-42m`, `-6m2` and `mm2`.
+
+```{example} symbol_with_orientation
+```
+
 ## The text of a setting
 
 A setting is written as its full symbol, followed after a comma by a qualifier exactly where the
