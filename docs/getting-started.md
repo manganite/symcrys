@@ -77,7 +77,7 @@ The entry for browsers, bundlers and CDNs fetches the WebAssembly module next to
 3.4 MB (1.1 MB gzipped), and initialises it by a top-level `await`, so that every function is
 synchronous once the import has resolved; the entry for Node reads it synchronously.
 
-**Browsers.** Chrome and Edge from version 96, Firefox from 92 and Safari from 15.4, on iPhone and
+**Browsers.** Chrome and Edge from version 96, Firefox from 93 and Safari from 16.4, on iPhone and
 iPad as well, have the features of JavaScript and WebAssembly that the package uses. Before
 version 27, Safari has a fault with a top-level `await` ([WebKit bug
 242740](https://bugs.webkit.org/show_bug.cgi?id=242740)): an `import()` of the package that begins

@@ -384,19 +384,14 @@ export interface CartesianOperationDescription {
   readonly hasTimeReversal: boolean;
 }
 
-/** The matrix the native module holds of each `OrthogonalMatrix`, for the functions of other
- * modules; kept beside the private field, as a `static` block that would hand that field out needs
- * newer browsers than the rest of the package. */
-const heldMatrices = new WeakMap<OrthogonalMatrix, HeldOrthogonalMatrix>();
+/** The matrix the native module holds of an `OrthogonalMatrix` (`OrthogonalMatrix` sets it). */
+let heldMatrix: (m: OrthogonalMatrix) => HeldOrthogonalMatrix;
 
 /** The matrix the native module holds of the `OrthogonalMatrix` that a caller passes as `name`
  * to `operation` (`Tensor.rotated`), taken as `unknown`, so that the declarations name no type of
  * the native module: a `TypeError` for a value that is no `OrthogonalMatrix`. */
 export function heldMatrixOf(value: unknown, name: string, operation: string): unknown {
-  const held = heldMatrices.get(instance(value, OrthogonalMatrix, name, operation));
-  // An object made of the prototype without the constructor holds none.
-  if (held === undefined) throw new TypeError(`${operation}: ${name} must be made by the constructor of OrthogonalMatrix`);
-  return held;
+  return heldMatrix(instance(value, OrthogonalMatrix, name, operation));
 }
 
 /**
@@ -422,6 +417,10 @@ export function heldMatrixOf(value: unknown, name: string, operation: string): u
  */
 export class OrthogonalMatrix {
   readonly #held: HeldOrthogonalMatrix;
+
+  static {
+    heldMatrix = (m) => m.#held;
+  }
 
   /**
    * The matrix, by its rows, checked to be orthogonal within a tolerance: every entry of MᵀM − 1 is
@@ -451,7 +450,6 @@ export class OrthogonalMatrix {
             const matrix = Input.of(operation, (w) => w.rows(args[0], 'the matrix', 'numbers'));
             return native.orthogonal_matrix_new(matrix, tolerance, false);
           });
-    heldMatrices.set(this, this.#held);
     Object.freeze(this);
   }
 

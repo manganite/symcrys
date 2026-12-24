@@ -8,9 +8,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ### Changed
 
-- npm: the package runs in Safari from 15.4 on; it needed 16.4. The README and the guide name the
-  browsers it runs in, Chrome and Edge from 96, Firefox from 92 and Safari from 15.4, and the guide
-  shows how an application avoids a fault of Safari before 27 with several imports at once.
+- npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,
+  Firefox from 93 and Safari from 16.4, and the guide shows how an application avoids a fault of
+  Safari before 27 with several imports at once.
 
 ## [0.18.1] - 2026-12-24
 
