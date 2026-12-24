@@ -23,7 +23,7 @@ VERSION: str = tomllib.loads((DOCS.parent / "Cargo.toml").read_text(encoding="ut
 #: The inventories of the references of Python and NumPy, which annotations and pages name, kept in
 #: `_inventories/` so that the site is built offline and the same each time: each of the newest
 #: release when it was taken, Python 3.15 and NumPy 2.5. They are refreshed by downloading
-#: `objects.inv` from the base URL of each into its file (`README.md`, "Development").
+#: `objects.inv` from the base URL of each into its file (`CONTRIBUTING.md`).
 INVENTORIES = {
     "python": ("https://docs.python.org/3.15", str(DOCS / "_inventories" / "python.inv")),
     "numpy": ("https://numpy.org/doc/2.5", str(DOCS / "_inventories" / "numpy.inv")),

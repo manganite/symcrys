@@ -29,7 +29,7 @@ each platform it is published for, built and tested there, and its source distri
 published), run on demand, for a release and on a pull request that changes the Python package, the
 crate (`src/`, `Cargo.toml`, `Cargo.lock`), `crates/MAPPING.md` or `crates/members.txt`, the
 transcriptions of print (`references/`), the Python examples of the guide (`docs/examples/*.py`),
-the licence or the workflow itself. The commands: `README.md`, "Development".
+the licence or the workflow itself. The commands: `CONTRIBUTING.md`.
 
 **CI** runs on every pull request and every push to `main`, and on demand; a newer push cancels the
 run it makes obsolete. `msrv` runs locally only where that toolchain is installed. A pull request is

@@ -511,6 +511,13 @@ impl TensorForm {
     /// See Also
     /// --------
     /// TensorForm.parameters : The independent component of each row.
+    /// Tensor.rotated : A row, as a tensor, in another frame.
+    ///
+    /// Notes
+    /// -----
+    /// In a frame slightly tilted against that of a setting some factors are large, so that rounded
+    /// values of the independent components lose the others. `Tensor.rotated` turns the basis of the
+    /// setting there instead.
     ///
     /// Examples
     /// --------
@@ -548,7 +555,8 @@ impl TensorForm {
     /// z: ``[0, 1, 1]`` is xyy.
     ///
     /// They are the first components, in the order of the list, that do not follow from those
-    /// before them. A printed table may take others for the same form.
+    /// before them. A printed table may take others for the same form. In a frame slightly tilted
+    /// against that of a setting they are nearly dependent (`TensorForm.basis`).
     ///
     /// Returns
     /// -------

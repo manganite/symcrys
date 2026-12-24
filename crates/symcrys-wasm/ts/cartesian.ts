@@ -879,7 +879,8 @@ export class CartesianGroup<
    *
    * A group without time reversal takes a {@link TensorSpec}; one with it a
    * {@link MagneticTensorSpec}, whose time-odd tensor changes sign under an operation combined with
-   * time reversal.
+   * time reversal. For a crystal slightly tilted in the frame, turn the form of its setting instead
+   * ({@link Tensor.rotated}): the one given here has large factors ({@link TensorForm.basis}).
    *
    * @throws TypeError where `spec` is no specification of the kind that the group takes; a
    * `RangeError` for a group of the plane or of a line; a {@link SymcrysError} of the kind

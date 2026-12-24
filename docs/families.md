@@ -89,9 +89,12 @@ also as a minus sign, as a combining overline after its digit, or in LaTeX (`\ba
 also as `′` or `’`; and, for a crystal class or a magnetic point group, the Schoenflies symbol of
 the group. Some names in common use that are not those of ITC are read as well: older short symbols
 of the plane groups (`pmg` for `p2mg`) and `p2` for the frieze group `p211`; the symbol written is
-always that of ITC. The reading never changes the meaning of a symbol: a text that names no group of
-the family is [refused](numbers.md#errors), and no symbol of the catalogue names two groups of one
-family. The spellings that are read are listed in the conventions of the crate,
+always that of ITC. A key holds no orientation: `31m` reads as the crystal class `3m`, whose
+standard setting is `3m1`; read as a setting, a symbol keeps its orientation ([Settings, "A symbol
+that tells an orientation"](settings.md#a-symbol-that-tells-an-orientation)). The reading never
+changes the group that a symbol names: a text that names no group of the family is
+[refused](numbers.md#errors), and no symbol of the catalogue names two groups of one family. The
+spellings that are read are listed in the conventions of the crate,
 ["Symbols"](conventions.md#symbols).
 
 ```{example} reading_keys

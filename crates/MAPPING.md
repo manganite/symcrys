@@ -1479,14 +1479,16 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     The README of each package, as the package holds it, is checked by the tests of the package, by
     the info strings of its fenced blocks: a block `pycon` (Python) or `ts` (TypeScript) is an
     example, run as those of the docstrings or of the declarations; a block `sh` is a command; any
-    other info string is refused. The chapter "Getting started" of the guide shows, beside its
-    example in three languages, how a web application loads the npm package, and the test of that
-    package checks its blocks in TypeScript: a block `ts` is an example, run likewise; a block
-    `{code-block} ts` or `{code-block} tsx` with the path of a file as its caption is a file of an
-    application, which needs the application's dependencies (Vite, its plugins, React) and is not
-    run: the files are compiled together under `strict` against the declarations of the package and
-    declarations of the types they use of those dependencies, which the test declares. A block in
-    TypeScript or JavaScript fenced otherwise is refused.
+    other info string is refused. The README of the repository shows an example in the three
+    languages, a block `rust` (a doctest of the crate), `pycon` and `ts`, each run by the tests of
+    its language. The chapter "Getting started" of the guide shows, beside its example in three
+    languages, how a web application loads the npm package, and the test of that package checks its
+    blocks in TypeScript: a block `ts` is an example, run likewise; a block `{code-block} ts` or
+    `{code-block} tsx` with the path of a file as its caption is a file of an application, which
+    needs the application's dependencies (Vite, its plugins, React) and is not run: the files are
+    compiled together under `strict` against the declarations of the package and declarations of the
+    types they use of those dependencies, which the test declares. A block in TypeScript or
+    JavaScript fenced otherwise is refused.
 20. **The boundary of the npm package.** Data cross the boundary as flat data, in both
     directions in one encoding: their numbers in one `Float64Array`, a number as it is, an integer
     as its `number`, a boolean as 0 or 1, a text as its UTF-16 code units, a list after its

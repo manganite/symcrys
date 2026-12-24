@@ -53,7 +53,10 @@ impl TensorForm {
     /// A row lists the 3ⁿ components of a tensor: 1 at its own independent component, 0 at the
     /// other independent ones, and at each dependent component the factor with which it follows.
     /// There is no row where the tensor vanishes. Under a setting each factor is 0, 1/3, ±1/2, ±1 or
-    /// ±2, as the nearest `f64`; under a caller's group it carries the rounding of the matrices.
+    /// ±2, as the nearest `f64`; under a caller's group it carries the rounding of the matrices, and
+    /// in a frame slightly tilted against that of a setting some factors are large, so that rounded
+    /// values of the independent components lose the others: turn the basis of the setting there
+    /// ([`Tensor::rotated`](crate::Tensor::rotated)).
     #[must_use]
     pub fn basis(&self) -> &[Box<[f64]>] {
         &self.basis
@@ -63,7 +66,8 @@ impl TensorForm {
     /// 1, 2 for x, y, z: `[0, 1, 1]` is xyy.
     ///
     /// They are the first components, in the order of the list, that do not follow from those
-    /// before them. A printed table may take others for the same form.
+    /// before them. A printed table may take others for the same form. In a frame slightly tilted
+    /// against that of a setting they are nearly dependent ([`basis`](Self::basis)).
     #[must_use]
     pub fn parameters(&self) -> &[Box<[u8]>] {
         &self.parameters
@@ -744,12 +748,17 @@ impl CartesianGroup<3, NonMagnetic> {
     ///
     /// A group without time reversal takes a [`TensorSpec`], for a time-even tensor. A component
     /// counts as independent only where it is so by more than the errors of the matrices given
-    /// ([`max_deviation`](Self::max_deviation)).
+    /// ([`max_deviation`](Self::max_deviation)). For a crystal slightly tilted in the frame, turn the
+    /// form of its setting instead ([`Tensor::rotated`](crate::Tensor::rotated)): the one given here
+    /// has large factors ([`TensorForm::basis`]).
     ///
     /// # Errors
     ///
     /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
-    /// which components are independent; give the matrices to more digits.
+    /// which components are independent; give the matrices to more digits. Matrices exact to
+    /// rounding can be refused as well, at some small tilts against a setting: which ones depends on
+    /// the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to some degrees. Turn the
+    /// form of the setting there.
     pub fn tensor_form(&self, spec: TensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || kept_form(self, spec))
     }
@@ -774,12 +783,17 @@ impl CartesianGroup<3, Magnetic> {
     /// A group with time reversal takes a [`MagneticTensorSpec`], whose time-odd tensor changes
     /// sign under an operation combined with time reversal. A component counts as independent only
     /// where it is so by more than the errors of the matrices given
-    /// ([`max_deviation`](Self::max_deviation)).
+    /// ([`max_deviation`](Self::max_deviation)). For a crystal slightly tilted in the frame, turn the
+    /// form of its setting instead ([`Tensor::rotated`](crate::Tensor::rotated)): the one given here
+    /// has large factors ([`TensorForm::basis`]).
     ///
     /// # Errors
     ///
     /// [`Error::FormUnresolved`] where the operations deviate too much from the exact group to tell
-    /// which components are independent; give the matrices to more digits.
+    /// which components are independent; give the matrices to more digits. Matrices exact to
+    /// rounding can be refused as well, at some small tilts against a setting: which ones depends on
+    /// the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to some degrees. Turn the
+    /// form of the setting there.
     pub fn tensor_form(&self, spec: MagneticTensorSpec) -> Result<&TensorForm> {
         crate::error::named("CartesianGroup::tensor_form", || kept_form(self, spec))
     }

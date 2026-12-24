@@ -642,7 +642,8 @@ say how the API is carried over.
   differs; what a chapter rests on is listed in its section "Sources".
 - **Everything shown runs**: examples in rustdoc and in the README are doctests; so are the examples
   of the bindings and of the documentation site, each in its language.
-- **The README is short**: what the crate is, how to add it, one example, how to develop.
+- **The README speaks to users**: what symcrys gives, shown by figures that it computes itself, how
+  to add it, one example, where to read on. How to develop is in `CONTRIBUTING.md`.
 
 ## 8. Versions and changes
 

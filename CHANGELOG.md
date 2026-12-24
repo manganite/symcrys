@@ -8,8 +8,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [0.18.1] - 2026-12-24
 
-The computed results and the API are those of 0.18.0, except that the Python package refuses arrays
-that it read with a loss (below, "Fixed"); the documentation and the messages of two errors change.
+The computed results and the API are those of 0.18.0, except that the Python package refuses numbers
+and arrays that it read with a loss (below, "Fixed"); the documentation and the messages of some
+errors change.
 
 ### Changed
 
@@ -17,6 +18,7 @@ that it read with a loss (below, "Fixed"); the documentation and the messages of
   a reference of its own, that of Python with a page for each class and each method. The Python
   reference and its `objects.inv` for intersphinx are now under
   <https://manganite.github.io/symcrys/python/>; the old pages forward to it.
+- The READMEs show what symcrys gives by figures that it computes itself; the project has a logo.
 - Python: the docstrings have the sections of numpydoc (parameters, returned value, errors, related
   items, notes, examples), and every example says what it shows.
 - npm: the doc comments cite no tables and pages; those of most classes and types link the
@@ -25,6 +27,18 @@ that it read with a loss (below, "Fixed"); the documentation and the messages of
   large a tolerance a measured cell needs: six times its largest deviation from the restrictions of
   the group, in the plane four times; rhombohedral axes and very oblique cells can need more. It
   advised a tolerance above the rounding of the cell parameters, which is too small.
+- The message of `Error::FormUnresolved` (`FormUnresolvedError`, the kind `'FormUnresolved'`) names
+  the way out for a group tilted by a small angle against a setting, where more digits need not help:
+  the form in the frame of the setting, turned.
+- The message of `Error::OrderExceeded` (`OrderExceededError`, the kind `'OrderExceeded'`) says that
+  a space group has at most 192 operations modulo the lattice in its conventional cell, and that in
+  the basis of a supercell it can have more than the 240 accepted.
+- The guide shows how the tensors of a crystal that lies tilted in the laboratory are computed: the
+  form of the setting, turned (`Tensor::rotated`). In a slightly tilted frame the form of the turned
+  group has large factors, so that rounded values of its independent components lose the others; the
+  documentation of `TensorForm::basis` and `CartesianGroup::tensor_form` says so.
+- The guide says that a symbol read as a key keeps no orientation: `31m` is the class `3m`, whose
+  standard setting is `3m1`, with other tensor forms; read as a setting it keeps it.
 
 ### Fixed
 
@@ -162,9 +176,10 @@ that it read with a loss (below, "Fixed"); the documentation and the messages of
     numbers in their text forms, every value with an invariant read through its constructor; an
     error of the crate names the deserialization (`Setting::deserialize`).
 
-  The computed results are checked against all 9006 API pins of symcrys 0.17.0, its predecessor,
-  as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
-  1.88 or later.
+  The computed results are checked against the API pins of symcrys 0.17.0, its predecessor, as a
+  regression test: of the 9006 pins 8861 hold a result that is compared, 133 the Wyckoff position of
+  a face, an edge or a Cartesian direction, which the crate does not answer, and 12 an error.
+  Deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust 1.88 or later.
 
 - A text form of an operation (`SymOp`: `Display` and `FromStr`), read back as the same operation
   in one, two and three dimensions: the coordinates of the image of a point as ITA writes a

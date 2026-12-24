@@ -95,6 +95,10 @@
 //!   that refer to a setting ([`WyckoffDistance`], [`SymbolPosition`]) are written only; [`Error`]
 //!   is not serialised.
 
+#![doc(
+    html_logo_url = "https://manganite.github.io/symcrys/_static/favicon.svg",
+    html_favicon_url = "https://manganite.github.io/symcrys/_static/favicon.svg"
+)]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 

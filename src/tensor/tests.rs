@@ -6,7 +6,7 @@
 use super::spec::MagneticTensorSpec;
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
-use crate::math::Matrix;
+use crate::math::{Matrix, Vector};
 
 fn specs() -> Vec<TensorSpec> {
     let mut out = Vec::new();
@@ -437,6 +437,175 @@ fn a_turned_frame_gives_the_turned_forms() {
                             .sum();
                         assert!((x - combination).abs() < within, "{class:?} {spec:?} {c}");
                     }
+                }
+            }
+        }
+    }
+}
+
+/// The operations of the standard setting of a class turned by the rotation by `angle` in radians
+/// about the Cartesian direction `axis`, as a caller computes them in double precision, and the
+/// rotation, whose columns are the axes of the setting in the turned frame.
+fn tilted(
+    class: CrystalClass,
+    axis: [f64; 3],
+    angle: f64,
+) -> (
+    crate::cartesian::CartesianGroup<3>,
+    crate::cartesian::OrthogonalMatrix<3>,
+) {
+    use crate::cartesian::{CartesianGroup, CartesianOp, OrthogonalMatrix};
+    let (s, c) = angle.sin_cos();
+    let [x, y, z] = *Vector::new(axis).normalised().unwrap().components();
+    // c·1 + s·[n]× + (1 − c)·n·nᵀ for the unit vector n.
+    let t = 1.0 - c;
+    let q = Matrix::new([
+        [c + t * x * x, t * x * y - s * z, t * x * z + s * y],
+        [t * x * y + s * z, c + t * y * y, t * y * z - s * x],
+        [t * x * z - s * y, t * y * z + s * x, c + t * z * z],
+    ]);
+    let ops: Vec<CartesianOp<3>> = class
+        .standard_setting()
+        .cartesian_operations()
+        .iter()
+        .map(|o| {
+            let m = q.checked_mul(o.matrix()).unwrap();
+            let m = m.checked_mul(&q.transpose()).unwrap();
+            CartesianOp::new(m, o.time_reversal()).unwrap()
+        })
+        .collect();
+    (
+        CartesianGroup::new(&ops).unwrap(),
+        OrthogonalMatrix::new(q).unwrap(),
+    )
+}
+
+/// The basis tensors of the form of the standard setting of a class, turned.
+fn turned_basis(
+    class: CrystalClass,
+    spec: TensorSpec,
+    turn: &crate::cartesian::OrthogonalMatrix<3>,
+) -> Vec<Tensor<3>> {
+    let form = class.standard_setting().tensor_form(spec);
+    form.basis()
+        .iter()
+        .map(|row| {
+            let tensor = Tensor::<3>::new(spec, row.clone()).unwrap();
+            tensor.rotated(turn).unwrap()
+        })
+        .collect()
+}
+
+/// The components independent in a frame tilted by a small angle are nearly dependent, and the
+/// others follow from them by large factors; the space of the form is that of the setting, turned,
+/// all the same. The distance of a turned basis tensor from the span of the basis is measured with
+/// an orthonormal basis, not by the values at the parameters, whose errors the factors multiply. It
+/// is bounded by the rounding of the operations, u = 2⁻⁵³, times the largest factor, here 4 times
+/// that, and by the entries set to a value within 10⁻¹² (`docs/conventions.md`, "Bounds").
+#[test]
+fn a_frame_tilted_by_a_small_angle_has_the_space_of_the_setting_turned() {
+    let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
+    // `v` without its part in the span of the orthonormal rows, in two passes.
+    let outside = |v: &[f64], rows: &[Vec<f64>]| -> Vec<f64> {
+        let mut v = v.to_vec();
+        for row in rows.iter().chain(rows) {
+            let part = dot(&v, row);
+            v.iter_mut().zip(row).for_each(|(x, y)| *x -= part * y);
+        }
+        v
+    };
+    let specs = [
+        TensorProperty::Pyroelectric.spec(),
+        TensorProperty::Gyrotropic.spec(),
+        TensorProperty::Piezoelectric.spec(),
+        TensorSpec::new(
+            TensorRank::Four,
+            TensorKind::Polar,
+            IntrinsicSymmetry::SymmetricPairsExchangeable,
+        )
+        .unwrap(),
+    ];
+    // Tilts about the coordinate axes, at angles outside the windows in which a form is refused
+    // there. About other axes there are windows at larger angles too (the next test).
+    let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let angles = [3e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 3.5e-3, 1e-2, 0.03];
+    let mut largest = 0.0_f64;
+    for &class in CrystalClass::ALL {
+        for (axis, angle) in axes
+            .iter()
+            .flat_map(|&axis| angles.map(|angle| (axis, angle)))
+        {
+            let (group, turn) = tilted(class, axis, angle);
+            for spec in specs {
+                let what = format!("{class} {spec:?} about {axis:?} by {angle}");
+                let form = group.tensor_form(spec).unwrap();
+                let turned = turned_basis(class, spec, &turn);
+                assert_eq!(form.basis().len(), turned.len(), "{what}");
+                let factor = form.basis().iter().flatten();
+                let factor = factor.fold(1.0_f64, |most, x| most.max(x.abs()));
+                largest = largest.max(factor);
+                let mut rows: Vec<Vec<f64>> = Vec::new();
+                for row in form.basis() {
+                    let rest = outside(row, &rows);
+                    let norm = dot(&rest, &rest).sqrt();
+                    rows.push(rest.iter().map(|x| x / norm).collect());
+                }
+                for tensor in turned {
+                    let t = tensor.components();
+                    let rest = outside(t, &rows);
+                    let distance = (dot(&rest, &rest) / dot(t, t)).sqrt();
+                    let bound = 1e-11 + 2.0 * f64::EPSILON * factor;
+                    assert!(distance < bound, "{what}: {distance:e}, factor {factor:e}");
+                }
+            }
+        }
+    }
+    assert!(
+        largest > 1e7,
+        "the frames are among those with large factors"
+    );
+}
+
+/// Operations exact to rounding, tilted so that a component that the tilt makes independent is so by
+/// about the threshold, 9·10⁻⁹ at rank 3, are refused, and more digits do not help: `4mm` about y at
+/// 10⁻⁸ rad, `222` about [110], where it grows with a higher power of the angle, at 2.8·10⁻³ rad.
+/// The form of the setting, turned, is the way out that the message names: its tensors are invariant
+/// under the operations.
+#[test]
+fn a_tilt_at_the_threshold_is_refused_and_the_form_of_the_setting_turned_is_the_way_out() {
+    use crate::error::Error;
+    let spec = TensorProperty::Piezoelectric.spec();
+    // d_xxz, d_zxx and d_zzz (ITC Vol. D § 1.1.4.10.4), in every frame three.
+    for angle in [1e-9, 3e-8] {
+        let (group, _) = tilted(CrystalClass::_4Mm, [0.0, 1.0, 0.0], angle);
+        assert_eq!(group.tensor_form(spec).unwrap().basis().len(), 3, "{angle}");
+    }
+    // d_xyz, d_yxz and d_zxy of 222, three as well.
+    for (class, axis, angle) in [
+        // The middle of the angles refused, 9.4·10⁻⁹ to 1.01·10⁻⁸.
+        (CrystalClass::_4Mm, [0.0, 1.0, 0.0], 9.7e-9),
+        (CrystalClass::_222, [1.0, 1.0, 0.0], 2.8e-3),
+    ] {
+        let (group, turn) = tilted(class, axis, angle);
+        let refused = group.tensor_form(spec).unwrap_err();
+        assert!(
+            matches!(refused, Error::FormUnresolved { dimension: 3, .. }),
+            "{refused:?}"
+        );
+        assert!(
+            refused
+                .to_string()
+                .contains("take the form in the frame of the setting and turn its tensors"),
+            "{refused}"
+        );
+        let turned = turned_basis(class, spec, &turn);
+        assert_eq!(turned.len(), 3);
+        for tensor in turned {
+            for op in group.operations() {
+                let r = crate::cartesian::OrthogonalMatrix::new(*op.matrix()).unwrap();
+                let image = tensor.rotated(&r).unwrap();
+                for (x, y) in image.components().iter().zip(tensor.components()) {
+                    assert!((x - y).abs() < 1e-14, "{x} {y}");
                 }
             }
         }

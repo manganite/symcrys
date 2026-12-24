@@ -84,7 +84,8 @@ impl<const N: usize> AffineGroup<N> {
     /// # Errors
     ///
     /// [`Error::OrderExceeded`] for a group of more than 240 elements ([`CALLER_GROUP_ORDER`]): an
-    /// infinite group, as `x+y,y` generates it, or a translation with a large denominator;
+    /// infinite group, as `x+y,y` generates it, a translation with a large denominator, or a group
+    /// of high order in the basis of a supercell;
     /// [`Error::Overflow`] where an entry of a product does not fit.
     pub fn new(operations: &[AffineOp<N>]) -> Result<Self> {
         crate::error::named("AffineGroup::new", || {
@@ -356,6 +357,39 @@ mod tests {
         let shear = op([[1, 1], [0, 1]], [(0, 1), (0, 1)]);
         assert_eq!(
             AffineGroup::new(&[shear]).map(|_| ()),
+            Err(Error::OrderExceeded {
+                operation: "AffineGroup::new",
+                bound: CALLER_GROUP_ORDER
+            })
+        );
+    }
+
+    #[test]
+    fn a_space_group_fits_in_its_conventional_cell_but_not_in_every_supercell() {
+        // The 48 operations of m-3m with the translations of a lattice cF, 4 modulo the
+        // conventional cell, make the 192 of Fm-3m, the most of a space group. With 1/2 along x
+        // the images under the threefold axes give 1/2 along y and z: 8 translations and 8 · 48 =
+        // 384 operations, those of Pm-3m in the cell of twice the edges.
+        use crate::catalogue::CrystalClass;
+        let with = |centring: &[[(i64, i64); 3]]| {
+            let point = CrystalClass::MBar3M.standard_setting().operations();
+            let linear = point.iter().map(|o| (*o.linear_part(), [(0, 1); 3]));
+            let translations = centring.iter().map(|&t| (Matrix::identity(), t));
+            let list: Vec<AffineOp<3>> = linear
+                .chain(translations)
+                .map(|(w, t)| {
+                    let t = Vector::new(t.map(|(n, d)| Rational::new(n, d).unwrap()));
+                    AffineOp::new(w, t, NonMagnetic).unwrap()
+                })
+                .collect();
+            AffineGroup::new(&list).map(|group| group.reduced_operations().len())
+        };
+        assert_eq!(
+            with(&[[(0, 1), (1, 2), (1, 2)], [(1, 2), (0, 1), (1, 2)]]),
+            Ok(192)
+        );
+        assert_eq!(
+            with(&[[(1, 2), (0, 1), (0, 1)]]),
             Err(Error::OrderExceeded {
                 operation: "AffineGroup::new",
                 bound: CALLER_GROUP_ORDER
