@@ -8,8 +8,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [0.18.1] - 2026-12-24
 
-The computed results and the API are those of 0.18.0; the documentation and the messages of some
-errors change.
+The computed results and the API are those of 0.18.0, except that the Python package refuses masked
+entries, and the times and durations of NumPy also in the units in which it read them as numbers;
+the documentation and the messages of some errors change.
 
 ### Changed
 
@@ -40,6 +41,13 @@ errors change.
 
 ### Fixed
 
+- Python: an array of NumPy with masked entries (`numpy.ma.MaskedArray`) was read with the values
+  that its mask hides, so that a result could rest on a value marked as missing, such as the
+  multiplicity of a point with a masked coordinate; it is now a `ValueError`. A masked array without
+  masked entries is read as before, and `numpy.ma.masked` as an entry has the same error in place of
+  one about a sequence. Arrays of `datetime64` and `timedelta64` were read as integers in some
+  units, among them nanoseconds; they are now a `TypeError` in every unit, and so is a single
+  `datetime64` as an entry, which was a `ValueError`.
 - Documentation of the crate and the npm package, as of the Python package, among others:
   - the order in which a Cartesian group lists the elements that it generates: each new operation of
     the list followed by the products that it adds (the order itself is unchanged);
