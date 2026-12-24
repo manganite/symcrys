@@ -6,7 +6,9 @@
 //! that are not writeable. The refusals of the boundary, and those of the crate with the operation
 //! named as the caller called it, are [`Refusal`]s, raised as the errors of Python (rule X).
 
-use numpy::{Element, PyArray1, PyArrayMethods};
+use numpy::{
+    Element, PyArray1, PyArrayDescrMethods, PyArrayMethods, PyUntypedArray, PyUntypedArrayMethods,
+};
 use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::{
@@ -14,8 +16,8 @@ use pyo3::prelude::{
 };
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{
-    PyBool, PyBoolMethods, PyBytes, PyDict, PyDictMethods, PyFloat, PyFloatMethods, PyInt,
-    PySequence, PySequenceMethods, PyString, PyStringMethods, PyType, PyTypeMethods,
+    PyBool, PyBoolMethods, PyBytes, PyDict, PyDictMethods, PyFloat, PyFloatMethods, PyInt, PyList,
+    PyListMethods, PySequence, PySequenceMethods, PyString, PyStringMethods, PyType, PyTypeMethods,
 };
 use symcrys::{Matrix, Rational, Vector};
 
@@ -253,22 +255,108 @@ static NUMBER: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 /// `numpy.floating`, imported once: the floating-point scalars of `NumPy`, of every precision.
 static NUMPY_FLOATING: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 
+/// `numpy.timedelta64`, imported once: a duration, which `NumPy` counts among its integers.
+static NUMPY_TIMEDELTA: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+
+/// `numpy.datetime64`, imported once: a time, which has `__array__` as every scalar of `NumPy`.
+static NUMPY_DATETIME: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+
+/// `numpy.asanyarray`, imported once.
+static ASANYARRAY: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
 /// `numpy.asarray`, imported once.
 static ASARRAY: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// Whether `value` is a number of Python or of `NumPy` (`numbers.Number`), of any type.
-pub(crate) fn is_number(value: &Bound<'_, PyAny>) -> Result<bool> {
+/// Whether `value` is of a class registered as a number (`numbers.Number`), `NumPy`'s duration
+/// `numpy.timedelta64` among them.
+fn is_registered_number(value: &Bound<'_, PyAny>) -> Result<bool> {
     Ok(value.is_instance(NUMBER.import(value.py(), "numbers", "Number")?)?)
 }
 
+/// Whether `value` is a number of Python or of `NumPy` (`numbers.Number`), of any type; a duration
+/// (`numpy.timedelta64`) is none.
+pub(crate) fn is_number(value: &Bound<'_, PyAny>) -> Result<bool> {
+    let duration = NUMPY_TIMEDELTA.import(value.py(), "numpy", "timedelta64")?;
+    Ok(is_registered_number(value)? && !value.is_instance(duration)?)
+}
+
 /// Whether `value` is a sequence or an object that `NumPy` reads as an array (`__array__`), not a
-/// text or a number.
+/// text, a number, or a time or duration of `NumPy`.
 pub(crate) fn is_sequence(value: &Bound<'_, PyAny>) -> Result<bool> {
-    if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() || is_number(value)?
+    if value.is_instance_of::<PyString>()
+        || value.is_instance_of::<PyBytes>()
+        || is_registered_number(value)?
+        || value.is_instance(NUMPY_DATETIME.import(value.py(), "numpy", "datetime64")?)?
     {
         return Ok(false);
     }
     Ok(value.cast::<PySequence>().is_ok() || value.hasattr("__array__")?)
+}
+
+/// Refuses the value at `place` where it is an array of `NumPy` with a masked entry
+/// (`numpy.ma.MaskedArray`, the constant `numpy.ma.masked`), which its caller has marked as
+/// missing: a `ValueError`, as the class is taken where no entry is masked. A mask belongs to a
+/// subclass of `numpy.ndarray`, as its attribute `mask`, an array of booleans or, for an array of
+/// records, of records of them; it is read before the array is converted, which drops it.
+fn refuse_masked(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<()> {
+    let Ok(array) = value.cast::<PyUntypedArray>() else {
+        return Ok(());
+    };
+    let Some(mask) = value.getattr_opt("mask")? else {
+        return Ok(());
+    };
+    let Some(bytes) = mask.getattr_opt("tobytes")? else {
+        return Ok(());
+    };
+    if bytes.call0()?.extract::<Vec<u8>>()?.iter().all(|&b| b == 0) {
+        return Ok(());
+    }
+    let masked = if array.ndim() == 0 {
+        "is masked, a missing value: pass a value for it"
+    } else {
+        "has masked entries, which are missing values: pass a value for each"
+    };
+    Err(Refusal::Value(format!(
+        "{}: {place} {masked}",
+        place.operation
+    )))
+}
+
+/// The array that `NumPy` reads in `value` at `place`, an object with `__array__`, as a plain
+/// `numpy.ndarray`; one with a masked entry is refused ([`refuse_masked`]). Every array of a
+/// caller is read here.
+fn array_of<'py>(
+    value: &Bound<'py, PyAny>,
+    place: Place<'_>,
+) -> Result<Bound<'py, PyUntypedArray>> {
+    let py = value.py();
+    let array = ASANYARRAY
+        .import(py, "numpy", "asanyarray")?
+        .call1((value,))?;
+    if let Ok(array) = array.cast_exact::<PyUntypedArray>() {
+        return Ok(array.clone());
+    }
+    refuse_masked(&array, place)?;
+    Ok(ASARRAY
+        .import(py, "numpy", "asarray")?
+        .call1((array,))?
+        .cast_into::<PyUntypedArray>()
+        .map_err(PyErr::from)?)
+}
+
+/// The entries or rows of an array of at least one dimension: as Python reads them (`tolist`), but
+/// those of an array of times or durations as `NumPy` has them (`numpy.datetime64`,
+/// `numpy.timedelta64`), which [`read_entry`] refuses in every unit, where `tolist` gives integers
+/// in some.
+fn listed<'py>(array: &Bound<'py, PyUntypedArray>) -> Result<Bound<'py, PySequence>> {
+    if matches!(array.dtype().kind(), b'M' | b'm') {
+        let items = array.try_iter()?.collect::<pyo3::PyResult<Vec<_>>>()?;
+        return Ok(PyList::new(array.py(), items)?.into_sequence());
+    }
+    Ok(array
+        .call_method0("tolist")?
+        .cast_into::<PySequence>()
+        .map_err(PyErr::from)?)
 }
 
 /// The numbers that an input takes, which its refusal of another type names.
@@ -401,13 +489,14 @@ fn integer_of<'py>(value: &Bound<'py, PyAny>) -> Result<Option<Bound<'py, PyAny>
 }
 
 /// The number `value` at `place`, of the types that the input `takes`: another type is a
-/// `TypeError` that names them, a sequence where a number is asked a `ValueError` (a wrong
-/// shape), an integer or a fraction beyond those the crate holds an overflow (rule N); `bool`
-/// (also `NumPy`'s) is no number. A floating-point scalar of `NumPy` is converted as Python
-/// converts it to a `float` (exactly from `numpy.float32`). A `Fraction` where the input takes
-/// none is of the wrong type, whatever its parts. The parts of a `Fraction`, which a subclass
-/// gives through its own properties, are integers as [`integer_of`] reads them, no boolean; a part
-/// of another type is a `TypeError`, and one beyond the crate an overflow, each naming the part.
+/// `TypeError` that names them, a sequence where a number is asked a `ValueError` (a wrong shape),
+/// a masked entry one that says so ([`refuse_masked`]), an integer or a fraction beyond those the
+/// crate holds an overflow (rule N); `bool` (also `NumPy`'s) is no number. A floating-point scalar
+/// of `NumPy` is converted as Python converts it to a `float` (exactly from `numpy.float32`). A
+/// `Fraction` where the input takes none is of the wrong type, whatever its parts. The parts of a
+/// `Fraction`, which a subclass gives through its own properties, are integers as [`integer_of`]
+/// reads them, no boolean; a part of another type is a `TypeError`, and one beyond the crate an
+/// overflow, each naming the part.
 fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Result<Entry> {
     let py = value.py();
     let wrong_type = || {
@@ -422,6 +511,7 @@ fn read_entry(value: &Bound<'_, PyAny>, place: Place<'_>, takes: Takes) -> Resul
         return Err(wrong_type());
     }
     if is_sequence(value)? {
+        refuse_masked(value, place)?;
         return Err(Refusal::Value(format!(
             "{}: {place} is a sequence or an array, where a number is asked",
             place.operation
@@ -516,16 +606,15 @@ impl Shape {
 
 /// The sequence of an array-like at `place` of the shape `shape`: a sequence, not a text, or an
 /// object that `NumPy` reads as an array (`__array__`: an array, a series of pandas) of the number
-/// of dimensions of the shape, as the nested lists of its entries as Python reads them
-/// (`tolist`), so that the type of each entry decides as in a sequence (decision 8). A number,
-/// and an array of another number of dimensions, is a `ValueError` (a wrong shape); any other
-/// value a `TypeError`.
+/// of dimensions of the shape, as the nested lists of its entries ([`listed`]), so that the type
+/// of each entry decides as in a sequence (decision 8). A number, an array of another number of
+/// dimensions (a wrong shape) and one with a masked entry ([`array_of`]) is a `ValueError`; any
+/// other value a `TypeError`.
 fn sequence<'py>(
     value: &Bound<'py, PyAny>,
     place: Place<'_>,
     shape: Shape,
 ) -> Result<Bound<'py, PySequence>> {
-    let py = value.py();
     let noun = shape.noun();
     if is_number(value)? {
         return Err(Refusal::Value(format!(
@@ -543,9 +632,9 @@ fn sequence<'py>(
     if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() {
         return Err(refused(value));
     }
-    if value.cast::<PySequence>().is_err() && value.hasattr("__array__")? {
-        let array = ASARRAY.import(py, "numpy", "asarray")?.call1((value,))?;
-        let dimensions: usize = array.getattr("ndim")?.extract()?;
+    if value.cast::<PySequence>().is_err() && is_sequence(value)? {
+        let array = array_of(value, place)?;
+        let dimensions = array.ndim();
         if dimensions != shape.dimensions() {
             return Err(Refusal::Value(format!(
                 "{}: {place} is an array of {}, where {noun} has {}",
@@ -554,10 +643,7 @@ fn sequence<'py>(
                 counted(shape.dimensions(), "dimension", "dimensions"),
             )));
         }
-        return Ok(array
-            .call_method0("tolist")?
-            .cast_into::<PySequence>()
-            .map_err(PyErr::from)?);
+        return listed(&array);
     }
     value
         .cast::<PySequence>()
@@ -775,7 +861,8 @@ pub(crate) enum RealArray {
 
 /// The array-like `value` at `place` of `float` (`int` entries allowed) of one or two dimensions:
 /// an array of the number of dimensions it has, a sequence of two where its first entry is a
-/// sequence; an array of another number of dimensions is a `ValueError`.
+/// sequence and no array of 0 dimensions (`numpy.ma.masked`), which is an entry; an array of
+/// another number of dimensions, and one with a masked entry, is a `ValueError`.
 pub(crate) fn real_array(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<RealArray> {
     let rows = |sequence: &Bound<'_, PySequence>| -> Result<RealArray> {
         (0..sequence.len()?)
@@ -800,13 +887,10 @@ pub(crate) fn real_array(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<R
         ))
     };
     if is_sequence(value)? && value.cast::<PySequence>().is_err() {
-        let array = ASARRAY
-            .import(value.py(), "numpy", "asarray")?
-            .call1((value,))?;
-        let dimensions: usize = array.getattr("ndim")?.extract()?;
-        return match dimensions {
-            1 => vector(value),
-            2 => rows(&sequence(value, place, Shape::Matrix)?),
+        let array = array_of(value, place)?;
+        return match array.ndim() {
+            1 => vector(&array),
+            2 => rows(&listed(&array)?),
             n => Err(Refusal::Value(format!(
                 "{}: {place} is an array of {}, where an array of 1 or 2 dimensions is asked",
                 place.operation,
@@ -814,10 +898,14 @@ pub(crate) fn real_array(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<R
             ))),
         };
     }
+    let is_row = |first: &Bound<'_, PyAny>| -> Result<bool> {
+        let scalar = |array: &Bound<'_, PyUntypedArray>| array.ndim() == 0;
+        Ok(is_sequence(first)? && !first.cast::<PyUntypedArray>().is_ok_and(scalar))
+    };
     if let Ok(sequence) = value.cast::<PySequence>()
         && !value.is_instance_of::<PyString>()
         && sequence.len()? > 0
-        && is_sequence(&sequence.get_item(0)?)?
+        && is_row(&sequence.get_item(0)?)?
     {
         return rows(sequence);
     }
@@ -1112,7 +1200,8 @@ pub(crate) fn instances<
 
 /// The entries of the sequence `value` of objects of `class` that a caller passes at `place`, each
 /// as `read` reads it at its place, which refuses an entry of another class: a text or a value that
-/// is no sequence is a `TypeError`.
+/// is no sequence, an array included, is a `TypeError`, and one that is masked, or that has a
+/// masked entry, a `ValueError` ([`refuse_masked`]).
 pub(crate) fn sequence_of<V>(
     value: &Bound<'_, PyAny>,
     place: Place<'_>,
@@ -1129,9 +1218,14 @@ pub(crate) fn sequence_of<V>(
     if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() {
         return Err(refused());
     }
+    refuse_masked(value, place)?;
     let sequence = value.cast::<PySequence>().map_err(|_| refused())?;
     (0..sequence.len()?)
-        .map(|i| read(&sequence.get_item(i)?, place.entry(i)))
+        .map(|i| {
+            let item = sequence.get_item(i)?;
+            refuse_masked(&item, place.entry(i))?;
+            read(&item, place.entry(i))
+        })
         .collect()
 }
 

@@ -416,9 +416,9 @@ class SymcrysError(ValueError):
 
     Notes
     -----
-    A value of a wrong type raises a `TypeError` of Python instead, and one of a wrong shape a plain
-    `ValueError`. `SymcrysError` is a subclass of `ValueError`, so that ``except ValueError``
-    catches the wrong shapes as well.
+    A value of a wrong type raises a `TypeError` of Python instead, and an array of a wrong shape or
+    with masked entries a plain `ValueError`. `SymcrysError` is a subclass of `ValueError`, so that
+    ``except ValueError`` catches these arrays as well.
 
     Guide: <https://manganite.github.io/symcrys/numbers.html#errors>.
 
