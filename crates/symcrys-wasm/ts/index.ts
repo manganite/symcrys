@@ -9,16 +9,18 @@
 import init from '../pkg/symcrys_wasm.js';
 import { initialise } from './tolerances.js';
 
-/** What this entry uses of Node, absent in a browser. */
-interface Node {
+/** What this entry uses of the `process` of Node, which a browser does not have. */
+interface NodeProcess {
   readonly getBuiltinModule?: (name: 'node:fs') => { readFileSync(path: URL): Uint8Array<ArrayBuffer> };
 }
 
-const file = new URL('../pkg/symcrys_wasm_bg.wasm', import.meta.url);
-const node = (globalThis as { readonly process?: Node }).process;
-await init({
-  module_or_path: file.protocol === 'file:' && node?.getBuiltinModule ? node.getBuiltinModule('node:fs').readFileSync(file) : file,
-});
+const node = import.meta.url.startsWith('file:') ? (globalThis as { readonly process?: NodeProcess }).process : undefined;
+// The glue fetches the file by a URL of its own, by which a bundler finds it. The path here is no
+// literal in `new URL`, or a bundler would take it for a second file, or leave it where there is none.
+const path = '../pkg/symcrys_wasm_bg.wasm';
+await init(
+  node?.getBuiltinModule && { module_or_path: node.getBuiltinModule('node:fs').readFileSync(new URL(path, import.meta.url)) },
+);
 initialise();
 
 /**

@@ -79,7 +79,8 @@ synchronous once the import has resolved; the entry for Node reads it synchronou
 **Without a bundler**, an application serves copies of the directories `dist` and `pkg` of the
 package, side by side, and imports `dist/index.js` by its path; `.wasm` files are served as
 `application/wasm`. The same import works in Node, so that tests and tools of the application need no
-other.
+other, where the nearest `package.json` has `"type": "module"`, as that of the package, which can be
+copied beside the two directories.
 
 **Vite 8 or later** needs no configuration, in development, in the build and under vitest in Node
 and jsdom. Vite 7 needs `optimizeDeps.exclude: ['symcrys']`, so that the development server finds
