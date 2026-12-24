@@ -582,7 +582,8 @@ fn a_tilt_at_the_threshold_is_refused_and_the_form_of_the_setting_turned_is_the_
     }
     // d_xyz, d_yxz and d_zxy of 222, three as well.
     for (class, axis, angle) in [
-        (CrystalClass::_4Mm, [0.0, 1.0, 0.0], 1e-8),
+        // The middle of the angles refused, 9.4·10⁻⁹ to 1.01·10⁻⁸.
+        (CrystalClass::_4Mm, [0.0, 1.0, 0.0], 9.7e-9),
         (CrystalClass::_222, [1.0, 1.0, 0.0], 2.8e-3),
     ] {
         let (group, turn) = tilted(class, axis, angle);
