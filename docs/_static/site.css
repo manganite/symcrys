@@ -14,13 +14,32 @@
   display: none;
 }
 
-/* The icon above the name in the menu. */
+/* The icon beside the name in the menu, as in the header of the Python reference. */
+.sidebar-brand {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+  padding-block: 1.5rem 1rem;
+}
+.sidebar-logo-container {
+  flex: none;
+  margin: 0;
+}
 .sidebar-logo {
-  max-width: 4.5rem;
-  margin-inline: 0;
+  width: 2.25rem;
+  margin: 0;
+}
+.sidebar-brand-text {
+  margin: 0;
+  font-size: 1.3rem;
 }
 
 /* A symbol such as `m-3m` in the text of a card is not broken. */
 .sd-card-text code.literal {
   white-space: nowrap;
+}
+
+/* The cards end where the text does. */
+article .sd-container-fluid {
+  padding-inline: 0;
 }

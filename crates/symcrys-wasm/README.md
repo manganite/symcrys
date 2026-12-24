@@ -1,7 +1,7 @@
 ![symcrys: crystallographic symmetry for Rust, Python and TypeScript](https://raw.githubusercontent.com/manganite/symcrys/main/docs/logo/banner.png)
 
-[![CI](https://github.com/manganite/symcrys/actions/workflows/ci.yml/badge.svg)](https://github.com/manganite/symcrys/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/symcrys)](https://www.npmjs.com/package/symcrys)
+[![CI](https://github.com/manganite/symcrys/actions/workflows/ci.yml/badge.svg)](https://github.com/manganite/symcrys/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-manganite.github.io%2Fsymcrys-2f7ed0)](https://manganite.github.io/symcrys/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/manganite/symcrys/blob/main/LICENSE)
 
