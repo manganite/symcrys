@@ -348,3 +348,159 @@ def test_times_and_durations_are_no_numbers_in_any_unit(name: str, unit: str | N
         untyped.Uvw(times[0], 0, 1)
     with pytest.raises(TypeError, match=f"x must be a vector, .*, not numpy.{name}$"):
         CHANGE.point(times[0])
+
+
+class Unit:
+    """A unit of measurement with a scale and powers, as those of Astropy, pint and unyt."""
+
+    def __init__(self, name: str, scale: float = 1.0) -> None:
+        self.name, self.scale = name, scale
+
+    def __pow__(self, n: int) -> Unit:
+        return Unit("" if n == 0 else f"{self.name}{n}", self.scale**n)
+
+    def __eq__(self, other: object) -> bool:
+        # The radian of pint equals the number 1, though it has a name.
+        name = "" if self.name == "rad" else self.name
+        return isinstance(other, Unit) and (name, self.scale) == (other.name, other.scale)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Unknown(Unit):
+    """A unit that a package does not know, which has no powers."""
+
+    def __pow__(self, n: int) -> Unit:
+        raise ValueError(f"{self.name} is unknown")
+
+
+class Quantity(np.ndarray[Any, Any]):
+    """An array with a unit, a subclass of the array of NumPy, as that of Astropy."""
+
+    unit: Any
+
+
+class Length(float):
+    """A single number with a unit, a subclass of `float`, as that of pymatgen."""
+
+    unit: Any
+
+
+def quantity(entries: object, unit: object) -> Any:
+    array = np.array(entries).view(Quantity)
+    array.unit = unit
+    return array
+
+
+def held(entries: object, unit: object) -> Any:
+    """An array with a unit in an object that is none itself, as that of pint."""
+    holder: Any = Holder(np.array(entries))
+    holder.units = unit
+    return holder
+
+
+def length(number: float, unit: object) -> Length:
+    result = Length(number)
+    result.unit = unit
+    return result
+
+
+ADVICE = "pass plain numbers in the unit asked for, for coordinates the ratios to the cell edges"
+NM = Unit("nm")
+
+
+def refused_unit(place: str, unit: str, call: Callable[[], object]) -> None:
+    """That `call` raises the `TypeError` of a value with a unit."""
+    with pytest.raises(TypeError, match="^" + re.escape(f"{place} has a unit ({unit}): {ADVICE}")):
+        call()
+
+
+@pytest.mark.parametrize("make", [quantity, held])
+def test_an_array_with_a_unit_is_refused_by_every_reader(make: Callable[..., Any]) -> None:
+    for name, read in VECTORS:
+        refused_unit(name, "nm", lambda: read(make([0.1, 0, 0.2], NM)))
+        refused_unit(place(name, 0), "nm", lambda: read([make(0.1, NM), 0, 1]))
+        objects = np.empty(3, dtype=object)
+        objects[:] = [0, length(0.1, NM), 1]
+        refused_unit(place(name, 1), "nm", lambda: read(objects))
+    for name, read in MATRICES:
+        operation, argument = name.split(": ")
+        refused_unit(name, "nm", lambda: read(make(ONE, NM)))
+        refused_unit(f"{operation}: row 0 of {argument}", "nm",
+                     lambda: read([make(row, NM) for row in ONE]))
+    for name, read in NUMBERS:
+        refused_unit(name, "deg", lambda: read(make(1, Unit("deg"))))
+        refused_unit(name, "deg", lambda: read(length(1, Unit("deg"))))
+    voigt: Any = Tensor.read_voigt
+    two = [VoigtFactor.Two]
+    refused_unit("Tensor.read_voigt: voigt", "nm",
+                 lambda: voigt(SYMMETRIC, make(range(6), NM), two))
+    refused_unit("Tensor.read_voigt: row 0 of voigt", "nm",
+                 lambda: voigt(SYMMETRIC, [make(range(6), NM)] * 3, two))
+    refused_unit("Setting.symmetry_elements_in: lower", "nm",
+                 lambda: PLANE.symmetry_elements_in(make([0, 0], NM), [1, 1]))
+
+
+def test_a_unit_is_refused_but_for_the_dimensionless_one_without_a_scale() -> None:
+    point = [0.17, 0, 1]
+    for make in (quantity, held):
+        assert len(CLASS.orbit(make(point, Unit("")))) == 4
+        for unit in (Unit("rad"), Unit("%", 0.01), Unit("nm/Å", 10.0), Unit("", 10.0),
+                     Unknown("foo")):
+            refused_unit("Setting.orbit: x", str(unit), lambda: CLASS.orbit(make(point, unit)))
+    assert len(CLASS.orbit([length(0.17, Unit("")), 0, 1])) == 4
+    # The unit of an array that another object holds (xarray), or gives as an array.
+    holder: Any = Holder(np.array(point))
+    holder.data = quantity(point, NM)
+    refused_unit("Setting.orbit: x", "nm", lambda: CLASS.orbit(holder))
+    refused_unit("Setting.orbit: x", "nm", lambda: CLASS.orbit(Holder(quantity(point, NM))))
+    # A unit that is a single value of the class of the array.
+    two = quantity(2.0, None)
+    refused_unit("Setting.orbit: x", "2.0", lambda: CLASS.orbit(quantity(point, two)))
+
+
+def test_another_attribute_unit_is_no_unit() -> None:
+    # A text, a number, a function, and a column or a coordinate of this name.
+    point = [0.17, 0, 1]
+    others: list[Any] = [None, "nm", 7, 0.5, Fraction(1, 2), np.float64(2), np.True_, len, [1, 2],
+                         {"a": 1}, np.ones(3), np.array(5), Holder(np.ones(3)), Quantity, NM.name]
+    for other in others:
+        for make in (quantity, held):
+            assert len(CLASS.orbit(make(point, other))) == 4, other
+    nested: Any = Holder(np.array(point))
+    nested.units = held(5, None)
+    assert len(CLASS.orbit(nested)) == 4
+    column: Any = np.rec.array([(0.17, 1.0)], dtype=[("x", float), ("unit", float)])
+    refused("Setting.orbit: entry 0 of x is a sequence or an array, where a number is asked",
+            lambda: CLASS.orbit(column))
+
+
+def test_an_integer_that_may_be_rounded_is_refused_in_an_object_that_is_no_array() -> None:
+    bound = 2**53
+    message = ("in the array that NumPy makes of the test_arrays.Holder, and may be a rounded "
+               "integer beyond 2**53: pass an array of NumPy, of the type object for exact "
+               "integers")
+    # A table of integers beside floating-point numbers, as pandas gives it to NumPy.
+    table = np.array([[1, 0.5], [bound + 1, 1.0]])
+    assert table[1, 0] == bound  # NumPy has rounded it.
+    change: Any = CoordinateChange.identity(2)
+    for argument, entry in ((Holder(table), "entry 0 of row 1 of g"),
+                            ([[1.0, 0.5], Holder(table[1])], "entry 0 of row 1 of g")):
+        with pytest.raises(symcrys.OverflowError) as raised:
+            change.metric(argument)
+        assert str(raised.value) == (
+            f"CoordinateChange.metric: {entry} is 9007199254740992.0 {message}")
+        assert raised.value.operation == "CoordinateChange.metric"
+    for x in (float(bound), -float(bound), 1e300, np.float32(2.0**60)):
+        with pytest.raises(symcrys.OverflowError, match="entry 1 of x is .* a rounded integer"):
+            change.point(Holder(np.array([0.5, x])))
+        # An array of NumPy is as its caller made it, and so is a list.
+        assert change.point(np.array([0.5, x])).tolist() == [0.5, float(x)]
+        assert change.point([0.5, float(x)]).tolist() == [0.5, float(x)]
+    # Below the bound, and in integers or an array of objects, nothing is rounded.
+    for exact in (np.array([0.5, bound - 1]), np.array([1, bound + 1]),
+                  np.array([Fraction(1, 2), bound + 1], dtype=object)):
+        assert change.point(Holder(exact)).tolist() == exact.tolist()
+    with pytest.raises(symcrys.NotFiniteError):
+        change.point(Holder(np.array([0.5, np.inf])))

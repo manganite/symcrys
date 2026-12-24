@@ -111,6 +111,15 @@ entries as well. A masked array (`numpy.ma.MaskedArray`) is taken where none of 
 masked: a masked entry is a missing value, and an array that has one is a `ValueError`. The times
 and durations of NumPy (`datetime64`, `timedelta64`) are no numbers in any unit, and an array of
 them is a `TypeError`.
+
+An array or a number with a unit (Astropy, pint, unyt) is a `TypeError`, since its unit would be
+lost; one without, such as the ratio of two lengths in the same unit, is taken. Give a parameter as
+the plain number in its unit, such as an angle in degrees, and a coordinate as the ratio to the edge
+of the cell, `x / a` of an array or `float(x / a)` of a single length. In a table with integers and
+floating-point numbers NumPy makes all of them floating-point numbers, which rounds an integer
+beyond 2⁵³; a number that large in a table that is no array of NumPy is therefore an
+`OverflowError`. Its integers stay exact in an array of the type `object`, with pandas
+`table.to_numpy(dtype=object)`.
 ````
 
 ````{tab-item} TypeScript
