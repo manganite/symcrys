@@ -13,8 +13,8 @@ license: MIT
 repository-code: "https://github.com/manganite/symcrys"
 url: "https://manganite.github.io/symcrys/"
 abstract: >-
-  Crystallographic symmetry following the International Tables for Crystallography: point, plane and
-  magnetic groups read from their symbols, with their operations, Wyckoff positions, symmetry
+  Crystallographic symmetry following the International Tables for Crystallography: point groups,
+  magnetic point groups, plane and frieze groups read from their symbols, with their operations, Wyckoff positions, symmetry
   elements, crystal forms and the forms of property tensors. A library in Rust with packages for
   Python and TypeScript.
 keywords:

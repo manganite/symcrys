@@ -149,7 +149,7 @@ fn main() -> Result<(), symcrys::Error> {
 ## Citing
 
 The details for a citation are in [`CITATION.cff`](https://github.com/manganite/symcrys/blob/main/CITATION.cff),
-which GitHub shows under "Cite this repository".
+which GitHub shows under "Cite this repository". Name the version you used.
 
 ## Contributing
 
