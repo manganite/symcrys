@@ -10,6 +10,10 @@
   clip-path: inset(50%);
 }
 
+#symcrys > h1 .headerlink {
+  display: none;
+}
+
 /* The icon above the name in the menu. */
 .sidebar-logo {
   max-width: 4.5rem;

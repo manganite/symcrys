@@ -19,8 +19,8 @@ resolved. Exact fractions are of the class `Rational`. It computes with the Rust
 ### Groups in the plane and in space
 
 <table>
-<tr><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/plane-group.svg" alt="Symmetry elements of p4gm with a flag and its images"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/wyckoff-positions.svg" alt="One point of each Wyckoff position of p6mm with its images"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/crystal-form.svg" alt="The crystal form {321} of m-3m with its 48 faces"></td></tr>
-<tr><td><i>p</i>4<i>gm</i>: symmetry elements and a flag with its images</td><td><i>p</i>6<i>mm</i>: a point of each Wyckoff position</td><td><i>m</i>3̅<i>m</i>: the form {321}, a hexakisoctahedron</td></tr>
+<tr><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/plane-group.svg" alt="Symmetry elements of p4gm with a flag and its images"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/wyckoff-positions.svg" alt="One point of each Wyckoff position of p6mm with its images"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/crystal-form.svg" alt="The crystal form {321} of m-3m with its 48 faces"></td></tr>
+<tr><td><i>p</i>4<i>gm</i>: symmetry elements and a flag with its images, orange where reflected</td><td><i>p</i>6<i>mm</i>: a point of each Wyckoff position</td><td><i>m</i>3̅<i>m</i>: the form {321}, a hexaoctahedron</td></tr>
 </table>
 
 - **Groups by their symbols:** the 32 crystal classes and 122 magnetic point groups, the 10 plane
@@ -32,13 +32,14 @@ resolved. Exact fractions are of the class `Rational`. It computes with the Rust
 - **Symmetry elements** with their place in the cell: the mirror line `x+1/2,-x` and the glide lines
   of `p4gm` that its symbol does not name.
 - **Crystal forms** of the 32 classes with their names, faces and face symmetry.
-- **Settings and changes of coordinates**, exact: integer matrices with rational translations.
+- **Settings and changes of coordinates**, exact, in fractions: other axes, another origin,
+  rhombohedral or hexagonal axes.
 
 ### Magnetic groups and property tensors
 
 <table>
-<tr><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="A magnetic moment and its images under 4/mm'm'"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Lobes of the longitudinal piezoelectric effect of the class 32"></td></tr>
-<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>4/<i>mm</i>′<i>m</i>′: a moment and its images, orange under time reversal</td><td>32 (quartz): longitudinal piezoelectric effect around the threefold axis</td></tr>
+<tr><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="A magnetic moment and its images under 4/mm'm'"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Lobes of the longitudinal piezoelectric effect of the class 32"></td></tr>
+<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>4/<i>mm</i>′<i>m</i>′: a moment and its images, orange under time reversal</td><td>32 (quartz): longitudinal piezoelectric effect around the threefold axis, blue positive, orange negative</td></tr>
 </table>
 
 - **Magnetic point groups:** what a magnetic moment becomes under each operation, with time reversal
@@ -55,7 +56,7 @@ resolved. Exact fractions are of the class `Rational`. It computes with the Rust
   basis of a lattice, and symcrys names the point group, in one and two dimensions also the line or
   plane group, with the way to the standard setting.
 - **Measured cells and distorted crystals** within a tolerance that you choose; a wrong input is an
-  error that says what to do, never a silent answer.
+  error that says what is wrong, never a silent answer.
 
 Not covered so far: symbols, settings and Wyckoff positions of the space, rod and layer groups and
 of magnetic groups with translations. A space group can be given by its operations, which gives its

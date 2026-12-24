@@ -115,7 +115,7 @@ def plane_group() -> None:
             f'<polygon points="{_points([top, tip, low])}" fill="{colour}"/>',
             _circle(foot, 4, colour),
         ]
-    parts += [_axis(place(x), n, 8 if n == 4 else 8.5, np.pi / 4 if n == 4 else np.pi / 2)
+    parts += [_axis(place(x), n, 10 if n == 4 else 8.5, 0.0 if n == 4 else np.pi / 2)
               for n, x in points]
     _write("plane-group", "Symmetry elements of the plane group p4gm and a flag with its images", parts)
 
@@ -123,11 +123,12 @@ def plane_group() -> None:
 def wyckoff_positions() -> None:
     """One point of each Wyckoff position of p6mm with its images in the cell."""
     setting = PlaneGroup("p6mm").standard_setting()
-    a, b = np.array([1.0, 0.0]), np.array([-0.5, np.sqrt(3) / 2])
+    # As ITA draws it: the origin at the upper left, a down and to the left, b to the right.
+    a, b = np.array([-0.5, np.sqrt(3) / 2]), np.array([1.0, 0.0])
 
     def place(x: Array) -> Array:
         p = x[0] * a + x[1] * b
-        return np.array([116 + 176 * p[0], 236 - 176 * p[1]])
+        return np.array([116 + 176 * p[0], 84 + 176 * p[1]])
 
     corners = [place(np.array(x, dtype=float)) for x in ((0, 0), (1, 0), (1, 1), (0, 1))]
     parts = [f'<polygon points="{_points(corners)}" fill="#f3f8fd" stroke="{GREY}"/>']
@@ -195,7 +196,7 @@ def crystal_form() -> None:
         drawn = [160 + 118 * np.array([x @ right, -(x @ up)]) for x in face]
         parts.append(f'<polygon points="{_points(drawn)}" fill="#{red:02x}{green:02x}{blue:02x}" '
                      f'stroke="{NAVY}" stroke-width="1.3" stroke-linejoin="round"/>')
-    _write("crystal-form", "The crystal form {321} of the class m-3m, a hexakisoctahedron", parts)
+    _write("crystal-form", "The crystal form {321} of the class m-3m, a hexaoctahedron", parts)
 
 
 def stereogram() -> None:
@@ -227,7 +228,9 @@ def stereogram() -> None:
         elif abs(axis[2]) < 1e-9:
             for end in (axis, -axis):
                 p = place(end)
-                parts.append(_axis(p, 2, 10, float(np.arctan2(*(p - centre)[::-1]))))
+                # The lens lies along the circle.
+                turn = float(np.arctan2(*(p - centre)[::-1])) + np.pi / 2
+                parts.append(_axis(p, 2, 10, turn))
     for entry in setting.orbit(np.array([0.62, 0.24, 0.62])):
         x = frame @ np.array(entry.image, dtype=float)
         parts.append(_circle(place(x), 5, ORANGE) if x[2] > 0

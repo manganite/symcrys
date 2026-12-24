@@ -62,7 +62,7 @@ A point of each position of `p6mm`. [Groups with translations](groups-with-trans
 :img-top: readme/crystal-form.svg
 :img-alt: The crystal form {321} of m-3m with its 48 faces
 
-The 48 faces of {321} in `m-3m`. [Point groups](point-groups.md)
+The 48 faces of {321} in `m-3m`, a hexaoctahedron. [Point groups](point-groups.md)
 ````
 
 ````{grid-item-card} Point groups
@@ -83,7 +83,7 @@ A moment under `4/mm'm'`, orange where time is reversed. [Magnetic point groups]
 :img-top: readme/tensor.svg
 :img-alt: Lobes of the longitudinal piezoelectric effect of the class 32
 
-The longitudinal piezoelectric effect of quartz around its threefold axis. [Property tensors](tensors.md)
+The longitudinal piezoelectric effect of quartz around its threefold axis, blue positive, orange negative. [Property tensors](tensors.md)
 ````
 
 `````

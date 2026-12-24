@@ -195,8 +195,10 @@ def test_the_examples_of_the_readme_run() -> None:
 def test_the_sessions_of_the_readme_of_the_repository_run() -> None:
     # It shows the example in the three languages; the other two are run by the tests of theirs.
     readme = (WORKSPACE_MANIFEST.parent / "README.md").read_text(encoding="utf-8")
-    sessions = re.findall(r"^```pycon\n(.*?)^```$", readme, re.M | re.S)
-    assert sessions, "the README has an example in Python"
+    blocks = re.findall(r"^```(\w*)\n(.*?)^```$", readme, re.M | re.S)
+    # A block fenced otherwise, such as `python`, would be run by none of the three.
+    assert {info for info, _ in blocks} == {"sh", "pycon", "ts", "rust"}
+    sessions = [text for info, text in blocks if info == "pycon"]
     runner = doctest.DocTestRunner()
     for text in sessions:
         session = doctest.DocTestParser().get_doctest(text, {}, "README.md", None, None)

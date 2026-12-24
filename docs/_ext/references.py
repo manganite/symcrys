@@ -64,8 +64,8 @@ location.replace(page + location.hash);
 </html>
 """
 
-# A link of a page to the published site by its address, or a picture of it: the attribute with its quote, the page and
-# what follows it.
+# A link of a page to the published site by its address, or a picture of it: the attribute with its
+# quote, the page and what follows it.
 _ADDRESSED = re.compile(rf"""(\s(?:href|src)=(["']))({re.escape(ADDRESS)})([^"'#?]*)(?=["'#?])""")
 
 
