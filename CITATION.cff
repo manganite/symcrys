@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "Please cite symcrys with these details where a publication or a lecture rests on it."
+title: "symcrys: crystallographic symmetry for Rust, Python and TypeScript"
+type: software
+authors:
+  - family-names: Lottermoser
+    given-names: Thomas
+    affiliation: "ETH Zurich"
+    orcid: "https://orcid.org/0000-0002-2941-7446"
+version: 0.18.1
+date-released: 2026-12-24
+license: MIT
+repository-code: "https://github.com/manganite/symcrys"
+url: "https://manganite.github.io/symcrys/"
+abstract: >-
+  Crystallographic symmetry following the International Tables for Crystallography: point groups,
+  magnetic point groups, plane and frieze groups read from their symbols, with their operations,
+  Wyckoff positions, symmetry elements, crystal forms and the forms of property tensors. A library
+  in Rust with packages for Python and TypeScript.
+keywords:
+  - crystallography
+  - symmetry
+  - point groups
+  - magnetic point groups
+  - plane groups
+  - Wyckoff positions
+  - tensors

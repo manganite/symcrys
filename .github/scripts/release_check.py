@@ -2,13 +2,14 @@
 
     python3 .github/scripts/release_check.py [--tag vX.Y.Z] [--repository OWNER/NAME] [--notes FILE]
 
-The manifests and the lock files name one version, that of `[workspace.package]` of `Cargo.toml`.
-A release is prepared where `CHANGELOG.md` has a section of that version, and has to be with
-`--tag`: the section has a date and its link, the tag is `v` and the version, and no page that the
-registries and the site show says that the packages are not yet published. With `--repository`,
-the manifests name that repository: npm refuses a package whose manifest names another one than
-the workflow runs in. `--notes` writes the section of the version, or that of `[Unreleased]` where
-no release is prepared. Run by `.github/workflows/release.yml`; needs Python 3.11.
+The manifests, the lock files and `CITATION.cff` name one version, that of `[workspace.package]` of
+`Cargo.toml`. A release is prepared where `CHANGELOG.md` has a section of that version, and has to
+be with `--tag`: the section has a date, that of `CITATION.cff`, and its link, the tag is `v` and
+the version, and no page that the registries and the site show says that the packages are not yet
+published. With `--repository`, the manifests name that repository: npm refuses a package whose
+manifest names another one than the workflow runs in. `--notes` writes the section of the version,
+or that of `[Unreleased]` where no release is prepared. Run by `.github/workflows/release.yml`;
+needs Python 3.11.
 """
 
 import argparse
@@ -46,12 +47,20 @@ def versions() -> dict[str, str]:
         "crates/symcrys-wasm/package-lock.json": lock["version"],
         "crates/symcrys-wasm/package-lock.json, packages": lock["packages"][""]["version"],
         "docs/package-lock.json": site["packages"]["../crates/symcrys-wasm"]["version"],
+        "CITATION.cff": cited("version"),
     }
     for package in tomllib.loads(read("Cargo.lock"))["package"]:
         # The members of the workspace have no source.
         if "source" not in package:
             found[f"Cargo.lock, {package['name']}"] = package["version"]
     return found
+
+
+def cited(key: str) -> str:
+    """The value of a key of `CITATION.cff` at its first level, a word, in quotes or not."""
+    word = rf"^{re.escape(key)}:[ \t]*[\"']?([^\s\"'#]+)[\"']?[ \t]*(?:#.*)?$"
+    found = re.search(word, read("CITATION.cff"), re.M)
+    return found.group(1) if found else "none"
 
 
 def repositories() -> dict[str, str]:
@@ -102,8 +111,11 @@ def main() -> int:
     prepared = arguments.tag is not None or section(changelog, version) is not None
     heading = version if prepared else "Unreleased"
     if prepared:
-        if not re.search(rf"^## \[{re.escape(version)}\] - \d{{4}}-\d\d-\d\d$", changelog, re.M):
+        dated = re.search(rf"^## \[{re.escape(version)}\] - (\d{{4}}-\d\d-\d\d)$", changelog, re.M)
+        if not dated:
             errors.append(f"CHANGELOG.md has no heading '## [{version}] - YYYY-MM-DD'")
+        elif cited("date-released") != dated[1]:
+            errors.append(f"CITATION.cff has the date {cited('date-released')}, not {dated[1]}")
         if not re.search(rf"^\[{re.escape(version)}\]: ", changelog, re.M):
             errors.append(f"CHANGELOG.md has no link of [{version}]")
         for page in PAGES:
@@ -119,7 +131,8 @@ def main() -> int:
     if arguments.notes is not None:
         arguments.notes.write_text(f"{notes}\n", encoding="utf-8")
     state = "ready to be released" if prepared else "no release prepared"
-    print(f"symcrys {version}: the manifests, the lock files and the changelog agree; {state}")
+    agreed = "the manifests, the lock files, the citation and the changelog agree"
+    print(f"symcrys {version}: {agreed}; {state}")
     return 0
 
 
