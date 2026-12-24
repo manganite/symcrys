@@ -1,25 +1,69 @@
-# symcrys
+![symcrys: crystallographic symmetry for Rust, Python and TypeScript](https://raw.githubusercontent.com/manganite/symcrys/main/docs/logo/banner.png)
 
-Crystallographic symmetry in TypeScript and JavaScript, following the _International Tables for
-Crystallography_ (ITC). A group read from its Hermann–Mauguin symbol has its settings, operations
-and symbols; from these the package computes Wyckoff positions, site symmetry and orbits, symmetry
-elements, crystal forms, changes of coordinates and the forms of property tensors. Operations in a
-lattice basis are exact: integer matrices with translations of the class `Rational`. The package
-runs in browsers and in Node as a WebAssembly module with typed declarations, and every function is
-synchronous once the import has resolved.
+[![CI](https://github.com/manganite/symcrys/actions/workflows/ci.yml/badge.svg)](https://github.com/manganite/symcrys/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/symcrys)](https://www.npmjs.com/package/symcrys)
+[![Documentation](https://img.shields.io/badge/docs-manganite.github.io%2Fsymcrys-2f7ed0)](https://manganite.github.io/symcrys/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/manganite/symcrys/blob/main/LICENSE)
 
-The families of groups that symcrys reads from their symbols:
+**Crystallographic symmetry in TypeScript and JavaScript, following the _International Tables for
+Crystallography_: read a group from its symbol, and ask it for its operations, Wyckoff positions,
+symmetry elements, crystal forms and property tensors.** The package runs in browsers and in Node as
+a WebAssembly module with typed declarations, and every function is synchronous once the import has
+resolved. Exact fractions are of the class `Rational`. It computes with the Rust crate
+[symcrys](https://crates.io/crates/symcrys).
 
-- in space, the 32 crystal classes and the 122 magnetic point groups;
-- in the plane, the 10 plane point groups, the 17 plane groups and the 7 frieze groups;
-- in one dimension, the 2 point groups and the 2 space groups.
+### [Documentation: manganite.github.io/symcrys](https://manganite.github.io/symcrys/)
 
-A group can also be given by its operations: a line, plane or space group as an `AffineGroup`, which
-gives its point group and the site symmetry and orbits of points, and a point group of space in any
-orientation as a `CartesianGroup`, which gives the forms of its tensors and the site symmetry and
-orbits of directions. The space, rod and layer groups and the magnetic groups with translations have
-no symbols, settings or Wyckoff positions here, and a space group given by its operations is not
-identified as one of the 230 types.
+## Features
+
+### Groups in the plane and in space
+
+<table>
+<tr><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/plane-group.svg" alt="Symmetry elements of p4gm with a flag and its images"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/wyckoff-positions.svg" alt="One point of each Wyckoff position of p6mm with its images"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/crystal-form.svg" alt="The crystal form {321} of m-3m with its 48 faces"></td></tr>
+<tr><td><i>p</i>4<i>gm</i>: symmetry elements and a flag with its images</td><td><i>p</i>6<i>mm</i>: a point of each Wyckoff position</td><td><i>m</i>3̅<i>m</i>: the form {321}, a hexakisoctahedron</td></tr>
+</table>
+
+- **Groups by their symbols:** the 32 crystal classes and 122 magnetic point groups, the 10 plane
+  point groups, 17 plane groups and 7 frieze groups, and the 2 point groups and 2 space groups of
+  one dimension, each with its settings, operations, generators and symbols.
+- **Wyckoff positions, site symmetry and orbits** of points, directions and faces: letter,
+  multiplicity, site symmetry and coordinates as the International Tables print them, and the
+  distance of a point from each position.
+- **Symmetry elements** with their place in the cell: the mirror line `x+1/2,-x` and the glide lines
+  of `p4gm` that its symbol does not name.
+- **Crystal forms** of the 32 classes with their names, faces and face symmetry.
+- **Settings and changes of coordinates**, exact: integer matrices with rational translations.
+
+### Magnetic groups and property tensors
+
+<table>
+<tr><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="A magnetic moment and its images under 4/mm'm'"></td><td width="33%"><img src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Lobes of the longitudinal piezoelectric effect of the class 32"></td></tr>
+<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>4/<i>mm</i>′<i>m</i>′: a moment and its images, orange under time reversal</td><td>32 (quartz): longitudinal piezoelectric effect around the threefold axis</td></tr>
+</table>
+
+- **Magnetic point groups:** what a magnetic moment becomes under each operation, with time reversal
+  or without, and which moments a point may have.
+- **Property tensors** up to rank 4, polar and axial, even and odd under time reversal: which
+  components vanish, which are independent, and how the others follow. Named properties are the
+  piezoelectric, the magnetoelectric and others.
+- **Tensors with values:** Voigt's notation in both directions, and rotation into the frame of the
+  laboratory.
+
+### Groups of your own
+
+- **From operations to the group:** give Cartesian matrices in any orientation, or operations in the
+  basis of a lattice, and symcrys names the point group, in one and two dimensions also the line or
+  plane group, with the way to the standard setting.
+- **Measured cells and distorted crystals** within a tolerance that you choose; a wrong input is an
+  error that says what to do, never a silent answer.
+
+Not covered so far: symbols, settings and Wyckoff positions of the space, rod and layer groups and
+of magnetic groups with translations. A space group can be given by its operations, which gives its
+point group and the site symmetry and orbits of points; it is not identified as one of the 230
+types.
+
+Each figure is computed by symcrys itself
+([`readme_figures.py`](https://github.com/manganite/symcrys/blob/main/docs/scripts/readme_figures.py)).
 
 ## Installation
 

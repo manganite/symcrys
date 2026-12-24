@@ -21,6 +21,8 @@ const types = new URL(manifest.exports['.'].types, packageDirectory);
 const declarations = new URL('./', types);
 /** The chapter of the guide that shows how a web application loads the package. */
 const chapter = new URL('../../../docs/getting-started.md', import.meta.url);
+/** The README of the repository, which shows one example in the three languages. */
+const repositoryReadme = new URL('../../../README.md', import.meta.url);
 /** A line of an example that states its result. */
 const RESULT = /^(\s*)(.+?);?\s*\/\/ => (.+)$/;
 
@@ -128,12 +130,19 @@ async function chapterBlocks() {
   return chapterFences(await readFile(chapter, 'utf8'));
 }
 
-/** The examples of the README and of the chapter, as `examples` gives those of the
+/** The fenced blocks of the README of the repository, each with what it is; those of the other two
+ * languages are run by the tests of theirs. */
+async function repositoryBlocks() {
+  return chapterFences(await readFile(repositoryReadme, 'utf8'));
+}
+
+/** The examples of the two READMEs and of the chapter, as `examples` gives those of the
  * declarations. */
 async function pageExamples() {
   const found = [];
   for (const [page, blocks] of [
     ['README.md', await readmeBlocks()],
+    ['README.md of the repository', await repositoryBlocks()],
     ['docs/getting-started.md', await chapterBlocks()],
   ]) {
     const shown = blocks.filter((b) => b.kind === 'example');

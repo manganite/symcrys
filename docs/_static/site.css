@@ -1,0 +1,22 @@
+/* The page of the project and the guide, on top of the theme (Furo). */
+
+/* The banner of the start page shows the name; its heading stays for the outline and for readers of
+   the page by voice. */
+#symcrys > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The icon above the name in the menu. */
+.sidebar-logo {
+  max-width: 4.5rem;
+  margin-inline: 0;
+}
+
+/* A symbol such as `m-3m` in the text of a card is not broken. */
+.sd-card-text code.literal {
+  white-space: nowrap;
+}

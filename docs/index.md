@@ -1,7 +1,11 @@
 # symcrys
 
-**Crystallographic symmetry following the _International Tables for Crystallography_,** exact, and
-the same in Rust, Python and TypeScript.
+![symcrys: crystallographic symmetry for Rust, Python and TypeScript](logo/banner.svg)
+
+**Crystallographic symmetry following the _International Tables for Crystallography_:** read a group
+from its symbol, and ask it for its operations, Wyckoff positions, symmetry elements, crystal forms
+and property tensors. Operations in the basis of a lattice are exact, and the results the same in
+Rust, Python and TypeScript.
 
 `````{grid} 1 1 3 3
 :gutter: 3
@@ -36,6 +40,53 @@ symmetry of the direction [110] in `m-3m`.
 ```
 
 ## What it gives
+
+`````{grid} 1 2 3 3
+:gutter: 3
+
+````{grid-item-card} Symmetry elements
+:img-top: readme/plane-group.svg
+:img-alt: Symmetry elements of p4gm with a flag and its images
+
+Of `p4gm`, with a flag and its images, orange where reflected. [Groups with translations](groups-with-translations.md)
+````
+
+````{grid-item-card} Wyckoff positions
+:img-top: readme/wyckoff-positions.svg
+:img-alt: One point of each Wyckoff position of p6mm with its images
+
+A point of each position of `p6mm`. [Groups with translations](groups-with-translations.md)
+````
+
+````{grid-item-card} Crystal forms
+:img-top: readme/crystal-form.svg
+:img-alt: The crystal form {321} of m-3m with its 48 faces
+
+The 48 faces of {321} in `m-3m`. [Point groups](point-groups.md)
+````
+
+````{grid-item-card} Point groups
+:img-top: readme/stereogram.svg
+:img-alt: Stereogram of 4/mmm with the poles of a general direction
+
+The stereogram of `4/mmm` with the poles of a general direction. [Point groups](point-groups.md)
+````
+
+````{grid-item-card} Magnetic groups
+:img-top: readme/magnetic-group.svg
+:img-alt: A magnetic moment and its images under 4/mm'm'
+
+A moment under `4/mm'm'`, orange where time is reversed. [Magnetic point groups](magnetic-point-groups.md)
+````
+
+````{grid-item-card} Property tensors
+:img-top: readme/tensor.svg
+:img-alt: Lobes of the longitudinal piezoelectric effect of the class 32
+
+The longitudinal piezoelectric effect of quartz around its threefold axis. [Property tensors](tensors.md)
+````
+
+`````
 
 - **Groups by their symbols:** the 32 crystal classes and 122 magnetic point groups, the 10 plane
   point groups, 17 plane groups and 7 frieze groups, and the 2 point groups and 2 space groups of one

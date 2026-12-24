@@ -17,7 +17,7 @@ applications do not hold here, except where a file here links to a section of th
 | npm package (`crates/symcrys-wasm`) | `npm ci && npm run build && npm test && npm run typecheck`              |
 | Python package (`crates/symcrys-py`) | `maturin build`, install the wheel, `python -m pytest`                 |
 
-Every gate with its options, the site and the benchmarks: `README.md`, "Development".
+Every gate with its options, the site and the benchmarks: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Rules that always hold
 
@@ -70,7 +70,8 @@ Every gate with its options, the site and the benchmarks: `README.md`, "Developm
 | Conventions with their print anchors                                | `docs/conventions.md`                            |
 | Differences in computed results from symcrys                        | `tests/pins/DEVIATIONS.md`                       |
 | The public API in the bindings, with exclusions and reasons         | `crates/MAPPING.md`                              |
-| The packages: purpose, installation, one example                    | `README.md` of the crate and of each package     |
+| The packages: what they give, with figures, installation, one example | `README.md` of the crate and of each package     |
+| Building and checking; the logo and the figures                     | `CONTRIBUTING.md`; `docs/logo/`, `docs/readme/`  |
 | Changes per version                                                 | `CHANGELOG.md`                                   |
 | Supported versions, reporting a vulnerability                       | `SECURITY.md`                                    |
 | The binding rules of the crate; the process                         | `GUIDE.md`; this file and `docs/process/`        |
