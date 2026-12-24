@@ -306,6 +306,11 @@ pub enum Error {
     },
     /// The errors of the matrices of a group leave open which components of a tensor are
     /// independent. Give the matrices to more digits.
+    ///
+    /// Matrices exact to rounding can be refused as well, at some small tilts against a setting:
+    /// which ones depends on the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to
+    /// some degrees. Take the form of the setting there and turn its tensors
+    /// ([`Tensor::rotated`](crate::Tensor::rotated)).
     FormUnresolved {
         /// The method the caller called, as its path (`CartesianGroup::tensor_form`).
         operation: &'static str,
@@ -759,11 +764,13 @@ impl fmt::Display for Error {
                 f,
                 "the operations generate more than {bound} elements, the largest order of a \
                  group given by a caller (the icosahedral point groups with time reversal have \
-                 240, a space group at most 192 modulo the lattice): they generate an infinite \
-                 group (a rotation of infinite order, a shear), or more translations modulo the \
-                 lattice than the bound (one with a large denominator), or, in floating point, \
-                 copies of one operation whose errors exceed the tolerance; pass the operations of \
-                 a finite group, and, in floating point, a tolerance above their errors"
+                 240, a space group in its conventional cell at most 192 modulo the lattice): they \
+                 generate an infinite group (a rotation of infinite order, a shear), or too many \
+                 translations modulo the lattice (one with a large denominator, or, in the basis \
+                 of a supercell, those of the smaller cell), or, in floating point, copies of one \
+                 operation whose errors exceed the tolerance; pass the operations of a finite \
+                 group, those of a space group in the basis of its conventional cell, and, in \
+                 floating point, a tolerance above their errors"
             ),
             Self::MetricNotKept {
                 index, deviation, ..
@@ -879,7 +886,9 @@ impl fmt::Display for Error {
                 "the tensor form is not resolved: the invariant tensors have the dimension \
                  {dimension}, but the number of components independent beyond the deviation of \
                  the operations from the group made exact is {pivots}; give the operations to \
-                 more digits"
+                 more digits, or, for a group tilted by a small angle against a setting, take \
+                 the form in the frame of the setting and turn its tensors into the frame of the \
+                 operations"
             ),
             Self::NotIntrinsicallySymmetric {
                 component,
@@ -1137,12 +1146,13 @@ mod tests {
                 },
                 "AffineGroup::new: the operations generate more than 240 elements, the largest \
                  order of a group given by a caller (the icosahedral point groups with time \
-                 reversal have 240, a space group at most 192 modulo the lattice): they generate \
-                 an infinite group (a rotation of infinite order, a shear), or more translations \
-                 modulo the lattice than the bound (one with a large denominator), or, in floating \
-                 point, copies of one operation whose errors exceed the tolerance; pass the \
-                 operations of a finite group, and, in floating point, a tolerance above their \
-                 errors",
+                 reversal have 240, a space group in its conventional cell at most 192 modulo the \
+                 lattice): they generate an infinite group (a rotation of infinite order, a \
+                 shear), or too many translations modulo the lattice (one with a large \
+                 denominator, or, in the basis of a supercell, those of the smaller cell), or, in \
+                 floating point, copies of one operation whose errors exceed the tolerance; pass \
+                 the operations of a finite group, those of a space group in the basis of its \
+                 conventional cell, and, in floating point, a tolerance above their errors",
             ),
             (
                 Error::MetricNotKept {
@@ -1356,7 +1366,9 @@ mod tests {
                 "CartesianGroup::tensor_form: the tensor form is not resolved: the invariant \
                  tensors have the dimension 2, but the number of components independent beyond the \
                  deviation of the operations from the group made exact is 3; give the operations \
-                 to more digits",
+                 to more digits, or, for a group tilted by a small angle against a setting, \
+                 take the form in the frame of the setting and turn its tensors into the frame of \
+                 the operations",
             ),
             (
                 Error::NotIntrinsicallySymmetric {

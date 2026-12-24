@@ -28,7 +28,8 @@ pub const FIRST_POINT: &str = "The site-symmetry operations of a Wyckoff positio
 /// The entry of `tests/pins/DEVIATIONS.md` by which the Wyckoff positions of a point group, `got`,
 /// differ from the pinned ones: [`ORIGIN`] where the list ends with the origin `o`, multiplicity
 /// 1 at 0,0,0, beyond the pinned ones; [`FIRST_POINT`] where it does not and the site-symmetry
-/// operations of a position differ, as many; none where anything else differs.
+/// operations of a position differ, as many; none where anything else differs. That they are the
+/// operations that fix the position is checked in `tests/wyckoff_site_symmetry_audit.rs`.
 pub fn point_positions(got: &Value, pinned: &Value) -> Option<&'static str> {
     let listed = |v: &Value| v.as_array().cloned().unwrap_or_else(|| vec![v.clone()]);
     let (mut got, pinned) = (listed(got), listed(pinned));

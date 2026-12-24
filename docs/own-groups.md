@@ -301,8 +301,11 @@ dimensions it throws a `RangeError`.
 ## What is refused of a list
 
 A list is refused as a group where its operations generate more than 240 modulo the lattice, more
-than any space group has (the conventions, ["Bounds"](conventions.md#bounds)): where they generate
-infinitely many, as the shear x+y,y does, or translations by a very small part of a basis vector. A
+than any space group has in its conventional cell, 192 at most (the conventions,
+["Bounds"](conventions.md#bounds)): where they generate infinitely many, as the shear x+y,y does, or
+translations by a very small part of a basis vector. In the basis of a supercell a space group has
+more operations, since the translations of the smaller cell count too: Pm3̄m in a cell of twice the
+edges has 8 · 48 = 384 and is refused. Its operations are then given in the conventional cell. A
 group is refused as a plane group where no matrix P of the kind above leads to its basis: −x,−y and
 y,x are operations of c2mm in a primitive basis, of which the point group is found and the plane
 group is not. In the centred cell, with the centring translation in the list, it is.

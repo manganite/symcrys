@@ -17,6 +17,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         "selecting_a_setting",
         env!("CARGO_BIN_EXE_selecting_a_setting"),
     ),
+    (
+        "symbol_with_orientation",
+        env!("CARGO_BIN_EXE_symbol_with_orientation"),
+    ),
     ("setting_change", env!("CARGO_BIN_EXE_setting_change")),
     ("setting_refusals", env!("CARGO_BIN_EXE_setting_refusals")),
     ("setting_text", env!("CARGO_BIN_EXE_setting_text")),
@@ -252,6 +256,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         "stiffness_along_a_direction",
         env!("CARGO_BIN_EXE_stiffness_along_a_direction"),
     ),
+    ("tilted_crystal", env!("CARGO_BIN_EXE_tilted_crystal")),
     // The chapter "Groups of your own".
     (
         "general_position_of_a_list",

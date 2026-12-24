@@ -86,7 +86,8 @@ where
 /// ------
 /// OrderExceededError
 ///     For a group of more than 240 elements modulo the lattice: an infinite group, as ``x+y,y``
-///     generates it, or one with a translation of a large denominator.
+///     generates it, one with a translation of a large denominator, or a space group of high order
+///     in the basis of a supercell; in its conventional cell a space group has 192 at most.
 /// OverflowError
 ///     Where an entry of a product does not fit.
 /// ValueError
