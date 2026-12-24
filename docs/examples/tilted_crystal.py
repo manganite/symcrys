@@ -39,7 +39,7 @@ key = None if found is None else found.key()
 if found is None or not isinstance(key, CrystalClass):
     raise AssertionError("the group is a crystal class")
 orientation = OrthogonalMatrix(found.orientation())
-rows = key.standard_setting().tensor_form(spec).basis()
+rows = np.array(key.standard_setting().tensor_form(spec).basis())
 basis = np.array([Tensor(spec, row).rotated(orientation).components() for row in rows])
 values = [round(float(laboratory @ row / (row @ row)), 3) for row in basis]
 print(f"form of {key}, turned: values {' '.join(f'{x:.3f}' for x in values)}")
