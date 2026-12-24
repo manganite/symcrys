@@ -39,7 +39,8 @@ The package is an ES module for browsers, bundlers and Node 22.12 or later:
 npm install symcrys
 ```
 
-How a web application loads it: [below](#the-npm-package-in-a-web-application).
+The browsers it runs in and how a web application loads it:
+[below](#the-npm-package-in-a-web-application).
 ````
 `````
 
@@ -76,6 +77,14 @@ The entry for browsers, bundlers and CDNs fetches the WebAssembly module next to
 3.4 MB (1.1 MB gzipped), and initialises it by a top-level `await`, so that every function is
 synchronous once the import has resolved; the entry for Node reads it synchronously.
 
+**Browsers.** Chrome and Edge from version 96, Firefox from 92 and Safari from 15.4, on iPhone and
+iPad as well, have the features of JavaScript and WebAssembly that the package uses. Before
+version 27, Safari has a fault with a top-level `await` ([WebKit bug
+242740](https://bugs.webkit.org/show_bug.cgi?id=242740)): an `import()` of the package that begins
+while another is still loading it resolves too early, and its first call fails. An application that
+imports the package dynamically therefore does so once, as below; static imports from one entry are
+not affected.
+
 **Vite 8 or later** needs no configuration, in development, in the build and under vitest in Node
 and jsdom. Vite 7 needs `optimizeDeps.exclude: ['symcrys']`, so that the development server finds
 the `.wasm` file next to the module; Vite 6 needs `build.target: 'es2022'` as well, for the
@@ -107,20 +116,26 @@ export default defineConfig({
 **The first render.** The top-level `await` holds every module that imports the package
 statically until the module is loaded and initialised, the entry of an application included, so
 that its interface waits for the module. An application that shows its interface first imports
-the package dynamically, in a function it calls once the interface has rendered:
+the package dynamically, in a function it calls once the interface has rendered, and keeps the one
+import for every later call:
 
 ```ts
+let symcrys: Promise<typeof import('symcrys')> | undefined;
+
 // Called after the first render; the package loads while the interface is shown.
 async function order(symbol: string): Promise<number> {
-  const { CrystalClass } = await import('symcrys');
+  symcrys ??= import('symcrys');
+  const { CrystalClass } = await symcrys;
   return CrystalClass.of(symbol).order();
 }
 
 await order('4/mmm'); // => 16
 ```
 
-In React, the components that use the package are loaded by `lazy`, and only they import it.
-`lazy` takes a module whose default export is the component:
+In React, the components that use the package are loaded by `lazy`, and only they import it. Where
+several of them can load at the same time, each waits for the one import first, as in
+`lazy(() => load().then(() => import('./Order')))` with a function `load` that keeps the import as
+above. `lazy` takes a module whose default export is the component:
 
 ```{code-block} tsx
 :caption: src/Order.tsx

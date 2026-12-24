@@ -2,9 +2,10 @@
 // packed tarball installed into an empty project (`scripts/test-package.sh`).
 
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import ts from 'typescript';
 import * as symcrys from 'symcrys';
 import { version } from 'symcrys';
 import manifest from 'symcrys/package.json' with { type: 'json' };
@@ -29,6 +30,26 @@ test('bundlers keep the initialisation of the module', () => {
   // The web entry initialises the module as a side effect of its import; a bundler told that the
   // package, or that entry, has none would drop it.
   assert.ok([undefined, true].includes(manifest.sideEffects), 'no `sideEffects` in package.json');
+});
+
+test('the modules keep to the syntax of the browsers that the README names', async () => {
+  // The two parts of ES2022 and before that Safari has from 16.4 on only, where the rest of what the
+  // package uses runs from 15.4: a `static` block of a class, and a look behind in a regular
+  // expression. The compiler lowers neither for the target of the package.
+  const directory = new URL('./', import.meta.resolve('symcrys/package.json'));
+  const layer = (await readdir(new URL('dist/', directory))).filter((n) => n.endsWith('.js'));
+  assert.ok(layer.length > 0, 'the modules of `dist/`');
+  const found = [];
+  for (const name of [...layer.map((n) => `dist/${n}`), 'pkg/symcrys_wasm.js']) {
+    const source = ts.createSourceFile(name, await readFile(new URL(name, directory), 'utf8'), ts.ScriptTarget.ES2022);
+    const visit = (node) => {
+      if (ts.isClassStaticBlockDeclaration(node)) found.push(`${name}: a static block`);
+      if (ts.isRegularExpressionLiteral(node) && /\(\?<[=!]/.test(node.text)) found.push(`${name}: ${node.text}`);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  assert.deepEqual(found, []);
 });
 
 test('the module stays within its budget of size', async () => {
