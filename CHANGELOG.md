@@ -8,9 +8,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [0.18.1] - 2026-12-24
 
-The computed results and the API are those of 0.18.0, except that the Python package refuses masked
-entries, and the times and durations of NumPy also in the units in which it read them as numbers;
-the documentation and the messages of some errors change.
+The computed results and the API are those of 0.18.0, except that the Python package refuses numbers
+and arrays that it read with a loss (below, "Fixed"); the documentation and the messages of some
+errors change.
 
 ### Changed
 
@@ -49,6 +49,11 @@ the documentation and the messages of some errors change.
   one about a sequence. Arrays of `datetime64` and `timedelta64` were read as integers in some
   units, among them nanoseconds; they are now a `TypeError` in every unit, and so is a single
   `datetime64` as an entry, which was a `ValueError`.
+- Python: an array with a unit (Astropy, pint, unyt) was read without it, so that a length counted
+  as a coordinate; every value with a unit is now a `TypeError`, but for a dimensionless one, such
+  as the ratio of two lengths in the same unit. An integer beyond 2⁵³ in a table or series of
+  another package (pandas, polars) was read rounded where NumPy makes floating-point numbers of it;
+  a floating-point number that large there, whatever it was, is now an `OverflowError`.
 - Documentation of the crate and the npm package, as of the Python package, among others:
   - the order in which a Cartesian group lists the elements that it generates: each new operation of
     the list followed by the products that it adds (the order itself is unchanged);

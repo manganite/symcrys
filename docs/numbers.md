@@ -111,6 +111,20 @@ entries as well. A masked array (`numpy.ma.MaskedArray`) is taken where none of 
 masked: a masked entry is a missing value, and an array that has one is a `ValueError`. The times
 and durations of NumPy (`datetime64`, `timedelta64`) are no numbers in any unit, and an array of
 them is a `TypeError`.
+
+An array or a number with a unit (Astropy, pint, unyt) is a `TypeError`, since its unit would be
+lost; one without, such as the ratio of two lengths in the same unit, is taken. Give a parameter as
+the plain number in its unit, such as an angle in degrees, and a coordinate as the ratio to the edge
+of the cell, both in the same unit: `x / a` of an array or `float(x / a)` of a single length. A unit
+that is only a text, as in the attributes of xarray and netCDF, or that another package has dropped
+before, as pandas does in a series of an Astropy quantity, is not seen.
+
+Of the integers and floating-point numbers of a table NumPy makes floating-point numbers alone,
+which rounds an integer beyond 2⁵³. A floating-point number that large in an object that is no array
+of NumPy, such as a table or series of pandas, is therefore an `OverflowError`, whether it was an
+integer or not. An array of NumPy is read as it is: with pandas `table.to_numpy()` gives the
+numbers, rounded where they are. Where all of them are integers or fractions, they stay exact in
+`table.to_numpy(dtype=object)` of pandas and in the list `table.rows()` of polars.
 ````
 
 ````{tab-item} TypeScript

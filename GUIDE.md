@@ -532,10 +532,12 @@ say how the API is carried over.
   a part reaches 2⁶³, and an immutable `Rational` (numerator and denominator, written `1/2`) in
   TypeScript. Matrices and vectors are NumPy arrays in Python (`int64` for integers, `float64` for
   floating point, `object` holding `Fraction` for rationals; any array-like of the right shape
-  accepted, except one with masked entries, which are missing values: a `ValueError`; results not
-  writeable) and arrays of `number` or of `Rational` in TypeScript. Where the crate takes exact or
-  floating-point input in one method, `int` and `Fraction` (`Rational`) are exact and `float`
-  (`number`) is floating point. Floating point is refused or rounded as the crate does it.
+  accepted, except one with masked entries, which are missing values: a `ValueError`, one with a
+  unit, which would be lost: a `TypeError`, and an object that is no array of NumPy with numbers of
+  2⁵³ or more, which NumPy may have rounded: an overflow; results not writeable) and arrays of
+  `number` or of `Rational` in TypeScript. Where the crate takes exact or floating-point input in
+  one method, `int` and `Fraction` (`Rational`) are exact and `float` (`number`) is floating point.
+  Floating point is refused or rounded as the crate does it.
 - **Errors** are those of the language. A value of the wrong type is a `TypeError`; one of the
   wrong shape, length or dimension a `ValueError` in Python and a `RangeError` in TypeScript, with
   the text of the binding. A value the crate refuses, or that the binding refuses as an overflow,
