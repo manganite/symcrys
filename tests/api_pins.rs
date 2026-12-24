@@ -417,6 +417,17 @@ fn every_pin_of_a_value_agrees_or_is_listed() {
         .map(|c| c.error + c.agree + c.deviation + c.not_compared)
         .sum();
     assert_eq!(total, pins.len());
+    // The numbers that the head of `DEVIATIONS.md` gives.
+    let compared: usize = counts.values().map(|c| c.agree + c.deviation).sum();
+    let not_compared: usize = counts.values().map(|c| c.not_compared).sum();
+    let errors: usize = counts.values().map(|c| c.error).sum();
+    assert_eq!(
+        (total, compared, not_compared, errors),
+        (9006, 8861, 133, 12)
+    );
+    for number in [total, compared, not_compared, errors] {
+        assert!(recorded.contains(&format!(" {number} ")), "{number}");
+    }
     let exports = |entry: &str| counts.keys().filter(|(e, _)| *e == entry).count();
     assert_eq!(exports("symcrys"), 58);
     assert_eq!(exports("symcrys/magnetic"), 57);

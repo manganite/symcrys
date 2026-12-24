@@ -162,9 +162,10 @@ errors change.
     numbers in their text forms, every value with an invariant read through its constructor; an
     error of the crate names the deserialization (`Setting::deserialize`).
 
-  The computed results are checked against all 9006 API pins of symcrys 0.17.0, its predecessor,
-  as a regression test; deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust
-  1.88 or later.
+  The computed results are checked against the API pins of symcrys 0.17.0, its predecessor, as a
+  regression test: of the 9006 pins 8861 hold a result that is compared, 133 the Wyckoff position of
+  a face, an edge or a Cartesian direction, which the crate does not answer, and 12 an error.
+  Deliberate differences are listed in `tests/pins/DEVIATIONS.md`. Rust 1.88 or later.
 
 - A text form of an operation (`SymOp`: `Display` and `FromStr`), read back as the same operation
   in one, two and three dimensions: the coordinates of the image of a point as ITA writes a
