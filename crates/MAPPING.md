@@ -1439,11 +1439,15 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     asynchronous, or a call before the initialisation an error, where an application that renders
     first imports the package dynamically. The entry for Node, chosen by the condition `node` of
     `exports`, reads the `.wasm` file and initialises it synchronously, without a top-level `await`,
-    so that `require` loads the package as well as `import`. `engines` names Node 22.12, from which
-    `require` loads an ES module; the package sets no `sideEffects`, which would let a bundler drop
-    the initialisation. How an application loads the package (in Vite, in a progressive web app,
-    after its first render) is a section of [the chapter "Getting started" of the
-    guide](../docs/getting-started.md#the-npm-package-in-a-web-application); the limit of the
+    so that `require` loads the package as well as `import`. The conditions hold for an import by
+    name only; imported by its path, from a copy of `dist/` and `pkg/` that an application serves
+    without a bundler, the entry for browsers loads in Node as well: it reads the file where its
+    address is a `file:` URL, by `process.getBuiltinModule`, which no bundler has to resolve. The
+    glue alone names the file in a `new URL`, by which a bundler finds it. `engines` names Node
+    22.12, from which `require` loads an ES module; the package sets no `sideEffects`, which would
+    let a bundler drop the initialisation. How an application loads the package (in Vite, in a
+    progressive web app, after its first render) is a section of [the chapter "Getting started" of
+    the guide](../docs/getting-started.md#the-npm-package-in-a-web-application); the limit of the
     precache it sets for a progressive web app is the budget of the module below, so that it holds
     for every version of the package.
     The module is built in the profile `wasm` of the workspace (`opt-level = "s"`, LTO, one codegen

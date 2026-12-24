@@ -8,6 +8,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ### Fixed
 
+- npm: `dist/index.js`, the entry for browsers, loads in Node as well where it is imported by its
+  path, as by an application that serves copies of `dist/` and `pkg/` without a bundler.
 - npm: the constructors of `SymOp` and `CartesianOp` gave the result a type with a time reversal or a
   translation part that it does not have, where a type argument or the type of the variable claimed
   one, as in `const x: CartesianOp<boolean> = new CartesianOp(m)`; such a call no longer compiles.
