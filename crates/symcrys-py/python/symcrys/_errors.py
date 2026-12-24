@@ -416,9 +416,9 @@ class SymcrysError(ValueError):
 
     Notes
     -----
-    A value of a wrong type raises a `TypeError` of Python instead, and one of a wrong shape a plain
-    `ValueError`. `SymcrysError` is a subclass of `ValueError`, so that ``except ValueError``
-    catches the wrong shapes as well.
+    A value of a wrong type raises a `TypeError` of Python instead, and an array of a wrong shape or
+    with masked entries a plain `ValueError`. `SymcrysError` is a subclass of `ValueError`, so that
+    ``except ValueError`` catches these arrays as well.
 
     Guide: <https://manganite.github.io/symcrys/numbers.html#errors>.
 
@@ -1121,7 +1121,8 @@ class OrderExceededError(SymcrysError):
     """A group has more elements than are accepted, such as the infinite one that a shear generates,
     or one whose operations count several times because their errors are larger than the tolerance.
 
-    Look for a misprinted operation in the list; for Cartesian matrices, a larger tolerance can help
+    Look for a misprinted operation in the list; give a space group in the basis of its conventional
+    cell, not of a supercell; for Cartesian matrices, a larger tolerance can help
     (`NoGroupWithinError`).
 
     Attributes
@@ -1743,9 +1744,12 @@ class FormUnresolvedError(SymcrysError):
     """The errors of the matrices of a group leave open which components of a tensor are
     independent. Give the matrices to more digits.
 
-    It is raised for matrices with large errors, taken with a large tolerance. Where the group is
-    recognized all the same, ask a setting of its crystal class for the form, which then refers to
-    the axes of that setting.
+    It is raised for matrices with large errors, taken with a large tolerance. Matrices exact to
+    rounding can be refused as well, at some small tilts against a setting: which ones depends on
+    the class, the tensor and the axis of the tilt, from about 10⁻⁸ rad to some degrees. Where the
+    group is recognized all the same, ask a setting of its crystal class for the form, which then
+    refers to the axes of that setting; `Tensor.rotated` turns its tensors into the frame of the
+    matrices.
 
     Attributes
     ----------
@@ -1760,6 +1764,7 @@ class FormUnresolvedError(SymcrysError):
     --------
     CartesianGroup.max_deviation : How far the matrices given lie from the exact group.
     Setting.tensor_form : The form for a setting, whose operations are exact.
+    Tensor.rotated : A tensor of that form in the frame of the matrices.
 
     Examples
     --------

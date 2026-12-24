@@ -9,6 +9,10 @@ pins of symcrys (`tests/api_pins.rs`, `point_groups_baseline_pins.rs` and
 `tensors_baseline_pins.rs`, through `tests/common/results.rs`) cite an entry by its first words,
 which change only together with it.
 
+Of the 9006 pins of `api.pins.json` 8861 hold a result that is compared. 133 hold the Wyckoff
+position of a face, an edge or a Cartesian direction, which the crate does not answer, the Wyckoff
+positions of a point group being positions of points, and 12 an error; neither is compared.
+
 A difference of rounding alone is no deviation and is not recorded. For the numbers of the pins it is
 one of at most 10⁻¹², or of 8·2⁻⁵² of their magnitude where that is more, the bound within which the
 tests compare them (`same` in `tests/common/compat/mod.rs`); for a number of another size, as in
@@ -72,7 +76,10 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
   `point_groups_itc_baseline.pins.json` 14 of `wyckoffPositions`. A list of positions that also ends
   with the origin is counted under the entry above: 10 of the 14 lists of the crystal classes in
   either file and all 3 of the plane point groups, so that 4 lists of the crystal classes in either
-  file are counted here. Covered by `tests/api_pins.rs` and `tests/point_groups_baseline_pins.rs`.
+  file are counted here. Of the operations of such a position these tests compare the number;
+  `tests/wyckoff_site_symmetry_audit.rs` shows for every position of every setting that they are
+  those that fix its coordinates. Covered by `tests/api_pins.rs` and
+  `tests/point_groups_baseline_pins.rs`.
 
 ## Tensors
 

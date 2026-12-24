@@ -394,8 +394,11 @@ export interface SymcrysErrorData {
     readonly product: number;
   };
   /** The errors of the matrices of a group leave open which components of a tensor are independent.
-   * Give the matrices to more digits. `dimension` is the number of independent components that the
-   * group allows, `pivots` the number found with the errors of the matrices, which differs from it.
+   * Give the matrices to more digits. Matrices exact to rounding can be refused as well, at some
+   * small tilts against a setting: which ones depends on the class, the tensor and the axis of the
+   * tilt, from about 10⁻⁸ rad to some degrees. Take the form of the setting there and turn its
+   * tensors (`Tensor.rotated`). `dimension` is the number of independent components that the group
+   * allows, `pivots` the number found with the errors of the matrices, which differs from it.
    */
   readonly FormUnresolved: {
     readonly operation: string;
