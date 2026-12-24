@@ -76,7 +76,7 @@ The stereogram of `4/mmm` with the poles of a general direction. [Point groups](
 :img-top: readme/magnetic-group.svg
 :img-alt: Moments of the six Mn atoms around the sixfold axis of YMnO₃, group 6'mm'
 
-The moments of Mn in YMnO₃ under `6'mm'`, blue at z = 0, orange at z = c/2. [Magnetic point groups](magnetic-point-groups.md)
+The moments of Mn in YMnO₃ (P6₃'cm') under `6'mm'`, blue at z = 0, orange at z = c/2. [Magnetic point groups](magnetic-point-groups.md)
 ````
 
 ````{grid-item-card} Property tensors

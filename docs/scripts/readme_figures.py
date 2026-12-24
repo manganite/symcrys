@@ -21,7 +21,7 @@ Array = npt.NDArray[np.float64]
 
 OUT = Path(__file__).parent.parent / "readme"
 SIZE = 320
-NAVY, BLUE, LIGHT, ORANGE, GREY = "#12304d", "#2f7ed0", "#8cc4ff", "#d9632b", "#9fb0c0"
+NAVY, BLUE, ORANGE, GREY = "#12304d", "#2f7ed0", "#d9632b", "#9fb0c0"
 
 
 def _points(points: Array | Sequence[Array]) -> str:
@@ -231,7 +231,9 @@ def stereogram() -> None:
                 # The lens lies along the circle.
                 turn = float(np.arctan2(*(p - centre)[::-1])) + np.pi / 2
                 parts.append(_axis(p, 2, 10, turn))
-    for entry in setting.orbit(np.array([0.62, 0.62 * np.tan(np.pi / 8), 0.62])):
+    # In pairs beside the axes, as ITA draws them: halfway between two planes they would look eightfold.
+    pole = np.array([np.cos(np.radians(14)), np.sin(np.radians(14)), 0.85])
+    for entry in setting.orbit(pole):
         x = frame @ np.array(entry.image, dtype=float)
         parts.append(_circle(place(x), 5, ORANGE) if x[2] > 0
                      else _circle(place(x), 9, "none", BLUE, 2.2))
