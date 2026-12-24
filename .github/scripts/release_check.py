@@ -4,11 +4,12 @@
 
 The manifests, the lock files and `CITATION.cff` name one version, that of `[workspace.package]` of
 `Cargo.toml`. A release is prepared where `CHANGELOG.md` has a section of that version, and has to
-be with `--tag`: the section has a date, that of `CITATION.cff`, and its link, the tag is `v` and the version, and no page that the
-registries and the site show says that the packages are not yet published. With `--repository`,
-the manifests name that repository: npm refuses a package whose manifest names another one than
-the workflow runs in. `--notes` writes the section of the version, or that of `[Unreleased]` where
-no release is prepared. Run by `.github/workflows/release.yml`; needs Python 3.11.
+be with `--tag`: the section has a date, that of `CITATION.cff`, and its link, the tag is `v` and
+the version, and no page that the registries and the site show says that the packages are not yet
+published. With `--repository`, the manifests name that repository: npm refuses a package whose
+manifest names another one than the workflow runs in. `--notes` writes the section of the version,
+or that of `[Unreleased]` where no release is prepared. Run by `.github/workflows/release.yml`;
+needs Python 3.11.
 """
 
 import argparse
@@ -130,7 +131,8 @@ def main() -> int:
     if arguments.notes is not None:
         arguments.notes.write_text(f"{notes}\n", encoding="utf-8")
     state = "ready to be released" if prepared else "no release prepared"
-    print(f"symcrys {version}: the manifests, the lock files, the citation and the changelog agree; {state}")
+    agreed = "the manifests, the lock files, the citation and the changelog agree"
+    print(f"symcrys {version}: {agreed}; {state}")
     return 0
 
 
