@@ -327,6 +327,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "element_of_an_operation"
+path = "element_of_an_operation.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "patterson_symmetry"
 path = "patterson_symmetry.rs"
 test = false

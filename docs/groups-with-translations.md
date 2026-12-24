@@ -435,6 +435,18 @@ line or `None`, `inversion_point` and `has_time_reversal`; `dimension()` is that
 ````
 `````
 
+### The element of an operation
+
+What an operation is by itself ([Operations](operations.md#operations-with-a-translation-part)) does
+not tell to which element of a group it belongs: a reflection followed by a lattice translation along
+its line is by itself a glide reflection, but its line is a mirror line of the group. The element is
+found among those that meet a box of a single point, one of the location of the operation: it is the
+one with the same normal, and in the plane there is one only. In `cm` the operation `-x,y+1` belongs
+to the mirror line 0,y, and `-x+1/2,y+1/2` and `-x+1/2,y+3/2` to the glide line 1/4,y.
+
+```{example} element_of_an_operation
+```
+
 ## The Patterson symmetry
 
 The Patterson symmetry of a group with translations is the symmorphic group of its lattice whose

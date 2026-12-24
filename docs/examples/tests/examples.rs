@@ -139,6 +139,10 @@ const EXAMPLES: &[(&str, &str)] = &[
         env!("CARGO_BIN_EXE_symmetry_elements_of_a_group"),
     ),
     (
+        "element_of_an_operation",
+        env!("CARGO_BIN_EXE_element_of_an_operation"),
+    ),
+    (
         "patterson_symmetry",
         env!("CARGO_BIN_EXE_patterson_symmetry"),
     ),
