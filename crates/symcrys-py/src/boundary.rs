@@ -421,7 +421,7 @@ fn refuse_rounded(
                         "{}: {} is {entry} in the array that NumPy makes of the {}, where an \
                          integer beyond 2**53 is rounded and not told from a float: pass \
                          numpy.asarray of it to take the numbers as they are, or, where all are \
-                         integers or fractions, an array of the type object",
+                         integers or fractions, a list of them",
                         place.operation,
                         place.entry(i),
                         type_name(value)
@@ -460,14 +460,18 @@ fn is_boolean_type(dtype: &Bound<'_, PyArrayDescr>) -> Result<bool> {
 
 /// Whether an entry of `array` is masked by the mask of `value`, the array itself or an object with
 /// a unit that it was made of. A subclass of `numpy.ndarray` has its mask as the attribute `mask`,
-/// which pint passes on from the array it holds: what `NumPy` reads as booleans, for an array of records as records of them,
-/// one for each entry or a single one for all. An attribute `mask` of another type or shape is no
-/// mask, as is a column of an array of records that has this name.
+/// which pint passes on from the array it holds: what `NumPy` reads as booleans, for an array of
+/// records as records of them, one for each entry or a single one for all. An attribute `mask` of
+/// another type or shape is no mask, as is a column of an array of records that has this name, and
+/// one of an object other than an array that is no array of `NumPy` itself, a coordinate of xarray.
 fn has_masked_entry(value: &Bound<'_, PyAny>, array: &Bound<'_, PyUntypedArray>) -> Result<bool> {
     let py = array.py();
     let Some(mask) = value.getattr_opt("mask")? else {
         return Ok(false);
     };
+    if value.cast::<PyUntypedArray>().is_err() && mask.cast::<PyUntypedArray>().is_err() {
+        return Ok(false);
+    }
     let mask = match ASARRAY.import(py, "numpy", "asarray")?.call1((mask,)) {
         Ok(mask) => mask.cast_into::<PyUntypedArray>().map_err(PyErr::from)?,
         // What `NumPy` reads as no array is no mask.
@@ -533,8 +537,8 @@ fn is_array(value: &Bound<'_, PyAny>) -> Result<bool> {
 
 /// The array that `NumPy` reads in `value` at `place`, an object with `__array__`, as a plain
 /// `numpy.ndarray`; one with a unit ([`refuse_unit`]), with a masked entry ([`refuse_masked`]) or
-/// with a number that may be a rounded integer ([`refuse_rounded`]) is refused. Every array of a caller is
-/// read here.
+/// with a number that may be a rounded integer ([`refuse_rounded`]) is refused. Every array of a
+/// caller is read here.
 fn array_of<'py>(
     value: &Bound<'py, PyAny>,
     place: Place<'_>,
@@ -551,15 +555,9 @@ fn array_of<'py>(
         Some(data) => refuse_unit(data, place)?,
         None => false,
     };
-    // The numbers of pint, whose conversion warns of the unit also where there is none.
-    let magnitude = if foreign && has_unit {
-        if_any(py, value.getattr_opt("magnitude"))?.flatten()
-    } else {
-        None
-    };
     let array = ASANYARRAY
         .import(py, "numpy", "asanyarray")?
-        .call1((magnitude.as_ref().unwrap_or(value),))?;
+        .call1((value,))?;
     if array.cast_exact::<PyUntypedArray>().is_err() {
         refuse_unit(&array, place)?;
         refuse_masked(&array, place)?;

@@ -123,8 +123,8 @@ Of the integers and floating-point numbers of a table NumPy makes floating-point
 which rounds an integer beyond 2⁵³. A floating-point number that large in an object that is no array
 of NumPy, such as a table or series of pandas, is therefore an `OverflowError`, whether it was an
 integer or not. An array of NumPy is read as it is: with pandas `table.to_numpy()` gives the
-numbers, rounded where they are, and `table.to_numpy(dtype=object)` exact ones, where all of them
-are integers or fractions.
+numbers, rounded where they are. Where all of them are integers or fractions, they stay exact in
+`table.to_numpy(dtype=object)` of pandas and in the list `table.rows()` of polars.
 ````
 
 ````{tab-item} TypeScript
