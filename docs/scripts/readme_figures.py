@@ -231,7 +231,7 @@ def stereogram() -> None:
                 # The lens lies along the circle.
                 turn = float(np.arctan2(*(p - centre)[::-1])) + np.pi / 2
                 parts.append(_axis(p, 2, 10, turn))
-    for entry in setting.orbit(np.array([0.62, 0.24, 0.62])):
+    for entry in setting.orbit(np.array([0.62, 0.62 * np.tan(np.pi / 8), 0.62])):
         x = frame @ np.array(entry.image, dtype=float)
         parts.append(_circle(place(x), 5, ORANGE) if x[2] > 0
                      else _circle(place(x), 9, "none", BLUE, 2.2))
@@ -241,7 +241,9 @@ def stereogram() -> None:
 def magnetic_group() -> None:
     """A moment in general position under 4/mm'm', seen along the fourfold axis."""
     setting = MagneticPointGroup("4/mm'm'").standard_setting()
-    position, moment = np.array([0.93, 0.40, 0.3]), np.array([0.40, 0.12, 0.0])
+    # Halfway between two of the mirror planes, with the moment pointing away from the axis.
+    outwards = np.array([np.cos(np.pi / 8), np.sin(np.pi / 8), 0.0])
+    position, moment = outwards + np.array([0.0, 0.0, 0.3]), 0.42 * outwards
     parts = [
         _line(np.array([160 - 130 * c, 160 - 130 * s]), np.array([160 + 130 * c, 160 + 130 * s]),
               LIGHT, 2, "7 5")
