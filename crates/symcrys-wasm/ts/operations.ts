@@ -139,11 +139,12 @@ export class SymOp<
   // `boolean` of a value `true` or `false`. The constructor's signatures: a time reversal given
   // makes `T` its type (`boolean`, or `boolean | undefined` of a value of that type); none, or
   // `undefined`, makes `undefined`; options or a time reversal that may be absent make
-  // `boolean | undefined`. TypeScript infers `T` with its `undefined` from the property required of
-  // the union, and from `Extract` where the options may be absent, and takes the options value as
-  // the optional one. For a caller with `exactOptionalPropertyTypes` whose property is declared
-  // without `undefined` (`timeReversal?: boolean`), it has none to infer: the last signature takes
-  // such a value where the caller states the kind `boolean | undefined`.
+  // `boolean | undefined`, where TypeScript can infer the `undefined`: from the property required of
+  // the union, taking the options value as the optional one, and from `Extract` where the options may
+  // be absent. It has none to infer from a union with `{}` written in the call
+  // (`flag ? { timeReversal: true } : {}`), nor, for a caller with `exactOptionalPropertyTypes`, from
+  // options declared `{ timeReversal?: boolean }`: the last signature takes such options where the
+  // caller states the kind `boolean | undefined`.
   //
   // Each signature by which a part may be absent takes no matrix (`never`) where the caller states a
   // kind that has it, by a type argument or by the type of the variable: TypeScript would otherwise
@@ -158,7 +159,9 @@ export class SymOp<
   /**
    * The operation made of its parts, where a part that is left out does not exist: without
    * `translation` it is a point operation, without the option `timeReversal` an operation of a
-   * group without time reversal.
+   * group without time reversal. Options of which TypeScript does not see that the time reversal may
+   * be absent, such as `flag ? { timeReversal: true } : {}` in the call, need the kind stated:
+   * `new SymOp<boolean | undefined>(linear, undefined, options)`.
    *
    * @throws TypeError where an entry of `linear` is no integer, `translation` no array of
    * {@link Rational} or `timeReversal` no boolean; a `RangeError` for a matrix that is not square

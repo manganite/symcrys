@@ -11,7 +11,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 - npm: the constructors of `SymOp` and `CartesianOp` gave the result a type with a time reversal or a
   translation part that it does not have, where a type argument or the type of the variable claimed
   one, as in `const x: CartesianOp<boolean> = new CartesianOp(m)`; such a call no longer compiles.
-  Options that may be absent give the kind `boolean | undefined`.
+  Options that may be absent give the kind `boolean | undefined`, and a translation part that may be
+  absent a type that says so. Where TypeScript does not see that the time reversal may be absent, in
+  `new CartesianOp(m, flag ? { timeReversal: true } : {})` or, under `exactOptionalPropertyTypes`,
+  with options declared `{ timeReversal?: boolean }`, the kind is stated:
+  `new CartesianOp<boolean | undefined>(m, options)`.
   `LatticeBasis.operationsInBravaisGroup` takes a list made where it is passed, as
   `matrices.map((w) => new SymOp(w))`, which did not compile.
 

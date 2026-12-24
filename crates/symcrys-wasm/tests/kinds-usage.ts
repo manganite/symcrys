@@ -57,6 +57,26 @@ export const translated: AffineOp = new SymOp(m);
 const perhapsTranslated = new SymOp(m, perhapsT);
 export const perhapsTranslatedType: Equal<typeof perhapsTranslated, SymOp<undefined, Rational[] | undefined>> = true;
 
+// Both parts together: neither hides what may be absent of the other.
+// @ts-expect-error: a translation part that may be absent is not always there.
+export const perhapsAffine: AffineOp<boolean> = new SymOp(m, perhapsT, { timeReversal: true });
+// @ts-expect-error: nor is a time reversal beside a translation part.
+new SymOp<boolean, Rational[]>(m, t, declared);
+// @ts-expect-error: nor the translation part beside a time reversal that may be absent.
+new SymOp<undefined, Rational[]>(m, perhapsT, declared);
+// @ts-expect-error: the same where the kind is stated.
+new SymOp<boolean | undefined, Rational[]>(m, perhapsT, declared);
+// @ts-expect-error: a time reversal that may be absent is a boolean where it is there.
+new SymOp(m, t, flag ? { timeReversal: 'yes' } : undefined);
+
+// TypeScript infers no `undefined` from a union with `{}` written in the call: the kind is stated.
+// @ts-expect-error: without the kind the time reversal would seem to be there.
+new CartesianOp(m, flag ? { timeReversal: true } : {});
+// @ts-expect-error: the same of an operation of a lattice.
+new SymOp(m, t, flag ? { timeReversal: true } : {});
+export const cartesianUnion = new CartesianOp<boolean | undefined>(m, flag ? { timeReversal: true } : {});
+export const affineUnion: AffineOp<boolean | undefined> = new SymOp(m, t, flag ? { timeReversal: true } : {});
+
 // Lists made where they are passed, of either kind.
 declare const lattice: LatticeBasis;
 lattice.operationsInBravaisGroup(matrices.map((w) => new SymOp(w)));
