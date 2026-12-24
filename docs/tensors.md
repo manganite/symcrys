@@ -475,7 +475,9 @@ good way to fit or to store the tensor: rounded, they lose the other components.
 the piezoelectric tensor of BaTiO₃, of the class 4mm, by 0.2° about y. With d₁₅ = 392 pC/N, d₃₁ =
 −34.5 pC/N and d₃₃ = 85.6 pC/N (Newnham 2005, Table 12.3, p. 94), d_zzz is 85.603 pC/N in the
 laboratory; from the values of the three independent components there, rounded to three decimals, it
-comes out as 7617 pC/N.
+comes out as 7617 pC/N. At a tilt of about 10⁻⁸ rad the form of the turned group can be refused,
+since a component is then independent by about as little as symcrys takes for an error of the
+matrices.
 
 A group known only by its matrices is identified first, and the form of the standard setting of its
 class is turned by the orientation that the identification gives. That orientation is one of several
@@ -543,5 +545,5 @@ The types of this chapter in the reference of each language:
 - **Transport and time reversal:** ITC Vol. D § 1.1.1.5 (p. 5); S. Haussühl, _Physical Properties of
   Crystals_ (2007), p. 307; Gallego _et al._ (2019), pp. 441–443.
 - **Quartz, BaTiO₃, silicon and Cr₂O₃:** R. E. Newnham, _Properties of Materials_ (2005), pp. 92,
-  94, 101, 111, 139; for left-handed quartz, W. Kleber, J. Bohm _et al._, _Einführung in die Kristallographie_,
-  20th ed. (2021), § 5.6.1 (p. 426).
+  94, 101, 111, 139; for left-handed quartz, W. Kleber, J. Bohm _et al._, _Einführung in die
+  Kristallographie_, 20th ed. (2021), § 5.6.1 (p. 426).

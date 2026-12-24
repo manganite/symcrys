@@ -1743,9 +1743,10 @@ class FormUnresolvedError(SymcrysError):
     """The errors of the matrices of a group leave open which components of a tensor are
     independent. Give the matrices to more digits.
 
-    It is raised for matrices with large errors, taken with a large tolerance. Where the group is
-    recognized all the same, ask a setting of its crystal class for the form, which then refers to
-    the axes of that setting.
+    It is raised for matrices with large errors, taken with a large tolerance, and can be for
+    matrices exact to rounding that are tilted against a setting by about 10⁻⁸ rad. Where the group
+    is recognized all the same, ask a setting of its crystal class for the form, which then refers
+    to the axes of that setting; `Tensor.rotated` turns its tensors into the frame of the matrices.
 
     Attributes
     ----------
@@ -1760,6 +1761,7 @@ class FormUnresolvedError(SymcrysError):
     --------
     CartesianGroup.max_deviation : How far the matrices given lie from the exact group.
     Setting.tensor_form : The form for a setting, whose operations are exact.
+    Tensor.rotated : A tensor of that form in the frame of the matrices.
 
     Examples
     --------

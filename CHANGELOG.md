@@ -25,7 +25,9 @@ errors change.
   large a tolerance a measured cell needs: six times its largest deviation from the restrictions of
   the group, in the plane four times; rhombohedral axes and very oblique cells can need more. It
   advised a tolerance above the rounding of the cell parameters, which is too small.
-
+- The message of `Error::FormUnresolved` (`FormUnresolvedError`, the kind `'FormUnresolved'`) names
+  the way out for a group tilted by a very small angle, about 10⁻⁸ rad, against a setting, where more
+  digits do not help: the form in the frame of the setting, turned.
 - The guide shows how the tensors of a crystal that lies tilted in the laboratory are computed: the
   form of the setting, turned (`Tensor::rotated`). In a slightly tilted frame the form of the turned
   group has large factors, so that rounded values of its independent components lose the others; the
