@@ -46,12 +46,19 @@ def versions() -> dict[str, str]:
         "crates/symcrys-wasm/package-lock.json": lock["version"],
         "crates/symcrys-wasm/package-lock.json, packages": lock["packages"][""]["version"],
         "docs/package-lock.json": site["packages"]["../crates/symcrys-wasm"]["version"],
+        "CITATION.cff": cited("version"),
     }
     for package in tomllib.loads(read("Cargo.lock"))["package"]:
         # The members of the workspace have no source.
         if "source" not in package:
             found[f"Cargo.lock, {package['name']}"] = package["version"]
     return found
+
+
+def cited(key: str) -> str:
+    """The value of a key of `CITATION.cff` at its first level, a plain word."""
+    found = re.search(rf"^{re.escape(key)}: (\S+)$", read("CITATION.cff"), re.M)
+    return found.group(1) if found else "none"
 
 
 def repositories() -> dict[str, str]:
@@ -102,8 +109,11 @@ def main() -> int:
     prepared = arguments.tag is not None or section(changelog, version) is not None
     heading = version if prepared else "Unreleased"
     if prepared:
-        if not re.search(rf"^## \[{re.escape(version)}\] - \d{{4}}-\d\d-\d\d$", changelog, re.M):
+        dated = re.search(rf"^## \[{re.escape(version)}\] - (\d{{4}}-\d\d-\d\d)$", changelog, re.M)
+        if not dated:
             errors.append(f"CHANGELOG.md has no heading '## [{version}] - YYYY-MM-DD'")
+        elif cited("date-released") != dated[1]:
+            errors.append(f"CITATION.cff has the date {cited('date-released')}, not {dated[1]}")
         if not re.search(rf"^\[{re.escape(version)}\]: ", changelog, re.M):
             errors.append(f"CHANGELOG.md has no link of [{version}]")
         for page in PAGES:

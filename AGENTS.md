@@ -72,6 +72,7 @@ Every gate with its options, the site and the benchmarks: [`CONTRIBUTING.md`](CO
 | The public API in the bindings, with exclusions and reasons         | `crates/MAPPING.md`                              |
 | The packages: what they give, with figures, installation, one example | `README.md` of the crate and of each package     |
 | Building and checking; the logo and the figures                     | `CONTRIBUTING.md`; `docs/logo/`, `docs/readme/`  |
+| How symcrys is cited                                                | `CITATION.cff`                                   |
 | Changes per version                                                 | `CHANGELOG.md`                                   |
 | Supported versions, reporting a vulnerability                       | `SECURITY.md`                                    |
 | The binding rules of the crate; the process                         | `GUIDE.md`; this file and `docs/process/`        |
