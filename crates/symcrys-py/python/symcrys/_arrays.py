@@ -10,7 +10,8 @@ FractionArray : type
     A matrix or vector of exact fractions in a result, an array of ``object`` with
     `fractions.Fraction` entries that is not writeable.
 IntArrayLike : type
-    A matrix or vector of `int` as an input, an array or nested sequences.
+    A matrix or vector of `int` as an input, an array or nested sequences. As for the other
+    inputs, a masked array of NumPy is taken where none of its entries is masked.
 FloatArrayLike : type
     A matrix or vector of `float` as an input, an array or nested sequences; `int` entries are
     allowed.

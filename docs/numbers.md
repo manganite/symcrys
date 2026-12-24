@@ -105,6 +105,12 @@ The entries decide: `int` and `Fraction` are exact, `float` is floating point. A
 `float` counts as a `float`, so that `[0, 0.5]` is in floating point and `[0, 0]` exact; an `int`
 that no `float` holds, such as `2**53 + 1`, is an `OverflowError` there and never rounded. A
 `Fraction` beside a `float` is a `TypeError`, and so is a tolerance given with an exact point.
+
+An array of NumPy, or an object that NumPy reads as one, such as a series of pandas, is read by its
+entries as well. A masked array (`numpy.ma.MaskedArray`) is taken where none of its entries is
+masked: a masked entry is a missing value, and an array that has one is a `ValueError`. The times
+and durations of NumPy (`datetime64`, `timedelta64`) are no numbers in any unit, and an array of
+them is a `TypeError`.
 ````
 
 ````{tab-item} TypeScript
@@ -370,8 +376,8 @@ A value that symcrys refuses raises a subclass of {py:exc}`~symcrys.SymcrysError
 with the data as its attributes; `operation` names the function, `CrystalClass.setting`, or the
 class for a constructor. `SymcrysError` is a subclass of `ValueError`. An argument that does not fit
 the function raises an exception of Python itself: a `TypeError`, such as for a value of a wrong
-type, or a plain `ValueError`, such as for an array of a wrong shape. So `except SymcrysError`
-catches the values refused, and `except ValueError` the wrong shapes as well.
+type, or a plain `ValueError`, such as for an array of a wrong shape or with masked entries. So
+`except SymcrysError` catches the values refused, and `except ValueError` these arrays as well.
 `symcrys.OverflowError` is also a subclass of Python's own `OverflowError`; `from symcrys import *`
 does not import it, so that it does not hide Python's.
 ````
