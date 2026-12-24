@@ -14,12 +14,14 @@ interface NodeProcess {
   readonly getBuiltinModule?: (name: 'node:fs') => { readFileSync(path: URL): Uint8Array<ArrayBuffer> };
 }
 
-const node = import.meta.url.startsWith('file:') ? (globalThis as { readonly process?: NodeProcess }).process : undefined;
-// The glue fetches the file by a URL of its own, by which a bundler finds it. The path here is no
-// literal in `new URL`, or a bundler would take it for a second file, or leave it where there is none.
+const here = import.meta.url;
+const node = here.startsWith('file:') ? (globalThis as { readonly process?: NodeProcess }).process : undefined;
+// The glue fetches the file by a URL of its own, by which a bundler finds it. Here neither the path
+// nor `import.meta.url` stands in the `new URL`, or a bundler would take the file a second time, leave
+// the URL where there is no file, or warn of it.
 const path = '../pkg/symcrys_wasm_bg.wasm';
 await init(
-  node?.getBuiltinModule && { module_or_path: node.getBuiltinModule('node:fs').readFileSync(new URL(path, import.meta.url)) },
+  node?.getBuiltinModule && { module_or_path: node.getBuiltinModule('node:fs').readFileSync(new URL(path, here)) },
 );
 initialise();
 
