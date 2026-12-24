@@ -252,6 +252,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         "stiffness_along_a_direction",
         env!("CARGO_BIN_EXE_stiffness_along_a_direction"),
     ),
+    ("tilted_crystal", env!("CARGO_BIN_EXE_tilted_crystal")),
     // The chapter "Groups of your own".
     (
         "general_position_of_a_list",

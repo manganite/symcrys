@@ -968,7 +968,10 @@ export class TensorForm {
    * A row lists the 3ⁿ components of a tensor: 1 at its own independent component, 0 at the other
    * independent ones, and at each dependent component the factor with which it follows. There is no
    * row where the tensor vanishes. Under a setting each factor is 0, 1/3, ±1/2, ±1 or ±2, as the
-   * nearest `number`; under a caller's group it carries the rounding of the matrices.
+   * nearest `number`; under a caller's group it carries the rounding of the matrices, and in a
+   * frame slightly tilted against that of a setting some factors are large, so that rounded values
+   * of the independent components lose the others: turn the basis of the setting there
+   * ({@link Tensor.rotated}).
    *
    * @example
    * ```ts
@@ -987,7 +990,8 @@ export class TensorForm {
    * 2 for x, y, z: `[0, 1, 1]` is xyy.
    *
    * They are the first components, in the order of the list, that do not follow from those before
-   * them. A printed table may take others for the same form.
+   * them. A printed table may take others for the same form. In a frame slightly tilted against that
+   * of a setting they are nearly dependent ({@link TensorForm.basis}).
    *
    * @example
    * ```ts

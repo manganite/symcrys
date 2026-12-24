@@ -8,7 +8,7 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [0.18.1] - 2026-12-24
 
-The computed results and the API are those of 0.18.0; the documentation and the messages of two
+The computed results and the API are those of 0.18.0; the documentation and the messages of some
 errors change.
 
 ### Changed
@@ -25,6 +25,11 @@ errors change.
   large a tolerance a measured cell needs: six times its largest deviation from the restrictions of
   the group, in the plane four times; rhombohedral axes and very oblique cells can need more. It
   advised a tolerance above the rounding of the cell parameters, which is too small.
+
+- The guide shows how the tensors of a crystal that lies tilted in the laboratory are computed: the
+  form of the setting, turned (`Tensor::rotated`). In a slightly tilted frame the form of the turned
+  group has large factors, so that rounded values of its independent components lose the others; the
+  documentation of `TensorForm::basis` and `CartesianGroup::tensor_form` says so.
 
 ### Fixed
 

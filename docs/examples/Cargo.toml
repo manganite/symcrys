@@ -540,6 +540,12 @@ path = "stiffness_along_a_direction.rs"
 test = false
 doctest = false
 
+[[bin]]
+name = "tilted_crystal"
+path = "tilted_crystal.rs"
+test = false
+doctest = false
+
 # The chapter "Groups of your own".
 [[bin]]
 name = "general_position_of_a_list"

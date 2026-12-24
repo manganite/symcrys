@@ -1678,11 +1678,15 @@ impl CartesianGroup {
     /// See Also
     /// --------
     /// Setting.tensor_form : The form under a point group in the frame of its setting.
+    /// Tensor.rotated : A tensor of the form of a setting in another frame.
     ///
     /// Notes
     /// -----
     /// The entries of the form carry the rounding of the matrices from which the group was made.
     /// Matrices given to more digits, or computed, give a form to more digits.
+    ///
+    /// For a crystal slightly tilted in the frame, turn the form of its setting with
+    /// `Tensor.rotated` instead: the one given here has large factors (`TensorForm.basis`).
     ///
     /// Examples
     /// --------

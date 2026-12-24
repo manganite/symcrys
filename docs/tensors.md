@@ -163,7 +163,9 @@ The gyration tensor g_ij of optical activity, axial and symmetric, has for the c
 components xx, yy, zz and xz where the twofold axis is along y, and xx, yy, zz and xy where it is
 along z. symcrys gives the first for the setting with unique axis b and the second for that with
 unique axis c. A caller whose frame is another one gives the operations of the group as Cartesian
-matrices instead; here the twofold rotation about z, with the second form again.
+matrices instead; here the twofold rotation about z, with the second form again. For a frame that is
+only tilted against that of a setting, the form of the setting is turned instead ([A crystal tilted
+in the laboratory](#a-crystal-tilted-in-the-laboratory)).
 
 ```{example} form_in_two_settings
 ```
@@ -458,6 +460,63 @@ the formula gives 1.66, 1.95 and 2.047, the values of the example: silicon is st
 ````
 `````
 
+### A crystal tilted in the laboratory
+
+The axes of a mounted crystal seldom lie exactly along those of the laboratory. The components of its
+tensors in the laboratory come from the frame of the setting: the form, or the tensor with its
+values, is taken there and turned as a whole, by the matrix whose columns are the axes x, y, z of the
+setting in the laboratory.
+
+The form can also be asked of the group of the turned operations. It is another basis of the same
+space, that of the components that are independent in the laboratory, the first ones in their order.
+In a slightly tilted frame these are nearly dependent on each other, and the other components follow
+from them by large factors. The basis is right, but the values of its independent components are no
+good way to fit or to store the tensor: rounded, they lose the other components. The example turns
+the piezoelectric tensor of BaTiO₃, of the class 4mm, by 0.2° about y. With d₁₅ = 392 pC/N, d₃₁ =
+−34.5 pC/N and d₃₃ = 85.6 pC/N (Newnham 2005, Table 12.3, p. 94), d_zzz is 85.603 pC/N in the
+laboratory; from the values of the three independent components there, rounded to three decimals, it
+comes out as 7617 pC/N.
+
+A group known only by its matrices is identified first, and the form of the standard setting of its
+class is turned by the orientation that the identification gives. That orientation is one of several
+rotations that carry the setting onto the group. Its choice does not change the space of the form,
+but it does not tell the sense of a polar axis: in the example it turns z of the setting nearly onto
+−z, and the three values have the opposite sign of those above. Values from a table need the
+orientation of the crystal itself. A caller who works with linear algebra can also take the form of
+the turned group and make the rows of its basis orthonormal, by a QR or a singular value
+decomposition; the values then belong to combinations of components, no longer to single ones.
+
+```{example} tilted_crystal
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`OrthogonalMatrix::new(*identified.orientation())` makes the matrix for `rotated` from the
+orientation that `point_group()` of a `CartesianGroup` finds; a row of `basis()` is made a tensor by
+`Tensor::<3>::new(spec, row.clone())`.
+````
+
+````{tab-item} Python
+:sync: python
+
+`OrthogonalMatrix(identified.orientation())` makes the matrix for `rotated` from the orientation that
+`point_group()` of a {py:class}`~symcrys.CartesianGroup` finds; a row of `basis()` is made a tensor
+by `Tensor(spec, row)`.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`new OrthogonalMatrix(identified.orientation())` makes the matrix for `rotated` from the orientation
+that `pointGroup()` of a `CartesianGroup` finds; a row of `basis()` is made a tensor by
+`new Tensor(spec, row)`.
+````
+`````
+
 The types of this chapter in the reference of each language:
 
 | Type                        | Rust                                                                           | Python                                  | TypeScript                                                            |
@@ -483,6 +542,6 @@ The types of this chapter in the reference of each language:
   Cryst._ A**75**, 438 (2019), p. 444.
 - **Transport and time reversal:** ITC Vol. D § 1.1.1.5 (p. 5); S. Haussühl, _Physical Properties of
   Crystals_ (2007), p. 307; Gallego _et al._ (2019), pp. 441–443.
-- **Quartz, silicon and Cr₂O₃:** R. E. Newnham, _Properties of Materials_ (2005), pp. 92, 101, 111,
-  139; for left-handed quartz, W. Kleber, J. Bohm _et al._, _Einführung in die Kristallographie_,
+- **Quartz, BaTiO₃, silicon and Cr₂O₃:** R. E. Newnham, _Properties of Materials_ (2005), pp. 92,
+  94, 101, 111, 139; for left-handed quartz, W. Kleber, J. Bohm _et al._, _Einführung in die Kristallographie_,
   20th ed. (2021), § 5.6.1 (p. 426).
