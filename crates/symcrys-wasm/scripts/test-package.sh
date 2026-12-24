@@ -1,13 +1,13 @@
 #!/bin/sh
 # Packs the built package, or takes the tarball given as the argument, installs it and the
-# TypeScript of `devDependencies` into an empty project, and runs the tests there: `tsc` on the usage file and the tests of Node, which
-# import the package by its name, as a caller of the published package does, the usage files
-# also with `exactOptionalPropertyTypes`. The project lies at
-# `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md`,
+# TypeScript of `devDependencies` into an empty project, and runs the tests there: `tsc` on the
+# usage file and the tests of Node, which import the package by its name, as a caller of the
+# published package does, the usage files also with `exactOptionalPropertyTypes`. The project lies
+# at `crates/symcrys-wasm` of a temporary directory, beside a copy of `crates/MAPPING.md`,
 # `crates/members.txt`, the TypeScript examples of the guide (`docs/examples/*.ts`), their options
-# (`docs/tsconfig.json`), its pages (`docs/*.md`) and the README of the repository, so that the tests
-# of the mapping, of the guide, of the links to it and of the examples find them and `tests/missing.txt` where they find them in
-# the checkout.
+# (`docs/tsconfig.json`), its pages (`docs/*.md`) and the README of the repository, so that the
+# tests of the mapping, of the guide, of the links to it and of the examples find them and
+# `tests/missing.txt` where they find them in the checkout.
 set -eu
 
 package=$(cd "$(dirname "$0")/.." && pwd)

@@ -57,11 +57,11 @@ npm run build                              # the module (profile `wasm`) and its
                                            #   tsc into dist/
 npm test                                   # node --test: the API, the declarations against the
                                            #   exports, the examples of the docs, of the
-                                           #   package's README, of that of the repository
-                                           #   and of the guide of the site (the
-                                           #   files of an application in it compiled), the
-                                           #   package against crates/MAPPING.md, the size of the
-                                           #   module against its budget
+                                           #   package's README, of that of the repository and of
+                                           #   the guide of the site (the files of an application
+                                           #   in it compiled), the package against
+                                           #   crates/MAPPING.md, the size of the module against
+                                           #   its budget
 npm run typecheck                          # tsc on a caller of the declarations
 npm run test:package                       # tsc and node --test on the packed tarball, installed
 npm run test:browser                       # the packed tarball in a headless Chrome or Chromium,
@@ -83,8 +83,7 @@ maturin build --release --locked --out ../../target/wheels
 python -m pip install --force-reinstall ../../target/wheels/symcrys-*.whl
 python -m pytest                           # with the package against crates/MAPPING.md, the
                                            #   examples of the docs, of the package's README,
-                                           #   of that of the repository and
-                                           #   of the guide of the site
+                                           #   of that of the repository and of the guide of the site
 python -m mypy --strict python tests scripts ../../docs/examples
 python -m mypy.stubtest symcrys            # the stubs against the native module
 python scripts/benchmark.py --runs 3       # not a gate: the calls of the groups of a caller, of
@@ -143,7 +142,8 @@ of each run as its artefact `site`; the workflow `release` publishes that of a r
 ## The logo and the figures
 
 `docs/logo/` holds the logo, the icons, the banner and the picture that GitHub shows with a link to
-the repository (`social-preview.png`, which is uploaded by hand in its settings). `docs/readme/` holds the figures of
-the README and of the page of the project, which `python docs/scripts/readme_figures.py` draws with
-the Python package as installed; no gate runs it. The published READMEs and documentation show these
-files by their address on `main`: they keep their names.
+the repository (`social-preview.png`, which is uploaded by hand in its settings). `docs/readme/`
+holds the figures of the README and of the page of the project, which `python
+docs/scripts/readme_figures.py` draws with the Python package as installed; no gate runs it. The
+published READMEs show these files by their address on `main`, and docs.rs shows the icon by its
+address on the site (`_static/favicon.svg`): they keep their names.

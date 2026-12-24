@@ -1,11 +1,10 @@
-// The examples of the documentation (GUIDE.md §5, "Bindings": every doc comment has an example
-// that runs): each `@example` of the declarations of the package is checked by `tsc` under
-// `strict` as a caller's module and run, and the results it states are checked: a line
-// `expression; // => value` asserts that the expression equals the value (`deepStrictEqual`).
-// Every item the declarations export, and every public member of an exported class, namespace or
-// constant object, has an example, and every example states a result. The README of the package,
-// that of the repository and the chapter "Getting started" of the guide of the site are checked by
-// their fenced blocks
+// The examples of the documentation (GUIDE.md §5, "Bindings": every doc comment has an example that
+// runs): each `@example` of the declarations of the package is checked by `tsc` under `strict` as a
+// caller's module and run, and the results it states are checked: a line `expression; // => value`
+// asserts that the expression equals the value (`deepStrictEqual`). Every item the declarations
+// export, and every public member of an exported class, namespace or constant object, has an
+// example, and every example states a result. The README of the package, that of the repository and
+// the chapter "Getting started" of the guide of the site are checked by their fenced blocks
 // (`crates/MAPPING.md`, decision 19): their examples as those of the declarations, the files of an
 // application in the chapter compiled under `strict` against declarations of what they use of the
 // application's dependencies, which `APPLICATION` declares.

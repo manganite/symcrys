@@ -18,8 +18,8 @@ crystal forms and property tensors.** Matrices and vectors are NumPy arrays, exa
 ### Groups in the plane and in space
 
 <table>
-<tr><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/plane-group.svg" alt="Symmetry elements of p4gm with a flag and its images"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/wyckoff-positions.svg" alt="One point of each Wyckoff position of p6mm with its images"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/crystal-form.svg" alt="The crystal form {321} of m-3m with its 48 faces"></td></tr>
-<tr><td><i>p</i>4<i>gm</i>: symmetry elements and a flag with its images, orange where reflected</td><td><i>p</i>6<i>mm</i>: a point of each Wyckoff position</td><td><i>m</i>3̅<i>m</i>: the form {321}, a hexaoctahedron</td></tr>
+<tr><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/plane-group.svg" alt="Symmetry elements of p4gm with a flag and its images"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/wyckoff-positions.svg" alt="One point of each Wyckoff position of p6mm with its images"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/crystal-form.svg" alt="The crystal form {321} of m-3m with its 48 faces"></td></tr>
+<tr><td><i>p</i>4<i>gm</i>: symmetry elements and a flag<br>with its images, orange where reflected</td><td><i>p</i>6<i>mm</i>: a point of each Wyckoff position</td><td><i>m</i>3̅<i>m</i>: the form {321}, a hexaoctahedron</td></tr>
 </table>
 
 - **Groups by their symbols:** the 32 crystal classes and 122 magnetic point groups, the 10 plane
@@ -37,8 +37,8 @@ crystal forms and property tensors.** Matrices and vectors are NumPy arrays, exa
 ### Magnetic groups and property tensors
 
 <table>
-<tr><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="A magnetic moment and its images under 4/mm'm'"></td><td width="33%"><img width="240" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Lobes of the longitudinal piezoelectric effect of the class 32"></td></tr>
-<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>4/<i>mm</i>′<i>m</i>′: a moment and its images, orange under time reversal</td><td>32 (quartz): longitudinal piezoelectric effect around the threefold axis, blue positive, orange negative</td></tr>
+<tr><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="A magnetic moment and its images under 4/mm'm'"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Lobes of the longitudinal piezoelectric effect of the class 32"></td></tr>
+<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>4/<i>mm</i>′<i>m</i>′: a moment and its images, orange under time reversal</td><td>32 (quartz): longitudinal piezoelectric effect<br>around the threefold axis,<br>blue positive, orange negative</td></tr>
 </table>
 
 - **Magnetic point groups:** what a magnetic moment becomes under each operation, with time reversal
