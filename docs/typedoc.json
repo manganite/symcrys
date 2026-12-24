@@ -12,6 +12,7 @@
   "externalPattern": [],
   "readme": "none",
   "customCss": "typedoc.css",
+  "favicon": "logo/favicon.svg",
   "navigationLinks": {
     "Project and guide": "https://manganite.github.io/symcrys/",
     "Rust": "https://manganite.github.io/symcrys/rust/symcrys/index.html",

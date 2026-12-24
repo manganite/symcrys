@@ -1,0 +1,45 @@
+/* The page of the project and the guide, on top of the theme (Furo). */
+
+/* The banner of the start page shows the name; its heading stays for the outline and for readers of
+   the page by voice. */
+#symcrys > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#symcrys > h1 .headerlink {
+  display: none;
+}
+
+/* The icon beside the name in the menu, as in the header of the Python reference. */
+.sidebar-brand {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+  padding-block: 1.5rem 1rem;
+}
+.sidebar-logo-container {
+  flex: none;
+  margin: 0;
+}
+.sidebar-logo {
+  width: 2.25rem;
+  margin: 0;
+}
+.sidebar-brand-text {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+/* A symbol such as `m-3m` in the text of a card is not broken. */
+.sd-card-text code.literal {
+  white-space: nowrap;
+}
+
+/* The cards end where the text does. */
+article .sd-container-fluid {
+  padding-inline: 0;
+}

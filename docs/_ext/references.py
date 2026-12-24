@@ -64,9 +64,9 @@ location.replace(page + location.hash);
 </html>
 """
 
-# A link of a page to the published site by its address: the attribute with its quote, the page and
-# what follows it.
-_ADDRESSED = re.compile(rf"""(\shref=(["']))({re.escape(ADDRESS)})([^"'#?]*)(?=["'#?])""")
+# A link of a page to the published site by its address, or a picture of it: the attribute with its
+# quote, the page and what follows it.
+_ADDRESSED = re.compile(rf"""(\s(?:href|src)=(["']))({re.escape(ADDRESS)})([^"'#?]*)(?=["'#?])""")
 
 
 def _run(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> None:
@@ -153,6 +153,8 @@ def relative_links(html: str, root: str) -> str:
 
     >>> relative_links(f'<a href="{ADDRESS}">, <a href="{ADDRESS}numbers.html#errors">', "../..")
     '<a href="../../index.html">, <a href="../../numbers.html#errors">'
+    >>> relative_links(f'<img src="{ADDRESS}_static/favicon.svg">', "..")
+    '<img src="../_static/favicon.svg">'
     """
 
     def relative(link: re.Match[str]) -> str:

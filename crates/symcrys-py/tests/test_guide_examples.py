@@ -1,6 +1,6 @@
 """The Python examples of the guide of the documentation site (`docs/examples/*.py`): each runs with
 the installed package and succeeds without writing to its standard error, as the site runs it for
-the output it shows; `mypy --strict` checks them with the package (`README.md`, "Development")."""
+the output it shows; `mypy --strict` checks them with the package (`CONTRIBUTING.md`)."""
 
 import os
 import subprocess
