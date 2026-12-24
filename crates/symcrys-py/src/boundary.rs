@@ -7,17 +7,19 @@
 //! named as the caller called it, are [`Refusal`]s, raised as the errors of Python (rule X).
 
 use numpy::{
-    Element, PyArray1, PyArrayDescrMethods, PyArrayMethods, PyUntypedArray, PyUntypedArrayMethods,
+    Element, PyArray1, PyArrayDescr, PyArrayDescrMethods, PyArrayMethods, PyUntypedArray,
+    PyUntypedArrayMethods,
 };
 use pyo3::IntoPyObjectExt;
-use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::exceptions::{PyException, PyTypeError, PyValueError};
 use pyo3::prelude::{
     Borrowed, Bound, FromPyObject, IntoPyObject, Py, PyAny, PyAnyMethods, PyErr, Python,
 };
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{
-    PyBool, PyBoolMethods, PyBytes, PyDict, PyDictMethods, PyFloat, PyFloatMethods, PyInt, PyList,
-    PyListMethods, PySequence, PySequenceMethods, PyString, PyStringMethods, PyType, PyTypeMethods,
+    PyBool, PyBoolMethods, PyBytes, PyBytesMethods, PyDict, PyDictMethods, PyFloat, PyFloatMethods,
+    PyInt, PyList, PyListMethods, PySequence, PySequenceMethods, PyString, PyStringMethods, PyType,
+    PyTypeMethods,
 };
 use symcrys::{Matrix, Rational, Vector};
 
@@ -293,22 +295,56 @@ pub(crate) fn is_sequence(value: &Bound<'_, PyAny>) -> Result<bool> {
     Ok(value.cast::<PySequence>().is_ok() || value.hasattr("__array__")?)
 }
 
+/// Whether an array of the type `dtype` holds booleans alone, or records of them.
+fn is_boolean_type(dtype: &Bound<'_, PyArrayDescr>) -> Result<bool> {
+    let Some(names) = dtype.names() else {
+        return Ok(dtype.kind() == b'b');
+    };
+    for name in names {
+        if !is_boolean_type(&dtype.get_field(&name)?.0.base())? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether an entry of `array` is masked. A subclass of `numpy.ndarray` has its mask as the
+/// attribute `mask`: what `NumPy` reads as booleans, for an array of records as records of them,
+/// one for each entry or a single one for all. An attribute `mask` of another type or shape is no
+/// mask, as is a column of an array of records that has this name.
+fn has_masked_entry(array: &Bound<'_, PyUntypedArray>) -> Result<bool> {
+    let py = array.py();
+    let Some(mask) = array.getattr_opt("mask")? else {
+        return Ok(false);
+    };
+    let mask = match ASARRAY.import(py, "numpy", "asarray")?.call1((mask,)) {
+        Ok(mask) => mask.cast_into::<PyUntypedArray>().map_err(PyErr::from)?,
+        // What `NumPy` reads as no array is no mask.
+        Err(error) if error.is_instance_of::<PyException>(py) => return Ok(false),
+        Err(error) => return Err(error.into()),
+    };
+    if !(mask.ndim() == 0 || mask.shape() == array.shape())
+        || mask.dtype().has_fields() != array.dtype().has_fields()
+        || !is_boolean_type(&mask.dtype())?
+    {
+        return Ok(false);
+    }
+    let bytes = mask
+        .call_method0("tobytes")?
+        .cast_into::<PyBytes>()
+        .map_err(PyErr::from)?;
+    Ok(bytes.as_bytes().iter().any(|&b| b != 0))
+}
+
 /// Refuses the value at `place` where it is an array of `NumPy` with a masked entry
 /// (`numpy.ma.MaskedArray`, the constant `numpy.ma.masked`), which its caller has marked as
-/// missing: a `ValueError`, as the class is taken where no entry is masked. A mask belongs to a
-/// subclass of `numpy.ndarray`, as its attribute `mask`, an array of booleans or, for an array of
-/// records, of records of them; it is read before the array is converted, which drops it.
+/// missing: a `ValueError`, as the class is taken where no entry is masked. The mask is read
+/// before the array is converted, which drops it.
 fn refuse_masked(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<()> {
     let Ok(array) = value.cast::<PyUntypedArray>() else {
         return Ok(());
     };
-    let Some(mask) = value.getattr_opt("mask")? else {
-        return Ok(());
-    };
-    let Some(bytes) = mask.getattr_opt("tobytes")? else {
-        return Ok(());
-    };
-    if bytes.call0()?.extract::<Vec<u8>>()?.iter().all(|&b| b == 0) {
+    if !has_masked_entry(array)? {
         return Ok(());
     }
     let masked = if array.ndim() == 0 {
@@ -320,6 +356,13 @@ fn refuse_masked(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<()> {
         "{}: {place} {masked}",
         place.operation
     )))
+}
+
+/// Whether `value` is read as an array ([`array_of`]): an array of `NumPy`, also of a subclass that
+/// is registered as a sequence, or an object with `__array__` that is no sequence.
+fn is_array(value: &Bound<'_, PyAny>) -> Result<bool> {
+    Ok(value.cast::<PyUntypedArray>().is_ok()
+        || value.cast::<PySequence>().is_err() && is_sequence(value)?)
 }
 
 /// The array that `NumPy` reads in `value` at `place`, an object with `__array__`, as a plain
@@ -632,7 +675,7 @@ fn sequence<'py>(
     if value.is_instance_of::<PyString>() || value.is_instance_of::<PyBytes>() {
         return Err(refused(value));
     }
-    if value.cast::<PySequence>().is_err() && is_sequence(value)? {
+    if is_array(value)? {
         let array = array_of(value, place)?;
         let dimensions = array.ndim();
         if dimensions != shape.dimensions() {
@@ -886,7 +929,7 @@ pub(crate) fn real_array(value: &Bound<'_, PyAny>, place: Place<'_>) -> Result<R
             VectorInput::read(value, place, Takes::Real)?.values::<f64>()?,
         ))
     };
-    if is_sequence(value)? && value.cast::<PySequence>().is_err() {
+    if is_array(value)? {
         let array = array_of(value, place)?;
         return match array.ndim() {
             1 => vector(&array),

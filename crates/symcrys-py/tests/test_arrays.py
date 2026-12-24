@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import re
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from fractions import Fraction
 from typing import Any
 
 import numpy as np
+import numpy.ma.mrecords
 import pytest
 
 import symcrys.lattices
@@ -108,6 +109,29 @@ NUMBERS: list[tuple[str, Reader]] = [
     ("Setting.orbit: tolerance", lambda n: CLASS.orbit([0.0, 0.0, 0.0], tolerance=n)),
 ]
 
+class Holder:
+    """An object that NumPy reads as an array, as a series of pandas is."""
+
+    def __init__(self, array: Any) -> None:
+        self.array = array
+
+    def __array__(self, dtype: object = None, copy: object = None) -> Any:
+        return self.array
+
+
+class Marked(np.ndarray[Any, Any]):
+    """A subclass of the array of NumPy with an attribute `mask` of its own, as that of Astropy."""
+
+    mask: Any
+
+
+def marked(entries: object, mask: object, cls: type[Marked] = Marked) -> Marked:
+    """An array of the subclass with the attribute."""
+    array = np.array(entries).view(cls)
+    array.mask = mask
+    return array
+
+
 ENTRIES = "has masked entries, which are missing values: pass a value for each"
 ENTRY = "is masked, a missing value: pass a value for it"
 
@@ -191,6 +215,14 @@ def test_the_other_readers_refuse_a_masked_entry() -> None:
     # The lists of objects of the package, which are no arrays of numbers.
     factors = masked(two, [1], object)
     refused(f"{name}factors {ENTRIES}", lambda: read(SYMMETRIC, range(6), factors))
+    tensor: Any = Tensor(SYMMETRIC, np.eye(3).ravel())
+    refused(f"Tensor.to_voigt: factors {ENTRIES}", lambda: tensor.to_voigt(factors))
+    refused(f"Tensor.to_voigt: entry 0 of factors {ENTRY}", lambda: tensor.to_voigt([MA.masked]))
+    name = "LatticeBasis.operations_in_bravais_group: "
+    points = masked([SymOp(ONE)] * 2, [0, 1], object)
+    refused(f"{name}operations {ENTRIES}", lambda: CUBE.operations_in_bravais_group(points))
+    refused(f"{name}entry 1 of operations {ENTRY}",
+            lambda: CUBE.operations_in_bravais_group(list(points)))
     for cls, op in ((untyped.AffineGroup, OPERATION), (untyped.CartesianGroup, CartesianOp(ONE))):
         operations = masked([op, op], [0, 1], object)
         refused(f"{cls.__name__}: operations {ENTRIES}", lambda: cls(operations))
@@ -200,31 +232,67 @@ def test_the_other_readers_refuse_a_masked_entry() -> None:
             cls(masked([op, op], [0, 0], object))
 
 
+@pytest.mark.filterwarnings("ignore:the matrix subclass:PendingDeprecationWarning")
 def test_the_mask_of_an_array_behind_another_type_is_read() -> None:
-    class Holder:
-        """An object that NumPy reads as an array, here as a masked one."""
+    class Listed(Marked):
+        """The same, registered as a sequence."""
 
-        def __array__(self, dtype: object = None, copy: object = None) -> Any:
-            return masked([0.17, 0, 1], [1, 0, 0])
-
-    class Marked(np.ndarray[Any, Any]):
-        """A subclass of the array of NumPy with a mask of its own, as that of Astropy."""
-
-        mask: Any
-
-    refused(f"Setting.orbit: x {ENTRIES}", lambda: CLASS.orbit(Holder()))
-    marked = np.array([0.17, 0, 1]).view(Marked)
-    assert len(CLASS.orbit(marked)) == 4  # No mask.
-    marked.mask = np.array([False, False, False])
-    assert len(CLASS.orbit(marked)) == 4
-    marked.mask = np.array([True, False, False])
-    refused(f"Setting.orbit: x {ENTRIES}", lambda: CLASS.orbit(marked))
+    # `register` takes any class, which its type does not say.
+    register: Any = Sequence.register
+    register(Listed)
+    point = [0.17, 0, 1]
+    message = f"Setting.orbit: x {ENTRIES}"
+    refused(message, lambda: CLASS.orbit(Holder(masked(point, [1, 0, 0]))))
+    masks: list[Any] = [np.array([True, False, False]), [True, False, False], True, np.True_,
+                        np.array(True)]
+    for cls in (Marked, Listed):
+        assert len(CLASS.orbit(np.array(point).view(cls))) == 4  # No attribute `mask`.
+        for mask in masks:
+            refused(message, lambda: CLASS.orbit(marked(point, mask, cls)))
+            refused(f"Setting.orbit: entry 0 of x {ENTRY}",
+                    lambda: CLASS.orbit([marked(0.17, True, cls), 0, 1]))
+        refused(f"CartesianOp: matrix {ENTRIES}",
+                lambda: untyped.CartesianOp(marked(ONE, ONE == 1, cls)))
+        refused(f"Tensor.read_voigt: voigt {ENTRIES}",
+                lambda: untyped.Tensor.read_voigt(SYMMETRIC, marked(range(6), True, cls),
+                                                  [VoigtFactor.Two]))
+    # A matrix of NumPy, as an array of two dimensions, with a mask and without one.
+    matrix: Any = np.matrix(ONE)
+    assert untyped.CartesianOp(matrix) == CartesianOp(ONE)
+    assert untyped.CartesianOp(masked(matrix, False)) == CartesianOp(ONE)
+    refused(f"CartesianOp: matrix {ENTRIES}", lambda: untyped.CartesianOp(masked(matrix, ONE)))
     # An array of records has a mask of records, and is refused by its shape without one.
     fields = [("x", float), ("y", float), ("z", float)]
     refused(f"Setting.orbit: x {ENTRIES}",
             lambda: CLASS.orbit(masked([(0.17, 0, 1)], [(1, 0, 0)], fields)))
     refused("Setting.orbit: entry 0 of x is a sequence or an array, where a number is asked",
             lambda: CLASS.orbit(masked([(0.17, 0, 1)], [(0, 0, 0)], fields)))
+    # One record of it, and the masked array of records, with the same mask.
+    refused(f"Setting.orbit: x {ENTRY}",
+            lambda: CLASS.orbit(masked([(0.17, 0, 1)], [(1, 0, 0)], fields)[0]))
+    records: Any = numpy.ma.mrecords
+    for hidden in (1, 0):
+        x = records.fromarrays([masked([0.17], [hidden]), [0.0], [1.0]])
+        with pytest.raises(ValueError, match=ENTRIES if hidden else "x is a sequence or an array"):
+            CLASS.orbit(x)
+
+
+def test_an_attribute_mask_that_is_no_mask_is_not_read_as_one() -> None:
+    # Of another type or shape than that of the booleans of the entries.
+    point = [0.17, 0, 1]
+    others: list[Any] = [
+        np.int64(7), 7, None, "mask", [1, 0, 0], np.ones(3), np.zeros(3, dtype=object),
+        np.array([False] * 3, dtype=object), np.ones((7, 7), dtype=bool), [True], [True, [True]],
+        lambda: True, np.ones(3, dtype=[("a", bool), ("b", float)]), np.ones(3, dtype="V1"),
+        [False, False, False], False,
+    ]
+    for mask in others:
+        assert len(CLASS.orbit(marked(point, mask))) == 4, mask
+    # A column of an array of records that has the name, of numbers and of booleans.
+    for kind in (float, bool):
+        column: Any = np.rec.array([(0.17, 1)], dtype=[("x", float), ("mask", kind)])
+        refused("Setting.orbit: entry 0 of x is a sequence or an array, where a number is asked",
+                lambda: CLASS.orbit(column))
 
 
 def test_a_masked_array_without_masked_entries_is_an_array() -> None:
@@ -253,10 +321,11 @@ def test_times_and_durations_are_no_numbers_in_any_unit(name: str, unit: str | N
         warnings.simplefilter("ignore", DeprecationWarning)
         times = np.array(3 * ["NaT"] if unit is None else [0, 0, 1], dtype=dtype)
         square = np.array(9 * ["NaT"], dtype=dtype).reshape(3, 3)
-    for x in (times, list(times)):
+    # An array, the scalars of one, and a series of them.
+    for x in (times, list(times), Holder(times)):
         with pytest.raises(TypeError, match=f"^CoordinateChange.point: entry 0 of x {not_a_number}"):
             CHANGE.point(x)
-    for m in (square, list(square)):
+    for m in (square, list(square), Holder(square)):
         with pytest.raises(TypeError, match="^CoordinateChange.metric: entry 0 of row 0 of g must "
                                             f"be a float or an int, not numpy.{name}$"):
             CHANGE.metric(m)

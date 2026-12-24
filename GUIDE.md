@@ -532,7 +532,7 @@ say how the API is carried over.
   a part reaches 2⁶³, and an immutable `Rational` (numerator and denominator, written `1/2`) in
   TypeScript. Matrices and vectors are NumPy arrays in Python (`int64` for integers, `float64` for
   floating point, `object` holding `Fraction` for rationals; any array-like of the right shape
-  accepted, but one with masked entries, missing values, refused with a `ValueError`; results not
+  accepted, except one with masked entries, which are missing values: a `ValueError`; results not
   writeable) and arrays of `number` or of `Rational` in TypeScript. Where the crate takes exact or
   floating-point input in one method, `int` and `Fraction` (`Rational`) are exact and `float`
   (`number`) is floating point. Floating point is refused or rounded as the crate does it.
