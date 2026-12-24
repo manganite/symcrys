@@ -39,8 +39,8 @@ rational translations.
 ### Magnetic groups and property tensors
 
 <table>
-<tr><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="A magnetic moment and its images under 4/mm'm'"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Lobes of the longitudinal piezoelectric effect of the class 32"></td></tr>
-<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>4/<i>mm</i>′<i>m</i>′: a moment and its images, orange under time reversal</td><td>32 (quartz): longitudinal piezoelectric effect<br>around the threefold axis,<br>blue positive, orange negative</td></tr>
+<tr><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/stereogram.svg" alt="Stereogram of 4/mmm with the poles of a general direction"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/magnetic-group.svg" alt="Moments of the six Mn atoms around the sixfold axis of YMnO₃, group 6'mm'"></td><td width="33%"><img width="200" src="https://raw.githubusercontent.com/manganite/symcrys/main/docs/readme/tensor.svg" alt="Scheme of the 6 × 6 elastic constants of the class 32"></td></tr>
+<tr><td>4/<i>mmm</i>: stereogram with the poles of a general direction</td><td>6′<i>mm</i>′: the moments of Mn in YMnO₃,<br>blue at <i>z</i> = 0, orange at <i>z</i> = <i>c</i>/2</td><td>32 (quartz): the elastic constants <i>c<sub>ij</sub></i>, equal ones<br>in one colour, open with opposite sign,<br>× = (<i>c</i><sub>11</sub> − <i>c</i><sub>12</sub>)/2</td></tr>
 </table>
 
 - **Magnetic point groups:** what a magnetic moment becomes under each operation, with time reversal

@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-from symcrys import TensorProperty
+from symcrys import IntrinsicSymmetry, TensorKind, TensorRank, TensorSpec
 from symcrys.crystal_classes import CrystalClass
 from symcrys.magnetic_point_groups import MagneticPointGroup
 from symcrys.plane_groups import PlaneGroup
@@ -239,56 +239,72 @@ def stereogram() -> None:
 
 
 def magnetic_group() -> None:
-    """A moment in general position under 4/mm'm', seen along the fourfold axis."""
-    setting = MagneticPointGroup("4/mm'm'").standard_setting()
-    # Halfway between two of the mirror planes, with the moment pointing away from the axis.
-    outwards = np.array([np.cos(np.pi / 8), np.sin(np.pi / 8), 0.0])
-    position, moment = outwards + np.array([0.0, 0.0, 0.3]), 0.42 * outwards
-    parts = [
-        _line(np.array([160 - 130 * c, 160 - 130 * s]), np.array([160 + 130 * c, 160 + 130 * s]),
-              LIGHT, 2, "7 5")
-        for c, s in ((np.cos(t), np.sin(t)) for t in np.pi / 4 * np.arange(4))
-    ]
+    """The moments of Mn in YMnO3 around the sixfold axis, seen along it, x to the right.
+
+    The magnetic space group P6₃'cm' has the point group 6'mm'. An atom of Mn at x,0,0 lies on a plane
+    m', in which its moment lies along x; the images under 6' are those of the layer at c/2 (Fiebig
+    et al., Phys. Rev. Lett. 84, 5620 (2000), Fig. 1 and Table I, model α₁).
+    """
+    setting = MagneticPointGroup("6'mm'").standard_setting()
+    position = moment = np.array([1.0, 0.0, 0.0])
+    centre = np.array([160.0, 160.0])
+    atoms: dict[int, Array] = {}
     for op in setting.cartesian_operations():
         r = np.array(op.matrix(), dtype=float)
-        x = r @ position
-        if x[2] < 0:
-            continue
         # A moment is an axial vector, which time reversal reverses.
         m = np.linalg.det(r) * (-1 if op.has_time_reversal() else 1) * (r @ moment)
-        colour = ORANGE if op.has_time_reversal() else BLUE
-        at, along = np.array([x[1], x[0]]), np.array([m[1], m[0]])
-        unit = along / np.linalg.norm(along)
+        x = r @ position
+        sector = round(np.degrees(np.arctan2(x[1], x[0])) / 60) % 6
+        # Two operations lead to each atom, and they agree on its moment.
+        if not np.allclose(atoms.setdefault(sector, m), m):
+            raise ValueError("the moment is not that of its site")
+    down = np.array([1.0, -1.0])
+    corners = [
+        centre + 84 * np.array([np.cos(a), np.sin(a)]) * down for a in np.pi / 3 * np.arange(6)
+    ]
+    parts = [f'<polygon points="{_points(corners)}" stroke="{GREY}" stroke-width="1.4"/>']
+    parts += [_line(corners[k], corners[k + 3], GREY, 1.4) for k in range(3)]
+    for sector, m in sorted(atoms.items()):
+        colour = ORANGE if sector % 2 else BLUE
+        at, unit = corners[sector], m[:2] * down
         side = np.array([-unit[1], unit[0]])
-        tail, tip = 160 + 105 * (at - along / 2), 160 + 105 * (at + along / 2)
+        tip = at + 56 * unit
+        head = [tip, tip - 15 * unit + 7 * side, tip - 15 * unit - 7 * side]
         parts += [
-            _line(tail, tip - 8 * unit, colour, 4),
-            f'<polygon points="{_points([tip + 4 * unit, tip - 10 * unit + 7 * side, tip - 10 * unit - 7 * side])}" fill="{colour}"/>',
+            _line(at, tip - 13 * unit, colour, 4),
+            f'<polygon points="{_points(head)}" fill="{colour}"/>',
+            _circle(at, 7, "#ffffff" if sector % 2 else colour, colour, 3),
         ]
-    centre = np.array([160.0, 160.0])
-    parts += [_axis(centre, 4, 13, 0.0), _circle(centre, 3.4, "#ffffff")]
-    _write("magnetic-group", "A magnetic moment and its images under the group 4/mm'm'", parts)
+    parts.append(_axis(centre, 6, 12, np.pi / 6))
+    _write("magnetic-group", "Moments of Mn in YMnO3 around the sixfold axis, group 6'mm'", parts)
 
 
 def tensor() -> None:
-    """The longitudinal piezoelectric effect of the class 32 in the plane normal to its axis."""
-    form = CrystalClass("32").standard_setting().tensor_form(TensorProperty.Piezoelectric.spec())
-    # The first independent component, d_xxx, with the components that follow from it.
-    d = np.array(form.basis()[0], dtype=float).reshape(3, 3, 3)
-    angles = np.linspace(0, 2 * np.pi, 721)
-    n = np.stack([np.cos(angles), np.sin(angles), np.zeros_like(angles)], axis=1)
-    effect = np.einsum("ijk,ai,aj,ak->a", d, n, n, n)
-    centre = np.array([160.0, 160.0])
-    parts = [_circle(centre, r, "none", "#dfe7ef", 1.2) for r in (40, 80, 120)]
-    parts += [_line(centre - 132 * v, centre + 132 * v, "#dfe7ef", 1.2)
-              for v in (np.array([1.0, 0.0]), np.array([0.0, 1.0]))]
-    for sign, colour in ((1, BLUE), (-1, ORANGE)):
-        r = 120 * np.clip(sign * effect, 0, None)
-        curve = centre + r[:, None] * n[:, :2] * [1, -1]
-        parts.append(f'<polygon points="{_points(curve)}" fill="{colour}" fill-opacity="0.22" '
-                     f'stroke="{colour}" stroke-width="2.6" stroke-linejoin="round"/>')
-    parts.append(_axis(centre, 3, 11, -np.pi / 2))
-    _write("tensor", "Longitudinal piezoelectric effect of the class 32 around its threefold axis", parts)
+    """The form of the elastic stiffness of the class 32 in Voigt's notation, as a scheme."""
+    spec = TensorSpec(
+        TensorRank.Four, TensorKind.Polar, IntrinsicSymmetry.SymmetricPairsExchangeable
+    )
+    form = CrystalClass("32").standard_setting().tensor_form(spec)
+    # The indices of Voigt's notation, 1 to 6: xx, yy, zz, yz, xz, xy.
+    pairs = [(0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
+    basis = [np.array(row, dtype=float).reshape(3, 3, 3, 3) for row in form.basis()]
+    colours = [NAVY, BLUE, "#3aa17e", ORANGE, "#8a5cc2", "#c9a227"]
+    parts = [f'<rect x="28" y="28" width="264" height="264" rx="8" stroke="{GREY}"/>']
+    for i, first in enumerate(pairs):
+        for j, second in enumerate(pairs):
+            at = np.array([50.0 + 44 * j, 50.0 + 44 * i])
+            shares = [(c, b[first + second]) for c, b in zip(colours, basis, strict=True)]
+            shares = [(c, x) for c, x in shares if x]
+            if not shares:
+                parts.append(_circle(at, 2.5, GREY))
+            elif len(shares) == 1:
+                colour, x = shares[0]
+                parts.append(_circle(at, 12, colour if x > 0 else "#ffffff", colour, 4))
+            else:
+                # A combination of components, half the difference of c₁₁ and c₁₂.
+                parts += [_line(at - 9 * d, at + 9 * d, NAVY, 4.5)
+                          for d in (np.array([1.0, 1.0]), np.array([1.0, -1.0]))]
+    _write("tensor", "Form of the elastic stiffness of the class 32 in Voigt's notation", parts)
 
 
 if __name__ == "__main__":

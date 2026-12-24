@@ -74,16 +74,16 @@ The stereogram of `4/mmm` with the poles of a general direction. [Point groups](
 
 ````{grid-item-card} Magnetic groups
 :img-top: readme/magnetic-group.svg
-:img-alt: A magnetic moment and its images under 4/mm'm'
+:img-alt: Moments of the six Mn atoms around the sixfold axis of YMnO₃, group 6'mm'
 
-A moment under `4/mm'm'`, orange where time is reversed. [Magnetic point groups](magnetic-point-groups.md)
+The moments of Mn in YMnO₃ under `6'mm'`, blue at z = 0, orange at z = c/2. [Magnetic point groups](magnetic-point-groups.md)
 ````
 
 ````{grid-item-card} Property tensors
 :img-top: readme/tensor.svg
-:img-alt: Lobes of the longitudinal piezoelectric effect of the class 32
+:img-alt: Scheme of the 6 × 6 elastic constants of the class 32
 
-The longitudinal piezoelectric effect of quartz around its threefold axis, blue positive, orange negative. [Property tensors](tensors.md)
+The elastic constants of quartz, equal ones in one colour, open with opposite sign, × = (c₁₁ − c₁₂)/2. [Property tensors](tensors.md)
 ````
 
 `````
