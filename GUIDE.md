@@ -644,7 +644,8 @@ say how the API is carried over.
 - **Everything shown runs**: examples in rustdoc and in the README are doctests; so are the examples
   of the bindings and of the documentation site, each in its language.
 - **The README speaks to users**: what symcrys gives, shown by figures that it computes itself, how
-  to add it, one example, where to read on. How to develop is in `CONTRIBUTING.md`.
+  to add it, one example, where to read on, how it is cited. How to develop is in
+  `CONTRIBUTING.md`.
 
 ## 8. Versions and changes
 

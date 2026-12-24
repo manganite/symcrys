@@ -22,7 +22,7 @@ the environments first.
    `package-lock.json` by `npm version X.Y.Z --no-git-tag-version` there, and
    `docs/package-lock.json`, which records the package it links, by `npm install` in `docs`);
    move the `Unreleased` entries of `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD` and update the
-   link definitions at the bottom.
+   link definitions at the bottom; `version` and `date-released` in `CITATION.cff`, the same date.
 
    `python3 .github/scripts/release_check.py --tag vX.Y.Z` checks that these agree and that no page
    says that the packages are not published (Python 3.11 or later), and

@@ -6,9 +6,11 @@
 use std::path::Path;
 use std::process::Command;
 
-/// Files that record history by their nature, or are not written by hand.
+/// Files that record history by their nature, that name the author and the date of a release as
+/// metadata, or that are not written by hand.
 fn skipped(path: &str) -> bool {
     path == "CHANGELOG.md"
+        || path == "CITATION.cff"
         || path == "LICENSE"
         || path.ends_with("/LICENSE")
         || path == "Cargo.lock"

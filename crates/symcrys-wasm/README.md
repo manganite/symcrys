@@ -112,6 +112,12 @@ rows; // => ['8d 1 x,y', '4c ..m x,x+1/2', '2b 2.mm 1/2,0', '2a 4.. 0,0']
 The library also exists for [Rust and Python](https://github.com/manganite/symcrys), with an
 API in the idiom of each language.
 
+## Citing
+
+The details for a citation are in
+[`CITATION.cff`](https://github.com/manganite/symcrys/blob/main/CITATION.cff). Name the version you
+used.
+
 ## Licence
 
 [MIT](https://github.com/manganite/symcrys/blob/main/LICENSE)

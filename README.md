@@ -146,6 +146,11 @@ fn main() -> Result<(), symcrys::Error> {
   their print sources.
 - **[Changes](CHANGELOG.md)** of each version.
 
+## Citing
+
+The details for a citation are in [`CITATION.cff`](https://github.com/manganite/symcrys/blob/main/CITATION.cff),
+which GitHub shows under "Cite this repository". Name the version you used.
+
 ## Contributing
 
 Questions, bugs and wishes are welcome as [issues](https://github.com/manganite/symcrys/issues). How
