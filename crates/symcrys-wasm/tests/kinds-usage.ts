@@ -72,9 +72,10 @@ new SymOp(m, t, flag ? { timeReversal: 'yes' } : undefined);
 // TypeScript infers no `undefined` from a union with `{}` written in the call: the kind is stated.
 // @ts-expect-error: without the kind the time reversal would seem to be there.
 new CartesianOp(m, flag ? { timeReversal: true } : {});
-// @ts-expect-error: the same of an operation of a lattice.
+// @ts-expect-error: the same of an operation with a translation part.
 new SymOp(m, t, flag ? { timeReversal: true } : {});
 export const cartesianUnion = new CartesianOp<boolean | undefined>(m, flag ? { timeReversal: true } : {});
+new SymOp<boolean | undefined, Rational[]>(m, t, flag ? { timeReversal: true } : {});
 export const affineUnion: AffineOp<boolean | undefined> = new SymOp(m, t, flag ? { timeReversal: true } : {});
 
 // Lists made where they are passed, of either kind.

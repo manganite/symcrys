@@ -141,10 +141,10 @@ export class SymOp<
   // `undefined`, makes `undefined`; options or a time reversal that may be absent make
   // `boolean | undefined`, where TypeScript can infer the `undefined`: from the property required of
   // the union, taking the options value as the optional one, and from `Extract` where the options may
-  // be absent. It has none to infer from a union with `{}` written in the call
-  // (`flag ? { timeReversal: true } : {}`), nor, for a caller with `exactOptionalPropertyTypes`, from
-  // options declared `{ timeReversal?: boolean }`: the last signature takes such options where the
-  // caller states the kind `boolean | undefined`.
+  // be absent. It has none to infer from other options, such as `flag ? { timeReversal: true } : {}`
+  // in the call or, for a caller with `exactOptionalPropertyTypes`, options declared
+  // `{ timeReversal?: boolean }`: the last signature takes them where the caller states the kind
+  // `boolean | undefined`.
   //
   // Each signature by which a part may be absent takes no matrix (`never`) where the caller states a
   // kind that has it, by a type argument or by the type of the variable: TypeScript would otherwise
@@ -161,7 +161,8 @@ export class SymOp<
    * `translation` it is a point operation, without the option `timeReversal` an operation of a
    * group without time reversal. Options of which TypeScript does not see that the time reversal may
    * be absent, such as `flag ? { timeReversal: true } : {}` in the call, need the kind stated:
-   * `new SymOp<boolean | undefined>(linear, undefined, options)`.
+   * `new SymOp<boolean | undefined>(linear, undefined, options)`, with a translation part
+   * `new SymOp<boolean | undefined, Rational[]>(linear, translation, options)`.
    *
    * @throws TypeError where an entry of `linear` is no integer, `translation` no array of
    * {@link Rational} or `timeReversal` no boolean; a `RangeError` for a matrix that is not square
