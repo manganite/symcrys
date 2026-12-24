@@ -1,11 +1,24 @@
 // The entry for browsers, bundlers and CDNs: it fetches the WebAssembly module next to the
 // generated glue and initialises it by a top-level `await`, so that every function is
 // synchronous once the import has resolved.
+//
+// Imported by its path, without the condition `node` of `exports`, it loads in Node as well: there
+// `fetch` takes no `file:` URL, and the file is read. `process.getBuiltinModule` gives the module of
+// the file system without an import, which a bundler would have to resolve.
 
 import init from '../pkg/symcrys_wasm.js';
 import { initialise } from './tolerances.js';
 
-await init();
+/** What this entry uses of Node, absent in a browser. */
+interface Node {
+  readonly getBuiltinModule?: (name: 'node:fs') => { readFileSync(path: URL): Uint8Array<ArrayBuffer> };
+}
+
+const file = new URL('../pkg/symcrys_wasm_bg.wasm', import.meta.url);
+const node = (globalThis as { readonly process?: Node }).process;
+await init({
+  module_or_path: file.protocol === 'file:' && node?.getBuiltinModule ? node.getBuiltinModule('node:fs').readFileSync(file) : file,
+});
 initialise();
 
 /**

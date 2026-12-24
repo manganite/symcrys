@@ -76,6 +76,11 @@ The entry for browsers, bundlers and CDNs fetches the WebAssembly module next to
 3.4 MB (1.1 MB gzipped), and initialises it by a top-level `await`, so that every function is
 synchronous once the import has resolved; the entry for Node reads it synchronously.
 
+**Without a bundler**, an application serves copies of the directories `dist` and `pkg` of the
+package, side by side, and imports `dist/index.js` by its path; `.wasm` files are served as
+`application/wasm`. The same import works in Node, so that tests and tools of the application need no
+other.
+
 **Vite 8 or later** needs no configuration, in development, in the build and under vitest in Node
 and jsdom. Vite 7 needs `optimizeDeps.exclude: ['symcrys']`, so that the development server finds
 the `.wasm` file next to the module; Vite 6 needs `build.target: 'es2022'` as well, for the

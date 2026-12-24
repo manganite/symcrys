@@ -6,6 +6,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- npm: `dist/index.js`, the entry for browsers, loads in Node as well where it is imported by its
+  path, as by an application that serves copies of `dist/` and `pkg/` without a bundler.
+
 ## [0.18.1] - 2026-12-24
 
 The computed results and the API are those of 0.18.0, except that the Python package refuses numbers
