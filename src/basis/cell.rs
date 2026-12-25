@@ -21,9 +21,9 @@ const OPERATION: &str = "lattice basis";
 ///
 /// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
 /// metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
-/// and of the normals of faces, the coefficients of a Cartesian vector, the angles between directions
-/// and between faces, the parameters of the cell, and which operations are symmetries of the lattice.
-/// The lattice is the one the basis spans; the basis of a centred cell spans the
+/// and of the normals of faces, the coefficients of a Cartesian vector, the angles between
+/// directions and between faces, the parameters of the cell, and which operations are symmetries of
+/// the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
 /// lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix
 /// ([`new`](Self::new)), from the parameters of a cell ([`CellParameters::lattice_basis`]) or for a
 /// setting ([`Setting::lattice_basis`](crate::Setting::lattice_basis)).
@@ -401,9 +401,9 @@ impl<const N: usize> LatticeBasis<N> {
     ///
     /// They are those of the vector with its length, in general no integers: of the unit vector
     /// along `[110]` they are equal and the third is zero, but they are not 1. As a
-    /// [`DirectVector`] they give the direction of the vector again, unless it is zero, and they are the coordinates of the point at
-    /// the end of the vector from the origin. A coefficient that vanishes can be left as a rounding
-    /// error.
+    /// [`DirectVector`] they give the direction of the vector again, unless it is zero, and they
+    /// are the coordinates of the point at the end of the vector from the origin. A coefficient
+    /// that vanishes can be left as a rounding error.
     ///
     /// ```
     /// use symcrys::Vector;

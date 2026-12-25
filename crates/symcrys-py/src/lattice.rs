@@ -53,9 +53,9 @@ where
 ///
 /// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
 /// metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
-/// and of the normals of faces, the coefficients of a Cartesian vector, the angles between directions
-/// and between faces, the parameters of the cell, and which operations are symmetries of the
-/// lattice. It is made from its matrix, from the parameters of a cell
+/// and of the normals of faces, the coefficients of a Cartesian vector, the angles between
+/// directions and between faces, the parameters of the cell, and which operations are symmetries of
+/// the lattice. It is made from its matrix, from the parameters of a cell
 /// (`CellParameters.lattice_basis`) or for a setting (`Setting.lattice_basis`).
 ///
 /// Parameters
