@@ -36,8 +36,8 @@ use crate::tensor::{
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
 use crate::{
-    AffineOperationKind, Hkil, OperationDescription, OperationKind, Sense, SymbolicIndex,
-    SymbolicIndices, SymmetryElementKind, Uvtw,
+    AffineOperationKind, Hkil, OperationDescription, OperationKind, Sense, SymbolicDirection,
+    SymbolicIndex, SymbolicIndices, SymmetryElementKind, Uvtw,
 };
 use crate::{Operations, Tolerance, ToleranceKind};
 
@@ -165,6 +165,7 @@ text_n!(
     Coordinates,
     SymbolicIndex,
     SymbolicIndices,
+    SymbolicDirection,
     OperationDescription
 );
 

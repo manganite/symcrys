@@ -21,8 +21,9 @@ use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem, Plan
 use symcrys::{
     AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkil, Hkl,
     IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
-    OrthogonalMatrix, PointOp, Rational, SymbolicIndex, SymbolicIndices, Tensor, TensorKind,
-    TensorProperty, TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector, WyckoffDistanceOptions,
+    OrthogonalMatrix, PointOp, Rational, SymbolicDirection, SymbolicIndex, SymbolicIndices, Tensor,
+    TensorKind, TensorProperty, TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector,
+    WyckoffDistanceOptions,
 };
 
 /// The value written and read back, equal to itself; its JSON.
@@ -354,6 +355,19 @@ fn symbolic<const N: usize>(texts: &[(&str, &str)]) {
         let indices: SymbolicIndices<N> = text.parse().expect("indices");
         assert_eq!(round_trip(&indices), json!(written), "{text}");
     }
+}
+
+#[test]
+fn directions_in_letters_are_read_back_in_their_text_form() {
+    let read: SymbolicDirection<3> = "[u2uw]".parse().expect("directions");
+    assert_eq!(round_trip(&read), json!("[u,2u,w]"));
+    let single: SymbolicDirection<3> = "[1-10]".parse().expect("a direction");
+    assert_eq!(round_trip(&single), json!("[1-10]"));
+    let plane: SymbolicDirection<2> = "[u-v,v]".parse().expect("directions");
+    assert_eq!(round_trip(&plane), json!("[u-v,v]"));
+    let line: SymbolicDirection<1> = "[u]".parse().expect("directions");
+    assert_eq!(round_trip(&line), json!("[u]"));
+    refused::<SymbolicDirection<3>>("each a sum of the letters u, v, w", json!("[1,v,w]"));
 }
 
 #[test]

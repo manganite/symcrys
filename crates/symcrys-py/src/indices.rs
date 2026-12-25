@@ -10,13 +10,13 @@ use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, p
 use pyo3::types::{PyTuple, PyTupleMethods};
 use pyo3::{IntoPyObjectExt, PyClass};
 use symcrys::{
-    Hkil as CrateHkil, Hkl as CrateHkl, SymbolicIndex as Index, SymbolicIndices as Indices,
-    Uvtw as CrateUvtw, Uvw as CrateUvw,
+    Hkil as CrateHkil, Hkl as CrateHkl, SymbolicDirection as Directions, SymbolicIndex as Index,
+    SymbolicIndices as Indices, Uvtw as CrateUvtw, Uvw as CrateUvw,
 };
 
 use crate::boundary::{
     GivenAs, Keyword, Of, Place, Refusal, Result, Takes, VectorInput, count, dimension, hashed,
-    instance, integer, list, not_asked_of, object, other_dimension, quoted, reduced,
+    instance, integer, list, matrix_result, not_asked_of, object, other_dimension, quoted, reduced,
     remedy_of_argument, text, vector_result,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
@@ -43,6 +43,12 @@ dimensional!(
     /// The crate's `SymbolicIndices` of the dimension 1, 2 or 3.
     #[derive(Clone, Copy, PartialEq, Eq, Hash)]
     AnyIndices(Indices)
+);
+
+dimensional!(
+    /// The crate's `SymbolicDirection` of the dimension 1, 2 or 3.
+    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+    AnyDirections(Directions)
 );
 
 /// The value the crate reads from `text` in the dimension `n`, by `parse`, refused as the crate
@@ -1457,6 +1463,264 @@ impl SymbolicIndices {
 impl SymbolicIndices {
     /// The object of indices of a result.
     pub(crate) fn result(py: Python<'_>, value: impl Into<AnyIndices>) -> Result<Bound<'_, PyAny>> {
+        Ok(Bound::new(py, Self(value.into()))?.into_any())
+    }
+}
+
+/// Lattice directions in letters, such as ``[u,2u,w]``: every direction that values of u, v and w
+/// give, here those of a plane; or one direction in numbers, ``[001]``.
+///
+/// The nonpolar directions of a class are given so (`Setting.nonpolar_directions`). An index is a
+/// sum of the letters with integer coefficients, such as u − v. In the plane the letters are u and
+/// v, on a line u.
+///
+/// Parameters
+/// ----------
+/// text : str
+///     The indices in brackets, separated by commas, ``[u,2u,w]``, or side by side as print writes
+///     them, ``[u2uw]``; a single direction as a `Uvw` is written.
+/// dimension : int
+///     1, 2 or 3.
+///
+/// Raises
+/// ------
+/// ParseError
+///     For a text that is no direction of the dimension in letters or numbers, among them one with
+///     letters and a number other than 0.
+/// ZeroVectorError
+///     Where every index is zero.
+/// OverflowError
+///     For a number that does not fit.
+/// ValueError
+///     For a dimension other than 1, 2 and 3.
+/// TypeError
+///     For a text that is no `str`, or a dimension that is no `int` or is left out.
+///
+/// See Also
+/// --------
+/// Uvw : One direction by its indices in numbers.
+/// SymbolicIndices : The faces of a crystal form in letters.
+///
+/// Notes
+/// -----
+/// Guide: <https://manganite.github.io/symcrys/point-groups.html#polar-directions>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters>.
+///
+/// Examples
+/// --------
+/// The directions normal to the twofold axis [100] of quartz, on hexagonal axes, and the one of
+/// them with u = 1 and w = 3:
+///
+/// >>> from symcrys import SymbolicDirection, Uvw
+/// >>> plane = SymbolicDirection("[u2uw]", dimension=3)
+/// >>> str(plane), str(plane.substitute(Uvw(1, 0, 3)))
+/// ('[u,2u,w]', '[123]')
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen)]
+pub(crate) struct SymbolicDirection(AnyDirections);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl SymbolicDirection {
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
+    #[new]
+    #[pyo3(signature = (text, *, dimension))]
+    fn new(text: &Bound<'_, PyAny>, dimension: &Bound<'_, PyAny>) -> Result<Self> {
+        const OPERATION: &str = "SymbolicDirection";
+        let text = self::text(text, Place::argument(OPERATION, "text"))?;
+        let n = dimension_of_text(Some(dimension), OPERATION)?;
+        parsed_in(&text, n, OPERATION, |t, m| {
+            read_dimensional!(AnyDirections, Directions, t, m)
+        })
+        .map(Self)
+    }
+
+    /// The coefficients of u, v, w in each index.
+    ///
+    /// Returns
+    /// -------
+    /// ndarray of int
+    ///     One row for each index, one column for each letter. Every entry is zero for a single
+    ///     direction.
+    ///
+    /// Examples
+    /// --------
+    /// The first two indices of a plane of directions go with u, the third is w:
+    ///
+    /// >>> from symcrys import SymbolicDirection
+    /// >>> SymbolicDirection("[u,2u,w]", dimension=3).coefficients()
+    /// array([[1, 0, 0],
+    ///        [2, 0, 0],
+    ///        [0, 0, 1]])
+    fn coefficients<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyDirections, |x| matrix_result(
+            py,
+            x.coefficients()
+        ))
+    }
+
+    /// The direction where it is a single one, without letters.
+    ///
+    /// Returns
+    /// -------
+    /// Uvw or None
+    ///     The direction, or `None` for directions in letters.
+    ///
+    /// Examples
+    /// --------
+    /// The normal of a mirror plane is one direction, the directions normal to an axis are many:
+    ///
+    /// >>> from symcrys import SymbolicDirection
+    /// >>> str(SymbolicDirection("[010]", dimension=3).single())
+    /// '[010]'
+    /// >>> SymbolicDirection("[u,v,0]", dimension=3).single() is None
+    /// True
+    fn single<'py>(&self, py: Python<'py>) -> Result<Option<Bound<'py, PyAny>>> {
+        with_dimension!(&self.0, AnyDirections, |x| x
+            .single()
+            .map(|d| Uvw::result(py, d))
+            .transpose())
+    }
+
+    /// Whether a direction is one of these, or a multiple of one, its opposite among them.
+    ///
+    /// Parameters
+    /// ----------
+    /// direction : Uvw
+    ///     A direction of the same dimension.
+    ///
+    /// Returns
+    /// -------
+    /// bool
+    ///     `True` where some values of the letters give the direction or a multiple of it.
+    ///
+    /// Raises
+    /// ------
+    /// ZeroVectorError
+    ///     For the direction with every index zero.
+    /// OverflowError
+    ///     For an index of magnitude 2⁶³.
+    /// ValueError
+    ///     For a direction of another dimension.
+    /// TypeError
+    ///     For a value that is no `Uvw`.
+    ///
+    /// Examples
+    /// --------
+    /// The directions normal to a sixfold axis, with [2-10] and without [101]:
+    ///
+    /// >>> from symcrys import SymbolicDirection, Uvw
+    /// >>> plane = SymbolicDirection("[u,v,0]", dimension=3)
+    /// >>> plane.contains(Uvw(2, -1, 0)), plane.contains(Uvw(1, 0, 1))
+    /// (True, False)
+    fn contains(&self, direction: &Bound<'_, PyAny>) -> Result<bool> {
+        const OPERATION: &str = "SymbolicDirection.contains";
+        fn of<const N: usize>(x: &Directions<N>, direction: &Bound<'_, PyAny>) -> Result<bool>
+        where
+            CrateUvw<N>: Pick<AnyUvw> + Into<AnyUvw>,
+        {
+            let place = Place::argument(OPERATION, "direction");
+            let direction = Uvw::of_dimension::<N>(direction, place, "the directions")?;
+            x.contains(direction).of(OPERATION)
+        }
+        with_dimension!(&self.0, AnyDirections, |x| of(x, direction))
+    }
+
+    /// The direction for given values of the letters, those of a `Uvw`: [123] for ``[u,2u,w]``
+    /// and u = 1, w = 3.
+    ///
+    /// Parameters
+    /// ----------
+    /// values : Uvw
+    ///     The values of u, v, w, of the dimension of the directions. That of a letter that does not
+    ///     occur is ignored.
+    ///
+    /// Returns
+    /// -------
+    /// Uvw
+    ///     The direction; a single direction as it is. Its indices are not reduced to coprime ones.
+    ///
+    /// Raises
+    /// ------
+    /// InvalidInputError
+    ///     For values with which every index is zero, which is no direction.
+    /// OverflowError
+    ///     Where an index does not fit.
+    /// ValueError
+    ///     For values of another dimension.
+    /// TypeError
+    ///     For a value that is no `Uvw`.
+    ///
+    /// Examples
+    /// --------
+    /// The value of v is ignored where v does not occur:
+    ///
+    /// >>> from symcrys import SymbolicDirection, Uvw
+    /// >>> plane = SymbolicDirection("[u,-u,w]", dimension=3)
+    /// >>> str(plane.substitute(Uvw(1, 9, 2)))
+    /// '[1-12]'
+    fn substitute<'py>(
+        &self,
+        py: Python<'py>,
+        values: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "SymbolicDirection.substitute";
+        fn of<'py, const N: usize>(
+            py: Python<'py>,
+            x: &Directions<N>,
+            values: &Bound<'_, PyAny>,
+        ) -> Result<Bound<'py, PyAny>>
+        where
+            CrateUvw<N>: Pick<AnyUvw> + Into<AnyUvw>,
+        {
+            let place = Place::argument(OPERATION, "values");
+            let values = Uvw::of_dimension::<N>(values, place, "the directions")?;
+            Uvw::result(py, x.substitute(values).of(OPERATION)?)
+        }
+        with_dimension!(&self.0, AnyDirections, |x| of(py, x, values))
+    }
+
+    fn __str__(&self) -> String {
+        with_dimension!(&self.0, AnyDirections, |x| x.to_string())
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "SymbolicDirection({}, dimension={})",
+            quoted(&self.__str__()),
+            self.0.dimension()
+        )
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        compared::<Self, _>(&self.0, other, op, "SymbolicDirection", |o| o.0, None)
+    }
+
+    fn __hash__(&self) -> u64 {
+        hashed(&self.0)
+    }
+
+    /// The class, the text and the dimension, which its constructor takes, by which `pickle` and
+    /// `copy` make the value again.
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        let py = slf.py();
+        let this = slf.get();
+        reduced(
+            &slf.get_type(),
+            vec![object(py, this.__str__())?],
+            &[("dimension", object(py, this.0.dimension())?)],
+        )
+    }
+}
+
+impl SymbolicDirection {
+    /// The object of directions of a result.
+    pub(crate) fn result(
+        py: Python<'_>,
+        value: impl Into<AnyDirections>,
+    ) -> Result<Bound<'_, PyAny>> {
         Ok(Bound::new(py, Self(value.into()))?.into_any())
     }
 }

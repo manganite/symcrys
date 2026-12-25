@@ -24,7 +24,7 @@ use crate::elements::{AsymmetricUnit, SymmetryElement};
 use crate::families::every_family;
 use crate::forms::CrystalForm;
 use crate::groups::PointGroupMap;
-use crate::indices::{Hkl, Uvw};
+use crate::indices::{Hkl, SymbolicDirection, Uvw};
 use crate::keys::Key;
 use crate::lattice::{CellRestrictions, LatticeBasis};
 use crate::operations::SymOp;
@@ -1685,6 +1685,96 @@ impl Setting {
             py,
             s.crystal_forms().iter(),
             |f| CrystalForm::result(py, f)
+        ))
+    }
+
+    /// The polar axes of a point group in this setting: the axes of its rotations whose two senses
+    /// are not equivalent.
+    ///
+    /// Returns
+    /// -------
+    /// list of Uvw
+    ///     The axes, equivalent to each other, each in the sense that an operation carries the first
+    ///     one onto. The list is empty for a group without a polar axis, and in the plane and on a
+    ///     line, where no rotation has an axis.
+    ///
+    /// Raises
+    /// ------
+    /// TypeError
+    ///     For a setting of a group with translations.
+    ///
+    /// See Also
+    /// --------
+    /// Setting.nonpolar_directions : The directions whose two senses are equivalent.
+    ///
+    /// Notes
+    /// -----
+    /// A direction can be polar without being an axis: every direction is that is not among the
+    /// nonpolar ones, so that the classes ``1`` and ``m`` have polar directions but no polar axis.
+    /// A magnetic point group has the polar axes of its crystal class: the two senses are compared
+    /// as directions, which time reversal leaves as they are.
+    ///
+    /// Examples
+    /// --------
+    /// The twofold axes of quartz, class ``32``, are polar, its threefold axis is not:
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> quartz = CrystalClass("32").standard_setting()
+    /// >>> [str(axis) for axis in quartz.polar_axes()]
+    /// ['[100]', '[010]', '[-1-10]']
+    fn polar_axes<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(&self.0, "polar_axes", point, |s, K, N| list(
+            py,
+            s.polar_axes(),
+            |axis| Uvw::result(py, axis)
+        ))
+    }
+
+    /// The nonpolar directions of a point group in this setting: those that an operation carries
+    /// onto their opposites.
+    ///
+    /// Returns
+    /// -------
+    /// list of list of SymbolicDirection
+    ///     The sets of nonpolar directions, equivalent ones in one list, in the order of the symmetry
+    ///     directions to which they belong. A set is a plane of directions, such as those normal to
+    ///     a twofold axis, or one direction, the normal of a mirror plane or the axis of a
+    ///     rotoinversion that lies in no such plane. There is no set where every direction is
+    ///     polar.
+    ///
+    /// Raises
+    /// ------
+    /// TypeError
+    ///     For a setting of a group with translations.
+    ///
+    /// See Also
+    /// --------
+    /// Setting.polar_axes : The axes whose two senses are not equivalent.
+    ///
+    /// Notes
+    /// -----
+    /// Every other direction is polar. Where the group holds the inversion every direction is
+    /// nonpolar, ``[u,v,w]``. A magnetic point group has the nonpolar directions of its crystal
+    /// class.
+    ///
+    /// Examples
+    /// --------
+    /// In quartz the directions normal to a twofold axis are nonpolar, and so is [001], which lies in
+    /// each of the three planes:
+    ///
+    /// >>> from symcrys import Uvw
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> quartz = CrystalClass("32").standard_setting()
+    /// >>> [planes] = quartz.nonpolar_directions()
+    /// >>> [str(plane) for plane in planes]
+    /// ['[u,2u,w]', '[2u,u,w]', '[u,-u,w]']
+    /// >>> all(plane.contains(Uvw(0, 0, 1)) for plane in planes)
+    /// True
+    fn nonpolar_directions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        on_setting!(&self.0, "nonpolar_directions", point, |s, K, N| list(
+            py,
+            s.nonpolar_directions(),
+            |sets| list(py, sets, |set| SymbolicDirection::result(py, set))
         ))
     }
 

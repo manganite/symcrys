@@ -17,10 +17,12 @@ import {
   LinePointGroup,
   OperationDescription,
   OrbitEntry,
+  PlaneGroup,
   PlanePointGroup,
   SiteSymmetry,
   SymcrysError,
   SymbolPosition,
+  SymbolicDirection,
   Uvw,
 } from 'symcrys';
 
@@ -331,4 +333,46 @@ test('a crystal form reads back from its JSON form and compares field by field',
   throwsKind(() => CrystalForm.fromJSON({ ...json, faceSymmetryOperations: [0, 2 ** 53] }), 'Overflow');
   throwsKind(() => CrystalForm.fromJSON({ ...json, millerIndices: { text: 'q', dimension: 3 } }), 'Parse');
   throwsError(() => a.equals(null), TypeError);
+});
+
+test('the polar axes and nonpolar directions are those of the orbits', () => {
+  const small = [];
+  for (let u = 0; u <= 2; u++) for (let v = -2; v <= 2; v++) for (let w = -2; w <= 2; w++) small.push(new Uvw(u, v, w));
+  for (const name of ['1', 'm', '2', '-4', '32', '3m', '622', '23', '432', 'm-3m']) {
+    for (const setting of CrystalClass.of(name).settings()) {
+      const sets = setting.nonpolarDirections().flat();
+      for (const d of small.filter((x) => x.indices.some((i) => i !== 0))) {
+        const opposite = new Uvw(...d.indices.map((x) => 0 - x));
+        const reversed = setting.orbit(d).some((e) => e.image.equals(opposite));
+        assert.equal(sets.some((one) => one.contains(d)), reversed, `${setting} ${d}`);
+      }
+      for (const axis of setting.polarAxes()) assert.ok(!sets.some((one) => one.contains(axis)));
+    }
+  }
+  const plane = PlanePointGroup.of('3m').standardSetting();
+  assert.deepEqual(plane.polarAxes(), []);
+  assert.deepEqual(plane.nonpolarDirections().map((x) => x.map(String)), [['[10]', '[01]', '[-1-1]']]);
+  assert.throws(() => PlaneGroup.of('p2').standardSetting().polarAxes(), (e) => e.constructor === TypeError && e.message.startsWith('Setting.polarAxes: '));
+  assert.throws(() => PlaneGroup.of('p2').standardSetting().nonpolarDirections(), (e) => e.constructor === TypeError && e.message.startsWith('Setting.nonpolarDirections: '));
+});
+
+test('directions in letters are read, asked and refused', () => {
+  const plane = SymbolicDirection.parse('[u2uw]', 3);
+  assert.equal(String(plane), '[u,2u,w]');
+  assert.ok(plane.equals(SymbolicDirection.parse('[u, 2u, w]', 3)));
+  assert.ok(!plane.equals(SymbolicDirection.parse('[u,v]', 2)));
+  assert.ok(SymbolicDirection.fromJSON(JSON.parse(JSON.stringify(plane))).equals(plane));
+  assert.ok(Object.isFrozen(plane) && Object.isFrozen(plane.coefficients()[0]));
+  assert.ok(plane.substitute(new Uvw(1, 5, 3)).equals(new Uvw(1, 2, 3)));
+  assert.equal(plane.single(), undefined);
+  assert.ok(SymbolicDirection.parse('[-1-10]', 3).contains(new Uvw(2, 2, 0)));
+  const kind = (name) => (e) => e instanceof SymcrysError && e.kind === name;
+  assert.throws(() => SymbolicDirection.parse('[1,v,w]', 3), kind('Parse'));
+  assert.throws(() => SymbolicDirection.parse('[000]', 3), kind('ZeroVector'));
+  assert.throws(() => plane.contains(new Uvw(0, 0, 0)), kind('ZeroVector'));
+  assert.throws(() => plane.substitute(new Uvw(0, 1, 0)), kind('InvalidInput'));
+  assert.throws(() => plane.contains(new Uvw(1, 0)), (e) => e.constructor === RangeError && e.message.startsWith('SymbolicDirection.contains: '));
+  assert.throws(() => plane.contains([1, 2, 3]), (e) => e.constructor === TypeError && e.message.startsWith('SymbolicDirection.contains: '));
+  assert.throws(() => new SymbolicDirection(), (e) => e.constructor === TypeError && e.message.startsWith('SymbolicDirection: '));
+  assert.throws(() => plane.equals('[u,2u,w]'), (e) => e.constructor === TypeError && e.message.startsWith('SymbolicDirection.equals: '));
 });

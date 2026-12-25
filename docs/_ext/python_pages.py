@@ -90,6 +90,7 @@ TOPICS: dict[str, dict[str, tuple[str, ...]]] = {
             "Hkil",
             "SymbolicIndex",
             "SymbolicIndices",
+            "SymbolicDirection",
         ),
         "Groups of your own": (
             "AffineGroup",

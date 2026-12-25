@@ -224,6 +224,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "nonpolar_directions"
+path = "nonpolar_directions.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "crystal_forms"
 path = "crystal_forms.rs"
 test = false

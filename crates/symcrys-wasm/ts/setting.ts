@@ -56,7 +56,8 @@ import { elementsOf, unitOf } from './elements.js';
 import type { AsymmetricUnit, SymmetryElement } from './elements.js';
 import { formsOf } from './forms.js';
 import type { CrystalForm } from './forms.js';
-import { Hkl, Uvw } from './indices.js';
+import { Hkl, Uvw, readDirections } from './indices.js';
+import type { SymbolicDirection } from './indices.js';
 import { LatticeBasis } from './lattice.js';
 import { readChange } from './change.js';
 import type { CoordinateChange } from './change.js';
@@ -726,6 +727,61 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
     return positionsOf(
       call(() => native.setting_symbol_positions(this.#family(), this.#ordinal(), this.#number)),
     );
+  }
+
+  /**
+   * The polar axes of a point group in this setting: the axes of its rotations whose two senses are
+   * not equivalent.
+   *
+   * They are equivalent to each other, each given in the sense that an operation carries the first
+   * one onto. A direction can be polar without being an axis: every direction is that is not among
+   * the {@link Setting.nonpolarDirections}, so that the classes `1` and `m` have polar directions
+   * but no polar axis. In the plane and on a line no rotation has an axis, and the list is empty. A
+   * magnetic point group has the polar axes of its crystal class: the two senses are compared as
+   * directions, which time reversal leaves as they are.
+   *
+   * @throws TypeError for a setting of a group with translations.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // The twofold axes of quartz, class 32, are polar, its threefold axis is not.
+   * CrystalClass.of('32').standardSetting().polarAxes().map(String); // => ['[100]', '[010]', '[-1-10]']
+   * ```
+   */
+  polarAxes(this: Setting<PointGroupKey>): readonly Uvw[] {
+    this.#of(POINT_FAMILIES, 'Setting.polarAxes');
+    const data = call(() => native.setting_polar_axes(this.#family(), this.#ordinal(), this.#number));
+    return Flat.read(data, (r) => r.list((t) => given(Uvw, t.numbers())));
+  }
+
+  /**
+   * The nonpolar directions of a point group in this setting: those that an operation carries onto
+   * their opposites, as sets with free letters, equivalent sets together.
+   *
+   * A set is a plane of directions, such as those normal to a twofold axis, or one direction, the
+   * normal of a mirror plane or the axis of a rotoinversion that lies in no such plane. Every other
+   * direction is polar. Where the group holds the inversion every direction is nonpolar, `[u,v,w]`,
+   * and there is no set where every direction is polar. The sets are in the order of the symmetry
+   * directions to which they belong. A magnetic point group has the nonpolar directions of its
+   * crystal class.
+   *
+   * @throws TypeError for a setting of a group with translations.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // In quartz the directions normal to a twofold axis.
+   * const sets = CrystalClass.of('32').standardSetting().nonpolarDirections();
+   * sets.map((equivalent) => equivalent.map(String)); // => [['[u,2u,w]', '[2u,u,w]', '[u,-u,w]']]
+   * ```
+   */
+  nonpolarDirections(this: Setting<PointGroupKey>): readonly (readonly SymbolicDirection[])[] {
+    this.#of(POINT_FAMILIES, 'Setting.nonpolarDirections');
+    const data = call(() =>
+      native.setting_nonpolar_directions(this.#family(), this.#ordinal(), this.#number),
+    );
+    return Flat.read(data, (r) => r.list((sets) => sets.list(readDirections)));
   }
 
   /**

@@ -46,7 +46,7 @@ export { AsymmetricUnit, SymmetryElement, SymmetryElementKind } from './elements
 export type { Facet, Inequality } from './elements.js';
 export { CrystalForm } from './forms.js';
 export { AffineGroup, AffineIdentified, PointGroupMap } from './groups.js';
-export { Hkil, Hkl, SymbolicIndex, SymbolicIndices, Uvtw, Uvw } from './indices.js';
+export { Hkil, Hkl, SymbolicDirection, SymbolicIndex, SymbolicIndices, Uvtw, Uvw } from './indices.js';
 export {
   BlackWhitePointGroup,
   CrystalClass,

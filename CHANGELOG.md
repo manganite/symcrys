@@ -24,6 +24,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   (`cartesianWyckoffPosition` in npm, with an optional tolerance in both packages): the Wyckoff
   position of a direction in Cartesian coordinates, decided by the same distance as its site symmetry
   under the Cartesian group of the setting, so that the two always agree.
+- `Setting::polar_axes` and `Setting::nonpolar_directions` (`polarAxes` and `nonpolarDirections` in
+  npm) of every point group: the axes whose two senses are not equivalent, and the directions that
+  an operation reverses, as sets of the new type `SymbolicDirection`, such as `[u,2u,w]`, which tells
+  whether it holds a direction and gives one for values of its letters.
 
 ### Changed
 

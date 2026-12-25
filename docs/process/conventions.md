@@ -660,6 +660,25 @@ Part 7, "Symmetry operations").
   the smallest integers, and back u = U − T, v = V − T, w = W, reduced (Frank, _Acta Cryst._ **18**,
   862 (1965), Eqs. (18)–(22), p. 864). The faces of the Wyckoff positions and crystal forms of a
   setting with hexagonal axes are written with four indices, as ITA Table 3.2.3.2 prints them.
+- **Directions in letters** are written in brackets with commas, `[u,2u,w]`, each index a linear
+  form in u, v, w ("Linear forms") without a constant, and read so or with the indices side by side,
+  as print writes them, `[u2uw]`; a single direction is written and read as a `[uvw]` in numbers. A
+  number other than 0 beside letters is refused. That the indices are separated by commas is the
+  crate's.
+- **Polar axes and nonpolar directions.** A direction d is nonpolar where an operation W of the
+  point group reverses it, W·d = −d (ITA § 3.2.2.1.4 and Table 3.2.2.2, p. 739): the solutions of (W
+  + 1)·d = 0 are the plane normal to a twofold axis, the normal of a mirror plane, the axis of a
+  rotoinversion −4 or −6, every direction for the inversion. The sets that lie in no other are
+  listed in the order of the symmetry directions along which their operations have the axis or
+  normal (Table 2.1.3.1, p. 151), of those of one symmetry direction the smaller first, as print
+  writes `[001]; [uv0]` of `-4`. The table is computed, and read by the tests only; its row `622`
+  lacks [uv0]. Rules of the crate: equivalent sets stand together, where print parts the planes
+  normal to [1-10] and to [110] of `432`; a set in letters is written in reduced echelon form, each
+  letter named after its first index and positive there, `[2u,u,w]` for the printed [-2u-uw]; a
+  single direction is written as the symmetry direction, in numbers. The polar axes are the axes of
+  rotations that are polar directions, in the order and sense of the symmetry directions, as print
+  gives them. A magnetic point group has those of its family group, time reversal reversing no
+  direction. In the plane a rotation has no axis, so that there are no polar axes.
 - **The zone axis** of two faces is the cross product h₁ × h₂, reduced: the zone law
   hu + kv + lw = 0 holds for both faces, and u : v : w are the minors of their indices (ITC
   Vol. C (2006) § 1.1.2, eqs. (1.1.2.7), (1.1.2.8), p. 4). Print fixes the axis up to its sign;

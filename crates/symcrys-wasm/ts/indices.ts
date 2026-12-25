@@ -1238,3 +1238,223 @@ export class SymbolicIndices {
     );
   }
 }
+
+/** The directions in letters that the crate wrote next, by their text and dimension. */
+export function readDirections(r: Flat): SymbolicDirection {
+  return given(SymbolicDirection, readSymbolic(r));
+}
+
+/**
+ * Lattice directions in letters, such as `[u,2u,w]`: every direction that values of u, v and w
+ * give, here those of a plane; or one direction in numbers, `[001]`.
+ *
+ * The nonpolar directions of a class are given so ({@link Setting.nonpolarDirections}). An index is
+ * a sum of the letters with integer coefficients, `2u` or `u-v`. In the plane the letters are u and
+ * v, on a line u. Given with a setting, or made from a text by {@link SymbolicDirection.parse}.
+ * Immutable.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#polar-directions | Polar directions}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters | Coordinates with letters}.
+ *
+ * @example
+ * ```ts
+ * import { SymbolicDirection, Uvw } from 'symcrys';
+ *
+ * // The directions normal to the twofold axis [100] of quartz, on hexagonal axes.
+ * const plane = SymbolicDirection.parse('[u2uw]', 3);
+ * plane.toString(); // => '[u,2u,w]'
+ * plane.contains(new Uvw(1, 2, 3)); // => true
+ * ```
+ */
+export class SymbolicDirection {
+  readonly #text: string;
+  readonly #dimension: number;
+
+  private constructor(token: typeof GIVEN, parts: SymbolicParts) {
+    if (token !== GIVEN) {
+      throw new TypeError(
+        'SymbolicDirection: the directions are read by SymbolicDirection.parse(text, dimension) or given by ' +
+          'nonpolarDirections() of a setting',
+      );
+    }
+    this.#text = parts.text;
+    this.#dimension = parts.dimension;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads directions of the dimension, 1, 2 or 3: the indices in brackets, separated by commas,
+   * `[u,2u,w]`, or side by side as print writes them, `[u2uw]`; a single direction as an
+   * {@link Uvw} is written.
+   *
+   * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
+   * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text,
+   * among them one with letters and a number other than 0, `ZeroVector` where every index is zero,
+   * `Overflow` for a number that does not fit.
+   * @example
+   * ```ts
+   * import { SymbolicDirection } from 'symcrys';
+   *
+   * SymbolicDirection.parse('[-u0w]', 3).toString(); // => '[-u,0,w]'
+   * SymbolicDirection.parse('[1-10]', 3).toString(); // => '[1-10]'
+   * ```
+   */
+  static parse(text: string, dimension: number): SymbolicDirection {
+    return Flat.read(call(() => native.symbolic_direction_parse(text, dimension)), readDirections);
+  }
+
+  /**
+   * Reads the JSON form that {@link SymbolicDirection.toJSON} writes, `{ text, dimension }`.
+   *
+   * @throws TypeError where `json` is no object; the errors of {@link SymbolicDirection.parse}.
+   * @example
+   * ```ts
+   * import { SymbolicDirection } from 'symcrys';
+   *
+   * SymbolicDirection.fromJSON({ text: '[u,v,0]', dimension: 3 }).toString(); // => '[u,v,0]'
+   * ```
+   */
+  static fromJSON(json: unknown): SymbolicDirection {
+    const { text, dimension } = jsonObject(
+      json,
+      'SymbolicDirection',
+      '{ text, dimension }',
+      'SymbolicDirection.fromJSON',
+    );
+    return Flat.read(call(() => native.symbolic_direction_from_json(text, dimension)), readDirections);
+  }
+
+  /**
+   * The coefficients of u, v, w in each index, a row for each index. Every one is zero for a single
+   * direction.
+   *
+   * @example
+   * ```ts
+   * import { SymbolicDirection } from 'symcrys';
+   *
+   * SymbolicDirection.parse('[u,2u,w]', 3).coefficients(); // => [[1, 0, 0], [2, 0, 0], [0, 0, 1]]
+   * ```
+   */
+  coefficients(): readonly (readonly number[])[] {
+    return Flat.read(call(() => native.symbolic_direction_coefficients(this.#text, this.#dimension)), (r) => r.rows());
+  }
+
+  /**
+   * The direction where it is a single one, without letters; `undefined` for directions in letters.
+   *
+   * @example
+   * ```ts
+   * import { SymbolicDirection } from 'symcrys';
+   *
+   * SymbolicDirection.parse('[010]', 3).single()?.toString(); // => '[010]'
+   * SymbolicDirection.parse('[u,v,0]', 3).single(); // => undefined
+   * ```
+   */
+  single(): Uvw | undefined {
+    return Flat.read(call(() => native.symbolic_direction_single(this.#text, this.#dimension)), (r) =>
+      r.option((t) => given(Uvw, t.numbers())),
+    );
+  }
+
+  /**
+   * Whether a direction is one of these, or a multiple of one, its opposite among them.
+   *
+   * @throws TypeError where `direction` is no `Uvw`; a `RangeError` for a direction of another
+   * dimension; a {@link SymcrysError} of the kind `ZeroVector` for the direction with every index
+   * zero.
+   * @example
+   * ```ts
+   * import { SymbolicDirection, Uvw } from 'symcrys';
+   *
+   * // The directions normal to a sixfold axis.
+   * const plane = SymbolicDirection.parse('[u,v,0]', 3);
+   * [plane.contains(new Uvw(2, -1, 0)), plane.contains(new Uvw(1, 0, 1))]; // => [true, false]
+   * ```
+   */
+  contains(direction: Uvw): boolean {
+    const operation = 'SymbolicDirection.contains';
+    const d = instance(direction, Uvw, 'direction', operation);
+    return call(() =>
+      native.symbolic_direction_contains(this.#text, this.#dimension, indicesInput(d.indices, 'the direction', operation)),
+    );
+  }
+
+  /**
+   * The direction for given values of the letters: [123] for `[u,2u,w]` and u = 1, w = 3.
+   *
+   * A letter that does not occur is ignored, and a single direction is given as it is. The indices
+   * are not reduced to coprime ones.
+   *
+   * @throws TypeError where `values` is no `Uvw`; a `RangeError` for values of another dimension; a
+   * {@link SymcrysError} of the kind `InvalidInput` for values with which every index is zero,
+   * which is no direction, `Overflow` where an index is beyond ±(2⁵³ − 1).
+   * @example
+   * ```ts
+   * import { SymbolicDirection, Uvw } from 'symcrys';
+   *
+   * SymbolicDirection.parse('[u,-u,w]', 3).substitute(new Uvw(1, 9, 2)).toString(); // => '[1-12]'
+   * ```
+   */
+  substitute(values: Uvw): Uvw {
+    const operation = 'SymbolicDirection.substitute';
+    const v = instance(values, Uvw, 'values', operation);
+    return given(
+      Uvw,
+      numbersOf(
+        call(() =>
+          native.symbolic_direction_substitute(this.#text, this.#dimension, indicesInput(v.indices, 'the values', operation)),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * The JSON form, the text and the dimension, which {@link SymbolicDirection.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { SymbolicDirection } from 'symcrys';
+   *
+   * JSON.stringify(SymbolicDirection.parse('[uv0]', 3)); // => '{"text":"[u,v,0]","dimension":3}'
+   * ```
+   */
+  toJSON(): { text: string; dimension: number } {
+    return { text: this.#text, dimension: this.#dimension };
+  }
+
+  /**
+   * Writes the indices in brackets, separated by commas where there are letters, `[u,2u,w]`, and a
+   * single direction as an {@link Uvw} is written; {@link SymbolicDirection.parse} reads it.
+   *
+   * @example
+   * ```ts
+   * import { SymbolicDirection } from 'symcrys';
+   *
+   * SymbolicDirection.parse('[0vw]', 3).toString(); // => '[0,v,w]'
+   * ```
+   */
+  toString(): string {
+    return this.#text;
+  }
+
+  /**
+   * Whether the two are written alike; directions of different dimensions never are.
+   *
+   * @throws TypeError where `other` is no `SymbolicDirection`.
+   * @example
+   * ```ts
+   * import { SymbolicDirection } from 'symcrys';
+   *
+   * const a = SymbolicDirection.parse('[u,v,0]', 3);
+   * a.equals(SymbolicDirection.parse('[uv0]', 3)); // => true
+   * a.equals(SymbolicDirection.parse('[2u,v,0]', 3)); // => false
+   * ```
+   */
+  equals(other: SymbolicDirection): boolean {
+    const o = instance(other, SymbolicDirection, 'other', 'SymbolicDirection.equals');
+    return call(() =>
+      native.symbolic_direction_equals(this.#text, this.#dimension, o.#text, o.#dimension),
+    );
+  }
+}

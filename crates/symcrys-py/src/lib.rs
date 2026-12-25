@@ -66,7 +66,7 @@ mod _native {
     #[pymodule_export]
     use crate::groups::{AffineGroup, PointGroupMap};
     #[pymodule_export]
-    use crate::indices::{Hkil, Hkl, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
+    use crate::indices::{Hkil, Hkl, SymbolicDirection, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
     #[pymodule_export]
     use crate::keys::{
         key_allowed_properties, key_allows_property, key_compare, key_crystal_class,
