@@ -30,6 +30,7 @@ from symcrys import (
     PointOp,
     Sense,
     Setting,
+    SymbolicDirection,
     SymbolicIndex,
     SymbolicIndices,
     SymmetryElementKind,
@@ -695,3 +696,52 @@ def test_the_enumerations_read_and_order_their_members_as_the_crate() -> None:
                 cls("no member")
         if issubclass(cls, _Ordered):
             assert sorted(reversed(members)) == members, cls  # type: ignore[type-var]
+
+
+def test_the_polar_axes_and_nonpolar_directions_are_those_of_the_orbits() -> None:
+    """A direction is in a set exactly where its orbit holds its opposite; the axes are polar."""
+    small = [Uvw(u, v, w) for u in range(-2, 3) for v in range(-2, 3) for w in range(-2, 3)]
+    for name in ("1", "m", "2", "-4", "32", "3m", "622", "23", "432", "m-3m"):
+        for setting in CrystalClass(name).settings():
+            sets = [one for equivalent in setting.nonpolar_directions() for one in equivalent]
+            for direction in small[: len(small) // 2]:
+                opposite = Uvw(*(-int(x) for x in direction.indices))
+                reversed_ = any(e.image == opposite for e in setting.orbit(direction))
+                assert any(one.contains(direction) for one in sets) == reversed_
+            for axis in setting.polar_axes():
+                assert not any(one.contains(axis) for one in sets)
+    plane = PlanePointGroup("3m").standard_setting()
+    assert plane.polar_axes() == []
+    assert [[str(d) for d in same] for same in plane.nonpolar_directions()] == [
+        ["[10]", "[01]", "[-1-1]"]
+    ]
+    magnetic = MagneticPointGroup("32'").standard_setting()
+    assert magnetic.polar_axes() == CrystalClass("32").standard_setting().polar_axes()
+
+
+def test_directions_in_letters_are_values_with_a_text() -> None:
+    """What a text reads as, the questions of the directions, and their refusals."""
+    plane = SymbolicDirection("[u2uw]", dimension=3)
+    assert str(plane) == "[u,2u,w]" and plane.single() is None
+    assert repr(plane) == "SymbolicDirection('[u,2u,w]', dimension=3)"
+    assert plane == SymbolicDirection("[u,2u,w]", dimension=3)
+    assert plane != SymbolicDirection("[u,v]", dimension=2)
+    assert hash(plane) == hash(SymbolicDirection("[u, 2u, w]", dimension=3))
+    assert pickle.loads(pickle.dumps(plane)) == plane and copy.copy(plane) == plane
+    np.testing.assert_array_equal(plane.coefficients(), [[1, 0, 0], [2, 0, 0], [0, 0, 1]])
+    assert plane.substitute(Uvw(1, 5, 3)) == Uvw(1, 2, 3)
+    single = SymbolicDirection("[-1-10]", dimension=3)
+    assert single.single() == Uvw(-1, -1, 0) and single.contains(Uvw(2, 2, 0))
+    with pytest.raises(symcrys.ParseError, match="^SymbolicDirection: "):
+        SymbolicDirection("[1,v,w]", dimension=3)
+    for text in ("[1 u v w]", "[u 2 v w]", "[1uv]"):
+        with pytest.raises(symcrys.ParseError, match="^SymbolicDirection: "):
+            SymbolicDirection(text, dimension=3)
+    with pytest.raises(symcrys.ZeroVectorError, match="^SymbolicDirection.contains: "):
+        plane.contains(Uvw(0, 0, 0))
+    with pytest.raises(symcrys.InvalidInputError, match="^SymbolicDirection.substitute: "):
+        plane.substitute(Uvw(0, 1, 0))
+    with pytest.raises(ValueError, match="^SymbolicDirection.contains: direction is of dimension 2"):
+        plane.contains(Uvw(1, 0))
+    with pytest.raises(TypeError):
+        plane.contains((1, 2, 3))  # type: ignore[arg-type]

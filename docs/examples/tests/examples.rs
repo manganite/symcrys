@@ -87,6 +87,10 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     ("face_orbit", env!("CARGO_BIN_EXE_face_orbit")),
     ("polar_directions", env!("CARGO_BIN_EXE_polar_directions")),
+    (
+        "nonpolar_directions",
+        env!("CARGO_BIN_EXE_nonpolar_directions"),
+    ),
     ("crystal_forms", env!("CARGO_BIN_EXE_crystal_forms")),
     (
         "crystal_form_types",

@@ -378,6 +378,7 @@ def test_the_texts_that_the_docstrings_of_the_classes_give_are_read() -> None:
         (symcrys.Hkil, [symcrys.Hkil], set()),
         (symcrys.SymbolicIndex, in_a_dimension(symcrys.SymbolicIndex), set()),
         (symcrys.SymbolicIndices, in_a_dimension(symcrys.SymbolicIndices), set()),
+        (symcrys.SymbolicDirection, in_a_dimension(symcrys.SymbolicDirection), set()),
         (symcrys.OperationDescription, in_a_dimension(symcrys.OperationDescription), set()),
         (symcrys.Coordinates, [symcrys.Coordinates.parse], set()),
         (symcrys.CoordinateChange, [symcrys.CoordinateChange.parse], set()),

@@ -147,14 +147,18 @@ physics.
 - **Hexagonal axes.** Both have three indices. Faces are also written with four, (hkil) with i = −(h
   + k), and directions with the four indices [UVTW], which are not the three with one put in: [100]
   is [2-1-10].
+- **Polar directions.** A direction is nonpolar where an operation of the class reverses it, and
+  polar otherwise. The nonpolar ones are listed as sets with free letters, equivalent sets together.
+  A magnetic point group has those of its class.
 - **Zone axis.** The axis of two faces is their cross product in the order given, reduced to the
   smallest integers.
 
 ### Coordinates with letters
 
 The coordinates of a position or of a symmetry element are written with x, y, z, one letter for each
-free parameter: `x,2x,z`, `1/4,y`. The indices of a crystal form are written with h, k, l:
-`(h,k,2k-h)`. The numbers in them are integers and exact fractions.
+free parameter: `x,2x,z`, `1/4,y`. The indices of a crystal form are written with h, k, l,
+`(h,k,2k-h)`, and a set of directions with u, v, w, `[u,2u,w]`. The numbers in them are integers and
+exact fractions.
 
 ### Crystal forms
 
@@ -269,6 +273,9 @@ The International Tables leave these open, or fix them for some groups only:
   International Tables give to another group means that group: `p1m1`, in some books the frieze
   group with its mirror line along the translations, is read as the group with mirror lines across
   them; the former is `p11m`.
+- **Sets of nonpolar directions** are written with every letter positive where it first occurs,
+  `[2u,u,w]` for the printed [-2u-uw], and in `432` the planes that print gives in two groups stand
+  together, since they are equivalent. The printed row of `622` lacks [uv0], which symcrys gives.
 - **The symmetry of a crystal form** is written with the symbol of its class, `-6m2` where print has
   `-62m`.
 - **Spellings.** Symbols are read as they come out of print, a PDF or LaTeX: `-3m`, `3̄m`,

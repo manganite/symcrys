@@ -46,6 +46,7 @@ import {
   SiteSymmetry,
   SymcrysError,
   SymmetryElement,
+  SymbolicDirection,
   SymbolicIndex,
   SymbolicIndices,
   SymbolPosition,
@@ -424,7 +425,7 @@ function values() {
   const vector = new TensorSpec('One', 'Axial', 'General');
   return [
     ...[new Hkl(1, 0, 2), new Uvw(1, 0), new Hkil(1, 0, -1, 0), new Uvtw(2, -1, -1, 0), new Rational(1, 2)],
-    ...[SymbolicIndices.parse('h,k,l', 3), new SymbolicIndex([1, -1], 0), Coordinates.parse('x,1/2')],
+    ...[SymbolicDirection.parse('[u,2u,w]', 3), SymbolicIndices.parse('h,k,l', 3), new SymbolicIndex([1, -1], 0), Coordinates.parse('x,1/2')],
     ...[CoordinateChange.identity(2), new LatticeBasis([[1, 0], [0, 1]]), new CellParameters({ a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 90 })],
     ...[new PlaneCellParameters({ a: 1, b: 1, gamma: 90 }), new CellAngles({ alpha: 90, beta: 90, gamma: 90 })],
     ...[SymOp.parse('x+1/2,-y,-1', { affine: true, magnetic: true }), new CartesianOp([[1]], { timeReversal: true })],

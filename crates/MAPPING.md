@@ -401,7 +401,7 @@ to them.
   (`SymOp.parse('x,y,z', { magnetic: true })`: `…; symcrys reads it as a point operation
   without time reversal: pass { magnetic: false }`), after the crate's own description of the text
   it expects. The cases are: the kind of `SymOp.parse` (`affine`, `magnetic`); the dimension of
-  `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndex`, `SymbolicIndices` and
+  `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndex`, `SymbolicIndices`, `SymbolicDirection` and
   `OperationDescription`; the family of `Setting.parse` and `Setting.fromJSON`, and of the key
   and the setting that `Identified.fromJSON`, `AffineIdentified.fromJSON` and
   `CartesianIdentified.fromJSON` read in the family their caller names. The others have none:
@@ -585,6 +585,8 @@ the note of each row names the families, found by compiling every method for eve
 | `Setting::asymmetric_unit` | `asymmetric_unit(self: Setting[AffineGroupKey]) -> AsymmetricUnit` | `asymmetricUnit(this: Setting<AffineGroupKey>): AsymmetricUnit` | PG, FG, LG. |
 | `Setting::describe_operations` | `describe_operations(self: Setting[PointGroupKey]) -> list[OperationDescription]; describe_operations(self: Setting[AffineGroupKey]) -> list[AffineOperationDescription]; describe_operations(self: Setting[PointGroupKey \| AffineGroupKey]) -> list[OperationDescription] \| list[AffineOperationDescription]` | `describeOperations(this: Setting<PointGroupKey>): OperationDescription[]; describeOperations(this: Setting<AffineGroupKey>): AffineOperationDescription[]; describeOperations(this: Setting<Exclude<CatalogueKey, BlackWhitePointGroup>>): OperationDescription[] \| AffineOperationDescription[]` | All families; overloads per family, and one for a setting whose family the type does not tell (decision 3). |
 | `Setting::symbol_positions` | `symbol_positions(self: Setting[PointGroupKey]) -> list[SymbolPosition]` | `symbolPositions(this: Setting<PointGroupKey>): SymbolPosition[]` | CC, MPG, PPG, LPG. |
+| `Setting::polar_axes` | `polar_axes(self: Setting[PointGroupKey]) -> list[Uvw]` | `polarAxes(this: Setting<PointGroupKey>): Uvw[]` | CC, MPG, PPG, LPG. |
+| `Setting::nonpolar_directions` | `nonpolar_directions(self: Setting[PointGroupKey]) -> list[list[SymbolicDirection]]` | `nonpolarDirections(this: Setting<PointGroupKey>): SymbolicDirection[][]` | CC, MPG, PPG, LPG. |
 | `Setting::wyckoff_distances` | `wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FractionArrayLike) -> list[WyckoffDistance[FractionArray]]; wyckoff_distances(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey], point: FloatArrayLike, *, lattice_basis: LatticeBasis \| None = None, tolerance: float = EPSILON) -> list[WyckoffDistance[FloatArray]]` | `wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: Rational[]): WyckoffDistance<Rational[]>[]; wyckoffDistances(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup \| AffineGroupKey>, point: number[], options?: { latticeBasis?: LatticeBasis; tolerance?: number }): WyckoffDistance<number[]>[]` | All families but MPG. Overloads by the kind of point; the options only with a floating-point point (rule S). |
 | `Setting::wyckoff_distances_with` | `wyckoff_distances(point, *, lattice_basis, tolerance)` | `wyckoffDistances(point, { latticeBasis, tolerance })` | **Folded:** into `wyckoff_distances` (rule O). |
 | `Setting::crystal_forms` | `crystal_forms(self: Setting[CrystalClass]) -> list[CrystalForm[CrystalFormType]]; crystal_forms(self: Setting[PlanePointGroup]) -> list[CrystalForm[PlaneCrystalFormType]]; crystal_forms(self: Setting[LinePointGroup]) -> list[CrystalForm[LineCrystalFormType]]; crystal_forms(self: Setting[CrystalClass \| PlanePointGroup \| LinePointGroup]) -> list[CrystalForm[CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType]]` | `crystalForms(this: Setting<CrystalClass>): CrystalForm<CrystalFormType>[]; crystalForms(this: Setting<PlanePointGroup>): CrystalForm<PlaneCrystalFormType>[]; crystalForms(this: Setting<LinePointGroup>): CrystalForm<LineCrystalFormType>[]; crystalForms(this: Setting<CrystalClass \| PlanePointGroup \| LinePointGroup>): CrystalForm<CrystalFormType \| PlaneCrystalFormType \| LineCrystalFormType>[]` | CC, PPG, LPG; overloads per family (decision 2), and one for a setting whose family the type does not tell (a key of a union, as the setting of an `Identified`). |
@@ -748,6 +750,11 @@ the note of each row names the families, found by compiling every method for eve
 | `SymbolicIndices::has_i` | `has_i() -> bool` | `hasI(): boolean` |  |
 | `SymbolicIndices::i` | `i() -> SymbolicIndex \| None` | `i(): SymbolicIndex \| undefined` |  |
 | `SymbolicIndices::substitute` | `substitute(values: Hkl) -> Hkl` | `substitute(values: Hkl): Hkl` |  |
+| `SymbolicDirection` | `class SymbolicDirection` | `class SymbolicDirection` | As `SymbolicIndices`. Traits: Display, FromStr, Eq, Hash. |
+| `SymbolicDirection::coefficients` | `coefficients() -> IntArray` | `coefficients(): number[][]` | A row for each index. |
+| `SymbolicDirection::single` | `single() -> Uvw \| None` | `single(): Uvw \| undefined` |  |
+| `SymbolicDirection::contains` | `contains(direction: Uvw) -> bool` | `contains(direction: Uvw): boolean` |  |
+| `SymbolicDirection::substitute` | `substitute(values: Uvw) -> Uvw` | `substitute(values: Uvw): Uvw` |  |
 | `SymbolicIndex` | `class SymbolicIndex` | `class SymbolicIndex` | A value class: `SymbolicIndex([-1, 2, 0], 0)` or `SymbolicIndex("2k-h", dimension=3)`; TypeScript `new SymbolicIndex([-1, 2, 0], 0)`, `SymbolicIndex.parse('2k-h', 3)` (decision 2). `N` is the number of coefficients; the text and `Default` take the dimension, `SymbolicIndex.default(dimension)` (decision 2). Its JSON form is its coefficients and constant, `{ coefficients, constant }`. Traits: Display, FromStr, Eq, Hash, Default. |
 | `SymbolicIndex::new` | `SymbolicIndex(coefficients: IntArrayLike, constant: int); SymbolicIndex(coefficients: str, constant: None = None, *, dimension: int)` | `new SymbolicIndex(coefficients: number[], constant: number)` | Python: the constructor also reads the text with its dimension (`FromStr`, rule T), its second signature. |
 | `SymbolicIndex::coefficients` | `coefficients() -> IntArray` | `coefficients(): number[]` |  |
@@ -1569,7 +1576,7 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     of `Rational`s and numbers a `TypeError`, writes the value as its kind asks and passes the kind
     with it. A value of the package holds the data the crate gave it and passes them back with each
     question, which the crate reads again (`LatticeBasis`, `CoordinateChange`); a value the crate
-    makes only from a text holds that text (`SymbolicIndices`). A value held in the module (rule Q)
+    makes only from a text holds that text (`SymbolicIndices`, `SymbolicDirection`). A value held in the module (rule Q)
     is an object of a class of the native module, which the class of the layer holds in a private
     field: its `free()` and `[Symbol.dispose]` are no members of the layer, and the finalization
     registry that wasm-bindgen generates for the class releases the crate's value once the garbage
@@ -1581,7 +1588,7 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     JSON form that reads back as the value (decision 16), so that a field that JSON cannot hold, a
     number that is not finite, is refused where the value is made, a `RangeError` with the
     binding's text. A value that the crate makes from its text only, without a constructor of its
-    parts (`SymbolicIndices`), has no public constructor; its JSON form is the text that the crate
+    parts (`SymbolicIndices`, `SymbolicDirection`), has no public constructor; its JSON form is the text that the crate
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
 22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
     constructor of its parts (`SymbolPosition`, `DirectionElements`, `SiteSymmetry`, `OrbitEntry`,

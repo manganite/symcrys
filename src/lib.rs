@@ -148,7 +148,9 @@ pub use analysis::{
 };
 
 pub use basis::indices::{Hkil, SymbolicIndex, SymbolicIndices, Uvtw};
-pub use basis::{CoordinateChange, Coordinates, DirectVector, Hkl, ReciprocalVector, Uvw};
+pub use basis::{
+    CoordinateChange, Coordinates, DirectVector, Hkl, ReciprocalVector, SymbolicDirection, Uvw,
+};
 
 pub use group::{AffineGroup, PointGroupMap};
 

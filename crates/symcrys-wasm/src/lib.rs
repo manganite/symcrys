@@ -13,6 +13,7 @@ mod cells;
 mod change;
 mod conversion;
 mod defects;
+mod directions;
 mod elements;
 mod flat;
 mod groups;

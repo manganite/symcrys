@@ -219,6 +219,50 @@ directions.
 ```{example} polar_directions
 ```
 
+A setting also lists them. The polar axes are the axes of its rotations whose two senses are not
+equivalent, in `321` the three twofold axes. The nonpolar directions come as sets with free letters:
+`[u,2u,w]` are the directions of the plane normal to the twofold axis [100], and a single direction,
+such as the normal of a mirror plane, stands in numbers. Equivalent sets are together. Every
+direction that is in no set is polar. In a class with the inversion every direction is nonpolar,
+`[u,v,w]`. The International Tables print these sets as well; where symcrys writes them otherwise
+is among the [conventions](conventions.md#written-or-read-otherwise).
+
+```{example} nonpolar_directions
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`polar_axes()` of a setting gives a list of `Uvw`, `nonpolar_directions()` lists of
+`SymbolicDirection`, with `contains(direction)`, `substitute(values)`, `single()` and
+`coefficients()`.
+````
+
+````{tab-item} Python
+:sync: python
+
+`polar_axes()` of a setting gives a list of `Uvw`, `nonpolar_directions()` lists of
+{py:class}`~symcrys.SymbolicDirection`, with `contains(direction)`, `substitute(values)`, `single()`
+and `coefficients()`.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`polarAxes()` of a setting gives an array of `Uvw`, `nonpolarDirections()` arrays of
+`SymbolicDirection`, with `contains(direction)`, `substitute(values)`, `single()` and
+`coefficients()`.
+````
+`````
+
+A magnetic point group has the polar axes and nonpolar directions of its crystal class, since a
+direction is compared with its opposite as a direction, without a physical quantity along it. A plane
+point group has nonpolar directions too, but no polar axis, as its rotations have a point and no
+axis.
+
 ## Crystal forms
 
 A crystal form is the set of the faces equivalent to a face, the orbit of a face. symcrys lists the

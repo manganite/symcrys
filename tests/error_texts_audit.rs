@@ -28,9 +28,9 @@ use symcrys::plane_point_groups::{
 use symcrys::{
     AffineOp, CoordinateChange, Coordinates, Hkil, Hkl, IntrinsicSymmetry, Magnetic,
     MagneticTensorProperty, Matrix, NonMagnetic, OperationDescription, PointOp, Rational, Setting,
-    SettingQuery, SymbolicIndex, SymbolicIndices, Tensor, TensorKind, TensorProperty, TensorRank,
-    TensorSpec, TimeParity, Tolerance, Uvtw, Uvw, Vector, Voigt, VoigtFactor,
-    WyckoffDistanceOptions,
+    SettingQuery, SymbolicDirection, SymbolicIndex, SymbolicIndices, Tensor, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, TimeParity, Tolerance, Uvtw, Uvw, Vector, Voigt,
+    VoigtFactor, WyckoffDistanceOptions,
 };
 
 /// The text of the error of `result`.
@@ -348,6 +348,52 @@ fn the_texts_of_indices_say_what_is_wrong_and_how_to_pass_it() {
             read::<SymbolicIndices<1>>("hk"),
             "SymbolicIndices::from_str: \"hk\" is not one Miller index for each of the letters h, \
              separated by commas where there are several, such as h or -2h",
+        ),
+    ];
+    check(&cases);
+}
+
+#[test]
+fn the_texts_of_directions_in_letters_say_what_is_wrong_and_how_to_pass_it() {
+    let cases = [
+        (
+            text(
+                "[u,2u,w]"
+                    .parse::<SymbolicDirection<3>>()
+                    .unwrap()
+                    .substitute(Uvw([0, 1, 0])),
+            ),
+            "SymbolicDirection::substitute: the values make every index zero, and indices that are \
+             all zero name no direction: pass values that leave an index not zero",
+        ),
+        (
+            read::<SymbolicDirection<3>>("[u,v]"),
+            "SymbolicDirection::from_str: \"[u,v]\" is not one index per axis (3 in all) in [], in \
+             letters (u, v, w) or all of them numbers, such as [u,v,w] or [100]",
+        ),
+        (
+            read::<SymbolicDirection<3>>("[1,v,w]"),
+            "SymbolicDirection::from_str: \"[1,v,w]\" is not one index per axis (3 in all) in [], in \
+             letters (u, v, w) or all of them numbers, such as [u,v,w] or [100]; 1 holds a \
+             number other than 0, which does not stand beside letters: write every index in letters \
+             or as 0, or every one as a number",
+        ),
+        (
+            read::<SymbolicDirection<3>>("[-0,1,0]"),
+            "SymbolicDirection::from_str: \"[-0,1,0]\" is not one index per axis (3 in all) in [], in \
+             letters (u, v, w) or all of them numbers, such as [u,v,w] or [100]; an index 0 has no \
+             sign: write 0",
+        ),
+        (
+            read::<SymbolicDirection<2>>("[u,w]"),
+            "SymbolicDirection::from_str: \"[u,w]\" is not one index per axis (2 in all) in [], in \
+             letters (u, v) or all of them numbers, such as [u,v] or [10]; w is no letter of \
+             dimension 2",
+        ),
+        (
+            read::<SymbolicDirection<1>>("[u,v]"),
+            "SymbolicDirection::from_str: \"[u,v]\" is not one index per axis (1 in all) in [], in \
+             letters (u) or all of them numbers, such as [u] or [1]",
         ),
     ];
     check(&cases);

@@ -13,7 +13,10 @@ use std::collections::BTreeSet;
 use common::markdown::Document;
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::lattices::{AxialSystem, UniqueAxis};
-use symcrys::{CatalogueKey, OperationKind, Setting, SettingQuery, Uvw};
+use symcrys::line_point_groups::LinePointGroup;
+use symcrys::magnetic_point_groups::MagneticPointGroup;
+use symcrys::plane_point_groups::PlanePointGroup;
+use symcrys::{CatalogueKey, OperationKind, Setting, SettingQuery, SymbolicDirection, Uvw};
 
 /// The setting of a row: its class with the system and axes the row names.
 fn setting(system: &str, class: &str) -> Setting<CrystalClass> {
@@ -130,6 +133,44 @@ fn sets(cell: &str) -> Vec<Vec<[Index; 3]>> {
         .collect()
 }
 
+/// The sets of nonpolar directions of a cell as [`SymbolicDirection`]s, read from their printed
+/// text, `None` as no set.
+fn printed_directions(cell: &str) -> Vec<Vec<SymbolicDirection<3>>> {
+    let cell = cell.trim_end_matches("(b)").trim();
+    if cell == "None" {
+        return Vec::new();
+    }
+    let read = |text: &str| text.parse().unwrap_or_else(|e| panic!("{text}: {e}"));
+    cell.split(';')
+        .map(|set| set.split_whitespace().map(read).collect())
+        .collect()
+}
+
+/// A printed set as the crate writes it: a single direction as it is, and in letters with every
+/// letter positive in its first index.
+fn as_written(printed: &SymbolicDirection<3>) -> String {
+    if let Some(single) = printed.single() {
+        return single.to_string();
+    }
+    let rows = *printed.coefficients().rows();
+    let sign = |k: usize| {
+        rows.iter()
+            .map(|row| row[k])
+            .find(|&x| x != 0)
+            .unwrap_or(1)
+            .signum()
+    };
+    let index = |row: &[i64; 3]| {
+        let k = row.iter().position(|&x| x != 0);
+        k.map_or("0".to_string(), |k| match row[k] * sign(k) {
+            1 => "uvw"[k..=k].to_string(),
+            -1 => format!("-{}", &"uvw"[k..=k]),
+            n => format!("{n}{}", &"uvw"[k..=k]),
+        })
+    };
+    format!("[{}]", rows.each_ref().map(index).join(","))
+}
+
 /// The polar axes of a cell; `Four threefold axes along <111>` are the four body diagonals, one
 /// set.
 fn polar_axes(cell: &str) -> Vec<Vec<[Index; 3]>> {
@@ -171,6 +212,32 @@ fn nonpolar(s: Setting<CrystalClass>, d: [i64; 3]) -> bool {
 fn line(d: [i64; 3]) -> [i64; 3] {
     let first = d.iter().find(|&&x| x != 0).copied().unwrap_or(1);
     d.map(|x| x * first.signum())
+}
+
+/// `polar_axes` gives the printed axes in their order and sense, and `nonpolar_directions` the sets
+/// of the cell `nonpolar` in their order. The one difference is which sets stand together:
+/// equivalent ones do, where print parts the planes normal to [1-10] and to [110] of 432. Each set
+/// is written as [`as_written`] tells.
+fn assert_listed(s: Setting<CrystalClass>, axes: &[[Index; 3]], nonpolar: &str) {
+    let axes: Vec<Uvw<3>> = axes.iter().map(|f| Uvw(at(f, [1, 1, 1]))).collect();
+    assert_eq!(s.polar_axes(), axes, "{s}: the polar axes");
+    let mut printed = printed_directions(nonpolar);
+    if s.key() == CrystalClass::_432 {
+        let normal_to_110 = printed.pop().expect("three printed sets").into_iter();
+        let tertiary = printed.last_mut().expect("two printed sets");
+        let both = std::mem::take(tertiary).into_iter().zip(normal_to_110);
+        *tertiary = both.flat_map(|(a, b)| [a, b]).collect();
+    }
+    let ours: Vec<Vec<String>> = s
+        .nonpolar_directions()
+        .iter()
+        .map(|set| set.iter().map(ToString::to_string).collect())
+        .collect();
+    let printed: Vec<Vec<String>> = printed
+        .iter()
+        .map(|set| set.iter().map(as_written).collect())
+        .collect();
+    assert_eq!(ours, printed, "{s}: the nonpolar directions");
 }
 
 #[test]
@@ -244,6 +311,15 @@ fn the_polar_and_nonpolar_directions_of_the_noncentrosymmetric_classes_are_the_p
             .map(|f| line(at(f, [1, 1, 1])))
             .collect();
         assert_eq!(ours, printed, "{system} {class}: the polar symmetry axes");
+        assert_listed(
+            s,
+            &polar_sets.concat(),
+            if row[3].ends_with("(b)") {
+                read_as
+            } else {
+                &row[3]
+            },
+        );
     }
     assert_eq!(classes.len(), 21, "the 21 noncentrosymmetric classes");
     for class in CrystalClass::ALL {
@@ -257,5 +333,136 @@ fn the_polar_and_nonpolar_directions_of_the_noncentrosymmetric_classes_are_the_p
             classes.contains(class),
             "{class}: a class of the table is one without the inversion"
         );
+    }
+}
+
+/// The laws of the polar axes and the nonpolar directions, in every setting of the crystal classes,
+/// the plane point groups, the point groups of one dimension and the magnetic point groups: a
+/// direction with small indices is in a set exactly where its orbit holds its opposite; no set lies
+/// in another; the sets that stand together are images of one another, and no others are; the polar
+/// axes are the axes of rotations whose orbit lacks the opposite, and images of the first one in
+/// their sense; a magnetic point group has those of its class.
+macro_rules! check_laws {
+    ($setting:expr, $directions:expr) => {{
+        let (s, directions) = ($setting, $directions);
+        let sets = s.nonpolar_directions();
+        let flat = sets.concat();
+        for &d in &directions {
+            let orbit = s.orbit(d).unwrap();
+            let opposite = Uvw(d.0.map(|x| -x));
+            let reversed = orbit.iter().any(|e| e.image == opposite);
+            let held = flat.iter().any(|set| set.contains(d).unwrap());
+            assert_eq!(held, reversed, "{s}: {d}");
+        }
+        for (i, a) in flat.iter().enumerate() {
+            for (j, b) in flat.iter().enumerate() {
+                let inside = directions
+                    .iter()
+                    .filter(|&&d| b.contains(d).unwrap())
+                    .all(|&d| a.contains(d).unwrap());
+                assert!(i == j || !inside, "{s}: {b} lies in {a}");
+            }
+        }
+        for (i, of_a) in sets.iter().enumerate() {
+            let general: Vec<_> = directions
+                .iter()
+                .filter(|&&d| flat.iter().filter(|set| set.contains(d).unwrap()).count() == 1)
+                .filter(|&&d| of_a[0].contains(d).unwrap())
+                .collect();
+            let d = **general.first().expect("a direction of one set only");
+            let orbit = s.orbit(d).unwrap();
+            for (j, of_b) in sets.iter().enumerate() {
+                for b in of_b {
+                    let met = orbit.iter().any(|e| b.contains(e.image).unwrap());
+                    assert_eq!(met, i == j, "{s}: {} and {b}", of_a[0]);
+                }
+            }
+        }
+        // The polar axes are the axes of rotations whose orbit lacks the opposite, each once.
+        let axes = s.polar_axes();
+        let mut expected: Vec<_> = Vec::new();
+        for o in s.describe_operations().iter() {
+            let Some(axis) = o.axis.filter(|_| o.kind == OperationKind::Rotation) else {
+                continue;
+            };
+            let opposite = Uvw(axis.0.map(|x| -x));
+            let reversed = s.orbit(axis).unwrap().iter().any(|e| e.image == opposite);
+            if !reversed && !expected.contains(&axis) && !expected.contains(&opposite) {
+                expected.push(axis);
+            }
+        }
+        assert_eq!(axes.len(), expected.len(), "{s}: the polar axes");
+        for axis in &expected {
+            let opposite = Uvw(axis.0.map(|x| -x));
+            assert!(
+                axes.contains(axis) || axes.contains(&opposite),
+                "{s}: {axis}"
+            );
+        }
+        if let Some(&first) = axes.first() {
+            let mut orbit: Vec<_> = s.orbit(first).unwrap().iter().map(|e| e.image).collect();
+            let mut listed = axes.clone();
+            orbit.sort_unstable();
+            listed.sort_unstable();
+            assert_eq!(orbit, listed, "{s}: the polar axes are one orbit");
+        }
+    }};
+}
+
+#[test]
+fn every_setting_obeys_the_laws_of_its_polar_and_nonpolar_directions() {
+    let range = -3..=3_i64;
+    let space: Vec<Uvw<3>> = range
+        .clone()
+        .flat_map(|u| (-3..=3).flat_map(move |v| (-3..=3).map(move |w| Uvw([u, v, w]))))
+        .filter(|d| d.0 != [0; 3])
+        .chain([Uvw([5, 10, 7]), Uvw([5, 7, 11])])
+        .collect();
+    let plane: Vec<Uvw<2>> = range
+        .clone()
+        .flat_map(|u| (-3..=3).map(move |v| Uvw([u, v])))
+        .filter(|d| d.0 != [0; 2])
+        .collect();
+    let line: Vec<Uvw<1>> = range.filter(|&u| u != 0).map(|u| Uvw([u])).collect();
+    let mut settings = 0;
+    for class in CrystalClass::ALL {
+        for &s in class.settings() {
+            check_laws!(s, space.clone());
+            // Where the class holds the inversion every direction is nonpolar.
+            let all: SymbolicDirection<3> = "[u,v,w]".parse().unwrap();
+            let is_all = s.nonpolar_directions() == [[all]];
+            assert_eq!(is_all, class.is_centrosymmetric(), "{s}");
+            settings += 1;
+        }
+    }
+    for group in PlanePointGroup::ALL {
+        for &s in group.settings() {
+            check_laws!(s, plane.clone());
+            assert!(
+                s.polar_axes().is_empty(),
+                "{s}: a rotation of the plane has no axis"
+            );
+            settings += 1;
+        }
+    }
+    for group in LinePointGroup::ALL {
+        check_laws!(group.standard_setting(), line.clone());
+        settings += 1;
+    }
+    assert_eq!(settings, 50 + 12 + 2);
+    // In the plane too the sets are in the order of the symmetry directions, in their sense (ITA
+    // 2016 Table 2.1.3.1, p. 151).
+    let plane_group = "3m1".parse::<Setting<PlanePointGroup>>().unwrap();
+    let written: Vec<String> = plane_group.nonpolar_directions()[0]
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(written, ["[10]", "[01]", "[-1-1]"]);
+    for group in MagneticPointGroup::ALL {
+        for &s in group.settings() {
+            let class = s.family_group_map().setting();
+            assert_eq!(s.polar_axes(), class.polar_axes(), "{s}");
+            assert_eq!(s.nonpolar_directions(), class.nonpolar_directions(), "{s}");
+        }
     }
 }

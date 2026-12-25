@@ -1,9 +1,9 @@
-//! Linear forms in letters, as ITA writes coordinates (`-x+y+1/2`), the images of a magnetic
-//! moment (`u-v`), symbolic Miller indices (`2k-h`) and the basis vectors of a change of
-//! coordinates (`a-b`, `1/3(2a+b+c)`): one writer and one reader for all of them, whose parameters
-//! are the letters, the kind of the coefficients (integers or fractions), the kind of the constant
-//! (an integer, a fraction or none) and, for the writer, the order of the terms, as print writes
-//! each.
+//! Linear forms in letters, as ITA writes coordinates (`-x+y+1/2`), the images of a magnetic moment
+//! (`u-v`), directions in letters (`[u,2u,w]`), symbolic Miller indices (`2k-h`) and the basis
+//! vectors of a change of coordinates (`a-b`, `1/3(2a+b+c)`): one writer and one reader for all of
+//! them, whose parameters are the letters, the kind of the coefficients (integers or fractions),
+//! the kind of the constant (an integer, a fraction or none) and, for the writer, the order of the
+//! terms, as print writes each.
 //!
 //! A form is read as a sum of terms in any order: a letter with an optional coefficient before it
 //! (`x`, `-2y`; with fractions as coefficients also `1/2a`), and a constant (`1/2`, `-1`) anywhere
@@ -175,6 +175,11 @@ pub(crate) enum FormRefusal {
         /// The form as given.
         form: String,
     },
+    /// A number other than 0 in the indices of a direction in letters.
+    BesideLetters {
+        /// The index as given.
+        form: String,
+    },
     /// A letter of the forms of another dimension.
     Foreign {
         /// The letter.
@@ -214,6 +219,10 @@ impl FormRefusal {
             Self::ZeroCoefficient { form } => Some(format!(
                 "{form} has a coefficient that is zero: leave out its term, and write a form that \
                  is zero as 0"
+            )),
+            Self::BesideLetters { form } => Some(format!(
+                "{form} holds a number other than 0, which does not stand beside letters: write \
+                 every index in letters or as 0, or every one as a number"
             )),
             Self::Decimal { number, fraction } => Some(if fraction {
                 format!(
@@ -578,7 +587,8 @@ fn magnitude(digits: &str) -> Result<u64, FormRefusal> {
 /// The order in which the terms of a form are written.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TermOrder {
-    /// In the order of the letters, the constant last, as ITA writes coordinates (`-x+y+1/2`).
+    /// In the order of the letters, the constant last, as ITA writes coordinates (`-x+y+1/2`);
+    /// directions in letters too.
     Letters,
     /// The terms with a positive coefficient first, then those with a negative one, each part in
     /// the order of the letters with the constant last, as ITA writes symbolic Miller indices

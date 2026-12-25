@@ -12,6 +12,7 @@ pub(crate) mod forms;
 pub(crate) mod identification;
 pub(crate) mod nearest;
 pub(crate) mod orbits;
+mod polarity;
 mod symmetry_elements;
 pub(crate) mod wyckoff;
 
