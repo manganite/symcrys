@@ -125,6 +125,13 @@ test('directions, faces and their angles are those of the crate, for every kind 
   throwsError(() => cubic.angleBetweenFaces(new Hkl(1, 0, 0), 'x'), TypeError);
 });
 
+test('the volume is that of the crate in each dimension', () => {
+  assert.equal(new LatticeBasis([[2, 1, 0], [0, 3, 1], [0, 0, 4]]).volume(), 24);
+  assert.equal(new LatticeBasis([[1, 2], [3, 0]]).volume(), 6);
+  assert.equal(new LatticeBasis([[-2.5]]).volume(), 2.5);
+  throwsKind(() => new LatticeBasis([[1e200, 0], [0, 1e200]]).volume(), 'OutOfRange', { operation: 'LatticeBasis.volume' });
+});
+
 test('a lattice is refused where its basis is no basis', () => {
   throwsKind(() => new LatticeBasis([[1, 0], [0, 0]]), 'Singular', { operation: 'LatticeBasis' });
   throwsKind(() => new LatticeBasis([[NaN, 0], [0, 1]]), 'NotFinite', { operation: 'LatticeBasis' });

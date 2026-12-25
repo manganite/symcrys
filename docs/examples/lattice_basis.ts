@@ -45,3 +45,4 @@ console.log(
   `primitive cell of cF: a ${q.a.toFixed(4)}, b ${q.b.toFixed(4)}, c ${q.c.toFixed(4)}, ` +
     `α ${q.alpha.toFixed(1)}°`,
 );
+console.log(`  volume ${cf.volume().toFixed(4)}`);

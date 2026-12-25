@@ -52,10 +52,10 @@ where
 /// A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
 ///
 /// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
-/// metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
-/// faces, the angles between them, the parameters of the cell, and which operations are symmetries
-/// of the lattice. It is made from its matrix, from the parameters of a cell
-/// (`CellParameters.lattice_basis`) or for a setting (`Setting.lattice_basis`).
+/// metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
+/// and of the normals of faces, the angles between them, the parameters of the cell, and which
+/// operations are symmetries of the lattice. It is made from its matrix, from the parameters of a
+/// cell (`CellParameters.lattice_basis`) or for a setting (`Setting.lattice_basis`).
 ///
 /// Parameters
 /// ----------
@@ -197,6 +197,41 @@ impl LatticeBasis {
             py,
             &b.metric().of("LatticeBasis.metric")?
         ))
+    }
+
+    /// The volume V of the cell, in the plane its area, on a line its length.
+    ///
+    /// Returns
+    /// -------
+    /// float
+    ///     The volume, positive whatever the handedness of the basis, in the unit of length cubed
+    ///     (squared in the plane).
+    ///
+    /// Raises
+    /// ------
+    /// OutOfRangeError
+    ///     For a volume too large for a `float`, or so small that a `float` rounds it to zero.
+    ///
+    /// Notes
+    /// -----
+    /// Over the product of the edge lengths, V/(abc), it says how flat the cell is: 1 for
+    /// perpendicular edges, 0 for edges in one plane. This is the volume where the edges have the
+    /// length 1.
+    ///
+    /// Examples
+    /// --------
+    /// The density of quartz in g/cm³, from its cell in Å, which holds three SiO₂ of 60.084 g/mol
+    /// each:
+    ///
+    /// >>> from symcrys.lattices import CellParameters
+    /// >>> quartz = CellParameters(4.913, 4.913, 5.405, 90, 90, 120)
+    /// >>> volume = quartz.lattice_basis().volume()
+    /// >>> round(volume, 2)
+    /// 112.98
+    /// >>> round(3 * 60.084 / 6.02214076e23 / (volume * 1e-24), 2)
+    /// 2.65
+    fn volume(&self) -> Result<f64> {
+        with_dimension!(&self.0, AnyBasis, |b| b.volume().of("LatticeBasis.volume"))
     }
 
     /// The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with aᵢ ·
@@ -757,12 +792,11 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
 ///
 /// Examples
 /// --------
-/// The monoclinic cell of baddeleyite, ZrO₂, in Å, and its volume, the determinant of its basis:
+/// The monoclinic cell of baddeleyite, ZrO₂, in Å, and its volume in Å³:
 ///
-/// >>> import numpy as np
 /// >>> from symcrys.lattices import CellParameters
 /// >>> cell = CellParameters(5.151, 5.212, 5.317, 90, 99.23, 90)
-/// >>> round(float(np.linalg.det(cell.lattice_basis().basis())), 1)
+/// >>> round(cell.lattice_basis().volume(), 1)
 /// 140.9
 ///
 /// The parameters by name, here of a tetragonal cell:
@@ -1034,13 +1068,11 @@ impl CellParameters {
 ///
 /// Examples
 /// --------
-/// The hexagonal cell of graphene, a = b = 2.46 Å, and its area, the determinant of its basis:
+/// The hexagonal cell of graphene, a = b = 2.46 Å, and its area in Å²:
 ///
-/// >>> import numpy as np
 /// >>> from symcrys.lattices import PlaneCellParameters
 /// >>> graphene = PlaneCellParameters(2.46, 2.46, 120)
-/// >>> basis = graphene.lattice_basis().basis()
-/// >>> round(float(np.linalg.det(basis)), 3)
+/// >>> round(graphene.lattice_basis().volume(), 3)
 /// 5.241
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]

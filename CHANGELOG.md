@@ -6,6 +6,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `LatticeBasis::volume` (`volume()` in Python and npm): the volume of the cell, in the plane its
+  area. With edges of length 1 it is V/(abc), by which an application can refuse cells that are too
+  flat for it.
+
 ### Changed
 
 - npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,

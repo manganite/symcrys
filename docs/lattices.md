@@ -307,21 +307,22 @@ dimensions, 1 ≤ N ≤ 3, is one of them: N vectors in Cartesian coordinates, t
 matrix. It is made from the parameters of a cell, in the Cartesian system of the conventions,
 ["Cartesian frame"](conventions.md#cartesian-frame), from its matrix, or for a setting of a point
 group in the [Cartesian frame of the setting](operations.md#the-cartesian-frame-of-a-setting). A
-basis gives its metric tensor, its reciprocal basis (a_i · a*_j = δ_ij, without the factor 2π of
-physics), the Cartesian vectors of directions and of the normals of faces, the angles between them,
-and its parameters. It also tells which operations of a list lie in the Bravais group of the lattice
-it spans, the integer matrices W that keep its metric G, WᵀGW = G, within a tolerance whose measure
-the conventions state, ["Metric of a cell"](conventions.md#metric-of-a-cell); how it is chosen for a
-measured cell is shown in [Numbers, tolerances and errors, "Choosing a
-tolerance"](numbers.md#choosing-a-tolerance). That is the lattice the basis spans, not a centred
-lattice described in the same cell: the triple hexagonal cell of a lattice hR, taken as a basis,
-spans a lattice hP, whose metric all 24 operations of `6/mmm` keep, while only the 12 of the
-holohedry `-3m` map the lattice hR onto itself.
+basis gives its metric tensor, the volume of its cell, its reciprocal basis (a_i · a*_j = δ_ij,
+without the factor 2π of physics), the Cartesian vectors of directions and of the normals of faces,
+the angles between them, and its parameters. It also tells which operations of a list lie in the
+Bravais group of the lattice it spans, the integer matrices W that keep its metric G, WᵀGW = G,
+within a tolerance whose measure the conventions state, ["Metric of a
+cell"](conventions.md#metric-of-a-cell); how it is chosen for a measured cell is shown in [Numbers,
+tolerances and errors, "Choosing a tolerance"](numbers.md#choosing-a-tolerance). That is the lattice
+the basis spans, not a centred lattice described in the same cell: the triple hexagonal cell of a
+lattice hR, taken as a basis, spans a lattice hP, whose metric all 24 operations of `6/mmm` keep,
+while only the 12 of the holohedry `-3m` map the lattice hR onto itself.
 
 In the example all 24 operations of `6/mmm` keep the metric of a hexagonal cell, and only four keep
 that of a cell with a ≠ b. The last basis is the primitive cell of the lattice cF, (b + c)/2, (a +
 c)/2, (a + b)/2 of a cubic cell of edge 1: its parameters are those of a rhombohedral cell with α =
-60°, while its lattice is cubic.
+60°, while its lattice is cubic. Its volume is a quarter of that of the cube, as the lattice cF has
+four points in the cubic cell.
 
 ```{example} lattice_basis
 ```
@@ -334,8 +335,8 @@ c)/2, (a + b)/2 of a cubic cell of edge 1: its parameters are those of a rhomboh
 
 `LatticeBasis<N>` (`symcrys::lattices`) is made by `CellParameters::lattice_basis()`,
 `PlaneCellParameters::lattice_basis()` or `LatticeBasis::new(matrix)`, each a `Result`, or by
-`lattice_basis()` of a setting of a point group. It answers `basis()`, `metric()`, `reciprocal()`,
-`direction(uvw)`, `face_normal(hkl)`, `angle_between_directions(u, v)`,
+`lattice_basis()` of a setting of a point group. It answers `basis()`, `metric()`, `volume()`,
+`reciprocal()`, `direction(uvw)`, `face_normal(hkl)`, `angle_between_directions(u, v)`,
 `angle_between_faces(h1, h2)`, `parameters()` and `operations_in_bravais_group(operations)`, the
 indices of the operations in the Bravais group, with
 `operations_in_bravais_group_with(operations, tolerance)` for a tolerance of its own. A direction
@@ -348,7 +349,7 @@ or a face is a `Uvw` or an `Hkl`, or a vector of exact or floating-point coordin
 `LatticeBasis` (`symcrys.lattices`) is made by `CellParameters(a, b, c, alpha, beta,
 gamma).lattice_basis()`, `PlaneCellParameters(a, b, gamma).lattice_basis()` or
 `LatticeBasis(matrix)`, or by `lattice_basis()` of a setting of a point group. It answers
-`basis()`, `metric()`, `reciprocal()`, `direction(uvw)`, `face_normal(hkl)`,
+`basis()`, `metric()`, `volume()`, `reciprocal()`, `direction(uvw)`, `face_normal(hkl)`,
 `angle_between_directions(u, v)`, `angle_between_faces(h1, h2)`, `parameters()`, a
 `CellParameters` in space and a `PlaneCellParameters` in the plane, and
 `operations_in_bravais_group(operations, *, tolerance=…)`. Matrices and vectors are NumPy arrays of
@@ -362,10 +363,11 @@ gamma).lattice_basis()`, `PlaneCellParameters(a, b, gamma).lattice_basis()` or
 `LatticeBasis` is made by `new CellParameters({ a, b, c, alpha, beta, gamma }).latticeBasis()`,
 `new PlaneCellParameters({ a, b, gamma }).latticeBasis()` or `new LatticeBasis(matrix)`, the matrix
 an array of its rows, or by `latticeBasis()` of a setting of a point group. It answers `basis()`,
-`metric()`, `reciprocal()`, `direction(uvw)`, `faceNormal(hkl)`, `angleBetweenDirections(u, v)`,
-`angleBetweenFaces(h1, h2)`, `parameters()`, a `CellParameters` in space and a
-`PlaneCellParameters` in the plane, and `operationsInBravaisGroup(operations, { tolerance })`. A
-direction or a face is a `Uvw` or an `Hkl`, or an array of `Rational` or of `number`.
+`metric()`, `volume()`, `reciprocal()`, `direction(uvw)`, `faceNormal(hkl)`,
+`angleBetweenDirections(u, v)`, `angleBetweenFaces(h1, h2)`, `parameters()`, a `CellParameters` in
+space and a `PlaneCellParameters` in the plane, and
+`operationsInBravaisGroup(operations, { tolerance })`. A direction or a face is a `Uvw` or an
+`Hkl`, or an array of `Rational` or of `number`.
 ````
 `````
 

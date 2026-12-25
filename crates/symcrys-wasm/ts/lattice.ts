@@ -124,12 +124,12 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  * A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
  *
  * The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
- * metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
- * faces, the angles between them, the parameters of the cell, and which operations are symmetries
- * of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
- * lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix, from
- * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
- * ({@link Setting.latticeBasis}). Immutable.
+ * metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
+ * and of the normals of faces, the angles between them, the parameters of the cell, and which
+ * operations are symmetries of the lattice. The lattice is the one the basis spans; the basis of a
+ * centred cell spans the lattice of its corners alone. Lengths are in the unit of the caller. Made
+ * from its matrix, from the parameters of a cell ({@link CellParameters.latticeBasis}) or for a
+ * setting ({@link Setting.latticeBasis}). Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice | The basis of a lattice}.
  *
@@ -217,6 +217,28 @@ export class LatticeBasis {
    */
   metric(): readonly (readonly number[])[] {
     return rowsOf(call(() => native.lattice_basis_metric(this.#input('LatticeBasis.metric'))));
+  }
+
+  /**
+   * The volume V of the cell, in the plane its area, on a line its length: positive, whatever the
+   * handedness of the basis, in the unit of length cubed (squared in the plane).
+   *
+   * Over the product of the edge lengths, V/(abc), it says how flat the cell is: 1 for perpendicular
+   * edges, 0 for edges in one plane. This is the volume where the edges have the length 1.
+   *
+   * @throws a {@link SymcrysError} of the kind `OutOfRange` for a volume too large for a `number`, or
+   * so small that a `number` rounds it to zero.
+   * @example
+   * ```ts
+   * import { CellParameters } from 'symcrys';
+   *
+   * // The primitive cell of a lattice cF, a = b = c and all angles 60°: V/(abc) is √2/2.
+   * const primitive = new CellParameters({ a: 1, b: 1, c: 1, alpha: 60, beta: 60, gamma: 60 });
+   * primitive.latticeBasis().volume().toFixed(4); // => '0.7071'
+   * ```
+   */
+  volume(): number {
+    return call(() => native.lattice_basis_volume(this.#input('LatticeBasis.volume')));
   }
 
   /**
