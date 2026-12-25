@@ -6,6 +6,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
+The computed results are those of 0.18.1; the release adds functions. Three things can need a change
+of code or data: a form of a tensor that an earlier version wrote with `serde` or as JSON in npm is
+not read; `Error::NotClosed` has one field more; and in TypeScript some calls of the constructors of
+`SymOp` and `CartesianOp` that claimed a wrong type no longer compile. Each is described below.
+
 ### Added
 
 - `LatticeBasis::volume` (`volume()` in Python and npm): the volume of the cell, in the plane its
@@ -37,6 +44,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ### Changed
 
+- The first call of `tensor_form` computes the classes of the components too: it takes about 12 %
+  longer for a setting, and up to twice as long, 0.3 ms more, for a general tensor of rank 4 under a
+  group of operations in a general frame. Later calls are as fast as before.
+- The page of conventions on the site is a short overview for users. The complete text, with the
+  places in print and the reasons, is `docs/process/conventions.md` in the repository and in the
+  crate.
 - npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,
   Firefox from 93 and Safari from 16.4, and the guide shows how an application avoids a fault of
   Safari before 27 with several imports at once.
@@ -610,6 +623,7 @@ errors change.
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/manganite/symcrys/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/manganite/symcrys/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/manganite/symcrys/releases/tag/v0.18.0
