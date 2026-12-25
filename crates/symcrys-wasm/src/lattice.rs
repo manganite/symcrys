@@ -9,7 +9,9 @@ use symcrys::{Magnetic, MetricTensors, NonMagnetic, PointOp, TimeReversal, Toler
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::{by_dimension, dimension, number_rows, numbers, only_of, square_of_value};
+use crate::arrays::{
+    by_dimension, dimension, number_rows, numbers, only_of, square_of_value, vector,
+};
 use crate::boundary::{Refusal, count_result, number, tolerance};
 use crate::conversion::js_number;
 use crate::flat::{Encode, Flat};
@@ -582,6 +584,78 @@ pub fn lattice_basis_face_normal(
         "the basis",
         OPERATION,
         face_normal(rows, hkl, OPERATION)
+    )?)
+}
+
+/// `directCoefficients(vector)`.
+fn direct_coefficients<const N: usize>(
+    rows: Vec<Vec<f64>>,
+    v: Vec<f64>,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    let lattice = lattice::<N>(rows, "the basis", operation)?;
+    let v = vector::<f64, N>(v, "the vector", operation)?;
+    let coefficients = lattice
+        .direct_coefficients(v)
+        .map_err(Refusal::of(operation))?;
+    Flat::of(coefficients.components().as_slice(), operation)
+}
+
+/// `directCoefficients(vector)`: the coefficients of a Cartesian vector in the basis.
+///
+/// # Errors
+///
+/// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
+/// refusals of [`LatticeBasis::direct_coefficients`].
+#[wasm_bindgen]
+pub fn lattice_basis_direct_coefficients(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] vector: &[f64],
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "LatticeBasis.directCoefficients";
+    let rows = basis_rows(basis, OPERATION)?;
+    let v = numbers(vector, OPERATION)?;
+    Ok(by_dimension!(
+        rows.len(),
+        "the basis",
+        OPERATION,
+        direct_coefficients(rows, v, OPERATION)
+    )?)
+}
+
+/// `reciprocalCoefficients(vector)`.
+fn reciprocal_coefficients<const N: usize>(
+    rows: Vec<Vec<f64>>,
+    v: Vec<f64>,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    let lattice = lattice::<N>(rows, "the basis", operation)?;
+    let v = vector::<f64, N>(v, "the vector", operation)?;
+    let coefficients = lattice
+        .reciprocal_coefficients(v)
+        .map_err(Refusal::of(operation))?;
+    Flat::of(coefficients.components().as_slice(), operation)
+}
+
+/// `reciprocalCoefficients(vector)`: the coefficients of a Cartesian vector in the reciprocal basis.
+///
+/// # Errors
+///
+/// The refusals of the boundary, a `RangeError` for a vector of another dimension, and the
+/// refusals of [`LatticeBasis::reciprocal_coefficients`].
+#[wasm_bindgen]
+pub fn lattice_basis_reciprocal_coefficients(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] vector: &[f64],
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "LatticeBasis.reciprocalCoefficients";
+    let rows = basis_rows(basis, OPERATION)?;
+    let v = numbers(vector, OPERATION)?;
+    Ok(by_dimension!(
+        rows.len(),
+        "the basis",
+        OPERATION,
+        reciprocal_coefficients(rows, v, OPERATION)
     )?)
 }
 

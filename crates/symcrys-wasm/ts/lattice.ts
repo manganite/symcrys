@@ -303,6 +303,54 @@ export class LatticeBasis {
   }
 
   /**
+   * The coefficients u, v, w of a Cartesian vector in the basis, with the vector u a + v b + w c: the
+   * way back from {@link LatticeBasis.direction}.
+   *
+   * They are those of the vector with its length, in general no integers. As a {@link DirectVector}
+   * they give the direction again, and they are the coordinates of the point at the end of the vector
+   * from the origin. A coefficient that vanishes can be left as a rounding error.
+   *
+   * @throws TypeError where `vector` is no array of numbers; a `RangeError` for a vector of another
+   * dimension; a {@link SymcrysError} of the kind `NotFinite` for a component that is not finite,
+   * `OutOfRange` for a coefficient beyond the range of a `number`, or one not zero that would round to
+   * zero.
+   * @example
+   * ```ts
+   * import { LatticeBasis } from 'symcrys';
+   *
+   * // (4, 4, 10) = 3/2 a + b + 2 c.
+   * const basis = new LatticeBasis([[2, 1, 0], [0, 4, 0], [0, 0, 5]]);
+   * basis.directCoefficients([4, 4, 10]); // => [1.5, 1, 2]
+   * ```
+   */
+  directCoefficients(vector: readonly number[]): readonly number[] {
+    const operation = 'LatticeBasis.directCoefficients';
+    const input = Input.of(operation, (w) => w.numbers(vector, 'the vector'));
+    return numbersOf(call(() => native.lattice_basis_direct_coefficients(this.#input(operation), input)));
+  }
+
+  /**
+   * The coefficients h, k, l of a Cartesian vector in the reciprocal basis, with the vector
+   * h a* + k b* + l c*: the way back from {@link LatticeBasis.faceNormal}.
+   *
+   * They are the scalar products of the vector with a, b and c, in general no integers, as for
+   * {@link LatticeBasis.directCoefficients}. As a {@link ReciprocalVector} they give the normal again.
+   *
+   * @throws The errors of {@link LatticeBasis.directCoefficients}.
+   * @example
+   * ```ts
+   * import { LatticeBasis } from 'symcrys';
+   *
+   * new LatticeBasis([[2, 0], [0, 4]]).reciprocalCoefficients([0.5, 0.75]); // => [1, 3]
+   * ```
+   */
+  reciprocalCoefficients(vector: readonly number[]): readonly number[] {
+    const operation = 'LatticeBasis.reciprocalCoefficients';
+    const input = Input.of(operation, (w) => w.numbers(vector, 'the vector'));
+    return numbersOf(call(() => native.lattice_basis_reciprocal_coefficients(this.#input(operation), input)));
+  }
+
+  /**
    * The angle between two directions in degrees, from 0° to 180°.
    *
    * Each is given as for {@link LatticeBasis.direction}. An angle within the rounding error of a

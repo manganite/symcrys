@@ -982,6 +982,8 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::LatticeBasis::reciprocal` | `reciprocal() -> FloatArray` | `reciprocal(): number[][]` |  |
 | `lattices::LatticeBasis::direction` | `direction(uvw: DirectVector) -> FloatArray` | `direction(uvw: DirectVector): number[]` | One signature, the result being floating point for every kind of argument (rule S). |
 | `lattices::LatticeBasis::face_normal` | `face_normal(hkl: ReciprocalVector) -> FloatArray` | `faceNormal(hkl: ReciprocalVector): number[]` | As `direction`. |
+| `lattices::LatticeBasis::direct_coefficients` | `direct_coefficients(vector: FloatArrayLike) -> FloatArray` | `directCoefficients(vector: number[]): number[]` |  |
+| `lattices::LatticeBasis::reciprocal_coefficients` | `reciprocal_coefficients(vector: FloatArrayLike) -> FloatArray` | `reciprocalCoefficients(vector: number[]): number[]` |  |
 | `lattices::LatticeBasis::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
 | `lattices::LatticeBasis::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `lattices::LatticeBasis::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |

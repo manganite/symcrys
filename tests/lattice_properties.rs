@@ -86,7 +86,7 @@ mod plain {
         r
     }
 
-    fn apply(m: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+    pub fn apply(m: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
         [0, 1, 2].map(|i| dot(m[i], v))
     }
 
@@ -208,6 +208,26 @@ proptest! {
         let indices = u.map(|x| x as i64);
         prop_assert_eq!(lattice.direction(Uvw(indices)), lattice.direction(Vector::new(u)));
         prop_assert_eq!(lattice.face_normal(Hkl(indices)), Ok(n));
+    }
+
+    #[test]
+    fn the_coefficients_of_a_vector_give_the_vector_again(p in parameters(), v in index()) {
+        let lattice = p.lattice_basis().unwrap();
+        let reciprocal = lattice.reciprocal().unwrap();
+        let frobenius = |m: &Matrix<f64, 3>| m.rows().iter().flatten().map(|x| x * x).sum::<f64>().sqrt();
+        let length = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+        let bound = 32.0 * f64::EPSILON * frobenius(lattice.basis()) * frobenius(&reciprocal) * length;
+        let v = Vector::new(v);
+        // A·(uvw) = v and A⁻ᵀ·(hkl) = v.
+        let uvw = lattice.direct_coefficients(v).unwrap();
+        let hkl = lattice.reciprocal_coefficients(v).unwrap();
+        for (m, coefficients) in [(lattice.basis(), uvw), (&reciprocal, hkl)] {
+            let back = plain::apply(m.rows(), *coefficients.components());
+            prop_assert!((0..3).all(|i| (back[i] - v[i]).abs() <= bound), "{back:?} against {v:?}");
+        }
+        // The scalar product of a direct and a reciprocal vector is uh + vk + wl.
+        let squared: f64 = (0..3).map(|i| uvw[i] * hkl[i]).sum();
+        prop_assert!((squared - length * length).abs() <= 3.0 * bound * length, "{squared}");
     }
 
     #[test]

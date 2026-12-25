@@ -11,6 +11,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 - `LatticeBasis::volume` (`volume()` in Python and npm): the volume of the cell, in the plane its
   area. With edges of length 1 it is V/(abc), by which an application can refuse cells that are too
   flat for it.
+- `LatticeBasis::direct_coefficients` and `LatticeBasis::reciprocal_coefficients`
+  (`directCoefficients` and `reciprocalCoefficients` in npm): the coefficients of a Cartesian vector
+  in the basis and in the reciprocal basis, the ways back from `direction` and `face_normal`.
 
 ### Changed
 

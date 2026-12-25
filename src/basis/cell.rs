@@ -395,6 +395,81 @@ impl<const N: usize> LatticeBasis<N> {
         Ok((normal, h))
     }
 
+    /// The coefficients u, v, w of a Cartesian vector in the basis, with the vector u a + v b + w c:
+    /// the way back from [`direction`](Self::direction).
+    ///
+    /// They are those of the vector with its length, in general no integers: of the unit vector
+    /// along `[110]` they are equal and the third is zero, but they are not 1. As a
+    /// [`DirectVector`] they give the direction again, and they are the coordinates of the point at
+    /// the end of the vector from the origin. A coefficient that vanishes can be left as a rounding
+    /// error.
+    ///
+    /// ```
+    /// use symcrys::Vector;
+    /// use symcrys::lattices::LatticeBasis;
+    ///
+    /// let basis = LatticeBasis::new([[2.0, 1.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 5.0]])?;
+    /// // (4, 4, 10) = 3/2 a + b + 2 c.
+    /// let uvw = basis.direct_coefficients(Vector::new([4.0, 4.0, 10.0]))?;
+    /// assert_eq!(uvw, Vector::new([1.5, 1.0, 2.0]));
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NotFinite`] for a component that is not finite; [`Error::OutOfRange`] for a
+    /// coefficient beyond the range of `f64`, or one not zero that would round to zero.
+    // A⁻¹v = cof(A)ᵀv / det A.
+    pub fn direct_coefficients(&self, vector: Vector<f64, N>) -> Result<Vector<f64, N>> {
+        crate::error::named("LatticeBasis::direct_coefficients", || {
+            let v = ext(vector.components(), OPERATION)?;
+            let a = self.ext_basis();
+            let det = leibniz(N, |r, c| a[r][c]);
+            let mut out = [0.0; N];
+            for (j, o) in out.iter_mut().enumerate() {
+                let sum = (0..N).fold(Ext::ZERO, |s, i| {
+                    s.add(cofactor(N, i, j, |r, c| a[r][c]).mul(v[i]))
+                });
+                *o = sum.div(det).to_f64(OPERATION)?;
+            }
+            Ok(Vector::new(out))
+        })
+    }
+
+    /// The coefficients h, k, l of a Cartesian vector in the reciprocal basis, with the vector
+    /// h a* + k b* + l c*: the way back from [`face_normal`](Self::face_normal).
+    ///
+    /// They are the scalar products of the vector with a, b and c, in general no integers, as for
+    /// [`direct_coefficients`](Self::direct_coefficients). As a [`ReciprocalVector`] they give the
+    /// normal again.
+    ///
+    /// ```
+    /// use symcrys::Vector;
+    /// use symcrys::lattices::LatticeBasis;
+    ///
+    /// let basis = LatticeBasis::new([[2.0, 1.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 5.0]])?;
+    /// let hkl = basis.reciprocal_coefficients(Vector::new([0.5, 0.25, 0.0]))?;
+    /// assert_eq!(hkl, Vector::new([1.0, 1.5, 0.0]));
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// As [`direct_coefficients`](Self::direct_coefficients).
+    // Aᵀv, as aᵢ · a*ⱼ = δᵢⱼ.
+    pub fn reciprocal_coefficients(&self, vector: Vector<f64, N>) -> Result<Vector<f64, N>> {
+        crate::error::named("LatticeBasis::reciprocal_coefficients", || {
+            let v = ext(vector.components(), OPERATION)?;
+            let a = self.ext_basis();
+            let mut out = [0.0; N];
+            for (j, o) in out.iter_mut().enumerate() {
+                let edge: [Ext; N] = std::array::from_fn(|i| a[i][j]);
+                *o = dot_ext(&edge, &v).to_f64(OPERATION)?;
+            }
+            Ok(Vector::new(out))
+        })
+    }
+
     /// The angle between two directions in degrees, from 0° to 180°.
     ///
     /// Each is given as for [`direction`](Self::direction). An angle within the rounding error of a
@@ -919,6 +994,36 @@ mod tests {
             LatticeBasis::new([[1e200, 0.0, 0.0], [0.0, 1e200, 0.0], [0.0, 0.0, 1e-200]]).unwrap();
         let v = skew.volume().unwrap();
         assert!((v / 1e200 - 1.0).abs() < 1e-15, "{v}");
+    }
+
+    #[test]
+    fn coefficients_of_a_vector_are_given_within_the_range_and_refused_beyond_it() {
+        let v = Vector::new;
+        // Small multiples of the edges, whose products overflow and underflow on the way.
+        let l = LatticeBasis::new([[1e200, 0.0, 0.0], [0.0, 1e200, 0.0], [0.0, 0.0, 1e-200]]);
+        let l = l.unwrap();
+        let near = |x: Vector<f64, 3>, y: [f64; 3]| {
+            (0..3).all(|i| (x[i] - y[i]).abs() <= 2.0 * f64::EPSILON * y[i].abs())
+        };
+        let uvw = l.direct_coefficients(v([3e200, 0.0, 2e-200])).unwrap();
+        assert!(near(uvw, [3.0, 0.0, 2.0]), "{uvw:?}");
+        let hkl = l.reciprocal_coefficients(v([3e-200, 0.0, 2e200])).unwrap();
+        assert!(near(hkl, [3.0, 0.0, 2.0]), "{hkl:?}");
+        assert_eq!(l.direct_coefficients(v([0.0; 3])), Ok(v([0.0; 3])));
+        let operation = "LatticeBasis::direct_coefficients";
+        assert_eq!(
+            l.direct_coefficients(v([0.0, f64::NAN, 0.0])),
+            Err(Error::NotFinite { operation })
+        );
+        assert_eq!(
+            l.direct_coefficients(v([0.0, 0.0, 1e200])),
+            Err(Error::OutOfRange { operation })
+        );
+        let operation = "LatticeBasis::reciprocal_coefficients";
+        assert_eq!(
+            l.reciprocal_coefficients(v([1e200, 0.0, 0.0])),
+            Err(Error::OutOfRange { operation })
+        );
     }
 
     #[test]
