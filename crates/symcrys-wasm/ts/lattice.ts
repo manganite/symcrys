@@ -124,9 +124,9 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  * A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
  *
  * The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
- * metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
- * faces, the angles between them, the parameters of the cell, and which operations are symmetries
- * of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
+ * metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
+ * and of the normals of faces, the angles between them, the parameters of the cell, and which
+ * operations are symmetries of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
  * lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix, from
  * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
  * ({@link Setting.latticeBasis}). Immutable.
@@ -232,9 +232,9 @@ export class LatticeBasis {
    * ```ts
    * import { CellParameters } from 'symcrys';
    *
-   * // Of a cell with a = b = c = 1 and all angles 60° the ratio V/(abc) is √2/2.
-   * const flat = new CellParameters({ a: 1, b: 1, c: 1, alpha: 60, beta: 60, gamma: 60 });
-   * flat.latticeBasis().volume().toFixed(4); // => '0.7071'
+   * // The primitive cell of a lattice cF, a = b = c and all angles 60°: V/(abc) is √2/2.
+   * const primitive = new CellParameters({ a: 1, b: 1, c: 1, alpha: 60, beta: 60, gamma: 60 });
+   * primitive.latticeBasis().volume().toFixed(4); // => '0.7071'
    * ```
    */
   volume(): number {
