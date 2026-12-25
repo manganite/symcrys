@@ -39,7 +39,7 @@ impl FromStr for CrystalFormType {
     ///
     /// [`Error::Parse`] for a text that is none of the names.
     // `pentagon-icositetrahedron` is the third name that ITA 2016 Table 3.2.3.2 (p. 767) prints and
-    // Table 3.2.1.3 lacks (`docs/conventions.md`, "Crystal forms").
+    // Table 3.2.1.3 lacks (`docs/process/conventions.md`, "Crystal forms").
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("CrystalFormType::from_str", || {
             let others = Self::ALL

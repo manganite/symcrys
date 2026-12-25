@@ -1,5 +1,5 @@
-//! The Cartesian frame of the crate in every dimension (`docs/conventions.md`, "Cartesian frame"):
-//! the basis B of a setting of the catalogue, its columns the basis vectors in Cartesian
+//! The Cartesian frame of the crate in every dimension (`docs/process/conventions.md`, "Cartesian
+//! frame"): the basis B of a setting of the catalogue, its columns the basis vectors in Cartesian
 //! coordinates, and its operations R = B·W·B⁻¹. Each family gives the basis of its settings
 //! ([`CartesianFamily`]): x ∥ a, y ∥ b, z ∥ c, but for hexagonal axes b at 120° from a in the plane
 //! of x and y, and for rhombohedral axes the obverse ones of that hexagonal cell. Computed exactly

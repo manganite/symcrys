@@ -142,8 +142,8 @@ fn main() -> Result<(), symcrys::Error> {
   languages.
 - **Reference:** [Rust](https://docs.rs/symcrys), [Python](https://manganite.github.io/symcrys/python/index.html),
   [TypeScript](https://manganite.github.io/symcrys/ts/index.html).
-- **[Conventions](https://manganite.github.io/symcrys/conventions.html):** the frames, settings, symbols and tolerances, with
-  their print sources.
+- **[Conventions](https://manganite.github.io/symcrys/conventions.html):** the frames, settings, symbols and tolerances, and
+  where symcrys differs from the International Tables.
 - **[Changes](CHANGELOG.md)** of each version.
 
 ## Citing

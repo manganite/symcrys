@@ -50,7 +50,7 @@ Every gate with its options, the site and the benchmarks: [`CONTRIBUTING.md`](CO
 | Before                                                                               | Read                                                                                                             |
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | changing code, a test, documentation or the API, or working on an item of a plan     | [`GUIDE.md`](GUIDE.md), the binding rules, and [`docs/process/changes.md`](docs/process/changes.md)              |
-| a question of convention or group theory, citing a source or transcribing print      | [`docs/conventions.md`](docs/conventions.md) and `docs/process/changes.md`, "Literature and sources"             |
+| a question of convention or group theory, citing a source or transcribing print      | [`docs/process/conventions.md`](docs/process/conventions.md) and `docs/process/changes.md`, "Literature and sources"             |
 | changing a binding                                                                   | `GUIDE.md` §5, "Bindings", and [`crates/MAPPING.md`](crates/MAPPING.md)                                          |
 | changing a workflow, or reporting on the gates                                       | [`docs/process/gates.md`](docs/process/gates.md)                                                                 |
 | a release                                                                            | [`docs/process/releases.md`](docs/process/releases.md)                                                           |
@@ -67,7 +67,8 @@ Every gate with its options, the site and the benchmarks: [`CONTRIBUTING.md`](CO
 | Transcriptions of print, read by the tests                          | `references/`                                    |
 | Benchmarks                                                          | `benches/`                                       |
 | The guide of the site and its examples                              | `docs/`, `docs/examples/`                        |
-| Conventions with their print anchors                                | `docs/conventions.md`                            |
+| Conventions with their print anchors                                | `docs/process/conventions.md`                    |
+| Their overview for users, without anchors                           | `docs/conventions.md`                            |
 | Differences in computed results from symcrys                        | `tests/pins/DEVIATIONS.md`                       |
 | The public API in the bindings, with exclusions and reasons         | `crates/MAPPING.md`                              |
 | The packages: what they give, with figures, installation, one example | `README.md` of the crate and of each package     |
@@ -75,7 +76,7 @@ Every gate with its options, the site and the benchmarks: [`CONTRIBUTING.md`](CO
 | How symcrys is cited                                                | `CITATION.cff`                                   |
 | Changes per version                                                 | `CHANGELOG.md`                                   |
 | Supported versions, reporting a vulnerability                       | `SECURITY.md`                                    |
-| The binding rules of the crate; the process                         | `GUIDE.md`; this file and `docs/process/`        |
+| The binding rules of the crate; the process                         | `GUIDE.md`; this file and the rest of `docs/process/` |
 | Open work, ideas, questions; reasons of decisions                   | issues and pull requests                         |
 | The plan of a larger piece of work                                  | its `epic` issue                                 |
 | The figures of an audit                                             | where `docs/process/audits.md` says              |
@@ -89,8 +90,8 @@ decision records.
   Proposals are welcome.
 - The maintainer is the domain authority. A question that would change the plan, a rule, a
   convention or the design goes to the maintainer with options and a recommendation, before the
-  work. The answer becomes a rule in `GUIDE.md` or a convention in `docs/conventions.md`, worded as
-  what holds; the discussion stays in the issue.
+  work. The answer becomes a rule in `GUIDE.md` or a convention in `docs/process/conventions.md`,
+  worded as what holds; the discussion stays in the issue.
 - An issue labelled `idea` is not commissioned: it is implemented only on the maintainer's word.
 - **One pull request, one item**, named with its criteria. What turns up on the way becomes an
   issue. A pull request that changes a rule changes its file too.

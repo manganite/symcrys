@@ -866,7 +866,8 @@ fn is_valid_cell(angles: &Value, options: &Value) -> Reply {
 }
 
 /// A cell named by the fields of symcrys's `Cell`, a field left out taking the value of the
-/// conventional cell in the standard setting (symcrys `docs/conventions.md`, "Cells of a lattice").
+/// conventional cell in the standard setting (symcrys `docs/process/conventions.md`, "Cells of a
+/// lattice").
 pub fn cell(lattice: BravaisLattice, fields: &Value) -> Result<LatticeCell, Answer> {
     use BravaisLattice as L;
     let name = |n: &str| -> Result<Option<&str>, Answer> {

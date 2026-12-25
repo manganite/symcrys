@@ -521,7 +521,7 @@ impl FromStr for PlaneCrystalFamily {
 /// A crystal of the plane is classified by its own symmetry, in a [`PlaneCrystalSystem`]; it has a
 /// lattice of the lattice system of the same name. Made from its name, `"rectangular".parse()`.
 // ITA counts four (ITA 2016 § 1.3.4.4.2, p. 39) and names them in no table of their own; the names
-// are those of `docs/conventions.md`, "Keys", with their anchors.
+// are those of `docs/process/conventions.md`, "Keys", with their anchors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum PlaneLatticeSystem {

@@ -2,7 +2,7 @@
 //! names, numbers of faces and eigensymmetries, which define the names (ITA 2016 Table 3.2.1.3,
 //! pp. 724–726); the ten edge forms of the plane with their names and numbers of edges (ITA 2016
 //! Table 3.2.3.1, pp. 742–744) and the eigensymmetry each name states; the pedion and the pinacoid
-//! of one dimension, named by the crate (`docs/conventions.md`, "Groups of one dimension").
+//! of one dimension, named by the crate (`docs/process/conventions.md`, "Groups of one dimension").
 
 mod text;
 
@@ -103,7 +103,7 @@ impl FormTypes for CrystalFormTypes<1> {
 /// face and with two parallel ones, since they have no names of their own. Made from its name,
 /// `"pinacoid".parse()`.
 // Named after the forms of space with one face and with two parallel ones (ITA 2016 Table 3.2.1.3,
-// pp. 724–726); print names none in one dimension (`docs/conventions.md`, "Crystal forms").
+// pp. 724–726); print names none in one dimension (`docs/process/conventions.md`, "Crystal forms").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[must_use]
 pub enum LineCrystalFormType {

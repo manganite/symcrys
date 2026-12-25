@@ -322,9 +322,9 @@ impl<K: CatalogueKey + sealed::Operations> Setting<K> {
 /// point groups, and a family with translations through its point group (in `affine_group`). A
 /// conventional coordinate system is of one kind for each crystal family, but for two kinds,
 /// hexagonal and rhombohedral axes, in the hexagonal crystal family of space (ITA 2016 § 2.1.1.2
-/// and Table 2.1.1.1, pp. 143–144; `docs/conventions.md`, "Classifications"). Its kind fixes the
-/// symmetry directions of the symbols, the Cartesian basis of the setting and its indices of
-/// faces, and, with the unique axis of a monoclinic setting, the restrictions on its cell.
+/// and Table 2.1.1.1, pp. 143–144; `docs/process/conventions.md`, "Classifications"). Its kind
+/// fixes the symmetry directions of the symbols, the Cartesian basis of the setting and its indices
+/// of faces, and, with the unique axis of a monoclinic setting, the restrictions on its cell.
 pub(crate) trait CoordinateSystems: CatalogueKey {
     /// The kinds of conventional coordinate system of the family:
     /// [`CoordinateSystem`](point::CoordinateSystem) in space,

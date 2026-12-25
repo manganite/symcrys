@@ -111,7 +111,7 @@ function operationsArgument(value: unknown, name: string, operation: string): re
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-frame | Cartesian frame}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice | Cartesian axes and the reciprocal lattice}.
  *
  * @example
  * ```ts
@@ -358,7 +358,7 @@ function readCartesianDescription(r: Flat): CartesianOperationDescription {
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#operations | Operations}.
  *
  * @example
  * ```ts
@@ -1075,7 +1075,7 @@ export function cartesianIdentifiedOf(data: Float64Array): CartesianIdentified<P
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame | Matrices in a Cartesian frame}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations | Groups of a list of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-given-by-their-operations | Groups given by their operations}.
  *
  * @example
  * ```ts

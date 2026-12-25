@@ -330,7 +330,7 @@ indices_class!(
     /// Directions of one dimension are ordered by their first index, then by the next.
     ///
     /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
-    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#indices>.
+    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#directions-and-faces>.
     ///
     /// Examples
     /// --------
@@ -476,7 +476,7 @@ indices_class!(
     /// Faces of one dimension are ordered by their first index, then by the next.
     ///
     /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
-    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#indices>.
+    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#directions-and-faces>.
     ///
     /// Examples
     /// --------
@@ -757,7 +757,7 @@ four_indices_class!(
     /// Faces are ordered by their first index, then by the next.
     ///
     /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
-    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#indices>.
+    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#directions-and-faces>.
     ///
     /// Examples
     /// --------
@@ -860,7 +860,7 @@ four_indices_class!(
     /// Directions are ordered by their first index, then by the next.
     ///
     /// Guide: <https://manganite.github.io/symcrys/point-groups.html#directions-and-faces>.
-    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#indices>.
+    /// Conventions: <https://manganite.github.io/symcrys/conventions.html#directions-and-faces>.
     ///
     /// Examples
     /// --------
@@ -966,7 +966,7 @@ array([ 2, -1, -1,  3])",
 /// were written.
 ///
 /// Guide: <https://manganite.github.io/symcrys/point-groups.html#crystal-forms>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#linear-forms>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters>.
 ///
 /// Examples
 /// --------
@@ -1257,7 +1257,7 @@ impl SymbolicIndex {
 /// ``str()`` writes the indices separated by commas, i third, as the letter where it is −h−k.
 ///
 /// Guide: <https://manganite.github.io/symcrys/point-groups.html#crystal-forms>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#linear-forms>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters>.
 ///
 /// Examples
 /// --------

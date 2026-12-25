@@ -51,7 +51,7 @@ impl<const N: usize> ScaledEigensymmetry<N> {
 
 /// The point group of the family whose type the eigensymmetry `group` is, named by the
 /// [`signature`](crate::catalogue::point_group::signature) of its operations
-/// (`docs/conventions.md`, "Groups of a list of operations").
+/// (`docs/process/conventions.md`, "Groups of a list of operations").
 ///
 /// # Panics
 ///

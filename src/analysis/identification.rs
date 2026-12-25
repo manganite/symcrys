@@ -1,10 +1,10 @@
 //! The point group and the space group of a caller's operations in every dimension
-//! (`docs/conventions.md`, "Groups of a list of operations"): the point group of a finite group of
-//! integer matrices, each with its time reversal, from their signature: the linear parts of the
-//! operations, the unitary subgroup of a magnetic group, or the linear parts of a site symmetry,
-//! with their time reversal; the space group, the group of the catalogue with the lattice
-//! of full rank, as the group of the point group whose operations a change of coordinates
-//! carries onto them, with the change.
+//! (`docs/process/conventions.md`, "Groups of a list of operations"): the point group of a finite
+//! group of integer matrices, each with its time reversal, from their signature: the linear parts
+//! of the operations, the unitary subgroup of a magnetic group, or the linear parts of a site
+//! symmetry, with their time reversal; the space group, the group of the catalogue with the lattice
+//! of full rank, as the group of the point group whose operations a change of coordinates carries
+//! onto them, with the change.
 
 use crate::analysis::elements::fixed::{Flat, Order};
 use crate::analysis::orbits::placement::cmp_from_front;
@@ -116,8 +116,8 @@ impl<K: PointGroupKey, const N: usize> Identified<K, N> {
     /// standard setting itself. Otherwise the columns of P⁻¹ are the edge vectors, in the basis of
     /// the operations, of the smallest cell of their lattice in which the group has the operations
     /// of its standard setting: for a cubic group given in a primitive basis, the cubic cell.
-    /// Several changes do this; which one is given is stated in `docs/conventions.md`, "Groups of a
-    /// list of operations".
+    /// Several changes do this; which one is given is stated in `docs/process/conventions.md`,
+    /// "Groups of a list of operations".
     pub fn change_from_standard(&self) -> &CoordinateChange<N> {
         &self.change_from_standard
     }
@@ -256,7 +256,7 @@ fn identified_with<const N: usize, T: PointGroups<N>>(
     let key = point_group_key(linear);
     let standard = Operations::settings_of(key)[0];
     // The operations of a setting of the catalogue are a case of their own, by the convention of
-    // `docs/conventions.md`, "Groups of a list of operations": they have the change of that
+    // `docs/process/conventions.md`, "Groups of a list of operations": they have the change of that
     // setting from the standard setting, the basis from which the crate builds it and which ITA
     // prints, so that a setting and the identification of its operations agree. The smallest cell
     // of the standard setting would give them another change of the same group, which differs

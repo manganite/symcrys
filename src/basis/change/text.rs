@@ -1,6 +1,6 @@
-//! The text form of a change of coordinates (`docs/conventions.md`, "Text form of changes of
-//! coordinates"): the new basis vectors in the old ones, then after a semicolon the new origin in
-//! the old coordinates, as ITA 2016 eq. (1.5.1.8) (p. 83) writes (P, p): `a-b,a+b,2c;0,0,1/2`.
+//! The text form of a change of coordinates (`docs/process/conventions.md`, "Text form of changes
+//! of coordinates"): the new basis vectors in the old ones, then after a semicolon the new origin
+//! in the old coordinates, as ITA 2016 eq. (1.5.1.8) (p. 83) writes (P, p): `a-b,a+b,2c;0,0,1/2`.
 
 use std::fmt;
 use std::str::FromStr;
@@ -121,7 +121,7 @@ impl<const N: usize> FromStr for CoordinateChange<N> {
     ///   on the digits written: `0.330` is 33/100, while the number 0.33 is refused there. A basis
     ///   vector has no decimals.
     ///
-    /// The full rules: `docs/conventions.md`, "Text form of changes of coordinates".
+    /// The full rules: `docs/process/conventions.md`, "Text form of changes of coordinates".
     ///
     /// ```
     /// use symcrys::CoordinateChange;

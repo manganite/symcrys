@@ -60,7 +60,7 @@ class AffineOperationKind(_Written, _Read):
     The inversion of the plane is a rotation, by 180°, that of the line a reflection.
 
     Guide: <https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#operations>.
 
     Examples
     --------
@@ -174,7 +174,7 @@ class OperationKind(_Written, _Read):
     The inversion of the plane is a rotation, by 180°, that of the line a reflection.
 
     Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#operations>.
 
     Examples
     --------
@@ -231,7 +231,7 @@ class Sense(_Written, _Read):
     Notes
     -----
     Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#operations>.
 
     Examples
     --------
@@ -294,7 +294,7 @@ class TensorProperty(_Written, _Read):
     How large the effect is, symmetry does not say. The tensors of all four are time-even.
 
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#named-properties>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
 
     Examples
     --------
@@ -394,7 +394,7 @@ class MagneticTensorProperty(_Written, _Read):
     Notes
     -----
     Guide: <https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#named-properties>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
 
     Examples
     --------

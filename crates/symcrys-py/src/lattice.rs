@@ -91,8 +91,8 @@ where
 /// corners alone.
 ///
 /// Guide: <https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-frame>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#metric-of-a-cell>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#tolerances>.
 ///
 /// Examples
 /// --------
@@ -903,7 +903,7 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
 /// Any numbers are accepted; whether they form a cell, `lattice_basis` checks.
 ///
 /// Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice>.
 ///
 /// Examples
 /// --------
@@ -1179,7 +1179,7 @@ impl CellParameters {
 /// Any numbers are accepted; whether they form a cell, `lattice_basis` checks.
 ///
 /// Guide: <https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice>.
 ///
 /// Examples
 /// --------

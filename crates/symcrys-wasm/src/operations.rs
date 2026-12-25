@@ -382,7 +382,8 @@ fn unread<const N: usize, T: Reversal, W: Translation<N>>(
 
 /// Whether the crate reads `entry`, a last entry without white space, as a time reversal: as the
 /// entry after the coordinate of an operation of a magnetic group of the line, so that the
-/// spellings of +1 and −1 are the crate's (`docs/conventions.md`, "Text form of operations").
+/// spellings of +1 and −1 are the crate's (`docs/process/conventions.md`, "Text form of
+/// operations").
 fn is_time_reversal(entry: &str) -> bool {
     parsed::<1, Magnetic, ()>(&format!("x,{entry}")).is_ok()
 }

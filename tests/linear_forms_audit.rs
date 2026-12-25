@@ -2,8 +2,8 @@
 //! its terms in another order, the constant first among them, as the same value too: the
 //! coordinates of every Wyckoff position of every setting of every family, magnetic ones included,
 //! the locations of their symmetry elements and of the operations of the groups with translations,
-//! and the symbolic Miller indices of every crystal form (`docs/conventions.md`, "Linear forms").
-//! The operations, written as coordinates, are read back by `operation_text_audit.rs`.
+//! and the symbolic Miller indices of every crystal form (`docs/process/conventions.md`, "Linear
+//! forms"). The operations, written as coordinates, are read back by `operation_text_audit.rs`.
 
 use std::fmt::{Debug, Display};
 use std::str::FromStr;

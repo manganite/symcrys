@@ -38,7 +38,7 @@ import { GIVEN, given, instance, jsonObject, onlyOf, optional, sameOptional, sam
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#operations | Operations}.
  *
  * @example
  * ```ts
@@ -108,7 +108,7 @@ export const OperationKind: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#operations | Operations}.
  *
  * @example
  * ```ts
@@ -236,7 +236,7 @@ function descriptionInput(d: OperationDescription, operation: string): Float64Ar
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#point-operations | Point operations}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#operations | Operations}.
  *
  * @example
  * ```ts
@@ -705,7 +705,7 @@ export class DirectionElements {
  *
  * Guide: {@link https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol | The positions of a symbol}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#symbols | Symbols}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-and-symbols | Groups and symbols}.
  *
  * @example
  * ```ts
@@ -879,7 +879,7 @@ export function positionsOf(data: Float64Array): readonly SymbolPosition[] {
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part | Operations with a translation part}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#operations | Operations}.
  *
  * @example
  * ```ts
@@ -984,7 +984,7 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part | Operations with a translation part}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#axes-of-operations | Axes of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#operations | Operations}.
  *
  * @example
  * ```ts

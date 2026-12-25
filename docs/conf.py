@@ -27,8 +27,8 @@ extensions = [
 
 source_suffix = {".md": "markdown"}
 root_doc = "index"
-# `process/` holds the rules of the work in the repository, no page of the site; `python/` is a
-# project of its own.
+# `process/` holds the rules of the work in the repository and the complete conventions, no pages of
+# the site; `python/` is a project of its own.
 exclude_patterns = [
     "_build",
     "process",

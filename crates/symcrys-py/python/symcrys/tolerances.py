@@ -85,9 +85,7 @@ A tolerance is used as it is given, and a difference counts as none where it is 
 
 Guide: <https://manganite.github.io/symcrys/numbers.html#tolerances>.
 Conventions: <https://manganite.github.io/symcrys/conventions.html#tolerances>.
-Conventions: <https://manganite.github.io/symcrys/conventions.html#bounds>.
-Conventions: <https://manganite.github.io/symcrys/conventions.html#fractions-written-to-rounding>.
-Conventions: <https://manganite.github.io/symcrys/conventions.html#translations-written-as-decimals>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html#decimals-read-as-fractions>.
 
 Examples
 --------

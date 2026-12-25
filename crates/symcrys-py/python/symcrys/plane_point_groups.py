@@ -82,7 +82,7 @@ class PlanePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     groups from oblique to hexagonal.
 
     Guide: <https://manganite.github.io/symcrys/families.html#keys>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#keys>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-and-symbols>.
 
     Examples
     --------

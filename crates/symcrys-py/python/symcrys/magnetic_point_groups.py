@@ -136,7 +136,7 @@ class BlackWhitePointGroup(_Key):
     ``4'/mmm'``). ``<`` orders the groups from triclinic to cubic.
 
     Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#keys>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-and-symbols>.
 
     Examples
     --------
@@ -302,7 +302,7 @@ class MagneticPointGroup(_PointGroupKey, _AxesQueryKey):
     black-and-white, each from triclinic to cubic.
 
     Guide: <https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#keys>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-and-symbols>.
 
     Examples
     --------

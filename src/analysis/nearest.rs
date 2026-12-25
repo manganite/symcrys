@@ -1,6 +1,6 @@
 //! The points of a flat and of its lattice translates nearest to a point, decided exactly, in every
 //! dimension: per coordinate, in the maximum norm of the lattice coordinates, or in the metric of a
-//! basis (`docs/conventions.md`, "Points in floating point").
+//! basis (`docs/process/conventions.md`, "Points in floating point").
 //!
 //! A flat c + V, V spanned by integer directions, with its translates c + ℓ + V by the vectors ℓ of
 //! a lattice L: the distance of q to c + ℓ + V depends only on y = N·(q − c − ℓ) for the integer
@@ -9,8 +9,8 @@
 //! translates nearest in a metric are those of the closest vectors of N·L to N·(q − c), found by
 //! enumeration (Fincke and Pohst) in a reduced basis around the real minimum. Per coordinate the
 //! translates nearest are those of the least distance per coordinate and, of those, of the least
-//! Euclidean distance in the lattice coordinates (`docs/conventions.md`, "Points in floating
-//! point"): they lie among the translates whose Euclidean distance is at most √N times the
+//! Euclidean distance in the lattice coordinates (`docs/process/conventions.md`, "Points in
+//! floating point"): they lie among the translates whose Euclidean distance is at most √N times the
 //! distance per coordinate of any one of them, ‖v‖₂ ≤ √N·‖v‖∞, or, where one is as near per
 //! coordinate as the span of the flat and the lattice allows, at most its Euclidean distance.
 

@@ -11,7 +11,8 @@
 //! (that of the lattice systems on whose lattices it acts; for a trigonal class the hexagonal
 //! holohedry, ITA 2016 § 3.2.1.2.2, p. 723), of another type than the basic form. What a family
 //! decides, the setting of its holohedry, the order of its faces and the choices of ITA that follow
-//! no rule, the family gives as data ([`FormFamily`]; `docs/conventions.md`, "Crystal forms").
+//! no rule, the family gives as data ([`FormFamily`]; `docs/process/conventions.md`, "Crystal
+//! forms").
 
 use std::cmp::Reverse;
 
@@ -459,7 +460,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// Where the data of the crate give no unique type of a form, a fault of the crate.
     // The limiting forms of a position: more free indices first, then the faces parallel to c, then
     // by the letter of their position in the holohedry, descending; where ITA's order or first face
-    // follows no rule, by convention data (`docs/conventions.md`, "Crystal forms").
+    // follows no rule, by convention data (`docs/process/conventions.md`, "Crystal forms").
     #[must_use]
     pub fn crystal_forms<const N: usize>(self) -> &'static [CrystalForm<N>]
     where

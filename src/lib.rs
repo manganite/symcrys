@@ -59,7 +59,7 @@
 //! <https://manganite.github.io/symcrys/>.
 //!
 //! The conventions of the crate (settings, symbols, axes, tolerances), with their print sources:
-//! <https://github.com/manganite/symcrys/blob/main/docs/conventions.md>.
+//! <https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md>.
 //!
 //! # The feature `serde`
 //!

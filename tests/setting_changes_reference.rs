@@ -1,8 +1,8 @@
 //! The change of a setting from the standard setting of its group (`Setting::change_from_standard`)
 //! against the changes that ITA prints between the settings,
 //! `references/itc/vol-a-2016-table-1.5.1.1.md` (ITA 2016 Table 1.5.1.1, pp. 77–80), as
-//! `docs/conventions.md`, "Settings", names them: unique axis b → unique axis c and b → a (rows 4
-//! and 5), the orientations of an orthorhombic setting (rows 9 to 13, against the arrow), a
+//! `docs/process/conventions.md`, "Settings", names them: unique axis b → unique axis c and b → a
+//! (rows 4 and 5), the orientations of an orthorhombic setting (rows 9 to 13, against the arrow), a
 //! tetragonal setting turned by 45° in the cell C₁ (row 14), a trigonal or hexagonal setting turned
 //! by 30° in the triple hexagonal cell H₁ (row 25, for the plane its block of a and b, c being
 //! invariant) and rhombohedral axes, obverse (row 16, against the arrow).
@@ -42,9 +42,9 @@ fn same_set<T: PartialEq>(a: &[T], b: &[T]) -> bool {
 }
 
 /// For each setting of the point groups of space of the family `$key` besides the standard: the
-/// change given is the first of the printed changes that `docs/conventions.md` names for its kind
-/// that carries the operations of the standard setting onto those of the setting. The number of
-/// settings checked.
+/// change given is the first of the printed changes that `docs/process/conventions.md` names for
+/// its kind that carries the operations of the standard setting onto those of the setting. The
+/// number of settings checked.
 macro_rules! settings_of_space {
     ($key:ty, $t:expr) => {{
         let t: &[CellChange] = $t;
@@ -87,7 +87,7 @@ macro_rules! settings_of_space {
 
 #[test]
 fn the_change_of_a_setting_of_a_crystal_class_is_the_printed_one() {
-    // 18 settings besides the standard settings (docs/conventions.md, "Settings").
+    // 18 settings besides the standard settings (docs/process/conventions.md, "Settings").
     assert_eq!(settings_of_space!(CrystalClass, &table()), 18);
 }
 

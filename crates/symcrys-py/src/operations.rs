@@ -288,7 +288,8 @@ fn reads<const N: usize, T: Reversal, W: Translation<N>>(text: &str) -> bool {
 
 /// Whether the crate reads `entry`, a last entry without white space, as a time reversal: as the
 /// entry after the coordinate of an operation of a magnetic group of the line, so that the
-/// spellings of +1 and −1 are the crate's (`docs/conventions.md`, "Text form of operations").
+/// spellings of +1 and −1 are the crate's (`docs/process/conventions.md`, "Text form of
+/// operations").
 fn is_time_reversal(entry: &str) -> bool {
     parsed::<1, Magnetic, ()>(&format!("x,{entry}")).is_ok()
 }
@@ -409,7 +410,7 @@ option_readers! {
 /// part, each for the type of its time reversal, `None` or `bool`.
 ///
 /// Guide: <https://manganite.github.io/symcrys/operations.html#operations>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#text-form-of-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#operations>.
 ///
 /// Examples
 /// --------

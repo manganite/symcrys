@@ -136,7 +136,7 @@ pub enum IntrinsicSymmetry {
 
 impl IntrinsicSymmetry {
     /// The 7 intrinsic symmetries, in the order in which they are listed here.
-    // `docs/conventions.md`, "Tensors", gives the rule of the order.
+    // `docs/process/conventions.md`, "Tensors", gives the rule of the order.
     pub const ALL: [Self; 7] = [
         Self::General,
         Self::SymmetricFirstPair,

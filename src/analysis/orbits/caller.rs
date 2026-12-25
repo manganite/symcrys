@@ -246,8 +246,8 @@ impl<const N: usize> AffineGroup<N> {
     /// lattice translation of the site symmetry does not fit.
     // Of sets of site-symmetry groups of equal order the nearest, where equally near the one whose
     // point is nearer in the Euclidean norm of the lattice coordinates, then the one whose point is
-    // least (`docs/conventions.md`, "Points in floating point"). Every decision is exact for the
-    // numbers given.
+    // least (`docs/process/conventions.md`, "Points in floating point"). Every decision is exact
+    // for the numbers given.
     pub fn site_symmetry<P: Point<N>>(&self, point: P) -> Result<SiteSymmetry<P, AffineOp<N>>> {
         crate::error::named("AffineGroup::site_symmetry", || {
             point.site_symmetry_in_group(self, Tolerance::default())

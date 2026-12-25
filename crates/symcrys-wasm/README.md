@@ -107,7 +107,7 @@ rows; // => ['8d 1 x,y', '4c ..m x,x+1/2', '2b 2.mm 1/2,0', '2a 4.. 0,0']
 - **Reference**: [on the site](https://manganite.github.io/symcrys/ts/index.html), and the doc comments of the
   declarations, with examples, which an editor shows.
 - **Conventions**: [the frames, settings, symbols and tolerances](https://manganite.github.io/symcrys/conventions.html)
-  with their print sources.
+  and where symcrys differs from the International Tables.
 
 The library also exists for [Rust and Python](https://github.com/manganite/symcrys), with an
 API in the idiom of each language.

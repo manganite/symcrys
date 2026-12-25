@@ -897,7 +897,7 @@ export const PlaneCrystalFormType: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line | Edge forms and the forms of the line}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension | Groups of one dimension}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line | The plane and the line}.
  *
  * @example
  * ```ts
@@ -1030,7 +1030,7 @@ export const LineCrystalFormType: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows | The properties that a group allows}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#named-properties | Named properties}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts

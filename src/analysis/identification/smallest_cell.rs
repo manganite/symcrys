@@ -1,6 +1,6 @@
 //! The change of basis that carries the standard setting of a point group onto a caller's linear
 //! parts: the smallest cell of the form of the standard setting in the caller's lattice, its
-//! columns the shortest (`docs/conventions.md`, "Groups of a list of operations").
+//! columns the shortest (`docs/process/conventions.md`, "Groups of a list of operations").
 //!
 //! The change is found through Q = P⁻¹, whose columns are the basis vectors of the standard setting
 //! written in the caller's basis: W′ = P⁻¹WP is W′Q = QW. For an isomorphism φ of the group of the

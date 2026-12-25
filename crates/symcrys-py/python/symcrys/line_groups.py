@@ -4,7 +4,7 @@ reflections as well.
 Notes
 -----
 Guide: <https://manganite.github.io/symcrys/groups-with-translations.html>.
-Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line>.
 
 Examples
 --------
@@ -61,7 +61,7 @@ class LineGroup(_AffineGroupKey):
     ``p1`` before ``pm``.
 
     Guide: <https://manganite.github.io/symcrys/families.html#keys>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line>.
 
     Examples
     --------

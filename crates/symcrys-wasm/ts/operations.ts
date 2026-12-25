@@ -122,7 +122,7 @@ function timeReversalOption(value: unknown, operation: string): unknown {
  *
  * Guide: {@link https://manganite.github.io/symcrys/operations.html#operations | Operations}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#text-form-of-operations | Text form of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#operations | Operations}.
  *
  * @example
  * ```ts

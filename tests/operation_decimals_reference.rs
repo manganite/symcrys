@@ -1,8 +1,8 @@
 //! Every operation that the transcriptions of `references/` print with a translation part is read
-//! from decimals as print gives it in fractions (`docs/conventions.md`, "Translations written as
-//! decimals"): each component of its translation part rounded to 3 to 17 places, in its text and in
-//! floating point (`AffineOp::read`). The operations are the general positions, with the centrings
-//! of their pages, of:
+//! from decimals as print gives it in fractions (`docs/process/conventions.md`, "Translations
+//! written as decimals"): each component of its translation part rounded to 3 to 17 places, in its
+//! text and in floating point (`AffineOp::read`). The operations are the general positions, with
+//! the centrings of their pages, of:
 //!
 //! - the 17 plane groups, ITA 2016 Chapter 2.2 (pp. 176–192), and the 7 frieze groups, ITC Vol. E
 //!   (2010) Part 2 (pp. 32–38);

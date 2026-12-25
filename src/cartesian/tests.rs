@@ -458,7 +458,7 @@ fn the_axis_of_a_rounded_operation_is_estimated_from_its_powers_and_in_a_group_f
 }
 
 /// The Cartesian vector B·u of a lattice direction in the Cartesian frame of the crate
-/// (`docs/conventions.md`, "Cartesian frame"), edges of length 1: x ∥ a, y ∥ b, z ∥ c, for
+/// (`docs/process/conventions.md`, "Cartesian frame"), edges of length 1: x ∥ a, y ∥ b, z ∥ c, for
 /// hexagonal axes b at 120° from a in the plane z = 0 (not for rhombohedral axes).
 fn cartesian_of(u: [i64; 3], hexagonal: bool) -> crate::math::Vector<f64, 3> {
     #[allow(clippy::cast_precision_loss)]

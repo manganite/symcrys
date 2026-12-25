@@ -1,11 +1,11 @@
 //! The Wyckoff positions of a magnetic point group: those of its family group F, whose orbits of
 //! points they are, since time reversal moves no point (ITA 2016 § 3.6.2.1, p. 852), each with the
 //! site symmetry of the magnetic group and the magnetic moment at each of its coordinates, its
-//! components along the basis vectors (`docs/conventions.md`, "Magnetic groups"). So are those of
-//! a magnetic group with translations taken modulo the lattice of F, the lattice of its
-//! conventional basis, modulo which a centring is an operation (`docs/conventions.md`, "Groups
-//! with translations"): a white or grey group, a group F(D) whose subgroup D has the translations
-//! of F, and one whose only anti-translations are centrings of F. A group with an
+//! components along the basis vectors (`docs/process/conventions.md`, "Magnetic groups"). So are
+//! those of a magnetic group with translations taken modulo the lattice of F, the lattice of its
+//! conventional basis, modulo which a centring is an operation (`docs/process/conventions.md`,
+//! "Groups with translations"): a white or grey group, a group F(D) whose subgroup D has the
+//! translations of F, and one whose only anti-translations are centrings of F. A group with an
 //! anti-translation that is a vector of the lattice of the conventional basis is taken modulo a
 //! sublattice of index 2, whose orbits have other multiplicities, which these are not.
 
@@ -105,7 +105,7 @@ impl<const N: usize> MagneticWyckoffPosition<N> {
     // time inversion reverses (§ 1.5.2, p. 110). ITA 2016 § 3.6.3.9 (p. 862) gives the moments of
     // the positions of a magnetic group, and D. B. Litvin, _Magnetic Space Groups_ (2007), prints
     // them (`[u,2u,0]` at x,0,z in P6′m′m, No. 183.3.1417). Each parameter stands in the column of
-    // its pivot (`docs/conventions.md`, "Magnetic groups").
+    // its pivot (`docs/process/conventions.md`, "Magnetic groups").
     #[must_use]
     pub fn moments(&self) -> &[Matrix<i64, N>] {
         &self.moments

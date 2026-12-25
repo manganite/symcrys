@@ -1,5 +1,5 @@
 //! The kinds of tensors and the named properties as text, with the names of
-//! `docs/conventions.md`, "Tensors".
+//! `docs/process/conventions.md`, "Tensors".
 
 use std::fmt;
 use std::str::FromStr;
@@ -15,7 +15,7 @@ macro_rules! names {
     ($t:ty, $what:literal, [$($v:path => $name:literal),* $(,)?]) => {
         impl fmt::Display for $t {
             /// Writes the name, in lower case, such as `polar` or `symmetric last pair`.
-            // The names: `docs/conventions.md`, "Tensors" and "Named properties".
+            // The names: `docs/process/conventions.md`, "Tensors" and "Named properties".
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(match self { $($v => $name),* })
             }

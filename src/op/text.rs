@@ -1,4 +1,4 @@
-//! The text form of an operation (`docs/conventions.md`, "Text form of operations"): the
+//! The text form of an operation (`docs/process/conventions.md`, "Text form of operations"): the
 //! coordinates of the image of the point x, y, z, as ITA writes a general position (`-x,y,-z+1/2`),
 //! and for an operation of a magnetic group after them, in brackets, the image of the magnetic
 //! moment `[u,v,w]`, as ITA 2016 Table 3.6.3.2 (p. 862) prints the general positions of a magnetic
@@ -127,7 +127,7 @@ impl<const N: usize, T: TimeReversal, W: TranslationPart<N>> FromStr for SymOp<N
     /// - for an operation of a magnetic group, a last entry in place of the moment, `-1` with time
     ///   reversal and `+1` without (`-x,y,-z,-1`).
     ///
-    /// The full rules: `docs/conventions.md`, "Text form of operations".
+    /// The full rules: `docs/process/conventions.md`, "Text form of operations".
     ///
     /// ```
     /// use symcrys::AffineOp;

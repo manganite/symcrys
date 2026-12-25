@@ -1,9 +1,9 @@
 //! Every operation of every setting of every family reads back from its text as the same operation
-//! (`docs/conventions.md`, "Text form of operations"), in one, two and three dimensions: point and
-//! affine operations, without time reversal and, as the operations of a magnetic group, with time
-//! reversal and without; a magnetic one also from its time reversal written as a last entry ±1.
-//! The text of an operation of one kind is refused as an operation of the other, where the kinds
-//! differ in what the text gives.
+//! (`docs/process/conventions.md`, "Text form of operations"), in one, two and three dimensions:
+//! point and affine operations, without time reversal and, as the operations of a magnetic group,
+//! with time reversal and without; a magnetic one also from its time reversal written as a last
+//! entry ±1. The text of an operation of one kind is refused as an operation of the other, where
+//! the kinds differ in what the text gives.
 
 mod common;
 

@@ -689,8 +689,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// coordinate of the point moved onto its position is beyond the range of `f64`.
     // Of equally near positions of equal multiplicity the one whose nearest point is nearer in the
     // Euclidean norm of the lattice coordinates, then the one whose point is least
-    // (`docs/conventions.md`, "Points in floating point"). Every decision is exact for the numbers
-    // given.
+    // (`docs/process/conventions.md`, "Points in floating point"). Every decision is exact for the
+    // numbers given.
     pub fn site_symmetry_with<const N: usize>(
         self,
         x: Vector<f64, N>,

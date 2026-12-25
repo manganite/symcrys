@@ -1,5 +1,5 @@
 //! The group a caller's operations generate within a tolerance, made exact
-//! (`docs/conventions.md`, "Tolerances"): operations read from a file carry rounding errors
+//! (`docs/process/conventions.md`, "Tolerances"): operations read from a file carry rounding errors
 //! (√3/2 written as 0.866025); compared within the tolerance they still generate the right group,
 //! but their matrices are a group only within an error, so they are replaced by the exact group
 //! nearest to them.

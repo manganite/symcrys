@@ -171,7 +171,7 @@ const MAGNETIC_POINT_GROUPS: &str =
 
 /// A printed point operation other than 1: its kind and n, whether it has a sense, its axis (of
 /// a reflection its normal) and its location written with the first non-zero component of each
-/// of its directions positive (`docs/conventions.md`, "Locations of operations with
+/// of its directions positive (`docs/process/conventions.md`, "Locations of operations with
 /// translations").
 struct PrintedOperation {
     kind: Kind,

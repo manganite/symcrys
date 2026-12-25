@@ -156,7 +156,7 @@ export function keyArgument<K>(
  *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-and-symbols | Groups and symbols}.
  *
  * @example
  * ```ts
@@ -646,7 +646,7 @@ export type MagneticPointGroupSymbol =
  *
  * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class | The magnetic groups of a crystal class}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-and-symbols | Groups and symbols}.
  *
  * @example
  * ```ts
@@ -1227,7 +1227,7 @@ export type BlackWhitePointGroupSymbol =
  *
  * Guide: {@link https://manganite.github.io/symcrys/magnetic-point-groups.html#the-magnetic-groups-of-a-crystal-class | The magnetic groups of a crystal class}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-and-symbols | Groups and symbols}.
  *
  * @example
  * ```ts
@@ -1415,7 +1415,7 @@ export class BlackWhitePointGroup {
  *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-and-symbols | Groups and symbols}.
  *
  * @example
  * ```ts
@@ -1777,7 +1777,7 @@ export class PlanePointGroup {
  *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension | Groups of one dimension}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line | The plane and the line}.
  *
  * @example
  * ```ts
@@ -2090,7 +2090,7 @@ export class LinePointGroup {
  *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#keys | Keys}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-and-symbols | Groups and symbols}.
  *
  * @example
  * ```ts
@@ -2415,7 +2415,7 @@ export class PlaneGroup {
  *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#frieze-groups | Frieze groups}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line | The plane and the line}.
  *
  * @example
  * ```ts
@@ -2701,7 +2701,7 @@ export class FriezeGroup {
  *
  * Guide: {@link https://manganite.github.io/symcrys/families.html#keys | Keys}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension | Groups of one dimension}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line | The plane and the line}.
  *
  * @example
  * ```ts

@@ -44,9 +44,11 @@ exclude = [
   "tests/",
   ".github/",
   "crates/",
-  # The documentation site, but the conventions, which the crate's documentation names.
+  # The documentation, but the conventions, which the documentation of the crate names.
   "docs/*",
-  "!docs/conventions.md",
+  "!docs/process/",
+  "docs/process/*",
+  "!docs/process/conventions.md",
   "AGENTS.md",
   "CLAUDE.md",
   "CONTRIBUTING.md",

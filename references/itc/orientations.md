@@ -47,7 +47,7 @@ for the tetragonal groups (ITC Vol. D § 1.5.7.1, p. 134; for the tetragonal gro
 and y along the second position, and the third is read along xy, the [110] directions of ITA Table
 2.1.3.1, p. 151); a monoclinic short symbol (printed `2/m'`) gets its unique axis from the place
 the note names. The standard orientation is the one of ITC Vol. D Table 1.5.2.3 for the magnetic groups and the symcrys
-default for the crystal classes (`docs/conventions.md`, "Settings"); a printed standard
+default for the crystal classes (`docs/process/conventions.md`, "Settings"); a printed standard
 orientation is not listed.
 
 ## Printed occurrences

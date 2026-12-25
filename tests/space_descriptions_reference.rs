@@ -9,7 +9,7 @@
 //! inversion point). That operation is checked to be the triplet (n) itself, in the (1/2,1/2,1/2)+
 //! set (n) followed by the centring, modulo the lattice. A location is compared as the set of its
 //! points, since in space the crate writes some lines and planes with other parameters than print
-//! (`docs/conventions.md`, "Axes of operations").
+//! (`docs/process/conventions.md`, "Axes of operations").
 
 mod common;
 
@@ -269,7 +269,7 @@ fn same_set(a: &Coordinates<3>, b: &Coordinates<3>) -> bool {
 /// The sense of the printed symbol about the axis of the linear part: print gives it about the
 /// direction of its parameter (ITA 2006 § 11.1.2, p. 811), which is the axis or its reverse. An
 /// operation described without a setting has the axis whose first non-zero component is positive
-/// (`docs/conventions.md`, "Lattice operations without a setting").
+/// (`docs/process/conventions.md`, "Lattice operations without a setting").
 fn sense_about_axis(entry: &Printed, description: &AffineOperationDescription<3>) -> Option<Sense> {
     let sense = entry.sense?;
     let location = entry.location.as_ref().expect("an axis is printed");

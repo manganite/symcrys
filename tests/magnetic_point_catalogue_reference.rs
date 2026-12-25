@@ -3,7 +3,7 @@
 //! primes, and its key, full, Schoenflies and Shubnikov symbols as the table prints them; every
 //! orientation that ITC prints of a black-and-white or grey group (`references/itc/orientations.md`)
 //! is exactly one further setting of the group, whose full symbol it is, and every further setting
-//! of a black-and-white group is printed; the settings are those of `docs/conventions.md`,
+//! of a black-and-white group is printed; the settings are those of `docs/process/conventions.md`,
 //! "Settings" ("Black-and-white groups"); a grey group has the Shubnikov symbol Shubnikov and Belov
 //! (1964) give.
 //! Every symbol of ITC Vol. D Table 1.5.8.3 (p. 142) is the key or a setting symbol of one group,
@@ -394,8 +394,8 @@ fn the_settings_are_those_of_the_conventions() {
 
 #[test]
 fn the_six_settings_of_2pmpm_are_those_print_uses() {
-    // `docs/conventions.md`, "Settings" ("Black-and-white groups"), the six settings of 2'm'm: the
-    // operations of each setting in its order.
+    // `docs/process/conventions.md`, "Settings" ("Black-and-white groups"), the six settings of
+    // 2'm'm: the operations of each setting in its order.
     let settings = [
         "1, 2'_x, m'_y, m_z",
         "1, m'_x, 2'_y, m_z",

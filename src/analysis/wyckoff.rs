@@ -29,7 +29,7 @@
 //! its other constants in [0, 1) in the periodic coordinates, as they are in the others. The
 //! coordinates of a position are the images of the first under the operations of the (0,…,0)+ set
 //! in their order, an image left out that repeats one before it modulo the lattice and the centring
-//! (ITA 2016 § 2.1.3.11 (iv), p. 162). `docs/conventions.md`, "Wyckoff positions".
+//! (ITA 2016 § 2.1.3.11 (iv), p. 162). `docs/process/conventions.md`, "Wyckoff positions".
 
 use crate::analysis::elements::fixed::{FixedSet, directions, flat, special_orbits};
 use crate::basis::Coordinates;
@@ -107,8 +107,8 @@ impl<const N: usize> WyckoffPosition<N> {
     // ITA 2016 § 2.1.3.12 (p. 163). An `n/m` is written `m` where the elements the symbol names
     // generate the site-symmetry group and the family's short symbols write it so (`m.mm`), and the
     // entries within a set follow the directions for a point group (`m.m2`) and the order of a
-    // point-group symbol for a group with translations (`m.2m`): `docs/conventions.md`, "Wyckoff
-    // positions".
+    // point-group symbol for a group with translations (`m.2m`): `docs/process/conventions.md`,
+    // "Wyckoff positions".
     #[must_use]
     pub fn site_symmetry_symbol(&self) -> &str {
         &self.site_symmetry_symbol
@@ -120,7 +120,7 @@ impl<const N: usize> WyckoffPosition<N> {
     /// In a centred group they are given without the centring: together with their translates by
     /// the centring they are all the points.
     // Each image once modulo the lattice and the centring, the constants in [0, 1) in the
-    // coordinates along the lattice (`docs/conventions.md`, "Wyckoff positions").
+    // coordinates along the lattice (`docs/process/conventions.md`, "Wyckoff positions").
     #[must_use]
     pub fn coordinates(&self) -> &[Coordinates<N>] {
         &self.coordinates

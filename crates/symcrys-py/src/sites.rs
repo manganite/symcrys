@@ -755,7 +755,7 @@ where
 /// For annotations the class is generic over the type of the key: ``Identified[CrystalClass]``.
 ///
 /// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-point-group-of-a-list>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-given-by-their-operations>.
 ///
 /// Examples
 /// --------
@@ -871,7 +871,7 @@ impl Identified {
     /// the basis of the operations, of the smallest cell of their lattice in which the group has
     /// the operations of its standard setting: for a cubic group given in a primitive basis, the
     /// cubic cell. Several changes do this; which one is given is stated in the conventions,
-    /// "Groups of a list of operations".
+    /// "Chosen by symcrys".
     ///
     /// Examples
     /// --------
@@ -1021,7 +1021,7 @@ where
 /// For annotations the class is generic over the type of the key: ``AffineIdentified[PlaneGroup]``.
 ///
 /// Guide: <https://manganite.github.io/symcrys/own-groups.html#the-plane-group-of-a-list>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-given-by-their-operations>.
 ///
 /// Examples
 /// --------

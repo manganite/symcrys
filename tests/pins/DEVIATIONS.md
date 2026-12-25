@@ -36,11 +36,11 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
 
 - A decimal that is a rounded third or sixth is read as that fraction in a change of coordinates and
   in an operation. An entry of P of 0.333 at the tolerance 10⁻³ is 1/3, where symcrys reads
-  333/1000 (`docs/conventions.md`, "Changes of coordinates"). The components of the translation of an
-  operation are multiples of 1/24 (`docs/conventions.md`, "Translations written as decimals"): the
-  translation (0.333, 0.167, 0.0417) is 1/3, 1/6, 1/24, where symcrys keeps the three decimals.
-  Covered by `src/basis/change.rs`, `tests/operation_decimals_reference.rs` and, for every multiple
-  of 1/24, `src/math/fraction.rs`.
+  333/1000 (`docs/process/conventions.md`, "Changes of coordinates"). The components of the
+  translation of an operation are multiples of 1/24 (`docs/process/conventions.md`, "Translations
+  written as decimals"): the translation (0.333, 0.167, 0.0417) is 1/3, 1/6, 1/24, where symcrys
+  keeps the three decimals. Covered by `src/basis/change.rs`,
+  `tests/operation_decimals_reference.rs` and, for every multiple of 1/24, `src/math/fraction.rs`.
 
 ## Point groups
 
@@ -50,22 +50,20 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
   `tests/point_groups_baseline_pins.rs`.
 
 - The named properties a group allows are listed in the order of their tensors
-  (`docs/conventions.md`, "Named properties"): gyrotropic before piezoelectric, ferrotoroidic
-  before ferromagnetic, where symcrys lists piezoelectric before gyrotropic and ferromagnetic
-  before ferrotoroidic. The names are the same; the pins of the allowed properties of a group or of
-  a list of operations that list them in the other order are 63 of `api.pins.json` and 142 of
-  `point_groups_itc_baseline.pins.json`. Covered by `tests/api_pins.rs`,
-  `tests/point_groups_baseline_pins.rs` and
-  `src/tensor/tests.rs`.
+  (`docs/process/conventions.md`, "Named properties"): gyrotropic before piezoelectric,
+  ferrotoroidic before ferromagnetic, where symcrys lists piezoelectric before gyrotropic and
+  ferromagnetic before ferrotoroidic. The names are the same; the pins of the allowed properties of
+  a group or of a list of operations that list them in the other order are 63 of `api.pins.json` and
+  142 of `point_groups_itc_baseline.pins.json`. Covered by `tests/api_pins.rs`,
+  `tests/point_groups_baseline_pins.rs` and `src/tensor/tests.rs`.
 
 - The Wyckoff positions of a point group whose only fixed point is the origin end with the
   origin as a position of its own, `o`, multiplicity 1 at 0,0,0 (0,0 in the plane), its site
-  symmetry the group (`docs/conventions.md`, "Wyckoff positions"); symcrys lists the positions of
-  directions and faces, which have no such position. The pins of `wyckoffPositions` that end with
-  it are 31 of the crystal classes and 9 of the plane point groups in `api.pins.json`, 31 of the
-  crystal classes in `point_groups_itc_baseline.pins.json`. Covered by
-  `tests/api_pins.rs` and
-  `tests/point_groups_baseline_pins.rs`.
+  symmetry the group (`docs/process/conventions.md`, "Wyckoff positions"); symcrys lists the
+  positions of directions and faces, which have no such position. The pins of `wyckoffPositions`
+  that end with it are 31 of the crystal classes and 9 of the plane point groups in `api.pins.json`,
+  31 of the crystal classes in `point_groups_itc_baseline.pins.json`. Covered by `tests/api_pins.rs`
+  and `tests/point_groups_baseline_pins.rs`.
 
 - The site-symmetry operations of a Wyckoff position of a point group are those that fix its first
   point, the first of its coordinates, where symcrys gives those that fix its first face. In the
@@ -133,9 +131,10 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
     fourfold rotation with the rows (0, −1, 10⁻⁶), (1, 0, 0), (10⁻⁶, 0, 1) has the axis
     (5·10⁻⁷, 5·10⁻⁷, 1) by itself and (5·10⁻⁷, 0, 1) in its group, where symcrys gives (0, 0, 1).
   - The sign at a tolerance below 10⁻⁵. The first component that reaches the caller's tolerance is
-    positive (`docs/conventions.md`, "Axes of operations"), where symcrys raises that tolerance to
-    10⁻⁵; the sense follows the sign. The rotation by +90° about (−3·10⁻⁷, 1, 0) at the tolerance
-    10⁻⁸ has the axis (3·10⁻⁷, −1, 0) and the sense −, where symcrys gives (−3·10⁻⁷, 1, 0) and +.
+    positive (`docs/process/conventions.md`, "Axes of operations"), where symcrys raises that
+    tolerance to 10⁻⁵; the sense follows the sign. The rotation by +90° about (−3·10⁻⁷, 1, 0) at the
+    tolerance 10⁻⁸ has the axis (3·10⁻⁷, −1, 0) and the sense −, where symcrys gives (−3·10⁻⁷, 1, 0)
+    and +.
 
   Covered by `src/cartesian/tests.rs`.
 
@@ -143,9 +142,8 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
 
 - The plane point group `m` has a second setting, `11m` (full `1 1 m`), with the reflection x,ȳ:
   the point group of the frieze groups `p11m` and `p11g` (ITC Vol. E, pp. 35–36;
-  `docs/conventions.md`, "Settings"). symcrys has the one setting `m`, so its list of the settings
-  of `m` lacks it. Covered by `tests/api_pins.rs` and
-  `tests/plane_catalogue_pins.rs`.
+  `docs/process/conventions.md`, "Settings"). symcrys has the one setting `m`, so its list of the
+  settings of `m` lacks it. Covered by `tests/api_pins.rs` and `tests/plane_catalogue_pins.rs`.
 
 - A point within rounding of the tolerance from a symmetry element is decided exactly for the
   numbers given, where symcrys measures in doubles. One pinned point, `p4gm` at 0.50008,0.00006
@@ -155,10 +153,10 @@ or a tensor that has its symmetry exactly, where symcrys gives them only to roun
 
 - Of equally special symmetry elements equally near a point in floating point per coordinate, the
   point is set onto the one nearest in the Euclidean norm of the lattice coordinates, and of those
-  onto the least point, by x, then by y (`docs/conventions.md`, "Points in floating point"); symcrys
-  takes the first it finds, for a key in the order of its positions, for a list of operations in the
-  order of the list. The point, its operations, its orbit and its position (`site_symmetry`,
-  `orbit`, `wyckoff_position`) can differ so; no pin does:
+  onto the least point, by x, then by y (`docs/process/conventions.md`, "Points in floating point");
+  symcrys takes the first it finds, for a key in the order of its positions, for a list of
+  operations in the order of the list. The point, its operations, its orbit and its position
+  (`site_symmetry`, `orbit`, `wyckoff_position`) can differ so; no pin does:
   - `p4mm` at 3/64,1/64, tolerance 0.02: position d, set onto 3/64,0, for f, set onto 1/32,1/32;
   - `p2` at 0.25,0.1, tolerance 0.3: position a, 0,0, for c, 1/2,0;
   - `p4gm` at 0.375,0, tolerance 0.1, by its key or its list of operations: set onto 7/16,1/16 with

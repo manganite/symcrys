@@ -1,5 +1,5 @@
 //! The forms of property tensors under a group: which Cartesian components a tensor of a given
-//! kind may have and how they depend on each other (`docs/conventions.md`, "Tensors"), and
+//! kind may have and how they depend on each other (`docs/process/conventions.md`, "Tensors"), and
 //! the named properties whose allowance is the question.
 
 mod form;

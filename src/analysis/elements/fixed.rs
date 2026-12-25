@@ -1081,7 +1081,7 @@ fn orbit_of<const N: usize, W: TranslationPart<N>, L: Law<Element = SymOp<N, Non
 /// element that does not fix all of it, each new one with its orbit, its images in the order in
 /// which the elements of `order` reach them. A flat F so found is the fixed set of its
 /// site-symmetry group: F = F′ ∩ Fix(W, w) for a flat F′ = Fix(Stab F′) found before, so that Stab
-/// F holds Stab F′ and (W, w), whose fixed sets meet in F (`docs/conventions.md`, "Wyckoff
+/// F holds Stab F′ and (W, w), whose fixed sets meet in F (`docs/process/conventions.md`, "Wyckoff
 /// positions").
 ///
 /// Elements whose flats are known are left out. A point holds no smaller flat, and an element that
