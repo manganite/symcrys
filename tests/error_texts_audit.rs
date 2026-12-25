@@ -374,9 +374,9 @@ fn the_texts_of_directions_in_letters_say_what_is_wrong_and_how_to_pass_it() {
         (
             read::<SymbolicDirection<3>>("[1,v,w]"),
             "SymbolicDirection::from_str: \"[1,v,w]\" is not one index per axis (3 in all) in [], in \
-             letters (u, v, w) or all of them numbers, such as [u,v,w] or [100]; 1 has a number \
-             other than 0, which stands beside no letters: write every index in letters or as 0, or \
-             every one as a number",
+             letters (u, v, w) or all of them numbers, such as [u,v,w] or [100]; 1 holds a \
+             number other than 0, which does not stand beside letters: write every index in letters \
+             or as 0, or every one as a number",
         ),
         (
             read::<SymbolicDirection<3>>("[-0,1,0]"),

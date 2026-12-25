@@ -666,8 +666,9 @@ Part 7, "Symmetry operations").
   form in u, v, w ("Linear forms") without a constant, and read so or with the indices side by side,
   as print writes them, `[u2uw]`, with a minus sign for the overbar. Side by side, white space ends
   an index, and a 1 before a letter is an index of its own, so that `[1 u v]` and `[1uv]` have three
-  indices; a single direction is written and read as a `[uvw]` in numbers. A number other than 0
-  beside letters is refused. That the indices are separated by commas is the crate's.
+  indices; on a line, where there is one index, it is a linear form with every spelling of one,
+  `[1u]` as `[u]`; a single direction is written and read as a `[uvw]` in numbers. A number other
+  than 0 beside letters is refused. That the indices are separated by commas is the crate's.
 - **Polar axes and nonpolar directions.** A direction d is nonpolar where an operation W of the
   point group reverses it, W·d = −d (ITA § 3.2.2.1.4 and Table 3.2.2.2, p. 739): the solutions of (W
   + 1)·d = 0 are the plane normal to a twofold axis, the normal of a mirror plane, the axis of a

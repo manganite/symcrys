@@ -221,8 +221,8 @@ impl FormRefusal {
                  is zero as 0"
             )),
             Self::BesideLetters { form } => Some(format!(
-                "{form} has a number other than 0, which stands beside no letters: write every \
-                 index in letters or as 0, or every one as a number"
+                "{form} holds a number other than 0, which does not stand beside letters: write \
+                 every index in letters or as 0, or every one as a number"
             )),
             Self::Decimal { number, fraction } => Some(if fraction {
                 format!(

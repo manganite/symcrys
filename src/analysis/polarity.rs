@@ -218,12 +218,12 @@ impl<K: PointGroupKey> Setting<K> {
     /// The nonpolar directions of a point group in this setting: those that an operation carries
     /// onto their opposites, as sets with free letters, equivalent sets together.
     ///
-    /// A set is a plane of directions such as `[u,v,0]`, those normal to an axis of even order, or
-    /// one direction, the normal of a mirror plane or the axis of a rotoinversion that lies in no
-    /// such plane. Every other direction is polar. Where the group holds the inversion every
-    /// direction is nonpolar, `[u,v,w]`, as in the plane where it holds a rotation of even order,
-    /// `[u,v]`; and there is no set where every direction is polar. The sets are in the order of
-    /// the symmetry directions to which they belong.
+    /// A set is a plane of directions such as `[u,v,0]`, those normal to a rotation axis of even
+    /// order, or one direction, the normal of a mirror plane or the axis of a rotoinversion that
+    /// lies in no such plane. Every other direction is polar. Where the group holds the inversion
+    /// every direction is nonpolar, `[u,v,w]`, as in the plane where it holds a rotation of even
+    /// order, `[u,v]`; and there is no set where every direction is polar. The sets are in the
+    /// order of the symmetry directions to which they belong.
     ///
     /// A magnetic point group has the nonpolar directions of its crystal class: a direction is
     /// compared with its opposite as a direction, which time reversal leaves as it is.

@@ -209,8 +209,9 @@ impl<const N: usize> FromStr for SymbolicDirection<N> {
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a letter stands twice in an
-    /// index, a coefficient is zero or a letter is one of another dimension; [`Error::ZeroVector`]
-    /// where every index is zero; [`Error::Overflow`] for a coefficient that does not fit.
+    /// index, a coefficient is zero, a letter is one of another dimension, a number other than 0
+    /// stands beside letters or an index 0 has a sign; [`Error::ZeroVector`] where every index is
+    /// zero; [`Error::Overflow`] for a coefficient that does not fit.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymbolicDirection::from_str", || {
             assert_small::<N>();
