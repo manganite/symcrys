@@ -169,7 +169,7 @@ One class begins with each of the independent components.
 
 The elastic constants of quartz have 81 components. Written with one number for each pair of
 indices, as in [Voigt's notation](#voigts-notation), they are six independent constants, their
-equals and opposites, and c₆₆ = (c₁₁ − c₁₂)/2, which three axes at 120° enforce.
+equals and opposites, and c₆₆ = (c₁₁ − c₁₂)/2, which the threefold axis enforces.
 
 ```{example} scheme_of_a_form
 ```
@@ -202,7 +202,9 @@ its coefficient.
 ````
 `````
 
-Under a group of your own matrices, components count as equal within the errors of the matrices.
+Under a group of your own matrices, components count as equal within the errors of the matrices, and
+at least within about 10⁻⁸ of the length of the tensor. A smaller difference is in the basis of the
+form and not in its classes.
 
 ### Another setting, another form
 

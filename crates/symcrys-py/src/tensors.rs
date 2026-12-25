@@ -640,8 +640,8 @@ impl TensorForm {
     /// Returns
     /// -------
     /// list of ComponentClass
-    ///     The classes in the order of their first components. One class begins with each of the
-    ///     independent components (`TensorForm.parameters`).
+    ///     The classes in the order of their first components. Each of the independent components
+    ///     (`TensorForm.parameters`) is in a class of its own.
     ///
     /// See Also
     /// --------
@@ -650,7 +650,9 @@ impl TensorForm {
     /// Notes
     /// -----
     /// Under a caller's group components count as equal, or as zero, within the errors of the
-    /// matrices given, the bound by which the independent components are told from the others.
+    /// matrices given, and at least within about 10⁻⁸ of the length of a tensor, the root of the
+    /// sum of the squares of its components: the bound by which the independent components are told
+    /// from the others. A smaller difference is in `basis` and not in the classes.
     ///
     /// Examples
     /// --------
@@ -786,8 +788,8 @@ impl ComponentClass {
         array(py, factors.iter().copied(), &[factors.len()])
     }
 
-    /// Whether the class is independent: its first component is one of the independent components
-    /// of the form.
+    /// Whether the class is independent: it holds one of the independent components of the form,
+    /// under a setting as its first component.
     ///
     /// Returns
     /// -------

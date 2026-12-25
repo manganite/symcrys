@@ -291,7 +291,14 @@ test('a component class reads back from JSON and refuses parts that do not fit',
   refused({ components: [] });
   refused({ components: [[0, 3, 0, 1], ...one.components.slice(1)] });
   refused({ components: [[0, 1], ...one.components.slice(1)] });
+  refused({ components: [one.components[1], one.components[0], ...one.components.slice(2)] });
+  refused({ components: one.components.map(() => one.components[0]) });
+  refused({ components: [[0, 0, 0, 0, 0]], factors: [1] });
   refused({ factors: one.factors.slice(1) });
+  refused({ factors: [2, ...one.factors.slice(1)] });
+  refused({ terms: [[0, 1]] });
+  refused({ terms: [[1, 1], [0, 1]] });
+  refused({ terms: [[0, 1], [0, 1]] });
   refused({ factors: ['1', ...one.factors.slice(1)] }, TypeError);
   refused({ terms: [[0]] });
   refused({ terms: [[-1, 1]] });
@@ -300,9 +307,19 @@ test('a component class reads back from JSON and refuses parts that do not fit',
   refused({ terms: undefined }, TypeError);
   const without = { ...json, componentClasses: undefined };
   throwsError(() => TensorForm.fromJSON(without), TypeError, 'TensorForm.fromJSON');
+  for (const componentClasses of [
+    [],
+    json.componentClasses.slice(1),
+    // A term that names the dependent class.
+    json.componentClasses.with(3, { ...one, terms: [[0, 0.5], [3, -0.5]] }),
+    // The dependent class as an independent one.
+    json.componentClasses.with(3, { ...one, terms: [] }),
+  ]) {
+    throwsError(() => TensorForm.fromJSON({ ...json, componentClasses }), RangeError, 'TensorForm.fromJSON');
+  }
   const wrong = (changed) => ({ ...json, componentClasses: [changed, ...json.componentClasses.slice(1)] });
   throwsError(() => TensorForm.fromJSON(wrong({ components: [[2]], factors: [1], terms: [] })), RangeError, 'TensorForm.fromJSON');
-  throwsError(() => TensorForm.fromJSON(wrong({ ...one, terms: [[99, 1]] })), RangeError, 'TensorForm.fromJSON');
+  throwsError(() => TensorForm.fromJSON(wrong({ ...one, terms: [[1, 1], [99, 1]] })), RangeError, 'TensorForm.fromJSON');
 });
 
 test('a form reads back from JSON and refuses parts the crate never gives together', () => {

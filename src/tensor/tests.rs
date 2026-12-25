@@ -741,6 +741,209 @@ fn a_frame_tilted_by_a_small_angle_has_the_space_of_the_setting_turned() {
     );
 }
 
+/// The length of the projection of a tensor onto those that a group and the intrinsic symmetry
+/// allow, computed here from the operations and the permutations of the indices alone: the mean of
+/// the tensor over the permutations, then over the operations.
+fn projected_length<T: crate::op::TimeReversal>(
+    ops: &[crate::cartesian::CartesianOp<3, T>],
+    spec: TensorSpec,
+    odd: bool,
+    x: &[f64],
+) -> f64 {
+    let rank = spec.rank().number();
+    let place = |r: usize| 3_usize.pow(u32::try_from(rank - 1 - r).unwrap());
+    // Every product of the generating permutations, with its sign.
+    let generators = spec.intrinsic_symmetry().permutations(spec.rank());
+    let mut group: Vec<(Vec<usize>, f64)> = vec![((0..rank).collect(), 1.0)];
+    let mut done = 0;
+    while done < group.len() {
+        let (p, sign) = group[done].clone();
+        for (g, s) in &generators {
+            let product: Vec<usize> = g.iter().map(|&k| p[k]).collect();
+            if !group.iter().any(|(q, _)| *q == product) {
+                group.push((product, sign * s));
+            }
+        }
+        done += 1;
+    }
+    let mut mean = vec![0.0; x.len()];
+    for (perm, sign) in &group {
+        for (c, y) in mean.iter_mut().enumerate() {
+            let image: usize = (0..rank).map(|r| c / place(perm[r]) % 3 * place(r)).sum();
+            #[allow(clippy::cast_precision_loss)]
+            let size = group.len() as f64;
+            *y += sign * x[image] / size;
+        }
+    }
+    let mut allowed = vec![0.0; x.len()];
+    for op in ops {
+        let m = op.matrix();
+        let [a, b, c] = *m.rows();
+        let normal = [
+            b[1] * c[2] - b[2] * c[1],
+            b[2] * c[0] - b[0] * c[2],
+            b[0] * c[1] - b[1] * c[0],
+        ];
+        let improper = a.iter().zip(normal).map(|(x, y)| x * y).sum::<f64>() < 0.0;
+        let axial = spec.kind() == TensorKind::Axial && improper;
+        let sign = if axial == (odd && op.has_time_reversal()) {
+            1.0
+        } else {
+            -1.0
+        };
+        // One index after the other.
+        let mut turned = mean.clone();
+        for r in 0..rank {
+            let mut next = vec![0.0; x.len()];
+            for (c, y) in next.iter_mut().enumerate() {
+                let i = c / place(r) % 3;
+                *y = (0..3)
+                    .map(|j| m[(i, j)] * turned[c - i * place(r) + j * place(r)])
+                    .sum();
+            }
+            turned = next;
+        }
+        #[allow(clippy::cast_precision_loss)]
+        let order = ops.len() as f64;
+        allowed
+            .iter_mut()
+            .zip(&turned)
+            .for_each(|(y, t)| *y += sign * t / order);
+    }
+    allowed.iter().map(|y| y * y).sum::<f64>().sqrt()
+}
+
+/// What the component classes of a form say, held against [`projected_length`]: the largest
+/// |P·x|/|x| over the relations x that they state, over the threshold of the form.
+fn largest_error_of_the_classes(
+    form: &TensorForm,
+    length_of: impl Fn(&[f64]) -> f64,
+    what: &str,
+) -> f64 {
+    let count = 3_usize.pow(u32::try_from(form.rank().number()).unwrap());
+    let unit = |c: usize| -> Vec<f64> { (0..count).map(|k| f64::from(u8::from(k == c))).collect() };
+    let relative = |x: &[f64]| length_of(x) / x.iter().map(|y| y * y).sum::<f64>().sqrt();
+    let classes = form.component_classes();
+    let mut of_class: Vec<Option<usize>> = vec![None; count];
+    let mut largest = 0.0_f64;
+    for (k, class) in classes.iter().enumerate() {
+        let first = flat(&class.components()[0]);
+        assert_eq!(class.factors()[0].to_bits(), 1.0_f64.to_bits(), "{what}");
+        for (component, &factor) in class.components().iter().zip(class.factors()) {
+            let c = flat(component);
+            assert!(
+                of_class[c].replace(k).is_none(),
+                "{what}: {c} in two classes"
+            );
+            if c != first {
+                let mut x = unit(c);
+                x[first] = -factor;
+                largest = largest.max(relative(&x));
+            }
+        }
+        assert_eq!(class.is_independent(), class.terms().is_empty(), "{what}");
+        if !class.is_independent() {
+            assert!(class.terms().len() > 1, "{what}: {class:?}");
+            let mut x = unit(first);
+            for &(of, coefficient) in class.terms() {
+                assert!(classes[of].is_independent(), "{what}: {class:?}");
+                x[flat(&classes[of].components()[0])] -= coefficient;
+            }
+            largest = largest.max(relative(&x));
+        }
+    }
+    for c in (0..count).filter(|&c| of_class[c].is_none()) {
+        largest = largest.max(relative(&unit(c)));
+    }
+    let firsts: Vec<usize> = classes.iter().map(|c| flat(&c.components()[0])).collect();
+    assert!(firsts.windows(2).all(|w| w[0] < w[1]), "{what}");
+    // Each parameter has an independent class of its own.
+    let parameters = form.parameters().iter();
+    let mut held: Vec<usize> = parameters
+        .map(|p| of_class[flat(p)].expect("a class"))
+        .collect();
+    held.sort_unstable();
+    let independent = (0..classes.len()).filter(|&k| classes[k].is_independent());
+    assert_eq!(held, independent.collect::<Vec<_>>(), "{what}: {form:?}");
+    largest
+}
+
+/// The component classes under groups of a caller in frames other than that of a setting: tilted by
+/// small angles about several axes, those at which a component is dependent or independent by about
+/// the threshold among them, and turned at will, with the matrices exact or rounded. Every relation
+/// that the classes state holds within a small multiple of the threshold θ of the form, relative
+/// to its length, by a projection computed here; equal components by the intrinsic symmetry are in
+/// one class; a sum has two terms or more.
+#[test]
+fn the_component_classes_hold_within_the_threshold_in_tilted_and_turned_frames() {
+    use crate::cartesian::{CartesianGroup, CartesianOp};
+    use crate::tolerances::{Tolerance, form_pivot_threshold};
+    let axes = [
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [-0.3314, 0.8383, -0.4155],
+        [0.3, 0.5, 0.8],
+    ];
+    // Where the relations of the classes are nearest to their bounds, found by a search.
+    let angles = [8e-9, 1.3e-8, 5.7e-8, 1e-6, 1.665e-4, 1.9e-4, 2.8e-3, 0.7];
+    let rank_4 =
+        |intrinsic| TensorSpec::new(TensorRank::Four, TensorKind::Polar, intrinsic).unwrap();
+    let mut chosen: Vec<TensorSpec> = specs()
+        .into_iter()
+        .filter(|s| (1..=3).contains(&s.rank().number()))
+        .collect();
+    chosen.push(rank_4(IntrinsicSymmetry::TotallySymmetric));
+    chosen.push(rank_4(IntrinsicSymmetry::SymmetricPairsExchangeable));
+    let tolerance = Tolerance::new(1e-2).unwrap();
+    let (mut largest, mut checked, mut refused) = (0.0_f64, 0, 0);
+    for class in ["1", "m", "222", "4mm", "32", "6mm", "6/mmm", "-43m"] {
+        let class: CrystalClass = class.parse().unwrap();
+        for (axis, angle) in axes.iter().flat_map(|&a| angles.map(|angle| (a, angle))) {
+            let (exact, _) = tilted(class, axis, angle);
+            for digits in [None, Some(4), Some(6)] {
+                let rounded = |x: f64| {
+                    digits.map_or(x, |d| {
+                        let scale = 10.0_f64.powi(d);
+                        (x * scale).round() / scale
+                    })
+                };
+                let ops: Vec<CartesianOp<3>> = exact
+                    .operations()
+                    .iter()
+                    .map(|op| {
+                        let m = op.matrix().rows().map(|r| r.map(rounded));
+                        CartesianOp::new(m, op.time_reversal()).unwrap()
+                    })
+                    .collect();
+                let group = CartesianGroup::new_with(&ops, tolerance).unwrap();
+                let deviation = super::form::caller_deviation(&group);
+                for &spec in &chosen {
+                    let what = format!("{class} {spec:?} about {axis:?} by {angle}, {digits:?}");
+                    let Ok(form) = group.tensor_form(spec) else {
+                        refused += 1;
+                        continue;
+                    };
+                    let length =
+                        |x: &[f64]| projected_length(group.exact_operations(), spec, false, x);
+                    let threshold = form_pivot_threshold(deviation, spec.rank().number(), 3);
+                    let error = largest_error_of_the_classes(form, length, &what) / threshold;
+                    assert!(error < 3.0, "{what}: {error} times the threshold");
+                    largest = largest.max(error);
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        checked > 9000 && refused < checked / 10,
+        "{checked} forms, {refused} refused"
+    );
+    assert!(
+        largest > 0.5,
+        "the frames come near to the bounds: {largest}"
+    );
+}
+
 /// Operations exact to rounding, tilted so that a component that the tilt makes independent is so by
 /// about the threshold, 9·10⁻⁹ at rank 3, are refused, and more digits do not help: `4mm` about y at
 /// 10⁻⁸ rad, `222` about [110], where it grows with a higher power of the angle, at 2.8·10⁻³ rad.
@@ -1178,7 +1381,7 @@ impl FormMargins {
         what: &dyn Fn() -> String,
     ) {
         use super::form::{Span, projection, resolved_form};
-        let Ok((rows, _)) = resolved_form(ops, spec, deviation) else {
+        let Ok(resolved) = resolved_form(ops, spec, deviation) else {
             self.refused.push(what());
             return;
         };
@@ -1195,7 +1398,7 @@ impl FormMargins {
                 self.rest = self.rest.max(ratio);
             }
         }
-        for x in rows.iter().flatten() {
+        for x in resolved.rows.iter().flatten() {
             self.snap = self.snap.max((x - (x * 6.0).round() / 6.0).abs());
         }
         // Each row of the basis is kept by the projection: P·b = Σ_c b_c·P·e_c, where P·e_c is
@@ -1209,7 +1412,7 @@ impl FormMargins {
                 image[c] = Some((i, sign));
             }
         }
-        for b in &rows {
+        for b in &resolved.rows {
             let mut kept = vec![0.0; b.len()];
             for (c, &x) in b.iter().enumerate() {
                 if let Some((i, sign)) = image[c] {
