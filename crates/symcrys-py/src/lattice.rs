@@ -52,9 +52,9 @@ where
 /// A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
 ///
 /// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
-/// metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
-/// faces, the angles between them, the parameters of the cell, and which operations are symmetries
-/// of the lattice. It is made from its matrix, from the parameters of a cell
+/// metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
+/// and of the normals of faces, the angles between them, the parameters of the cell, and which
+/// operations are symmetries of the lattice. It is made from its matrix, from the parameters of a cell
 /// (`CellParameters.lattice_basis`) or for a setting (`Setting.lattice_basis`).
 ///
 /// Parameters
@@ -792,12 +792,11 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
 ///
 /// Examples
 /// --------
-/// The monoclinic cell of baddeleyite, ZrO₂, in Å, and its volume, the determinant of its basis:
+/// The monoclinic cell of baddeleyite, ZrO₂, in Å, and its volume in Å³:
 ///
-/// >>> import numpy as np
 /// >>> from symcrys.lattices import CellParameters
 /// >>> cell = CellParameters(5.151, 5.212, 5.317, 90, 99.23, 90)
-/// >>> round(float(np.linalg.det(cell.lattice_basis().basis())), 1)
+/// >>> round(cell.lattice_basis().volume(), 1)
 /// 140.9
 ///
 /// The parameters by name, here of a tetragonal cell:
@@ -1069,13 +1068,11 @@ impl CellParameters {
 ///
 /// Examples
 /// --------
-/// The hexagonal cell of graphene, a = b = 2.46 Å, and its area, the determinant of its basis:
+/// The hexagonal cell of graphene, a = b = 2.46 Å, and its area in Å²:
 ///
-/// >>> import numpy as np
 /// >>> from symcrys.lattices import PlaneCellParameters
 /// >>> graphene = PlaneCellParameters(2.46, 2.46, 120)
-/// >>> basis = graphene.lattice_basis().basis()
-/// >>> round(float(np.linalg.det(basis)), 3)
+/// >>> round(graphene.lattice_basis().volume(), 3)
 /// 5.241
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]

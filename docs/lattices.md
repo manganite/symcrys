@@ -308,15 +308,15 @@ matrix. It is made from the parameters of a cell, in the Cartesian system of the
 ["Cartesian frame"](conventions.md#cartesian-frame), from its matrix, or for a setting of a point
 group in the [Cartesian frame of the setting](operations.md#the-cartesian-frame-of-a-setting). A
 basis gives its metric tensor, the volume of its cell, its reciprocal basis (a_i · a*_j = δ_ij,
-without the factor 2π of physics), the Cartesian vectors of directions and of the normals of faces, the angles between them,
-and its parameters. It also tells which operations of a list lie in the Bravais group of the lattice
-it spans, the integer matrices W that keep its metric G, WᵀGW = G, within a tolerance whose measure
-the conventions state, ["Metric of a cell"](conventions.md#metric-of-a-cell); how it is chosen for a
-measured cell is shown in [Numbers, tolerances and errors, "Choosing a
-tolerance"](numbers.md#choosing-a-tolerance). That is the lattice the basis spans, not a centred
-lattice described in the same cell: the triple hexagonal cell of a lattice hR, taken as a basis,
-spans a lattice hP, whose metric all 24 operations of `6/mmm` keep, while only the 12 of the
-holohedry `-3m` map the lattice hR onto itself.
+without the factor 2π of physics), the Cartesian vectors of directions and of the normals of faces,
+the angles between them, and its parameters. It also tells which operations of a list lie in the
+Bravais group of the lattice it spans, the integer matrices W that keep its metric G, WᵀGW = G,
+within a tolerance whose measure the conventions state, ["Metric of a
+cell"](conventions.md#metric-of-a-cell); how it is chosen for a measured cell is shown in [Numbers,
+tolerances and errors, "Choosing a tolerance"](numbers.md#choosing-a-tolerance). That is the lattice
+the basis spans, not a centred lattice described in the same cell: the triple hexagonal cell of a
+lattice hR, taken as a basis, spans a lattice hP, whose metric all 24 operations of `6/mmm` keep,
+while only the 12 of the holohedry `-3m` map the lattice hR onto itself.
 
 In the example all 24 operations of `6/mmm` keep the metric of a hexagonal cell, and only four keep
 that of a cell with a ≠ b. The last basis is the primitive cell of the lattice cF, (b + c)/2, (a +
