@@ -158,6 +158,52 @@ rows of numbers.
 ````
 `````
 
+### The scheme of a form
+
+A printed form is often a scheme of dots and lines: a dot for each component that does not vanish,
+lines between those that are equal or opposite, and a mark for one that is a sum of others. The
+classes of a form are the same as data. The components of a class are proportional in every allowed
+tensor, each with its factor against the first one, nearly always 1 or −1. A component in no class
+vanishes. A class is independent, or it is the sum of independent classes, each with a coefficient.
+One class begins with each of the independent components.
+
+The elastic constants of quartz have 81 components. Written with one number for each pair of
+indices, as in [Voigt's notation](#voigts-notation), they are six independent constants, their
+equals and opposites, and c₆₆ = (c₁₁ − c₁₂)/2, which three axes at 120° enforce.
+
+```{example} scheme_of_a_form
+```
+
+`````{tab-set}
+:sync-group: language
+
+````{tab-item} Rust
+:sync: rust
+
+`component_classes()` of a `TensorForm` gives a slice of `ComponentClass`, with `components()`,
+`factors()`, `is_independent()` and `terms()`, the index of each class in the sum with its
+coefficient.
+````
+
+````{tab-item} Python
+:sync: python
+
+`component_classes()` of a `TensorForm` gives a list of {py:class}`~symcrys.ComponentClass`, with
+`components()`, `factors()`, `is_independent()` and `terms()`, a list of pairs: the index of a class
+in the sum and its coefficient.
+````
+
+````{tab-item} TypeScript
+:sync: typescript
+
+`componentClasses()` of a `TensorForm` gives an array of `ComponentClass`, with `components()`,
+`factors()`, `isIndependent()` and `terms()`, an array of pairs: the index of a class in the sum and
+its coefficient.
+````
+`````
+
+Under a group of your own matrices, components count as equal within the errors of the matrices.
+
 ### Another setting, another form
 
 The same tensor of the same class has another form where the class stands otherwise in the frame.
@@ -535,6 +581,7 @@ The types of this chapter in the reference of each language:
 | Kind of a tensor            | <a href="rust/symcrys/struct.TensorSpec.html">`TensorSpec`</a>                 | {py:class}`~symcrys.TensorSpec`         | <a href="ts/classes/TensorSpec.html">`TensorSpec`</a>                 |
 | Kind with its time parity   | <a href="rust/symcrys/struct.MagneticTensorSpec.html">`MagneticTensorSpec`</a> | {py:class}`~symcrys.MagneticTensorSpec` | <a href="ts/classes/MagneticTensorSpec.html">`MagneticTensorSpec`</a> |
 | Form of a tensor            | <a href="rust/symcrys/struct.TensorForm.html">`TensorForm`</a>                 | {py:class}`~symcrys.TensorForm`         | <a href="ts/classes/TensorForm.html">`TensorForm`</a>                 |
+| Class of components         | <a href="rust/symcrys/struct.ComponentClass.html">`ComponentClass`</a>         | {py:class}`~symcrys.ComponentClass`     | <a href="ts/classes/ComponentClass.html">`ComponentClass`</a>         |
 | Tensor with values          | <a href="rust/symcrys/struct.Tensor.html">`Tensor`</a>                         | {py:class}`~symcrys.Tensor`             | <a href="ts/classes/Tensor.html">`Tensor`</a>                         |
 | Orthogonal matrix           | <a href="rust/symcrys/struct.OrthogonalMatrix.html">`OrthogonalMatrix`</a>     | {py:class}`~symcrys.OrthogonalMatrix`   | <a href="ts/classes/OrthogonalMatrix.html">`OrthogonalMatrix`</a>     |
 | Group of Cartesian matrices | <a href="rust/symcrys/struct.CartesianGroup.html">`CartesianGroup`</a>         | {py:class}`~symcrys.CartesianGroup`     | <a href="ts/classes/CartesianGroup.html">`CartesianGroup`</a>         |

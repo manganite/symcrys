@@ -158,8 +158,8 @@ pub use cartesian::{
 };
 
 pub use tensor::{
-    IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor, TensorForm, TensorKind,
-    TensorProperty, TensorRank, TensorSpec, TimeParity, Voigt, VoigtFactor,
+    ComponentClass, IntrinsicSymmetry, MagneticTensorProperty, MagneticTensorSpec, Tensor,
+    TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec, TimeParity, Voigt, VoigtFactor,
 };
 
 /// The examples of the README, run as doctests.

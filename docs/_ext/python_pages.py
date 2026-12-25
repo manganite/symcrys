@@ -104,6 +104,7 @@ TOPICS: dict[str, dict[str, tuple[str, ...]]] = {
             "TensorSpec",
             "MagneticTensorSpec",
             "TensorForm",
+            "ComponentClass",
             "Tensor",
             "TensorProperty",
             "MagneticTensorProperty",

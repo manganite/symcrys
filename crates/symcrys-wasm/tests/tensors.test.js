@@ -20,6 +20,7 @@ import {
   PlanePointGroup,
   SymcrysError,
   Tensor,
+  ComponentClass,
   TensorForm,
   TensorKind,
   TensorProperty,
@@ -246,6 +247,62 @@ test('a specification is checked by the crate, compared and read back from JSON'
   throwsError(() => MagneticTensorSpec.from(odd), TypeError, 'MagneticTensorSpec.from');
   throwsError(() => MagneticTensorSpec.fromJSON({ spec: 1, timeParity: 'Odd' }), TypeError, 'MagneticTensorSpec.fromJSON');
   throwsError(() => odd.equals(spec), TypeError, 'MagneticTensorSpec.equals');
+});
+
+test('the component classes of a form are the relations of its basis', () => {
+  const elastic = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
+  for (const name of ['1', '2/m', '3', '32', '4', '6/mmm', 'm-3m']) {
+    const form = CrystalClass.of(name).standardSetting().tensorForm(elastic);
+    const flat = (c) => c.reduce((n, i) => 3 * n + i, 0);
+    const column = (c) => form.basis().map((row) => row[flat(c)]);
+    const classes = form.componentClasses();
+    const zero = form.basis()[0].map((_, c) => form.basis().every((row) => row[c] === 0));
+    assert.equal(classes.flatMap((c) => c.components()).length, zero.filter((z) => !z).length, name);
+    assert.deepEqual(classes.filter((c) => c.isIndependent()).map((c) => c.components()[0]), form.parameters(), name);
+    for (const one of classes) {
+      const first = column(one.components()[0]);
+      one.components().forEach((c, k) => {
+        assert.deepEqual(column(c), first.map((x) => one.factors()[k] * x + 0), name);
+      });
+      if (one.isIndependent()) continue;
+      const sum = first.map((_, k) =>
+        one.terms().reduce((s, [of, x]) => s + x * column(classes[of].components()[0])[k], 0),
+      );
+      assert.deepEqual(sum, first, name);
+    }
+  }
+});
+
+test('a component class reads back from JSON and refuses parts that do not fit', () => {
+  const elastic = new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable');
+  const form = CrystalClass.of('6/mmm').standardSetting().tensorForm(elastic);
+  const json = JSON.parse(JSON.stringify(form));
+  for (const one of form.componentClasses()) {
+    assert.ok(ComponentClass.fromJSON(JSON.parse(JSON.stringify(one))).equals(one));
+  }
+  const [a, b] = form.componentClasses();
+  assert.ok(!a.equals(b));
+  assert.ok(Object.isFrozen(a) && Object.isFrozen(form.componentClasses()[3].terms()[0]));
+  throwsError(() => a.equals({}), TypeError, 'ComponentClass.equals');
+  throwsError(() => new ComponentClass(), TypeError, 'ComponentClass');
+  const one = json.componentClasses[3];
+  const refused = (change, error = RangeError) =>
+    throwsError(() => ComponentClass.fromJSON({ ...one, ...change }), error, 'ComponentClass.fromJSON');
+  refused({ components: [] });
+  refused({ components: [[0, 3, 0, 1], ...one.components.slice(1)] });
+  refused({ components: [[0, 1], ...one.components.slice(1)] });
+  refused({ factors: one.factors.slice(1) });
+  refused({ factors: ['1', ...one.factors.slice(1)] }, TypeError);
+  refused({ terms: [[0]] });
+  refused({ terms: [[-1, 1]] });
+  refused({ terms: [[0, Infinity]] });
+  refused({ terms: [0] }, TypeError);
+  refused({ terms: undefined }, TypeError);
+  const without = { ...json, componentClasses: undefined };
+  throwsError(() => TensorForm.fromJSON(without), TypeError, 'TensorForm.fromJSON');
+  const wrong = (changed) => ({ ...json, componentClasses: [changed, ...json.componentClasses.slice(1)] });
+  throwsError(() => TensorForm.fromJSON(wrong({ components: [[2]], factors: [1], terms: [] })), RangeError, 'TensorForm.fromJSON');
+  throwsError(() => TensorForm.fromJSON(wrong({ ...one, terms: [[99, 1]] })), RangeError, 'TensorForm.fromJSON');
 });
 
 test('a form reads back from JSON and refuses parts the crate never gives together', () => {

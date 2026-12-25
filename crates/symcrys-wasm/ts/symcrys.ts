@@ -83,6 +83,7 @@ export {
   MagneticTensorProperty,
   MagneticTensorSpec,
   Tensor,
+  ComponentClass,
   TensorForm,
   TensorKind,
   TensorRank,

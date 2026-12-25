@@ -1252,6 +1252,18 @@ for any of them"): the families have none, and their lattice letter is `p`.
   components of a form by other criteria, sometimes others for the same space (Λ₂₂ where the rule
   gives xxy); the space, the number of parameters and every relation between components are the
   same. A form is Cartesian, so it depends on the setting.
+- **Classes of components** of a form: components are in one class where they are proportional in
+  every allowed tensor, each with its factor against the first of the class; a component in no class
+  vanishes. A class whose first component is a parameter is independent; every other is the sum of
+  independent classes, with the coefficients that the basis gives its first component. So ITC Vol. D
+  § 1.1.4.10.6 (pp. 27–29) draws its forms: linked marks are a class, the mark ⊗ is a sum. Which of
+  the classes of a sum is the dependent one follows from the choice of the parameters, the crate's:
+  xyyx = xxxx − xxyy − xyxy, where Birss, _Symmetry and Magnetism_ (1966), Table 4f, writes the sum
+  as xxxx. Under a caller's group two components are proportional, and one vanishes, within the
+  threshold of "Numbers" below, the one by which the parameters are chosen: in the relation
+  e_c − f·e_r of a component c to the first component r of a class, f fitted by least squares, the
+  length |P·ρ|/|ρ| lies at most at it. A term whose share in the sum is at most the threshold, taken
+  together with the smaller ones, is left out.
 - **Numbers.** A form has as many parameters as the invariant tensors have dimensions, d, the trace
   of the projection P onto them, rounded. The components are taken in their order; a component is
   a pivot where its remainder after the pivots before it lies above one threshold. The remainder

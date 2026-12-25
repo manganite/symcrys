@@ -890,6 +890,12 @@ the note of each row names the families, found by compiling every method for eve
 | `TensorForm::basis` | `basis() -> FloatArray` | `basis(): number[][]` | 2-D: one row per parameter. |
 | `TensorForm::parameters` | `parameters() -> list[list[int]]` | `parameters(): number[][]` |  |
 | `TensorForm::relations` | `relations() -> FloatArray` | `relations(): number[][]` | 2-D. |
+| `TensorForm::component_classes` | `component_classes() -> list[ComponentClass]` | `componentClasses(): ComponentClass[]` |  |
+| `ComponentClass` | `class ComponentClass` | `class ComponentClass` | A result value with methods (rule R). Traits: PartialEq. |
+| `ComponentClass::components` | `components() -> list[list[int]]` | `components(): number[][]` |  |
+| `ComponentClass::factors` | `factors() -> FloatArray` | `factors(): number[]` |  |
+| `ComponentClass::is_independent` | `is_independent() -> bool` | `isIndependent(): boolean` |  |
+| `ComponentClass::terms` | `terms() -> list[tuple[int, float]]` | `terms(): [number, number][]` |  |
 | `TensorSpec` | `class TensorSpec` | `class TensorSpec` | A value class. Traits: Eq, Hash. |
 | `TensorSpec::new` | `TensorSpec(rank: TensorRank, kind: TensorKind, intrinsic_symmetry: IntrinsicSymmetry)` | `new TensorSpec(rank: TensorRank, kind: TensorKind, intrinsicSymmetry: IntrinsicSymmetry)` |  |
 | `TensorSpec::rank` | `rank() -> TensorRank` | `rank(): TensorRank` |  |
@@ -1581,7 +1587,7 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     constructor of its parts (`SymbolPosition`, `DirectionElements`, `SiteSymmetry`,
     `OrbitEntry`, `Identified`, `AffineIdentified`, `CartesianIdentified`, `CrystalForm`,
     `WyckoffPosition`, `MagneticWyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`,
-    `FamilyGroupMap`, `TensorForm`), and a struct of public fields of which the package makes no value of a
+    `FamilyGroupMap`, `TensorForm`, `ComponentClass`), and a struct of public fields of which the package makes no value of a
     caller (`AffineOperationDescription`, `SymmetryElement`), holds the data the crate gave it. Its `equals`
     compares them field by field, each as its own type compares (a number, a string, a boolean or
     a key by `===`, a value of the package by its `equals`, which asks the crate): the crate's

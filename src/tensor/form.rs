@@ -5,6 +5,7 @@
 
 use std::sync::OnceLock;
 
+use super::classes::{ComponentClass, component_classes};
 use super::orbits::PlaceOrbits;
 use super::property::{MagneticTensorProperty, TensorProperty};
 use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec};
@@ -39,6 +40,7 @@ pub struct TensorForm {
     basis: Box<[Box<[f64]>]>,
     parameters: Box<[Box<[u8]>]>,
     relations: Box<[Box<[f64]>]>,
+    component_classes: Box<[ComponentClass]>,
 }
 
 impl TensorForm {
@@ -81,6 +83,39 @@ impl TensorForm {
     #[must_use]
     pub fn relations(&self) -> &[Box<[f64]>] {
         &self.relations
+    }
+
+    /// The components that do not vanish, in classes: those of a class are the same up to a factor
+    /// in every allowed tensor, under a setting nearly always equal, or equal and opposite
+    /// ([`ComponentClass::factors`]).
+    ///
+    /// This is what a scheme of the form shows, and a list of its relations: equal components in
+    /// one class, a component in no class zero, and a class that is not independent the sum of
+    /// others ([`ComponentClass::terms`]). The classes are in the order of their first components,
+    /// and one class begins with each of the [`parameters`](Self::parameters).
+    ///
+    /// Under a caller's group components count as equal, or as zero, within the errors of the
+    /// matrices given, the bound by which [`parameters`](Self::parameters) are told from dependent
+    /// components.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::TensorProperty;
+    ///
+    /// let form = CrystalClass::_32.standard_setting().tensor_form(TensorProperty::Piezoelectric.spec());
+    /// let name = |i: &[u8]| i.iter().map(|&i| ["x", "y", "z"][usize::from(i)]).collect::<String>();
+    /// let classes = form.component_classes().iter().map(|class| {
+    ///     let signed = class.components().iter().zip(class.factors());
+    ///     signed.map(|(c, f)| format!("{f:+}·{}", name(c))).collect::<Vec<_>>().join(" ")
+    /// });
+    /// assert_eq!(
+    ///     classes.collect::<Vec<_>>(),
+    ///     ["+1·xxx -1·xyy -1·yxy -1·yyx", "+1·xyz +1·xzy -1·yxz -1·yzx"]
+    /// );
+    /// ```
+    #[must_use]
+    pub fn component_classes(&self) -> &[ComponentClass] {
+        &self.component_classes
     }
 }
 
@@ -382,6 +417,20 @@ impl Span {
         }
     }
 
+    /// The span of independent rows, as those of a reduced basis are.
+    pub(super) fn of(rows: &[Vec<f64>]) -> Self {
+        let mut span = Self::default();
+        for row in rows {
+            span.extend(span.fit(row));
+        }
+        span
+    }
+
+    /// The orthonormal basis, one vector per column.
+    pub(super) fn rows(&self) -> &[Vec<f64>] {
+        &self.basis
+    }
+
     /// The span with the fitted column, whose remainder is not zero.
     pub(super) fn extend(&mut self, fit: Fit) {
         let mut column = fit.inside;
@@ -439,16 +488,19 @@ pub(crate) fn form_of<const N: usize>(
             row.into()
         })
         .collect();
+    let indices: Vec<Box<[u8]>> = d
+        .iter()
+        .map(|i| {
+            i.iter()
+                .map(|&x| u8::try_from(x).expect("an index is below the dimension"))
+                .collect()
+        })
+        .collect();
+    let threshold = form_pivot_threshold(deviation, spec.rank().number(), N);
     Ok(TensorForm {
         rank: spec.rank(),
-        parameters: pivots
-            .iter()
-            .map(|&p| {
-                d[p].iter()
-                    .map(|&x| u8::try_from(x).expect("an index is below the dimension"))
-                    .collect()
-            })
-            .collect(),
+        parameters: pivots.iter().map(|&p| indices[p].clone()).collect(),
+        component_classes: component_classes(&basis, &pivots, &indices, threshold),
         basis: basis.into_iter().map(Into::into).collect(),
         relations: relations.into(),
     })

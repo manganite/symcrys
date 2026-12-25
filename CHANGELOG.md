@@ -24,6 +24,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   (`cartesianWyckoffPosition` in npm, with an optional tolerance in both packages): the Wyckoff
   position of a direction in Cartesian coordinates, decided by the same distance as its site symmetry
   under the Cartesian group of the setting, so that the two always agree.
+- `TensorForm::component_classes` (`componentClasses` in npm) with the type `ComponentClass`: the
+  components of a form in classes, those that are equal or opposite in every allowed tensor, and the
+  sum that determines a class from others. This is what a scheme of the form or a list of its
+  relations shows. The form with `serde` and its JSON form in npm have the field `component_classes`
+  (`componentClasses`) as well; one written by an earlier version is not read.
 
 ### Changed
 

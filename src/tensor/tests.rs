@@ -94,10 +94,92 @@ fn flat(indices: &[u8]) -> usize {
     indices.iter().fold(0, |acc, &i| acc * 3 + usize::from(i))
 }
 
+/// The laws of the component classes of a form whose entries are exact to `close`: the classes and
+/// their sums give the basis, a component in no class vanishes, no two classes are proportional, one
+/// class begins with each parameter and is independent, and every other is a sum of two or more.
+fn check_classes(form: &TensorForm, close: f64, what: &str) {
+    let column = |c: usize| -> Vec<f64> { form.basis().iter().map(|row| row[c]).collect() };
+    let same = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(x, y)| (x - y).abs() <= close);
+    let times = |f: f64, v: &[f64]| -> Vec<f64> { v.iter().map(|x| f * x).collect() };
+    let classes = form.component_classes();
+    let first = |class: &ComponentClass| flat(&class.components()[0]);
+    assert!(
+        classes.windows(2).all(|w| first(&w[0]) < first(&w[1])),
+        "{what}"
+    );
+    let mut seen = Vec::new();
+    for class in classes {
+        let components: Vec<usize> = class.components().iter().map(|c| flat(c)).collect();
+        assert!(components.windows(2).all(|w| w[0] < w[1]), "{what}");
+        assert_eq!(components.len(), class.factors().len(), "{what}");
+        assert_eq!(class.factors()[0].to_bits(), 1.0_f64.to_bits(), "{what}");
+        let value = column(components[0]);
+        for (&c, &f) in components.iter().zip(class.factors()) {
+            assert!(
+                f != 0.0 && same(&column(c), &times(f, &value)),
+                "{what}: {c}"
+            );
+        }
+        seen.extend(components);
+    }
+    seen.sort_unstable();
+    assert!(
+        seen.windows(2).all(|w| w[0] < w[1]),
+        "{what}: a component in two classes"
+    );
+    let count = 3_usize.pow(u32::try_from(form.rank().number()).unwrap());
+    for c in (0..count).filter(|c| !seen.contains(c)) {
+        assert!(
+            column(c).iter().all(|x| x.abs() <= close),
+            "{what}: {c} vanishes"
+        );
+    }
+    let independent = classes.iter().filter(|class| class.is_independent());
+    let begins: Vec<_> = independent
+        .map(|class| class.components()[0].clone())
+        .collect();
+    assert_eq!(begins, form.parameters(), "{what}");
+    for class in classes.iter().filter(|class| !class.is_independent()) {
+        assert!(class.terms().len() > 1, "{what}");
+        assert!(class.terms().windows(2).all(|w| w[0].0 < w[1].0), "{what}");
+        let mut sum = vec![0.0; form.basis().len()];
+        for &(of, coefficient) in class.terms() {
+            assert!(classes[of].is_independent() && coefficient != 0.0, "{what}");
+            for (x, y) in sum.iter_mut().zip(column(first(&classes[of]))) {
+                *x += coefficient * y;
+            }
+        }
+        assert!(same(&sum, &column(first(class))), "{what}: {class:?}");
+        // No factor makes it a part of another class.
+        for other in classes.iter().filter(|&other| other != class) {
+            let (a, b) = (column(first(class)), column(first(other)));
+            let k = (0..b.len())
+                .max_by(|&i, &j| b[i].abs().total_cmp(&b[j].abs()))
+                .unwrap();
+            assert!(
+                !same(&a, &times(a[k] / b[k], &b)),
+                "{what}: {class:?} and {other:?}"
+            );
+        }
+    }
+}
+
 fn check(s: crate::catalogue::Setting<MagneticPointGroup>, spec: MagneticTensorSpec) {
     let form = s.tensor_form(spec);
     let what = format!("{s:?} {spec:?}");
     assert_eq!(form.parameters().len(), dimension(s, spec), "{what}");
+    // The entries of a class are exactly those of its first component times its factor: 1 or −1, and
+    // 1/3 as well where the tensor is totally symmetric (xxyy = xxxx/3).
+    check_classes(form, 0.0, &what);
+    let totally = spec.spec().intrinsic_symmetry() == IntrinsicSymmetry::TotallySymmetric;
+    for f in form
+        .component_classes()
+        .iter()
+        .flat_map(ComponentClass::factors)
+    {
+        let is = |x: f64| f.abs().to_bits() == x.to_bits();
+        assert!(is(1.0) || totally && is(1.0 / 3.0), "{what}: {f}");
+    }
     // Exact: each entry is the double nearest to a multiple of 1/6 (0, ±1/3, ±1/2, ±1, ±2), as
     // the snapping makes it, not one unit in the last place beside it.
     for x in form
@@ -293,7 +375,17 @@ fn rounded<T: crate::op::TimeReversal>(
 
 /// Whether two forms agree: the same parameters, the basis within 10⁻⁹.
 fn same_form(a: &TensorForm, b: &TensorForm) -> bool {
+    let same_classes = |(a, b): (&ComponentClass, &ComponentClass)| {
+        let close = |(x, y): (&f64, &f64)| (x - y).abs() < 1e-5;
+        a.components() == b.components()
+            && a.factors().iter().zip(b.factors()).all(close)
+            && a.terms().len() == b.terms().len()
+            && (a.terms().iter().zip(b.terms())).all(|(x, y)| x.0 == y.0 && close((&x.1, &y.1)))
+    };
+    let (of_a, of_b) = (a.component_classes(), b.component_classes());
     a.parameters() == b.parameters()
+        && of_a.len() == of_b.len()
+        && of_a.iter().zip(of_b).all(same_classes)
         && a.basis()
             .iter()
             .zip(b.basis())
@@ -346,6 +438,89 @@ fn a_callers_rounded_operations_give_the_forms_and_properties_of_the_setting() {
         }
         assert_eq!(g.allowed_properties(), class.allowed_properties());
     }
+}
+
+/// Matrices with an error of their own in each entry, as measured or computed ones have, lie about an
+/// exact group turned against the setting by about the error, in which components that are equal or
+/// zero in the setting differ by as much. The classes are those of the setting all the same: what
+/// differs by no more than the errors of the matrices can make counts as equal.
+#[test]
+fn a_callers_operations_with_errors_give_the_component_classes_of_the_setting() {
+    use crate::cartesian::{CartesianGroup, CartesianOp};
+    use crate::tolerances::Tolerance;
+    let tolerance = Tolerance::new(1e-3).unwrap();
+    let specs = [
+        TensorProperty::Pyroelectric.spec(),
+        TensorProperty::Gyrotropic.spec(),
+        TensorProperty::Piezoelectric.spec(),
+        TensorSpec::new(
+            TensorRank::Four,
+            TensorKind::Polar,
+            IntrinsicSymmetry::SymmetricPairsExchangeable,
+        )
+        .unwrap(),
+    ];
+    // A linear congruential generator: the same errors in every run.
+    let mut state = 1_u64;
+    let mut error = |size: f64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        #[allow(clippy::cast_precision_loss)]
+        let unit = (state >> 32) as f64 / 2.0_f64.powi(32);
+        size * (2.0 * unit - 1.0)
+    };
+    let mut turned = 0.0_f64;
+    for &class in CrystalClass::ALL {
+        let s = class.standard_setting();
+        for size in [1e-9, 1e-7, 1e-5, 1e-4] {
+            let with_errors: Vec<CartesianOp<3>> = s
+                .cartesian_operations()
+                .iter()
+                .map(|op| {
+                    let m = op.matrix().rows().map(|r| r.map(|x| x + error(size)));
+                    CartesianOp::new(m, op.time_reversal()).unwrap()
+                })
+                .collect();
+            let g = CartesianGroup::new_with(&with_errors, tolerance).unwrap();
+            for spec in specs {
+                let (form, of_setting) = (g.tensor_form(spec).unwrap(), s.tensor_form(spec));
+                let what = format!("{class} {spec:?}, errors of {size:e}");
+                assert_eq!(form.parameters(), of_setting.parameters(), "{what}");
+                let (got, want) = (form.component_classes(), of_setting.component_classes());
+                assert_eq!(got.len(), want.len(), "{what}");
+                for (a, b) in got.iter().zip(want) {
+                    assert_eq!(a.components(), b.components(), "{what}");
+                    let of = |class: &ComponentClass| -> Vec<usize> {
+                        class.terms().iter().map(|&(of, _)| of).collect()
+                    };
+                    assert_eq!(of(a), of(b), "{what}");
+                    let numbers = |class: &ComponentClass| -> Vec<f64> {
+                        let coefficients = class.terms().iter().map(|&(_, x)| x);
+                        class
+                            .factors()
+                            .iter()
+                            .copied()
+                            .chain(coefficients)
+                            .collect()
+                    };
+                    for (x, y) in numbers(a).iter().zip(numbers(b)) {
+                        assert!((x - y).abs() < 100.0 * size, "{what}: {x} for {y}");
+                    }
+                }
+                let entries = form
+                    .basis()
+                    .iter()
+                    .flatten()
+                    .zip(of_setting.basis().iter().flatten());
+                turned = entries.fold(turned, |most, (x, y)| most.max((x - y).abs()));
+            }
+        }
+    }
+    assert!(
+        turned > 1e-5,
+        "the entries differ by the errors: {turned:e}"
+    );
 }
 
 /// The forms of a class in a frame turned by a general rotation Q span the turned forms of the
