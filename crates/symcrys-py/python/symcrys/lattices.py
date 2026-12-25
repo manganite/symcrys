@@ -5,7 +5,8 @@ Cartesian coordinates, the Bravais lattices with their cells, and the lattice sy
   `CellRestrictions` says which of them a point group in a setting fixes, each named by a
   `CellParameter` or a `CellAngle`.
 - `LatticeBasis` answers the metric tensor, the volume, the reciprocal basis, the vectors and angles
-  of directions and faces, and which operations are symmetries of the lattice.
+  of directions and faces, the coefficients of a Cartesian vector, and which operations are
+  symmetries of the lattice.
 - `BravaisLattice` and `PlaneBravaisLattice` are the Bravais lattices, `LatticeSystem` and
   `PlaneLatticeSystem` their systems by point symmetry.
 - `LatticeCell` is a cell of a Bravais lattice of space, with the change of coordinates to another
