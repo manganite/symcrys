@@ -814,7 +814,9 @@ fn projected_length<T: crate::op::TimeReversal>(
 }
 
 /// What the component classes of a form say, held against [`projected_length`]: the largest
-/// |P·x|/|x| over the relations x that they state, over the threshold of the form.
+/// error over the relations x that they state, of two: |P·x|/|x|, relative to the length of the
+/// relation; and the error in a tensor of length 1 of the span of the basis, |Q·x| for the
+/// orthonormal rows Q of that span, without the rounding of the coefficients, 8·u·|x| for u = 2⁻⁵².
 fn largest_error_of_the_classes(
     form: &TensorForm,
     length_of: impl Fn(&[f64]) -> f64,
@@ -822,7 +824,26 @@ fn largest_error_of_the_classes(
 ) -> f64 {
     let count = 3_usize.pow(u32::try_from(form.rank().number()).unwrap());
     let unit = |c: usize| -> Vec<f64> { (0..count).map(|k| f64::from(u8::from(k == c))).collect() };
-    let relative = |x: &[f64]| length_of(x) / x.iter().map(|y| y * y).sum::<f64>().sqrt();
+    // The rows of the basis orthonormal, by Gram–Schmidt in two passes, the shortest first, since
+    // near a setting a row can be long and nearly parallel to another.
+    let mut rows: Vec<Vec<f64>> = form.basis().iter().map(|row| row.to_vec()).collect();
+    let norm = |v: &[f64]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    rows.sort_by(|a, b| norm(a).total_cmp(&norm(b)));
+    let mut span: Vec<Vec<f64>> = Vec::new();
+    for mut row in rows {
+        for q in span.iter().chain(&span) {
+            let part: f64 = q.iter().zip(&row).map(|(a, b)| a * b).sum();
+            row.iter_mut().zip(q).for_each(|(x, y)| *x -= part * y);
+        }
+        let length = norm(&row);
+        span.push(row.iter().map(|x| x / length).collect());
+    }
+    let error = |x: &[f64]| {
+        let length = x.iter().map(|y| y * y).sum::<f64>().sqrt();
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(p, q)| p * q).sum::<f64>();
+        let in_the_basis = span.iter().map(|q| dot(q, x).powi(2)).sum::<f64>().sqrt();
+        (length_of(x) / length).max(in_the_basis - 8.0 * f64::EPSILON * length)
+    };
     let classes = form.component_classes();
     let mut of_class: Vec<Option<usize>> = vec![None; count];
     let mut largest = 0.0_f64;
@@ -838,7 +859,7 @@ fn largest_error_of_the_classes(
             if c != first {
                 let mut x = unit(c);
                 x[first] = -factor;
-                largest = largest.max(relative(&x));
+                largest = largest.max(error(&x));
             }
         }
         assert_eq!(class.is_independent(), class.terms().is_empty(), "{what}");
@@ -849,30 +870,35 @@ fn largest_error_of_the_classes(
                 assert!(classes[of].is_independent(), "{what}: {class:?}");
                 x[flat(&classes[of].components()[0])] -= coefficient;
             }
-            largest = largest.max(relative(&x));
+            largest = largest.max(error(&x));
         }
     }
     for c in (0..count).filter(|&c| of_class[c].is_none()) {
-        largest = largest.max(relative(&unit(c)));
+        largest = largest.max(error(&unit(c)));
     }
     let firsts: Vec<usize> = classes.iter().map(|c| flat(&c.components()[0])).collect();
     assert!(firsts.windows(2).all(|w| w[0] < w[1]), "{what}");
-    // Each parameter has an independent class of its own.
-    let parameters = form.parameters().iter();
-    let mut held: Vec<usize> = parameters
-        .map(|p| of_class[flat(p)].expect("a class"))
+    // One class begins with each parameter, and no other is independent.
+    let independent = classes.iter().filter(|class| class.is_independent());
+    let begins: Vec<_> = independent
+        .map(|class| class.components()[0].clone())
         .collect();
-    held.sort_unstable();
-    let independent = (0..classes.len()).filter(|&k| classes[k].is_independent());
-    assert_eq!(held, independent.collect::<Vec<_>>(), "{what}: {form:?}");
+    assert_eq!(begins, form.parameters(), "{what}: {form:?}");
+    for class in classes {
+        let rest = class.components()[1..].windows(2);
+        assert!(
+            rest.map(|w| (flat(&w[0]), flat(&w[1]))).all(|(a, b)| a < b),
+            "{what}: {class:?}"
+        );
+    }
     largest
 }
 
 /// The component classes under groups of a caller in frames other than that of a setting: tilted by
 /// small angles about several axes, those at which a component is dependent or independent by about
 /// the threshold among them, and turned at will, with the matrices exact or rounded. Every relation
-/// that the classes state holds within a small multiple of the threshold θ of the form, relative
-/// to its length, by a projection computed here; equal components by the intrinsic symmetry are in
+/// that the classes state holds within 1.5 times the threshold θ of the form in a tensor
+/// of length 1, by a projection computed here; equal components by the intrinsic symmetry are in
 /// one class; a sum has two terms or more.
 #[test]
 fn the_component_classes_hold_within_the_threshold_in_tilted_and_turned_frames() {
@@ -880,12 +906,12 @@ fn the_component_classes_hold_within_the_threshold_in_tilted_and_turned_frames()
     use crate::tolerances::{Tolerance, form_pivot_threshold};
     let axes = [
         [1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
         [1.0, 1.0, 0.0],
         [-0.3314, 0.8383, -0.4155],
-        [0.3, 0.5, 0.8],
     ];
     // Where the relations of the classes are nearest to their bounds, found by a search.
-    let angles = [8e-9, 1.3e-8, 5.7e-8, 1e-6, 1.665e-4, 1.9e-4, 2.8e-3, 0.7];
+    let angles = [6.58e-9, 1.3e-8, 5.7e-8, 1.665e-4, 1.9e-4, 2.96e-3, 0.7];
     let rank_4 =
         |intrinsic| TensorSpec::new(TensorRank::Four, TensorKind::Polar, intrinsic).unwrap();
     let mut chosen: Vec<TensorSpec> = specs()
@@ -896,11 +922,11 @@ fn the_component_classes_hold_within_the_threshold_in_tilted_and_turned_frames()
     chosen.push(rank_4(IntrinsicSymmetry::SymmetricPairsExchangeable));
     let tolerance = Tolerance::new(1e-2).unwrap();
     let (mut largest, mut checked, mut refused) = (0.0_f64, 0, 0);
-    for class in ["1", "m", "222", "4mm", "32", "6mm", "6/mmm", "-43m"] {
+    for class in ["m", "222", "4mm", "32", "6/m", "6mm", "6/mmm", "-43m"] {
         let class: CrystalClass = class.parse().unwrap();
         for (axis, angle) in axes.iter().flat_map(|&a| angles.map(|angle| (a, angle))) {
             let (exact, _) = tilted(class, axis, angle);
-            for digits in [None, Some(4), Some(6)] {
+            for digits in [None, Some(3), Some(5)] {
                 let rounded = |x: f64| {
                     digits.map_or(x, |d| {
                         let scale = 10.0_f64.powi(d);
@@ -927,7 +953,7 @@ fn the_component_classes_hold_within_the_threshold_in_tilted_and_turned_frames()
                         |x: &[f64]| projected_length(group.exact_operations(), spec, false, x);
                     let threshold = form_pivot_threshold(deviation, spec.rank().number(), 3);
                     let error = largest_error_of_the_classes(form, length, &what) / threshold;
-                    assert!(error < 3.0, "{what}: {error} times the threshold");
+                    assert!(error < 1.5, "{what}: {error} times the threshold");
                     largest = largest.max(error);
                     checked += 1;
                 }

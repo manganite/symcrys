@@ -913,8 +913,8 @@ export class ComponentClass {
    * Reads the JSON form that {@link ComponentClass.toJSON} writes, `{ components, factors, terms }`.
    *
    * @throws TypeError where `json` is no object of these fields; a `RangeError` for fields that do
-   * not fit each other: no component, components of different ranks or of one above 4, not in
-   * their order or one twice, an index that is not 0, 1 or 2, another number of factors than of
+   * not fit each other: no component, components of different ranks or of one above 4, those
+   * after the first not in their order, one twice, an index that is not 0, 1 or 2, another number of factors than of
    * components, a first factor that is not 1, a sum of one term, terms not in their order or one
    * twice, or a number that is not finite; a
    * {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1).
@@ -941,8 +941,9 @@ export class ComponentClass {
         if (c.length !== rank) {
           throw new RangeError(`${operation}: entry ${i} of components has another number of indices than the first`);
         }
-        if (i > 0 && flat(c) <= flat(components[i - 1] as readonly number[])) {
-          throw new RangeError(`${operation}: components must be ascending, each component once`);
+        const before = components[i - 1];
+        if ((i > 1 && before && flat(c) <= flat(before)) || (i > 0 && flat(c) === flat(components[0] ?? c))) {
+          throw new RangeError(`${operation}: components must be ascending after the first, each component once`);
         }
       });
       const factors = jsonList(fields['factors'], 'factors', operation, (x, name) => jsonNumber(x, name, operation));
@@ -969,8 +970,10 @@ export class ComponentClass {
   }
 
   /**
-   * The components of the class, in their order, each by its indices, 0, 1, 2 for x, y, z:
-   * `[0, 1, 1]` is xyy.
+   * The components of the class, each by its indices, 0, 1, 2 for x, y, z: `[0, 1, 1]` is xyy.
+   *
+   * An independent class begins with its independent component; the others follow in their order.
+   * Under a setting all are in their order.
    *
    * @example
    * ```ts
@@ -1005,8 +1008,8 @@ export class ComponentClass {
   }
 
   /**
-   * Whether the class is independent: it holds one of the independent components of the form
-   * ({@link TensorForm.parameters}), under a setting as its first component.
+   * Whether the class is independent: its first component is one of the independent components of
+   * the form ({@link TensorForm.parameters}).
    *
    * @example
    * ```ts
@@ -1157,8 +1160,8 @@ export class TensorForm {
    * @throws TypeError where `json` is no object of these fields; a `RangeError` for fields that do
    * not fit each other: rows of another length than 3ⁿ, an entry that is not finite, a parameter
    * that is no list of n indices from 0 to 2, another number of rows than of components, a class of
-   * components of another rank, a term that names no independent class, or another number of
-   * independent classes than of parameters; a {@link SymcrysError} of the kind `Overflow` for an
+   * components of another rank, a term that names no independent class, not one independent
+   * class for each parameter, or classes not in the order of their first components; a {@link SymcrysError} of the kind `Overflow` for an
    * index beyond ±(2⁵³ − 1); the errors of {@link ComponentClass.fromJSON}.
    * @example
    * ```ts
@@ -1211,12 +1214,14 @@ export class TensorForm {
           }
         }
       });
-      // Each independent component is in an independent class of its own.
-      const holds = (p: readonly number[]): number =>
-        classes.findIndex((c) => c.components().some((q) => sameNumbers(p, q)));
-      const held = new Set(parameters.map(holds).filter((k) => k >= 0 && classes[k]?.isIndependent()));
-      if (held.size !== parameters.length || classes.filter((c) => c.isIndependent()).length !== held.size) {
-        throw new RangeError(`${operation}: componentClasses holds one independent class for each entry of parameters`);
+      // One independent class begins with each parameter, and the classes follow their first components.
+      const firsts = classes.map((c) => c.components()[0] ?? []);
+      if (!sameNumbers(firsts.filter((_, i) => classes[i]?.isIndependent()), parameters)) {
+        throw new RangeError(`${operation}: componentClasses holds one independent class for each entry of parameters, beginning with it`);
+      }
+      const flat = (c: readonly number[]): number => c.reduce((k, i) => 3 * k + i, 0);
+      if (firsts.some((c, i) => i > 0 && flat(c) <= flat(firsts[i - 1] ?? []))) {
+        throw new RangeError(`${operation}: componentClasses must be ascending by their first components`);
       }
       return given(TensorForm, rank as TensorRank, basis, parameters, relations, classes);
     });
@@ -1305,11 +1310,11 @@ export class TensorForm {
    *
    * This is what a scheme of the form shows, and a list of its relations: equal components in one
    * class, a component in no class zero, and a class that is not independent the sum of others
-   * ({@link ComponentClass.terms}). The classes are in the order of their first components, and each
-   * of the independent components ({@link TensorForm.parameters}) is in a class of its own.
+   * ({@link ComponentClass.terms}). The classes are in the order of their first components, and one
+   * begins with each of the independent components ({@link TensorForm.parameters}).
    *
    * Under a caller's group components count as equal, or as zero, within the errors of the matrices
-   * given, and at least within about 10⁻⁸ of the length of a tensor, the root of the sum of the
+   * given, and at least within about 10⁻⁸ in a tensor of length 1, the root of the sum of the
    * squares of its components: the bound by which the independent components are told from the
    * others. A smaller difference is in the basis and not in the classes.
    *

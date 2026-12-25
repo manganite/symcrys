@@ -92,10 +92,10 @@ impl TensorForm {
     /// This is what a scheme of the form shows, and a list of its relations: equal components in
     /// one class, a component in no class zero, and a class that is not independent the sum of
     /// others ([`ComponentClass::terms`]). The classes are in the order of their first components,
-    /// and each of the [`parameters`](Self::parameters) is in one of its own.
+    /// and one begins with each of the [`parameters`](Self::parameters).
     ///
     /// Under a caller's group components count as equal, or as zero, within the errors of the
-    /// matrices given, and at least within about 10⁻⁸ of the length of a tensor, the root of the sum
+    /// matrices given, and at least within about 10⁻⁸ in a tensor of length 1, the root of the sum
     /// of the squares of its components: the bound by which the [`parameters`](Self::parameters) are
     /// told from dependent components. A difference below it is in [`basis`](Self::basis) and not in
     /// the classes.

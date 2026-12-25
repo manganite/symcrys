@@ -203,8 +203,8 @@ its coefficient.
 `````
 
 Under a group of your own matrices, components count as equal within the errors of the matrices, and
-at least within about 10⁻⁸ of the length of the tensor. A smaller difference is in the basis of the
-form and not in its classes.
+at least within about 10⁻⁸ in a tensor of length 1. A smaller difference is in the basis of the form
+and not in its classes.
 
 ### Another setting, another form
 

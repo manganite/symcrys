@@ -291,7 +291,7 @@ test('a component class reads back from JSON and refuses parts that do not fit',
   refused({ components: [] });
   refused({ components: [[0, 3, 0, 1], ...one.components.slice(1)] });
   refused({ components: [[0, 1], ...one.components.slice(1)] });
-  refused({ components: [one.components[1], one.components[0], ...one.components.slice(2)] });
+  refused({ components: [one.components[0], one.components[2], one.components[1], ...one.components.slice(3)] });
   refused({ components: one.components.map(() => one.components[0]) });
   refused({ components: [[0, 0, 0, 0, 0]], factors: [1] });
   refused({ factors: one.factors.slice(1) });
@@ -310,6 +310,8 @@ test('a component class reads back from JSON and refuses parts that do not fit',
   for (const componentClasses of [
     [],
     json.componentClasses.slice(1),
+    // Two classes exchanged.
+    [json.componentClasses[1], json.componentClasses[0], ...json.componentClasses.slice(2)],
     // A term that names the dependent class.
     json.componentClasses.with(3, { ...one, terms: [[0, 0.5], [3, -0.5]] }),
     // The dependent class as an independent one.

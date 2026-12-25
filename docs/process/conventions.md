@@ -1254,18 +1254,20 @@ for any of them"): the families have none, and their lattice letter is `p`.
   same. A form is Cartesian, so it depends on the setting.
 - **Classes of components** of a form: components are in one class where they are proportional in
   every allowed tensor, each with its factor against the first of the class; a component in no class
-  vanishes. A class that holds a parameter is independent, in every setting with the parameter as
-  its first component; every other is a sum of independent classes, with two terms or more. So ITC
-  Vol. D § 1.1.4.10.6 (pp. 27–29) draws its forms: linked marks are a class, the mark ⊗ is a sum.
-  Which class of a sum is the dependent one follows from the choice of the parameters, the crate's:
-  xyyx = xxxx − xxyy − xyxy, where Birss, _Symmetry and Magnetism_ (1966), Table 4f, writes the sum
-  as xxxx. In a totally symmetric tensor the three are equal, so that xxyy = xxxx/3, one class.
-  Under a caller's group a relation ρ between components holds within the threshold of "Numbers"
-  below, the one by which the parameters are chosen, where |P·ρ|/|ρ| lies at most at it: ρ = e_c for
-  a component c that vanishes, ρ = e_c − f·e_r for one in the class of r, f fitted by least squares.
-  The terms of a sum whose shares add up to at most the threshold are left out. The threshold is
-  that of the errors of the operations, and at least about 10⁻⁸, by the residual of a group made
-  exact: a smaller difference of two components is in the basis and not in the classes.
+  vanishes. A class begins with each parameter and is independent; every other is a sum of
+  independent classes, with two terms or more. So ITC Vol. D § 1.1.4.10.6 (pp. 27–29) draws its
+  forms: linked marks are a class, the mark ⊗ is a sum. Which class of a sum is the dependent one
+  follows from the choice of the parameters, the crate's: xyyx = xxxx − xxyy − xyxy, where Birss,
+  _Symmetry and Magnetism_ (1966), Table 4f, writes the sum as xxxx. In a totally symmetric tensor
+  the three are equal, so that xxyy = xxxx/3, one class. The basis gives every component as a sum of
+  the parameters. The smallest terms, in a tensor of length 1, that add up to at most the threshold
+  of "Numbers" below, the one by which the parameters are chosen, are left out; without a term left
+  the component vanishes, with one it is in the class of that parameter, with more it is in the
+  class to which it is proportional within the threshold, or determined by the sum. The threshold is
+  that of the errors of the operations of a caller's group, and at least about 10⁻⁸, by the residual
+  of a group made exact: a smaller difference of two components is in the basis and not in the
+  classes, and where the threshold is large two equal components can lie in two classes that both
+  are near to them.
 - **Numbers.** A form has as many parameters as the invariant tensors have dimensions, d, the trace
   of the projection P onto them, rounded. The components are taken in their order; a component is
   a pivot where its remainder after the pivots before it lies above one threshold. The remainder
