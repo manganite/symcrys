@@ -17,6 +17,7 @@ use crate::arrays::{
 };
 use crate::boundary::{Refusal, integer, order, remedy_of_argument, text};
 use crate::flat::{Encode, Flat, Input, encode_fields};
+use crate::vectors::{Coefficients, Fixed, Image};
 
 /// The indices of a direction or a face of the crate, in the dimension `N`.
 trait Indices<const N: usize>: Copy + Ord + Display + FromStr<Err = Error> {
@@ -1262,6 +1263,45 @@ pub fn coordinates_to_string(
         "the linear part",
         OPERATION,
         coordinates_written(given, OPERATION)
+    )?)
+}
+
+/// `substitute(values)` of `Coordinates`.
+fn coordinates_substituted<const N: usize>(
+    this: GivenCoordinates,
+    values: Coefficients,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    let this = this.coordinates::<N>(operation)?;
+    let point: Image<N> = match values.fixed::<N>("the values", operation)? {
+        Fixed::Exact(x) => this.substitute(x).map(Image::from),
+        Fixed::Float(x) => this.substitute(x).map(Image::from),
+        Fixed::Indices(_) => return Err(Coefficients::point_as_indices(operation)),
+    }
+    .map_err(Refusal::of(operation))?;
+    point.flat(operation)
+}
+
+/// `substitute(values)` of `Coordinates`: the point M·(x, y, z) + c, exact or in floating point.
+///
+/// # Errors
+///
+/// The refusals of the boundary, a `RangeError` for values of another number, and the refusals of
+/// [`Coordinates::substitute`].
+#[wasm_bindgen]
+pub fn coordinates_substitute(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] coordinates: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "'exact' | 'float'")] kind: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] values: &[f64],
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "Coordinates.substitute";
+    let this = GivenCoordinates::read(coordinates, OPERATION)?;
+    let values = Coefficients::read(kind, values, "the values", OPERATION)?;
+    Ok(by_dimension!(
+        this.linear.len(),
+        "the linear part",
+        OPERATION,
+        coordinates_substituted(this, values, OPERATION)
     )?)
 }
 

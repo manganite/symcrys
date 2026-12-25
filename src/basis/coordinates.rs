@@ -7,11 +7,14 @@ use std::str::FromStr;
 use super::linear_forms::{FormLetters, POINT_LETTERS, letter_list, read_forms, write_forms};
 use crate::error::{Error, Result};
 use crate::math::matrix::assert_small;
-use crate::math::{Matrix, Rational, Vector};
+use crate::math::{Matrix, Rational, Real, Vector};
 
 /// The operation of an error made in this module, which the public method that the caller
 /// called names after itself.
 const OPERATION: &str = "reading of coordinates";
+
+/// As [`OPERATION`], of the point for given values.
+const SUBSTITUTION: &str = "point of coordinates";
 
 /// The coordinates of points in the parameters x, y, z, such as `x,-x,z` or `x+1/2,-x`: of the
 /// points of a Wyckoff position or of a symmetry element.
@@ -66,6 +69,43 @@ impl<const N: usize> Coordinates<N> {
             linear,
             constant: Vector::new([Rational::default(); N]),
         }
+    }
+
+    /// The point for given values of the parameters, M·(x, y, z) + c: 1/4,3/4 of `x,x+1/2` for
+    /// x = 1/4. It is exact for fractions, in floating point for `f64`.
+    ///
+    /// The value of a parameter that does not occur plays no role, but is a number as the others.
+    /// With some values, such as x = 0, the point can lie on a more special position than the
+    /// coordinates say; this is not checked. The point is not reduced modulo the lattice.
+    ///
+    /// ```
+    /// use symcrys::{Rational, Vector};
+    /// use symcrys::plane_groups::PlaneGroup;
+    ///
+    /// // The position 4c of p4gm, x,x+1/2.
+    /// let c = PlaneGroup::P4gm.standard_setting().wyckoff_positions()[1].coordinates()[0];
+    /// let quarter = Rational::new(1, 4)?;
+    /// let point = c.substitute(Vector::new([quarter, Rational::ZERO]))?;
+    /// assert_eq!(point, Vector::new([quarter, Rational::new(3, 4)?]));
+    /// assert_eq!(c.substitute(Vector::new([0.125, 0.0]))?, Vector::new([0.125, 0.625]));
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Overflow`] where an exact coordinate of the point does not fit. For values in
+    /// floating point, [`Error::NotFinite`] for a value that is not finite; [`Error::OutOfRange`]
+    /// where a coordinate exceeds the range of `f64`, or is not zero and would round to zero.
+    pub fn substitute<T: Real>(&self, values: Vector<T, N>) -> Result<Vector<T, N>> {
+        crate::error::named("Coordinates::substitute", || {
+            assert_small::<N>();
+            T::affine_image(
+                &self.linear.to_rational()?,
+                values,
+                &self.constant,
+                SUBSTITUTION,
+            )
+        })
     }
 }
 
@@ -124,6 +164,45 @@ impl<const N: usize> FromStr for Coordinates<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_point_is_exact_for_fractions_and_refused_where_it_does_not_fit() {
+        let r = |n: i64, d: i64| Rational::new(n, d).unwrap();
+        let c: Coordinates<3> = "-x+2y+1/2,x,1/3".parse().unwrap();
+        // −1/4 + 2/3 + 1/2 = 11/12; z does not occur.
+        assert_eq!(
+            c.substitute(Vector::new([r(1, 4), r(1, 3), r(7, 1)])),
+            Ok(Vector::new([r(11, 12), r(1, 4), r(1, 3)]))
+        );
+        assert_eq!(
+            c.substitute(Vector::new([0.25, 0.5, 7.0])),
+            Ok(Vector::new([1.25, 0.25, 1.0 / 3.0]))
+        );
+        let operation = "Coordinates::substitute";
+        for values in [[f64::NAN, 0.0, 0.0], [0.0, 0.0, f64::INFINITY]] {
+            assert_eq!(
+                c.substitute(Vector::new(values)),
+                Err(Error::NotFinite { operation })
+            );
+        }
+        assert_eq!(
+            c.substitute(Vector::new([0.0, f64::MAX, 0.0])),
+            Err(Error::OutOfRange { operation })
+        );
+        assert!(matches!(
+            c.substitute(Vector::new([
+                Rational::ZERO,
+                r(i64::MAX, 1),
+                Rational::ZERO
+            ])),
+            Err(Error::Overflow { .. })
+        ));
+        let least = Coordinates::from_linear(Matrix::new([[i64::MIN]]));
+        assert!(matches!(
+            least.substitute(Vector::new([Rational::ONE])),
+            Err(Error::Overflow { .. })
+        ));
+    }
 
     #[test]
     fn coordinates_with_constant_terms_read_back() {

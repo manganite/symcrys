@@ -122,8 +122,10 @@ such as `x,x+1/2`. They are computed from the operations of the group, by one ru
 lattice, which the conventions state with the choices it makes (the letters, the first coordinates,
 the order of the entries of a symbol), in ["Wyckoff positions"](conventions.md#wyckoff-positions),
 ["Plane groups"](conventions.md#plane-groups), ["Frieze groups"](conventions.md#frieze-groups) and
-["Groups of one dimension"](conventions.md#groups-of-one-dimension). The example prints those of
-`p4gm` and of the frieze group `p2mg` (ITC Vol. E, p. 38).
+["Groups of one dimension"](conventions.md#groups-of-one-dimension). Values in place of x and y give
+a point of the position, exact or in floating point. The example prints the positions of `p4gm`, the
+points of its position 4c for x = 1/8, and the positions of the frieze group `p2mg` (ITC Vol. E,
+p. 38).
 
 ```{example} positions_of_a_group
 ```
@@ -136,8 +138,8 @@ the order of the entries of a symbol), in ["Wyckoff positions"](conventions.md#w
 
 `wyckoff_positions()` gives a slice of `WyckoffPosition<N>`: `letter()`, a `char`,
 `multiplicity()`, `site_symmetry_symbol()`, `coordinates()`, a slice of `Coordinates<N>`, written by
-`Display` and read by `str::parse`, and `site_symmetry_operations()`, the indices of the operations
-that fix the first coordinates.
+`Display` and read by `str::parse`, with the point for given values, `substitute(values)`, and
+`site_symmetry_operations()`, the indices of the operations that fix the first coordinates.
 ````
 
 ````{tab-item} Python
@@ -145,8 +147,9 @@ that fix the first coordinates.
 
 `wyckoff_positions()` gives a list of {py:class}`~symcrys.WyckoffPosition`: `letter()`, a string
 of one character, `multiplicity()`, `site_symmetry_symbol()`, `coordinates()`, a list of
-{py:class}`~symcrys.Coordinates`, written by `str()` and read by `Coordinates.parse`, and
-`site_symmetry_operations()`, the indices of the operations that fix the first coordinates.
+{py:class}`~symcrys.Coordinates`, written by `str()` and read by `Coordinates.parse`, with the point
+for given values, `substitute(values)`, and `site_symmetry_operations()`, the indices of the
+operations that fix the first coordinates.
 ````
 
 ````{tab-item} TypeScript
@@ -154,8 +157,8 @@ of one character, `multiplicity()`, `site_symmetry_symbol()`, `coordinates()`, a
 
 `wyckoffPositions()` gives an array of `WyckoffPosition`: `letter()`, a string of one character,
 `multiplicity()`, `siteSymmetrySymbol()`, `coordinates()`, an array of `Coordinates`, written by
-`toString()` and read by `Coordinates.parse`, and `siteSymmetryOperations()`, the indices of the
-operations that fix the first coordinates.
+`toString()` and read by `Coordinates.parse`, with the point for given values, `substitute(values)`,
+and `siteSymmetryOperations()`, the indices of the operations that fix the first coordinates.
 ````
 `````
 

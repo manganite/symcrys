@@ -6,6 +6,11 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Coordinates::substitute` (`substitute(values)` in Python and npm): the point of coordinates such as
+  `x,x+1/2` for given values of the parameters, exact or in floating point.
+
 ### Changed
 
 - npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,
