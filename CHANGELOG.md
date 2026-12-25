@@ -9,9 +9,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 ## [0.19.0] - 2026-12-25
 
 The computed results are those of 0.18.1; the release adds functions. Three things can need a change
-of code or data: a form of a tensor that an earlier version wrote with `serde` or as JSON in npm is
+of code or data: the JSON form of a tensor form that an earlier version of the npm package wrote is
 not read; `Error::NotClosed` has one field more; and in TypeScript some calls of the constructors of
-`SymOp` and `CartesianOp` that claimed a wrong type no longer compile. Each is described below.
+`SymOp` and `CartesianOp` no longer compile, among them right ones whose options may be absent. Each
+is described below.
 
 ### Added
 
@@ -24,9 +25,9 @@ not read; `Error::NotClosed` has one field more; and in TypeScript some calls of
 - `Coordinates::substitute` (`substitute(values)` in Python and npm): the point of coordinates such as
   `x,x+1/2` for given values of the parameters, exact or in floating point.
 - `Error::NotClosed` (`NotClosedError`, the kind `'NotClosed'`) has the field `deviation`: how much
-  the product that is missing distorts the cell. It tells the next tolerance to try; repeated, it
-  leads to the group of a nearly symmetric cell. Code that names every field of the variant, or makes
-  a `NotClosedError` in Python, has one more.
+  the product that is missing distorts the cell. A tolerance just above it is the next to try;
+  repeated, this leads to the group of a nearly symmetric cell. Code that names every field of the
+  variant, or makes a `NotClosedError` in Python, has one more.
 - `Setting::cartesian_wyckoff_position` and `Setting::cartesian_wyckoff_position_with`
   (`cartesianWyckoffPosition` in npm, with an optional tolerance in both packages): the Wyckoff
   position of a direction in Cartesian coordinates, decided by the same distance as its site symmetry
@@ -34,8 +35,8 @@ not read; `Error::NotClosed` has one field more; and in TypeScript some calls of
 - `TensorForm::component_classes` (`componentClasses` in npm) with the type `ComponentClass`: the
   components of a form in classes, those that are proportional in every allowed tensor, under a
   setting nearly always equal or opposite, and the sum that determines a class from others. This is
-  what a scheme of the form or a list of its relations shows. The form with `serde` and its JSON
-  form in npm have the field `component_classes` (`componentClasses`) as well; one written by an
+  what a scheme of the form or a list of its relations shows. What `serde` writes of a form has the
+  field `component_classes` as well. The JSON form in npm has `componentClasses`; one written by an
   earlier version is not read.
 - `Setting::polar_axes` and `Setting::nonpolar_directions` (`polarAxes` and `nonpolarDirections` in
   npm) of every point group: the axes whose two senses are not equivalent, and the directions that
