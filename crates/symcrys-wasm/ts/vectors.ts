@@ -33,7 +33,7 @@ export function pointInput(value: unknown, operation: string): ['exact' | 'float
 /** The kind and the input of the values of parameters that a caller passes to `operation`, read as
  * {@link pointInput} reads a point. */
 export function valuesInput(value: unknown, operation: string): ['exact' | 'float', Float64Array] {
-  return arrayInput(value, 'the vector of values', 'the values must be an array', operation) as ['exact' | 'float', Float64Array];
+  return arrayInput(value, 'the vector of values', 'the vector of values must be an array', operation) as ['exact' | 'float', Float64Array];
 }
 
 /** The kind of an array of numbers or `Rational`s, `name`, and its input; a `TypeError`, saying

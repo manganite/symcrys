@@ -246,9 +246,9 @@ impl Coordinates {
     ///     Where a coordinate in floating point exceeds the range of a `float`, or is not zero and
     ///     would round to zero.
     /// OverflowError
-    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given, in the result or as
-    ///     a coefficient, or, beside a `float`, for an `int` that no `float` holds exactly, such as
-    ///     ``2**53 + 1``.
+    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given, in the result or
+    ///     as a coefficient, or, beside a `float`, for an `int` that no `float` holds exactly, such
+    ///     as ``2**53 + 1``.
     /// ValueError
     ///     For values of another number.
     /// TypeError

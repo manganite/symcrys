@@ -94,9 +94,10 @@ impl<const N: usize> Coordinates<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an exact coordinate of the point does not fit, or for a coefficient
-    /// `i64::MIN` of a parameter. For values in floating point, [`Error::NotFinite`] for a value that is not finite; [`Error::OutOfRange`]
-    /// where a coordinate exceeds the range of `f64`, or is not zero and would round to zero.
+    /// [`Error::Overflow`] where an exact coordinate of the point does not fit, or for a
+    /// coefficient `i64::MIN` of a parameter. For values in floating point, [`Error::NotFinite`]
+    /// for a value that is not finite; [`Error::OutOfRange`] where a coordinate exceeds the range
+    /// of `f64`, or is not zero and would round to zero.
     pub fn substitute<T: Real>(&self, values: Vector<T, N>) -> Result<Vector<T, N>> {
         crate::error::named("Coordinates::substitute", || {
             assert_small::<N>();
