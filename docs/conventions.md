@@ -884,8 +884,9 @@ Bravais group of its lattice in this measure.
   the tolerance admits.
 - **Its Wyckoff position** under a setting is that whose orbit holds the fixed set of this site
   symmetry, the position of the points on the direction set onto its element. The position `o`, the
-  origin where it is a position of its own, is that of no direction. It follows from the site symmetry, not from the coordinates of a
-  point of the direction, whose distance is another ("Points in floating point").
+  origin where it is a position of its own, is that of no direction. The position of a direction
+  follows from its site symmetry, not from the coordinates of a point on it, whose distance is
+  another ("Points in floating point").
 
 ## Crystal forms
 
