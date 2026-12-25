@@ -79,6 +79,7 @@ export const point: SiteSymmetry<readonly Rational[], PointOp<boolean>> = settin
 export const surface = face.pointGroup();
 export const surfaceType: Equal<typeof surface, Identified<MagneticPointGroup>> = true;
 export const position = setting.wyckoffPosition([0, 0, 1], { tolerance: undefined });
+export const ofDirection: MagneticWyckoffPosition = setting.cartesianWyckoffPosition([0, 0, 1]);
 export const positionType: Equal<typeof position, MagneticWyckoffPosition> = true;
 export const positions = setting.wyckoffPositions();
 export const positionsType: Equal<typeof positions, readonly MagneticWyckoffPosition[]> = true;

@@ -1979,6 +1979,88 @@ impl Setting {
         })
     }
 
+    /// The Wyckoff position of a direction in Cartesian coordinates, such as the normal of a
+    /// surface: that of the points on the direction, seen from the origin.
+    ///
+    /// Parameters
+    /// ----------
+    /// direction : array_like of float or int
+    ///     The direction in the frame of `cartesian_operations`, any vector but zero.
+    /// tolerance : float, optional
+    ///     The distance of the unit vector from an axis or a mirror plane within which it is set
+    ///     onto it, above 0 and below 1; 10⁻⁵ (`EPSILON`) where it is not given.
+    ///
+    /// Returns
+    /// -------
+    /// WyckoffPosition or MagneticWyckoffPosition
+    ///     The position, of the second type for a magnetic point group. The position of the origin
+    ///     is that of no direction.
+    ///
+    /// Raises
+    /// ------
+    /// ZeroVectorError
+    ///     For the zero vector.
+    /// InvalidToleranceError
+    ///     For a tolerance that is not above 0 and below 1.
+    /// NotFiniteError
+    ///     For a component that is not finite.
+    /// OverflowError
+    ///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+    /// ValueError
+    ///     For a direction of another dimension or shape.
+    /// TypeError
+    ///     For a setting of a group with translations, a direction that is no array-like of `float`
+    ///     and `int`, or a tolerance that is no number.
+    ///
+    /// See Also
+    /// --------
+    /// CartesianGroup.site_symmetry : The site symmetry and the direction set onto its element.
+    /// Setting.wyckoff_position : The position of a point by its coordinates in the basis.
+    ///
+    /// Notes
+    /// -----
+    /// The direction is set onto an axis or a plane as `CartesianGroup.site_symmetry` of the
+    /// `cartesian_group` sets it, so that the two always agree. `wyckoff_position` compares each
+    /// coordinate in the basis instead, so that near the tolerance its answer can be another for the
+    /// same direction.
+    ///
+    /// Examples
+    /// --------
+    /// The normal of a polished surface of a cubic crystal, measured to about a tenth of a degree.
+    /// Within 0.002 it lies in a mirror plane, and the faces equivalent to it are 24:
+    ///
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> cubic = CrystalClass("m-3m").standard_setting()
+    /// >>> normal = [0.3905, 0.6502, 0.6517]
+    /// >>> cubic.cartesian_wyckoff_position(normal).site_symmetry_symbol()
+    /// '1'
+    /// >>> position = cubic.cartesian_wyckoff_position(normal, tolerance=0.002)
+    /// >>> position.site_symmetry_symbol(), position.multiplicity()
+    /// ('..m', 24)
+    #[pyo3(signature = (direction, *, tolerance = Keyword::default()))]
+    fn cartesian_wyckoff_position<'py>(
+        &self,
+        py: Python<'py>,
+        direction: &Bound<'_, PyAny>,
+        tolerance: Keyword<'_>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "Setting.cartesian_wyckoff_position";
+        let tolerance = tolerance_of(tolerance, OPERATION)?;
+        let place = Place::argument(OPERATION, "direction");
+        let direction = VectorInput::read(direction, place, Takes::Real)?;
+        on_setting!(&self.0, "cartesian_wyckoff_position", point, |s, K, N| {
+            let v = direction.vector::<f64, N>(THE_SETTING)?;
+            match tolerance {
+                None => s.cartesian_wyckoff_position::<N, <K as Reverses>::Reversal>(v),
+                Some(t) => Tolerance::try_from(t).and_then(|t| {
+                    s.cartesian_wyckoff_position_with::<N, <K as Reverses>::Reversal>(v, t)
+                }),
+            }
+            .of(OPERATION)?
+            .object(py)
+        })
+    }
+
     /// The map of the operations onto the point group, (W, w) ↦ W: the operations of the point
     /// group, and which of them each of the `operations` has as its linear part.
     ///

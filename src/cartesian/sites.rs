@@ -13,8 +13,12 @@
 use super::frame::{Basis, to_matrix};
 use super::group::CartesianGroup;
 use super::operation::CartesianOp;
+use crate::analysis::orbits::family::{Directed, Listed};
 use crate::catalogue::{Cache, PointGroupKey, Setting};
+use crate::error::Result;
+use crate::math::Vector;
 use crate::op::{PointOp, TimeReversal};
+use crate::tolerances::{Directions, Tolerance};
 
 /// What a family of point groups gives the Cartesian frame of its settings: implemented by the
 /// families of the catalogue whose settings have Cartesian operations (the module `cartesian` of
@@ -166,5 +170,74 @@ impl<K: PointGroupKey> Setting<K> {
         K: family::CartesianFrame<N, T>,
     {
         K::cartesian_group_of(self)
+    }
+
+    /// The Wyckoff position of a direction in Cartesian coordinates, such as the normal of a
+    /// surface, within the tolerance [`EPSILON`](crate::EPSILON), 10⁻⁵, as
+    /// [`cartesian_wyckoff_position_with`](Self::cartesian_wyckoff_position_with) gives it.
+    ///
+    /// # Errors
+    ///
+    /// As [`cartesian_wyckoff_position_with`](Self::cartesian_wyckoff_position_with).
+    pub fn cartesian_wyckoff_position<const N: usize, T: TimeReversal>(
+        self,
+        direction: Vector<f64, N>,
+    ) -> Result<&'static <PointOp<N, T> as Listed<K>>::Position>
+    where
+        K: family::CartesianFrame<N, T>,
+        PointOp<N, T>: Directed<K>,
+    {
+        crate::error::named("Setting::cartesian_wyckoff_position", || {
+            self.cartesian_wyckoff_position_with(direction, Tolerance::default())
+        })
+    }
+
+    /// The Wyckoff position of a direction in Cartesian coordinates, within a tolerance: that of
+    /// the points on the direction, seen from the origin.
+    ///
+    /// The direction lies in the frame of the
+    /// [`cartesian_operations`](Self::cartesian_operations), and it is set onto an axis or a plane
+    /// as [`CartesianGroup::site_symmetry_with`] of the [`cartesian_group`](Self::cartesian_group)
+    /// sets it. The two always agree: the position is that of the site symmetry found there. The
+    /// tolerance is the distance of the unit vector from the element.
+    /// [`wyckoff_position_with`](Self::wyckoff_position_with), of a point by its coordinates in the
+    /// basis, compares each coordinate instead, so that near the tolerance its answer can be another
+    /// for the same direction.
+    ///
+    /// The position of the origin is that of no direction. Settings of point groups have the
+    /// method.
+    ///
+    /// ```
+    /// use symcrys::{Tolerance, Vector};
+    /// use symcrys::crystal_classes::CrystalClass;
+    ///
+    /// let m3m = CrystalClass::MBar3M.standard_setting();
+    /// // 1.2·10⁻⁴ from the mirror plane x,y,y.
+    /// let pole = Vector::new([0.390_524, 0.650_873, 0.651_042]);
+    /// assert_eq!(m3m.cartesian_wyckoff_position(pole)?.letter(), 'f'); // the general position
+    /// let on_the_plane = m3m.cartesian_wyckoff_position_with(pole, Tolerance::new(1e-3)?)?;
+    /// assert_eq!(on_the_plane.site_symmetry_symbol(), "..m");
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ZeroVector`](crate::Error::ZeroVector) for the zero vector;
+    /// [`Error::NotFinite`](crate::Error::NotFinite) for a component that is not finite.
+    pub fn cartesian_wyckoff_position_with<const N: usize, T: TimeReversal>(
+        self,
+        direction: Vector<f64, N>,
+        tolerance: Tolerance<Directions>,
+    ) -> Result<&'static <PointOp<N, T> as Listed<K>>::Position>
+    where
+        K: family::CartesianFrame<N, T>,
+        PointOp<N, T>: Directed<K>,
+    {
+        crate::error::named("Setting::cartesian_wyckoff_position_with", || {
+            let site = self
+                .cartesian_group()
+                .site_symmetry_with(direction, tolerance)?;
+            PointOp::position_of_site_symmetry(self, &site.operations)
+        })
     }
 }

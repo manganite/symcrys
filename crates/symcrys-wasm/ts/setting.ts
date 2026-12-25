@@ -508,6 +508,61 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
   }
 
   /**
+   * The Wyckoff position of a direction in Cartesian coordinates, such as the normal of a surface,
+   * within a tolerance: that of the points on the direction, seen from the origin.
+   *
+   * The direction lies in the frame of the {@link Setting.cartesianOperations}, and it is set onto an
+   * axis or a plane as {@link CartesianGroup.siteSymmetry} of the {@link Setting.cartesianGroup} sets
+   * it, so that the two always agree. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, is the
+   * distance of the unit vector from the element. {@link Setting.wyckoffPosition}, of a point by its
+   * coordinates in the basis, compares each coordinate instead, so that near the tolerance its answer
+   * can be another for the same direction. The position of the origin is that of no direction.
+   *
+   * @throws The errors of {@link CartesianGroup.siteSymmetry} for the direction and the tolerance; a
+   * `TypeError` for a setting of a group with translations.
+   * @example
+   * ```ts
+   * import { CrystalClass } from 'symcrys';
+   *
+   * // A pole at 1.2·10⁻⁴ from the mirror plane x,y,y of m-3m.
+   * const cubic = CrystalClass.of('m-3m').standardSetting();
+   * const pole = [0.390524, 0.650873, 0.651042];
+   * cubic.cartesianWyckoffPosition(pole).siteSymmetrySymbol(); // => '1'
+   * cubic.cartesianWyckoffPosition(pole, { tolerance: 1e-3 }).siteSymmetrySymbol(); // => '..m'
+   * ```
+   */
+  cartesianWyckoffPosition(
+    this: Setting<MagneticPointGroup>,
+    direction: readonly number[],
+    options?: { readonly tolerance?: number | undefined },
+  ): MagneticWyckoffPosition;
+  cartesianWyckoffPosition(
+    this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>,
+    direction: readonly number[],
+    options?: { readonly tolerance?: number | undefined },
+  ): WyckoffPosition;
+  cartesianWyckoffPosition(
+    this: Setting<PointGroupKey>,
+    direction: readonly number[],
+    options?: { readonly tolerance?: number | undefined },
+  ): WyckoffPosition | MagneticWyckoffPosition;
+  cartesianWyckoffPosition(
+    this: Setting<PointGroupKey>,
+    direction: readonly number[],
+    options?: { readonly tolerance?: number | undefined },
+  ): WyckoffPosition | MagneticWyckoffPosition {
+    const operation = 'Setting.cartesianWyckoffPosition';
+    this.#of(POINT_FAMILIES, operation);
+    const { tolerance } = optionsOf(options, operation, ['tolerance']);
+    const input = Input.of(operation, (w) => w.numbers(direction, 'the direction'));
+    return (this.#isMagnetic() ? magneticWyckoffPositionOf : wyckoffPositionOf)(
+      call(() =>
+        native.setting_cartesian_wyckoff_position(this.#family(), this.#ordinal(), this.#number, input, tolerance),
+      ),
+    );
+  }
+
+  /**
    * The map of the operations onto the point group, (W, w) ↦ W: the operations of the point group,
    * and which of them each of the {@link Setting.operations} has as its linear part.
    *

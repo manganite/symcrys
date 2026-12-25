@@ -63,3 +63,5 @@ tensor.spec();
 const magnetic = MagneticPointGroup.of("2'").settingWith({ symbol: absent, axes: absent, uniqueAxis: absent });
 magnetic.siteSymmetry([0.5, 0, 0], { tolerance: absent });
 magnetic.wyckoffPosition([0.5, 0, 0], { tolerance: absent });
+magnetic.cartesianWyckoffPosition([0.5, 0, 0], { tolerance: absent });
+setting.cartesianWyckoffPosition([0.5, 0, 0], { tolerance: absent });

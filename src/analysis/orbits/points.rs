@@ -16,7 +16,7 @@
 //! magnetic point group are those of F with its own site symmetry and moments.
 
 use super::caller::{exactly_at, fixes_every_point, orbit};
-use super::family::{Kind, Listed, Located, LocatedWith, OfPoints, SitesOf, SitesWith};
+use super::family::{Directed, Kind, Listed, Located, LocatedWith, OfPoints, SitesOf, SitesWith};
 use super::placement::{located_f64, place, to_f64};
 use super::{OrbitEntry, Site, SiteSymmetry};
 use crate::analysis::elements::fixed::FixedSet;
@@ -472,6 +472,24 @@ where
 
     fn wyckoff_positions_of(setting: Setting<K>) -> &'static [Self::Position] {
         <Self as PointsOf<K, N>>::wyckoff_positions(setting)
+    }
+}
+
+impl<K, const N: usize, T> Directed<K> for PointOp<N, T>
+where
+    K: CatalogueKey,
+    T: TimeReversal,
+    Self: PointsOf<K, N, TimeReversal = T, Translation = ()>
+        + Listed<K, Position = <Self as PointsOf<K, N>>::Position>,
+{
+    fn position_of_site_symmetry(
+        setting: Setting<K>,
+        operations: &[usize],
+    ) -> Result<&'static <Self as Listed<K>>::Position> {
+        // The points of a direction from the origin have its site symmetry, but the origin.
+        let translations = vec![Vector::zero(); operations.len()];
+        let position = position(Self::of(setting), operations, &translations)?;
+        Ok(&<Self as PointsOf<K, N>>::wyckoff_positions(setting)[position])
     }
 }
 

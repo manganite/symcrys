@@ -8,8 +8,12 @@
 //! B·[uvw] is otherwise rounded, by about 10⁻¹⁶, and the tolerance must exceed the rounding.
 
 use symcrys::crystal_classes::CrystalClass;
+use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
-use symcrys::{CartesianGroup, CatalogueKey, Directions, Matrix, Tolerance, Uvw, Vector};
+use symcrys::plane_point_groups::PlanePointGroup;
+use symcrys::{
+    CartesianGroup, CatalogueKey, Directions, Error, Matrix, Rational, Tolerance, Uvw, Vector,
+};
 
 fn directions() -> Vec<[i64; 3]> {
     let mut out = Vec::new();
@@ -271,4 +275,119 @@ fn a_direction_far_from_an_axis_by_a_tiny_amount_is_not_set_onto_it() {
         .site_symmetry_with(Vector::new([1e-200, 0.0, 1.0]), large)
         .unwrap();
     assert_eq!((on.operations.len(), on.multiplicity), (4, 2));
+}
+
+/// The exact point u,v,w, or u,v of the plane, u of the line, on the direction of the integers.
+fn point<const N: usize>(indices: [i64; N]) -> Vector<Rational, N> {
+    Vector::new(indices.map(|x| Rational::try_from(x).unwrap()))
+}
+
+/// The unit vector of B·`indices`, moved by `delta` along the first components of [`OFF`].
+#[allow(clippy::cast_precision_loss)]
+fn moved<const N: usize>(basis: &Matrix<f64, N>, indices: [i64; N], delta: f64) -> Vector<f64, N> {
+    let b = basis.rows();
+    let v: [f64; N] =
+        std::array::from_fn(|i| (0..N).map(|k| b[i][k] * indices[k] as f64).sum::<f64>());
+    let n = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    Vector::new(std::array::from_fn(|i| v[i] / n + delta * OFF[i]))
+}
+
+/// The Wyckoff position of a Cartesian direction is that of the exact points on it, on the
+/// direction and moved by a tenth of the tolerance: every setting of a family, compared by
+/// `letter`.
+macro_rules! positions_of_directions {
+    ($keys:expr, $directions:expr, $compared:ident) => {
+        for &key in $keys {
+            for s in key.settings() {
+                let b = *s.lattice_basis().basis();
+                for indices in $directions {
+                    let expected = s.wyckoff_position(point(indices)).unwrap();
+                    for t in [1e-12, 1e-5, 1e-3] {
+                        let tolerance = Tolerance::<Directions>::new(t).unwrap();
+                        for delta in [0.0, t / 10.0] {
+                            let v = moved(&b, indices, delta);
+                            let got = s.cartesian_wyckoff_position_with(v, tolerance).unwrap();
+                            assert!(
+                                std::ptr::eq(got, expected),
+                                "{key:?} {indices:?} {t} {delta}"
+                            );
+                            $compared += 1;
+                        }
+                    }
+                }
+            }
+        }
+    };
+}
+
+#[test]
+fn the_wyckoff_position_of_a_cartesian_direction_is_that_of_the_points_on_it() {
+    let mut compared = 0;
+    positions_of_directions!(CrystalClass::ALL, directions(), compared);
+    positions_of_directions!(MagneticPointGroup::ALL, directions(), compared);
+    let plane = || {
+        directions()
+            .into_iter()
+            .filter(|d| d[2] == 0)
+            .map(|[u, v, _]| [u, v])
+    };
+    positions_of_directions!(PlanePointGroup::ALL, plane(), compared);
+    positions_of_directions!(LinePointGroup::ALL, [[1], [-1], [2]], compared);
+    assert!(compared > 100_000, "{compared}");
+}
+
+#[test]
+fn the_wyckoff_position_agrees_with_the_site_symmetry_at_every_distance_from_an_element() {
+    // Directions at 0.5 to 2 times the tolerance from a mirror plane or an axis, where the distance
+    // of the unit vector and that of the coordinates decide differently: the operations of the site
+    // symmetry are as many as those of the position, whose multiplicity is that of the orbit.
+    let t = 1e-4;
+    let tolerance = Tolerance::<Directions>::new(t).unwrap();
+    let mut differs = 0;
+    for &c in CrystalClass::ALL {
+        for s in c.settings() {
+            let b = *s.lattice_basis().basis();
+            for uvw in directions() {
+                for factor in [0.5, 0.8, 0.95, 1.05, 1.2, 1.5, 2.0] {
+                    let v = moved(&b, uvw, factor * t);
+                    let site = s
+                        .cartesian_group()
+                        .site_symmetry_with(v, tolerance)
+                        .unwrap();
+                    let position = s.cartesian_wyckoff_position_with(v, tolerance).unwrap();
+                    let what = format!("{c:?} {uvw:?} {factor}");
+                    assert_eq!(position.multiplicity(), site.multiplicity, "{what}");
+                    assert_eq!(
+                        position.site_symmetry_operations().len(),
+                        site.operations.len(),
+                        "{what}"
+                    );
+                    // The point at the end of the unit vector, compared by its coordinates.
+                    let x = s.lattice_basis().reciprocal().unwrap().transpose();
+                    let x = Vector::new(std::array::from_fn(|i| {
+                        (0..3).map(|k| x[(i, k)] * v[k]).sum::<f64>()
+                    }));
+                    let by_coordinates = s
+                        .wyckoff_position_with(x, Tolerance::new(t).unwrap())
+                        .unwrap();
+                    differs += usize::from(by_coordinates.letter() != position.letter());
+                }
+            }
+        }
+    }
+    assert!(differs > 100, "the two distances differ: {differs}");
+}
+
+#[test]
+fn the_zero_vector_and_numbers_that_are_not_finite_have_no_position() {
+    let s = CrystalClass::Mmm.standard_setting();
+    let operation = "Setting::cartesian_wyckoff_position";
+    assert_eq!(
+        s.cartesian_wyckoff_position(Vector::new([0.0; 3])),
+        Err(Error::ZeroVector { operation })
+    );
+    assert_eq!(
+        s.cartesian_wyckoff_position(Vector::new([0.0, f64::NAN, 1.0])),
+        Err(Error::NotFinite { operation })
+    );
 }

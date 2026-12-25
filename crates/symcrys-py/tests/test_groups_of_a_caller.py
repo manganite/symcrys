@@ -58,6 +58,7 @@ from symcrys.frieze_groups import FriezeGroup
 from symcrys.lattices import AxialSystem, UniqueAxis
 from symcrys.line_groups import LineGroup
 from symcrys.line_point_groups import LinePointGroup
+from symcrys.magnetic_point_groups import MagneticPointGroup
 from symcrys.plane_groups import PlaneGroup
 from symcrys.plane_point_groups import PlanePointGroup
 
@@ -231,6 +232,32 @@ def test_the_cartesian_generators_are_the_printed_selected_generators() -> None:
     assert checked == 40
     with pytest.raises(TypeError, match="Setting.cartesian_generators: symcrys answers it"):
         PlaneGroup.P2.standard_setting().cartesian_generators()  # type: ignore[misc]
+
+
+def test_the_wyckoff_position_of_a_cartesian_direction_is_that_of_its_site_symmetry() -> None:
+    # Poles at 0 to 2 times the tolerance from the elements of the holohedries: the position has the
+    # multiplicity and the number of operations that the Cartesian group finds.
+    tolerance = 1e-4
+    for symbol in ["m-3m", "6/mmm", "4/mmm", "mmm", "2/m", "-1", "3m", "-43m"]:
+        setting = CrystalClass(symbol).standard_setting()
+        group = setting.cartesian_group()
+        for uvw in [(0, 0, 1), (1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 2, 0), (1, 1, 2), (1, 2, 3)]:
+            for factor in [0.0, 0.8, 1.3, 2.0]:
+                v = setting.lattice_basis().direction(Uvw(*uvw))
+                pole = v + factor * tolerance * np.array([0.123, -0.456, 0.789])
+                site = group.site_symmetry(pole, tolerance=tolerance)
+                position = setting.cartesian_wyckoff_position(pole, tolerance=tolerance)
+                assert position.multiplicity() == site.multiplicity
+                assert len(position.site_symmetry_operations()) == len(site.operations)
+    magnetic = MagneticPointGroup("4/mm'm'").standard_setting()
+    assert magnetic.cartesian_wyckoff_position([0, 0, 1]).site_symmetry_symbol() == "4m'm'"
+    cubic = CrystalClass("m-3m").standard_setting()
+    with pytest.raises(symcrys.ZeroVectorError, match=r"^Setting\.cartesian_wyckoff_position: "):
+        cubic.cartesian_wyckoff_position([0, 0, 0])
+    with pytest.raises(symcrys.InvalidToleranceError):
+        cubic.cartesian_wyckoff_position([0, 0, 1], tolerance=1.0)
+    with pytest.raises(ValueError, match=r"^Setting\.cartesian_wyckoff_position: direction "):
+        cubic.cartesian_wyckoff_position([0, 1])
 
 
 def test_the_cartesian_group_of_a_setting_has_the_printed_site_symmetries_of_the_faces() -> None:

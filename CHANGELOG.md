@@ -6,6 +6,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Setting::cartesian_wyckoff_position` and `Setting::cartesian_wyckoff_position_with`
+  (`cartesianWyckoffPosition` in npm, with an optional tolerance in both packages): the Wyckoff
+  position of a direction in Cartesian coordinates, decided by the same distance as its site symmetry
+  under the Cartesian group of the setting, so that the two always agree.
+
 ### Changed
 
 - npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,

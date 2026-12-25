@@ -447,6 +447,14 @@ in floating point</a>).
 The positions of `321` are `6c` `1`, `3b` `.2.` on the twofold axes, `2a` `3..` on the threefold
 axis, and `1o` `32.`. The point 1/2, 0, 0 lies on the twofold axis along [100], in the position `b`.
 
+A direction in [Cartesian coordinates](operations.md#the-cartesian-frame-of-a-setting), such as the
+pole of a face in a stereogram or the normal of a surface, has the position of the points on it. It is
+decided by the distance of its unit vector from an axis or a mirror plane, as its [site
+symmetry](own-groups.md#cartesian-directions) is, so that the two always agree; a point is decided by
+the difference of its coordinates in the basis, and near the tolerance its answer can be another. In
+the example a direction 0.1° from the threefold axis, a distance of 0.0017, is general within 10⁻⁵, and
+within 0.01 on the axis.
+
 ```{example} point_group_positions
 ```
 
@@ -460,6 +468,8 @@ axis, and `1o` `32.`. The point 1/2, 0, 0 lies on the twofold axis along [100], 
 `multiplicity()`, `site_symmetry_symbol()`, `coordinates()`, each a `Coordinates<N>` written by
 `Display`, and `site_symmetry_operations()`. A point is a `Vector<Rational, N>`, exact, or a
 `Vector<f64, N>`; `wyckoff_position(point)`, `site_symmetry(point)` and `orbit(point)` take it.
+`cartesian_wyckoff_position(direction)` takes a Cartesian direction, and
+`cartesian_wyckoff_position_with(direction, tolerance)` a `Tolerance<Directions>` as well.
 ````
 
 ````{tab-item} Python
@@ -470,6 +480,7 @@ axis, and `1o` `32.`. The point 1/2, 0, 0 lies on the twofold axis along [100], 
 {py:class}`~symcrys.Coordinates` written by `str()`, and `site_symmetry_operations()`. A point is
 a sequence of `int` or `Fraction`, exact, or of `float`; `wyckoff_position(point)`,
 `site_symmetry(point)` and `orbit(point)` take it, and give points as NumPy arrays.
+`cartesian_wyckoff_position(direction)` takes a Cartesian direction, with the keyword `tolerance`.
 ````
 
 ````{tab-item} TypeScript
@@ -479,6 +490,7 @@ a sequence of `int` or `Fraction`, exact, or of `float`; `wyckoff_position(point
 `multiplicity()`, `siteSymmetrySymbol()`, `coordinates()`, each a `Coordinates` written by
 `toString()`, and `siteSymmetryOperations()`. A point is an array of `Rational`, exact, or of
 `number`; `wyckoffPosition(point)`, `siteSymmetry(point)` and `orbit(point)` take it.
+`cartesianWyckoffPosition(direction)` takes a Cartesian direction, with the option `{ tolerance }`.
 ````
 `````
 
