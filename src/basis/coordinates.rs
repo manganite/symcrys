@@ -24,7 +24,8 @@ const SUBSTITUTION: &str = "point of coordinates";
 /// the constants in c. In the plane the parameters are x and y, on a line x.
 ///
 /// `N` is 1, 2 or 3. The fields are public, so that coordinates of another dimension can be built,
-/// but reading, writing and [`from_linear`](Self::from_linear) refuse them at compile time:
+/// but reading, writing, [`from_linear`](Self::from_linear) and [`substitute`](Self::substitute)
+/// refuse them at compile time:
 ///
 /// ```compile_fail,E0080
 /// use symcrys::Coordinates;
@@ -93,8 +94,8 @@ impl<const N: usize> Coordinates<N> {
     ///
     /// # Errors
     ///
-    /// [`Error::Overflow`] where an exact coordinate of the point does not fit. For values in
-    /// floating point, [`Error::NotFinite`] for a value that is not finite; [`Error::OutOfRange`]
+    /// [`Error::Overflow`] where an exact coordinate of the point does not fit, or for a coefficient
+    /// `i64::MIN` of a parameter. For values in floating point, [`Error::NotFinite`] for a value that is not finite; [`Error::OutOfRange`]
     /// where a coordinate exceeds the range of `f64`, or is not zero and would round to zero.
     pub fn substitute<T: Real>(&self, values: Vector<T, N>) -> Result<Vector<T, N>> {
         crate::error::named("Coordinates::substitute", || {
@@ -200,6 +201,11 @@ mod tests {
         let least = Coordinates::from_linear(Matrix::new([[i64::MIN]]));
         assert!(matches!(
             least.substitute(Vector::new([Rational::ONE])),
+            Err(Error::Overflow { .. })
+        ));
+        // The coefficient itself is refused, whatever the value.
+        assert!(matches!(
+            least.substitute(Vector::new([0.0])),
             Err(Error::Overflow { .. })
         ));
     }

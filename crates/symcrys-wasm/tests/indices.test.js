@@ -262,10 +262,11 @@ test('the point of coordinates is exact for rationals and in floating point for 
   throwsKind(() => c.substitute([Number.MAX_VALUE, Infinity]), 'NotFinite', { operation });
   throwsKind(() => Coordinates.parse('2x').substitute([Number.MAX_VALUE]), 'OutOfRange', { operation });
   throwsError(() => c.substitute([0.5]), RangeError,
-    'Coordinates.substitute: there is 1 entry in the values, and the dimension is 2: pass 2 entries');
+    'Coordinates.substitute: there is 1 entry in the vector of values, and the dimension is 2: pass 2 entries');
   throwsError(() => c.substitute('x'), TypeError,
     'Coordinates.substitute: the values must be an array of numbers or Rationals, not string');
-  throwsError(() => c.substitute([Rational.ZERO, 0]), TypeError);
+  throwsError(() => c.substitute([Rational.ZERO, 0]), TypeError,
+    'Coordinates.substitute: the vector of values is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both');
 });
 
 test('the coordinates are those that ITA prints', () => {

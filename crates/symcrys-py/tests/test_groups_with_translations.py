@@ -661,7 +661,8 @@ def test_the_point_of_printed_coordinates_is_their_value_for_the_values_of_the_p
     assert count > 100
     line = Coordinates.parse("x,x+1/2")
     assert line.substitute([0, 0.5]).dtype == np.float64
-    with pytest.raises(ValueError, match=r"^Coordinates\.substitute: values "):
+    with pytest.raises(ValueError, match="^Coordinates.substitute: values has 3 entries, where the "
+                                         "space of the coordinates is of dimension 2"):
         line.substitute([1, 2, 3])
     with pytest.raises(symcrys.NotFiniteError, match=r"^Coordinates\.substitute: "):
         line.substitute([0.5, float("nan")])

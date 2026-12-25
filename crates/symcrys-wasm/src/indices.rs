@@ -1273,7 +1273,7 @@ fn coordinates_substituted<const N: usize>(
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
     let this = this.coordinates::<N>(operation)?;
-    let point: Image<N> = match values.fixed::<N>("the values", operation)? {
+    let point: Image<N> = match values.fixed::<N>("the vector of values", operation)? {
         Fixed::Exact(x) => this.substitute(x).map(Image::from),
         Fixed::Float(x) => this.substitute(x).map(Image::from),
         Fixed::Indices(_) => return Err(Coefficients::point_as_indices(operation)),
@@ -1296,7 +1296,7 @@ pub fn coordinates_substitute(
 ) -> Result<Vec<f64>, JsValue> {
     const OPERATION: &str = "Coordinates.substitute";
     let this = GivenCoordinates::read(coordinates, OPERATION)?;
-    let values = Coefficients::read(kind, values, "the values", OPERATION)?;
+    let values = Coefficients::read(kind, values, "the vector of values", OPERATION)?;
     Ok(by_dimension!(
         this.linear.len(),
         "the linear part",
