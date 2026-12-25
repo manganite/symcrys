@@ -179,6 +179,10 @@ impl<K: PointGroupKey> Setting<K> {
     /// # Errors
     ///
     /// As [`cartesian_wyckoff_position_with`](Self::cartesian_wyckoff_position_with).
+    ///
+    /// # Panics
+    ///
+    /// Where a site symmetry is that of no position, a fault of the crate.
     pub fn cartesian_wyckoff_position<const N: usize, T: TimeReversal>(
         self,
         direction: Vector<f64, N>,
@@ -204,8 +208,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// basis, compares each coordinate instead, so that near the tolerance its answer can be another
     /// for the same direction.
     ///
-    /// The position of the origin is that of no direction. Settings of point groups have the
-    /// method.
+    /// The position `o`, the origin where it is a position of its own, is that of no direction.
+    /// Settings of point groups have the method.
     ///
     /// ```
     /// use symcrys::{Tolerance, Vector};
@@ -224,6 +228,10 @@ impl<K: PointGroupKey> Setting<K> {
     ///
     /// [`Error::ZeroVector`](crate::Error::ZeroVector) for the zero vector;
     /// [`Error::NotFinite`](crate::Error::NotFinite) for a component that is not finite.
+    ///
+    /// # Panics
+    ///
+    /// Where a site symmetry is that of no position, a fault of the crate.
     pub fn cartesian_wyckoff_position_with<const N: usize, T: TimeReversal>(
         self,
         direction: Vector<f64, N>,

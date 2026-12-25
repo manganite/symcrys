@@ -486,7 +486,7 @@ where
         setting: Setting<K>,
         operations: &[usize],
     ) -> Result<&'static <Self as Listed<K>>::Position> {
-        // The points of a direction from the origin have its site symmetry, but the origin.
+        // Every point of the direction but the origin has its site symmetry.
         let translations = vec![Vector::zero(); operations.len()];
         let position = position(Self::of(setting), operations, &translations)?;
         Ok(&<Self as PointsOf<K, N>>::wyckoff_positions(setting)[position])

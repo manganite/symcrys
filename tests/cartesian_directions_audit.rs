@@ -12,7 +12,8 @@ use symcrys::line_point_groups::LinePointGroup;
 use symcrys::magnetic_point_groups::MagneticPointGroup;
 use symcrys::plane_point_groups::PlanePointGroup;
 use symcrys::{
-    CartesianGroup, CatalogueKey, Directions, Error, Matrix, Rational, Tolerance, Uvw, Vector,
+    CartesianGroup, CatalogueKey, Directions, Error, Matrix, PointOp, Rational, TimeReversal,
+    Tolerance, Uvw, Vector,
 };
 
 fn directions() -> Vec<[i64; 3]> {
@@ -293,8 +294,7 @@ fn moved<const N: usize>(basis: &Matrix<f64, N>, indices: [i64; N], delta: f64) 
 }
 
 /// The Wyckoff position of a Cartesian direction is that of the exact points on it, on the
-/// direction and moved by a tenth of the tolerance: every setting of a family, compared by
-/// `letter`.
+/// direction and moved by a tenth of the tolerance: every setting of a family.
 macro_rules! positions_of_directions {
     ($keys:expr, $directions:expr, $compared:ident) => {
         for &key in $keys {
@@ -336,46 +336,71 @@ fn the_wyckoff_position_of_a_cartesian_direction_is_that_of_the_points_on_it() {
     assert!(compared > 100_000, "{compared}");
 }
 
-#[test]
-fn the_wyckoff_position_agrees_with_the_site_symmetry_at_every_distance_from_an_element() {
-    // Directions at 0.5 to 2 times the tolerance from a mirror plane or an axis, where the distance
-    // of the unit vector and that of the coordinates decide differently: the operations of the site
-    // symmetry are as many as those of the position, whose multiplicity is that of the orbit.
-    let t = 1e-4;
-    let tolerance = Tolerance::<Directions>::new(t).unwrap();
-    let mut differs = 0;
-    for &c in CrystalClass::ALL {
-        for s in c.settings() {
-            let b = *s.lattice_basis().basis();
-            for uvw in directions() {
-                for factor in [0.5, 0.8, 0.95, 1.05, 1.2, 1.5, 2.0] {
-                    let v = moved(&b, uvw, factor * t);
-                    let site = s
-                        .cartesian_group()
-                        .site_symmetry_with(v, tolerance)
-                        .unwrap();
-                    let position = s.cartesian_wyckoff_position_with(v, tolerance).unwrap();
-                    let what = format!("{c:?} {uvw:?} {factor}");
-                    assert_eq!(position.multiplicity(), site.multiplicity, "{what}");
-                    assert_eq!(
-                        position.site_symmetry_operations().len(),
-                        site.operations.len(),
-                        "{what}"
-                    );
-                    // The point at the end of the unit vector, compared by its coordinates.
-                    let x = s.lattice_basis().reciprocal().unwrap().transpose();
-                    let x = Vector::new(std::array::from_fn(|i| {
-                        (0..3).map(|k| x[(i, k)] * v[k]).sum::<f64>()
-                    }));
-                    let by_coordinates = s
-                        .wyckoff_position_with(x, Tolerance::new(t).unwrap())
-                        .unwrap();
-                    differs += usize::from(by_coordinates.letter() != position.letter());
+/// Whether a group of `operations` holds an element that carries the subgroup of the indices `a`
+/// into that of the indices `b` by conjugation.
+fn conjugate<T: TimeReversal>(operations: &[PointOp<3, T>], a: &[usize], b: &[usize]) -> bool {
+    let subgroup = |indices: &[usize]| -> Vec<PointOp<3, T>> {
+        indices.iter().map(|&i| operations[i]).collect()
+    };
+    let (a, b) = (subgroup(a), subgroup(b));
+    a.len() == b.len()
+        && operations.iter().any(|g| {
+            let back = g.inverse().unwrap();
+            a.iter()
+                .all(|s| b.contains(&g.compose(s).unwrap().compose(&back).unwrap()))
+        })
+}
+
+/// The Wyckoff position of a Cartesian direction near an element belongs to the site symmetry
+/// found there: the same multiplicity, and groups that an operation carries into each other. Counts
+/// in `$differs` the directions that a comparison of coordinates puts elsewhere.
+macro_rules! agrees_with_the_site_symmetry {
+    ($keys:expr, $differs:ident) => {
+        let t = 1e-4;
+        let tolerance = Tolerance::<Directions>::new(t).unwrap();
+        for &key in $keys {
+            for s in key.settings() {
+                let b = *s.lattice_basis().basis();
+                let to_coordinates = s.lattice_basis().reciprocal().unwrap().transpose();
+                for uvw in directions() {
+                    for factor in [0.5, 0.8, 0.95, 1.05, 1.2, 1.5, 2.0] {
+                        let v = moved(&b, uvw, factor * t);
+                        let site = s
+                            .cartesian_group()
+                            .site_symmetry_with(v, tolerance)
+                            .unwrap();
+                        let position = s.cartesian_wyckoff_position_with(v, tolerance).unwrap();
+                        let what = format!("{key:?} {uvw:?} {factor}");
+                        assert_eq!(position.multiplicity(), site.multiplicity, "{what}");
+                        let of_position = position.site_symmetry_operations();
+                        assert!(
+                            conjugate(s.operations(), &site.operations, of_position),
+                            "{what}"
+                        );
+                        // The point at the end of the unit vector, compared by its coordinates.
+                        let x = Vector::new(std::array::from_fn(|i| {
+                            (0..3).map(|k| to_coordinates[(i, k)] * v[k]).sum::<f64>()
+                        }));
+                        let by_coordinates = s
+                            .wyckoff_position_with(x, Tolerance::new(t).unwrap())
+                            .unwrap();
+                        $differs += usize::from(by_coordinates.letter() != position.letter());
+                    }
                 }
             }
         }
-    }
+    };
+}
+
+#[test]
+fn the_wyckoff_position_agrees_with_the_site_symmetry_at_every_distance_from_an_element() {
+    // Directions at 0.5 to 2 times the tolerance from a mirror plane or an axis, where the distance
+    // of the unit vector and that of the coordinates decide differently.
+    let mut differs = 0;
+    agrees_with_the_site_symmetry!(CrystalClass::ALL, differs);
     assert!(differs > 100, "the two distances differ: {differs}");
+    agrees_with_the_site_symmetry!(MagneticPointGroup::ALL, differs);
+    assert!(differs > 500, "the two distances differ: {differs}");
 }
 
 #[test]

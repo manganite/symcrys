@@ -883,8 +883,8 @@ Bravais group of its lattice in this measure.
   direction within the tolerance of several elements gets one answer, the greatest site symmetry
   the tolerance admits.
 - **Its Wyckoff position** under a setting is that whose orbit holds the fixed set of this site
-  symmetry, the position of the points on the direction set onto its element; the position of the
-  origin is that of no direction. It follows from the site symmetry, not from the coordinates of a
+  symmetry, the position of the points on the direction set onto its element. The position `o`, the
+  origin where it is a position of its own, is that of no direction. It follows from the site symmetry, not from the coordinates of a
   point of the direction, whose distance is another ("Points in floating point").
 
 ## Crystal forms

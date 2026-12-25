@@ -1993,8 +1993,8 @@ impl Setting {
     /// Returns
     /// -------
     /// WyckoffPosition or MagneticWyckoffPosition
-    ///     The position, of the second type for a magnetic point group. The position of the origin
-    ///     is that of no direction.
+    ///     The position, of the second type for a magnetic point group. The position ``o``, the
+    ///     origin where it is a position of its own, is that of no direction.
     ///
     /// Raises
     /// ------

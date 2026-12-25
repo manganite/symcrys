@@ -235,7 +235,7 @@ def test_the_cartesian_generators_are_the_printed_selected_generators() -> None:
 
 
 def test_the_wyckoff_position_of_a_cartesian_direction_is_that_of_its_site_symmetry() -> None:
-    # Poles at 0 to 2 times the tolerance from the elements of the holohedries: the position has the
+    # Poles at 0 to 2 times the tolerance from the elements of some classes: the position has the
     # multiplicity and the number of operations that the Cartesian group finds.
     tolerance = 1e-4
     for symbol in ["m-3m", "6/mmm", "4/mmm", "mmm", "2/m", "-1", "3m", "-43m"]:

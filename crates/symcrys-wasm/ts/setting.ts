@@ -516,7 +516,8 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * it, so that the two always agree. The `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given, is the
    * distance of the unit vector from the element. {@link Setting.wyckoffPosition}, of a point by its
    * coordinates in the basis, compares each coordinate instead, so that near the tolerance its answer
-   * can be another for the same direction. The position of the origin is that of no direction.
+   * can be another for the same direction. The position `o`, the origin where it is a position of its
+   * own, is that of no direction.
    *
    * @throws The errors of {@link CartesianGroup.siteSymmetry} for the direction and the tolerance; a
    * `TypeError` for a setting of a group with translations.
