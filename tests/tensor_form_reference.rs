@@ -27,8 +27,8 @@ use common::markdown::{Document, Table};
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::lattices::{AxialSystem, UniqueAxis};
 use symcrys::{
-    CatalogueKey, IntrinsicSymmetry, OrthogonalMatrix, Setting, Tensor, TensorKind, TensorProperty,
-    TensorRank, TensorSpec, Voigt, VoigtFactor,
+    CatalogueKey, IntrinsicSymmetry, OrthogonalMatrix, Setting, Tensor, TensorForm, TensorKind,
+    TensorProperty, TensorRank, TensorSpec, Voigt, VoigtFactor,
 };
 
 /// The largest difference of two entries taken as equal, and the smallest entry taken as non-zero.
@@ -123,6 +123,39 @@ fn scheme_of(cells: &[(String, Vec<f64>)]) -> Scheme {
         partition: sorted_partition(classes.into_iter().map(|(c, _)| c).collect()),
         factors,
     }
+}
+
+/// The scheme of the component classes of a form: `cell` names the cell of a component, with its
+/// factor in the cell, `None` for a component that the scheme does not draw. The cells of a class
+/// that is a sum of others are given apart, with the coefficients of the sum by the cells of the
+/// first components of its terms.
+fn scheme_of_classes(
+    form: &TensorForm,
+    cell: impl Fn(&[u8]) -> Option<(String, f64)>,
+) -> (Scheme, BTreeMap<String, BTreeMap<String, f64>>) {
+    let mut links = Vec::new();
+    let mut sums = BTreeMap::new();
+    for class in form.component_classes() {
+        let cells: BTreeMap<String, f64> = class
+            .components()
+            .iter()
+            .zip(class.factors())
+            .filter_map(|(c, factor)| cell(c).map(|(name, of_cell)| (name, factor * of_cell)))
+            .collect();
+        if class.is_independent() {
+            links.push(cells.into_iter().collect());
+            continue;
+        }
+        for (name, factor) in cells {
+            let terms = class.terms().iter().map(|&(of, coefficient)| {
+                let first = &form.component_classes()[of].components()[0];
+                let (first, of_cell) = cell(first).expect("a first component is drawn");
+                (first, factor * coefficient / of_cell)
+            });
+            sums.insert(name, terms.collect());
+        }
+    }
+    (printed_scheme(&links), sums)
 }
 
 /// The printed scheme of link groups: each group a class, each mark with its factor relative to
@@ -299,6 +332,12 @@ fn axial_tensors_of_rank_2_have_the_printed_forms() {
                 })
                 .collect();
             assert_scheme(&scheme_of(&cells), &want, &what);
+            let (scheme, sums) = scheme_of_classes(s.tensor_form(spec), |c| {
+                let drawn = !p.symmetric || c[0] <= c[1];
+                drawn.then(|| (name(c[0].into(), c[1].into()), 1.0))
+            });
+            assert_scheme(&scheme, &want, &what);
+            assert!(sums.is_empty(), "{what}: {sums:?}");
             checked += 1;
         }
     }
@@ -438,6 +477,13 @@ fn name(a: usize, b: usize) -> String {
     format!("{}{}", a + 1, b + 1)
 }
 
+/// The index, 0 to 5, of a pair of indices in Voigt's notation.
+fn pair(i: u8, j: u8) -> usize {
+    let (i, j) = (usize::from(i), usize::from(j));
+    let is_it = |p: &[usize; 2]| *p == [i, j] || *p == [j, i];
+    PAIR.iter().position(is_it).unwrap()
+}
+
 /// The matrix elements from the components, with the factors of p. 27.
 fn matrix_rows(basis: &[Vec<f64>], tensor: Tensor4) -> Rows {
     let mut out = Rows::new();
@@ -516,6 +562,32 @@ fn check_diagram(d: &Diagram, tensor: Tensor4, rows: &Rows, basis_len: usize, wh
         .map(|(cell, row)| (cell.clone(), row.clone()))
         .collect();
     assert_scheme(&scheme_of(&cells), &printed_scheme(&d.links), what);
+}
+
+/// Compares the component classes of a form with a diagram for one of its tensors: the classes that
+/// are independent with its links, those that are sums with its marks ⊗, k·(t11 − t12).
+fn check_classes_of_diagram(
+    d: &Diagram,
+    tensor: Tensor4,
+    setting: Setting<CrystalClass>,
+    spec: TensorSpec,
+    what: &str,
+) {
+    let upper_only = d.tensors.iter().any(|t| t.exchangeable());
+    let (scheme, sums) = scheme_of_classes(setting.tensor_form(spec), |c| {
+        let (a, b) = (pair(c[0], c[1]), pair(c[2], c[3]));
+        let drawn = !upper_only || a <= b;
+        drawn.then(|| (name(a, b), tensor.matrix_factor(a + 1, b + 1)))
+    });
+    assert_scheme(&scheme, &printed_scheme(&d.links), what);
+    let k = tensor.cross_factor();
+    let cross = BTreeMap::from([("11".to_string(), k), ("12".to_string(), -k)]);
+    let want = d
+        .cross
+        .iter()
+        .map(|cell| (cell.clone(), cross.clone()))
+        .collect();
+    assert_eq!(sums, want, "{what}: ⊗");
 }
 
 fn rank_4_spec(intrinsic: IntrinsicSymmetry) -> TensorSpec {
@@ -637,6 +709,7 @@ fn fourth_rank_tensors_have_the_printed_forms() {
                     basis.len(),
                     &format!("{what}, to_voigt"),
                 );
+                check_classes_of_diagram(d, tensor, class.standard_setting(), spec, &what);
                 checked += 1;
             }
         }
@@ -961,6 +1034,11 @@ fn the_nonlinear_optical_tensor_has_the_printed_forms() {
                 })
                 .collect();
             assert_scheme(&scheme_of(&cells), &want, &what);
+            let (scheme, sums) = scheme_of_classes(s.tensor_form(spec), |c| {
+                Some((name(c[0].into(), pair(c[1], c[2])), 1.0))
+            });
+            assert_scheme(&scheme, &want, &what);
+            assert!(sums.is_empty(), "{what}: {sums:?}");
             checked += 1;
         }
     }

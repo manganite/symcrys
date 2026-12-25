@@ -1252,6 +1252,23 @@ for any of them"): the families have none, and their lattice letter is `p`.
   components of a form by other criteria, sometimes others for the same space (Λ₂₂ where the rule
   gives xxy); the space, the number of parameters and every relation between components are the
   same. A form is Cartesian, so it depends on the setting.
+- **Classes of components** of a form: components are in one class where they are proportional in
+  every allowed tensor, each with its factor against the first of the class; a component in no class
+  vanishes. A class begins with each parameter and is independent; every other is a sum of
+  independent classes, with two terms or more. So ITC Vol. D § 1.1.4.10.6 (pp. 27–29) draws its
+  forms: linked marks are a class, the mark ⊗ is a sum. Which class of a sum is the dependent one
+  follows from the choice of the parameters, the crate's: xyyx = xxxx − xxyy − xyxy, where Birss,
+  _Symmetry and Magnetism_ (1966), Table 4f, writes the sum as xxxx. In a totally symmetric tensor
+  the three are equal, so that xxyy = xxxx/3, one class. The basis gives every component as a sum of
+  the parameters. The smallest terms, in a tensor of length 1, that add up to at most the threshold
+  of "Numbers" below, the one by which the parameters are chosen, are left out. A component vanishes
+  where it is, in a tensor of length 1, at most the threshold, or where no term is left; with one
+  term it is in the class of that parameter, with more it is in the class to which it is
+  proportional within the threshold, or determined by the sum. The threshold is that of the errors
+  of the operations of a caller's group, and at least about 10⁻⁸, by the residual of a group made
+  exact: a smaller difference of two components is in the basis and not in the classes, and near the
+  threshold two proportional components, equal ones too, can lie in two classes, where one is within
+  the threshold of a class and the other is not, or each is nearer to another.
 - **Numbers.** A form has as many parameters as the invariant tensors have dimensions, d, the trace
   of the projection P onto them, rounded. The components are taken in their order; a component is
   a pivot where its remainder after the pivots before it lies above one threshold. The remainder

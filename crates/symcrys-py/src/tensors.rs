@@ -10,9 +10,9 @@ use std::borrow::Cow;
 use pyo3::basic::CompareOp;
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
-    Components, Magnetic, MagneticTensorSpec as CrateMagneticSpec, Matrix, NonMagnetic, Operations,
-    OrthogonalMatrix as CrateOrthogonal, Tensor as CrateTensor, TensorForm as CrateForm,
-    TensorSpec as CrateSpec, Tolerance, Voigt, VoigtFactor,
+    ComponentClass as CrateClass, Components, Magnetic, MagneticTensorSpec as CrateMagneticSpec,
+    Matrix, NonMagnetic, Operations, OrthogonalMatrix as CrateOrthogonal, Tensor as CrateTensor,
+    TensorForm as CrateForm, TensorSpec as CrateSpec, Tolerance, Voigt, VoigtFactor,
 };
 
 use crate::boundary::{
@@ -631,6 +631,48 @@ impl TensorForm {
         rows_result(py, self.0.relations(), self.width())
     }
 
+    /// The components that do not vanish, in classes: those of a class are the same up to a factor
+    /// in every allowed tensor.
+    ///
+    /// This is what a scheme of the form shows, and a list of its relations: equal components in one
+    /// class, a component in no class zero, and a class that is not independent the sum of others.
+    ///
+    /// Returns
+    /// -------
+    /// list of ComponentClass
+    ///     The classes in the order of their first components. One class begins with each of the
+    ///     independent components (`TensorForm.parameters`).
+    ///
+    /// See Also
+    /// --------
+    /// TensorForm.relations : The same as one equation for each dependent component.
+    ///
+    /// Notes
+    /// -----
+    /// Under a caller's group components count as equal, or as zero, within the errors of the
+    /// matrices given, and at least within about 10⁻⁸ in a tensor of length 1, the root of the
+    /// sum of the squares of its components: the bound by which the independent components are told
+    /// from the others. A smaller difference is in `basis` and not in the classes.
+    ///
+    /// Examples
+    /// --------
+    /// The piezoelectric tensor of quartz has two classes, d_xxx = −d_xyy = −d_yxy = −d_yyx and
+    /// d_xyz = d_xzy = −d_yxz = −d_yzx:
+    ///
+    /// >>> from symcrys import TensorProperty
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> quartz = CrystalClass("32").standard_setting()
+    /// >>> form = quartz.tensor_form(TensorProperty.Piezoelectric.spec())
+    /// >>> for one in form.component_classes():
+    /// ...     names = ["".join("xyz"[i] for i in c) for c in one.components()]
+    /// ...     print(names, one.factors())
+    /// ['xxx', 'xyy', 'yxy', 'yyx'] [ 1. -1. -1. -1.]
+    /// ['xyz', 'xzy', 'yxz', 'yzx'] [ 1.  1. -1. -1.]
+    fn component_classes(&self) -> Vec<ComponentClass> {
+        let classes = self.0.component_classes().iter();
+        classes.map(|class| ComponentClass(class.clone())).collect()
+    }
+
     fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
         let equal = other.cast::<Self>().ok().map(|o| *self.0 == *o.get().0);
         equal_or_not(other.py(), equal, op)
@@ -654,6 +696,181 @@ impl TensorForm {
             self.basis(py)?.repr()?,
             self.parameters(),
             self.relations(py)?.repr()?
+        ))
+    }
+}
+
+/// The components of a tensor form that are the same up to a factor in every allowed tensor.
+///
+/// Given by `TensorForm.component_classes`. Under a setting the components of a class are equal, or
+/// equal and opposite, the factor being 1 or −1; only a totally symmetric tensor of rank 4 has the
+/// factor 1/3 as well, xxyy = xxxx/3. A class is independent, or a sum of independent classes
+/// determines it.
+///
+/// See Also
+/// --------
+/// TensorForm.parameters : The first components of the independent classes.
+///
+/// Notes
+/// -----
+/// Guide: <https://manganite.github.io/symcrys/tensors.html#the-scheme-of-a-form>.
+///
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#tensors>.
+///
+/// Examples
+/// --------
+/// The polarization of a crystal of the class ``6mm`` lies along z, one class of one component:
+///
+/// >>> from symcrys import TensorProperty
+/// >>> from symcrys.crystal_classes import CrystalClass
+/// >>> setting = CrystalClass("6mm").standard_setting()
+/// >>> form = setting.tensor_form(TensorProperty.Pyroelectric.spec())
+/// >>> [polarization] = form.component_classes()
+/// >>> polarization.components(), polarization.is_independent()
+/// ([[2]], True)
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen)]
+pub(crate) struct ComponentClass(CrateClass);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl ComponentClass {
+    /// The components of the class, each by its indices, 0, 1, 2 for x, y, z: ``[0, 1, 1]`` is
+    /// xyy.
+    ///
+    /// Returns
+    /// -------
+    /// list of list of int
+    ///     As many indices as the rank for each component, one component at least. An independent
+    ///     class begins with its independent component; the others follow in their order. Under a
+    ///     setting all are in their order.
+    ///
+    /// Examples
+    /// --------
+    /// The gyration tensor of a tetragonal crystal of the class ``422`` has g_xx = g_yy, and g_zz
+    /// of its own:
+    ///
+    /// >>> from symcrys import TensorProperty
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> setting = CrystalClass("422").standard_setting()
+    /// >>> form = setting.tensor_form(TensorProperty.Gyrotropic.spec())
+    /// >>> [one.components() for one in form.component_classes()]
+    /// [[[0, 0], [1, 1]], [[2, 2]]]
+    fn components(&self) -> Vec<Vec<usize>> {
+        let components = self.0.components().iter();
+        components
+            .map(|c| c.iter().copied().map(usize::from).collect())
+            .collect()
+    }
+
+    /// The factor of each component: its value over that of the first component.
+    ///
+    /// Returns
+    /// -------
+    /// ndarray of float
+    ///     One factor for each component, the first one 1. Under a setting a factor is 1 or −1, for a
+    ///     totally symmetric tensor of rank 4 also 1/3; under a caller's group it carries the
+    ///     rounding of the matrices.
+    ///
+    /// Examples
+    /// --------
+    /// The gyration tensor of the class ``-42m`` has g_yy = −g_xx, and no g_zz:
+    ///
+    /// >>> from symcrys import TensorProperty
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> setting = CrystalClass("-42m").standard_setting()
+    /// >>> form = setting.tensor_form(TensorProperty.Gyrotropic.spec())
+    /// >>> [one] = form.component_classes()
+    /// >>> one.components(), one.factors()
+    /// ([[0, 0], [1, 1]], array([ 1., -1.]))
+    fn factors<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        let factors = self.0.factors();
+        array(py, factors.iter().copied(), &[factors.len()])
+    }
+
+    /// Whether the class is independent: its first component is one of the independent components
+    /// of the form.
+    ///
+    /// Returns
+    /// -------
+    /// bool
+    ///     `False` for a class that a sum of others determines (`ComponentClass.terms`).
+    ///
+    /// Examples
+    /// --------
+    /// The elastic constants of a hexagonal crystal have six classes, one of which depends on others;
+    /// those of a cubic crystal have three, all independent:
+    ///
+    /// >>> from symcrys import IntrinsicSymmetry, TensorSpec
+    /// >>> from symcrys import TensorKind, TensorRank
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> pairs = IntrinsicSymmetry.SymmetricPairsExchangeable
+    /// >>> elastic = TensorSpec(TensorRank.Four, TensorKind.Polar, pairs)
+    /// >>> for name in ("6/mmm", "m-3m"):
+    /// ...     form = CrystalClass(name).standard_setting().tensor_form(elastic)
+    /// ...     classes = form.component_classes()
+    /// ...     print(name, [one.is_independent() for one in classes])
+    /// 6/mmm [True, True, True, False, True, True]
+    /// m-3m [True, True, True]
+    fn is_independent(&self) -> bool {
+        self.0.is_independent()
+    }
+
+    /// The sum that determines the class: the independent classes in it, by their indices in the
+    /// list, each with the coefficient of its first component.
+    ///
+    /// Returns
+    /// -------
+    /// list of tuple of (int, float)
+    ///     The first component of the class is the sum of the first components of these classes, each
+    ///     times its coefficient. The list is empty for an independent class, and has two entries or
+    ///     more for another.
+    ///
+    /// Examples
+    /// --------
+    /// The elastic constants of a hexagonal crystal have c₆₆ = (c₁₁ − c₁₂)/2, that is xyxy = xxxx/2 −
+    /// xxyy/2:
+    ///
+    /// >>> from symcrys import IntrinsicSymmetry, TensorSpec
+    /// >>> from symcrys import TensorKind, TensorRank
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> pairs = IntrinsicSymmetry.SymmetricPairsExchangeable
+    /// >>> elastic = TensorSpec(TensorRank.Four, TensorKind.Polar, pairs)
+    /// >>> form = CrystalClass("6/mmm").standard_setting().tensor_form(elastic)
+    /// >>> classes = form.component_classes()
+    /// >>> [dependent] = [one for one in classes if not one.is_independent()]
+    /// >>> dependent.components()[0], dependent.terms()
+    /// ([0, 1, 0, 1], [(0, 0.5), (1, -0.5)])
+    /// >>> classes[0].components()[0], classes[1].components()[0]
+    /// ([0, 0, 0, 0], [0, 0, 1, 1])
+    fn terms(&self) -> Vec<(usize, f64)> {
+        self.0.terms().to_vec()
+    }
+
+    fn __richcmp__(&self, other: &Bound<'_, PyAny>, op: CompareOp) -> PyResult<Py<PyAny>> {
+        let equal = other.cast::<Self>().ok().map(|o| self.0 == o.get().0);
+        equal_or_not(other.py(), equal, op)
+    }
+
+    /// The value itself, which is immutable, for `copy.copy`.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    /// The value itself, which is immutable, for `copy.deepcopy`.
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
+    /// The fields, as the crate holds them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "ComponentClass(components={:?}, factors={}, terms={:?})",
+            self.components(),
+            self.factors(py)?.repr()?,
+            self.terms()
         ))
     }
 }

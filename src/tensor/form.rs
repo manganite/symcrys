@@ -5,6 +5,7 @@
 
 use std::sync::OnceLock;
 
+use super::classes::{ComponentClass, Resolved, component_classes};
 use super::orbits::PlaceOrbits;
 use super::property::{MagneticTensorProperty, TensorProperty};
 use super::spec::{MagneticTensorSpec, TensorKind, TensorRank, TensorSpec};
@@ -39,6 +40,7 @@ pub struct TensorForm {
     basis: Box<[Box<[f64]>]>,
     parameters: Box<[Box<[u8]>]>,
     relations: Box<[Box<[f64]>]>,
+    component_classes: Box<[ComponentClass]>,
 }
 
 impl TensorForm {
@@ -81,6 +83,41 @@ impl TensorForm {
     #[must_use]
     pub fn relations(&self) -> &[Box<[f64]>] {
         &self.relations
+    }
+
+    /// The components that do not vanish, in classes: those of a class are the same up to a factor
+    /// in every allowed tensor, under a setting nearly always equal, or equal and opposite
+    /// ([`ComponentClass::factors`]).
+    ///
+    /// This is what a scheme of the form shows, and a list of its relations: equal components in
+    /// one class, a component in no class zero, and a class that is not independent the sum of
+    /// others ([`ComponentClass::terms`]). The classes are in the order of their first components,
+    /// and one begins with each of the [`parameters`](Self::parameters).
+    ///
+    /// Under a caller's group components count as equal, or as zero, within the errors of the
+    /// matrices given, and at least within about 10⁻⁸ in a tensor of length 1, the root of the sum
+    /// of the squares of its components: the bound by which the [`parameters`](Self::parameters) are
+    /// told from dependent components. A difference below it is in [`basis`](Self::basis) and not in
+    /// the classes.
+    ///
+    /// ```
+    /// use symcrys::crystal_classes::CrystalClass;
+    /// use symcrys::TensorProperty;
+    ///
+    /// let form = CrystalClass::_32.standard_setting().tensor_form(TensorProperty::Piezoelectric.spec());
+    /// let name = |i: &[u8]| i.iter().map(|&i| ["x", "y", "z"][usize::from(i)]).collect::<String>();
+    /// let classes = form.component_classes().iter().map(|class| {
+    ///     let signed = class.components().iter().zip(class.factors());
+    ///     signed.map(|(c, f)| format!("{f:+}·{}", name(c))).collect::<Vec<_>>().join(" ")
+    /// });
+    /// assert_eq!(
+    ///     classes.collect::<Vec<_>>(),
+    ///     ["+1·xxx -1·xyy -1·yxy -1·yyx", "+1·xyz +1·xzy -1·yxz -1·yzx"]
+    /// );
+    /// ```
+    #[must_use]
+    pub fn component_classes(&self) -> &[ComponentClass] {
+        &self.component_classes
     }
 }
 
@@ -195,6 +232,16 @@ fn snap(x: f64) -> f64 {
     }
 }
 
+/// The basis of a form as [`resolved_form`] computes it.
+pub(crate) struct ResolvedForm {
+    /// The rows of the basis, one per pivot.
+    pub(crate) rows: Vec<Vec<f64>>,
+    /// The pivots, by their flat indices, ascending.
+    pub(crate) pivots: Vec<usize>,
+    /// Each seed with its column `P·e_c` of the projection.
+    columns: Vec<(usize, Vec<f64>)>,
+}
+
 /// The basis of the form of a tensor of the specification in reduced row echelon form, before
 /// its entries are set to multiples of 1/[`FORM_DENOMINATOR`], with its pivots: the rows of the
 /// projection P onto the invariant tensors, reduced; P is symmetric, so that its columns are its
@@ -219,7 +266,7 @@ pub(crate) fn resolved_form<const N: usize>(
     ops: &[(Matrix<f64, N>, f64)],
     spec: TensorSpec,
     deviation: f64,
-) -> Result<(Vec<Vec<f64>>, Vec<usize>)> {
+) -> Result<ResolvedForm> {
     let (columns, trace) = projection(ops, spec);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let dimension = trace.round().max(0.0) as usize;
@@ -233,13 +280,17 @@ pub(crate) fn resolved_form<const N: usize>(
         });
     }
     let components: Vec<usize> = pivots.iter().map(|&i| columns[i].0).collect();
-    let rows = columns.into_iter().map(|(_, column)| column).collect();
+    let rows = columns.iter().map(|(_, column)| column.clone()).collect();
     let rows = reduce(rows, &components).map_err(|pivots| Error::FormUnresolved {
         operation: OPERATION,
         dimension,
         pivots,
     })?;
-    Ok((rows, components))
+    Ok(ResolvedForm {
+        rows,
+        pivots: components,
+        columns,
+    })
 }
 
 /// Each seed of the specification, the lowest component of its orbit under the intrinsic symmetry,
@@ -416,7 +467,11 @@ pub(crate) fn form_of<const N: usize>(
     deviation: f64,
     entries: Entries,
 ) -> Result<TensorForm> {
-    let (rows, pivots) = resolved_form(ops, spec, deviation)?;
+    let ResolvedForm {
+        rows,
+        pivots,
+        columns,
+    } = resolved_form(ops, spec, deviation)?;
     let d = digits::<N>(spec.rank().number());
     let dim = d.len();
     let basis: Vec<Vec<f64>> = match entries {
@@ -439,16 +494,29 @@ pub(crate) fn form_of<const N: usize>(
             row.into()
         })
         .collect();
+    let indices: Vec<Box<[u8]>> = d
+        .iter()
+        .map(|i| {
+            i.iter()
+                .map(|&x| u8::try_from(x).expect("an index is below the dimension"))
+                .collect()
+        })
+        .collect();
+    let resolved = Resolved {
+        basis: &basis,
+        pivots: &pivots,
+        columns: &columns,
+        orbits: PlaceOrbits::of::<N>(spec),
+        threshold: form_pivot_threshold(deviation, spec.rank().number(), N),
+    };
+    let classes = component_classes(&resolved, &indices, |factor| match entries {
+        Entries::Exact => snap(factor),
+        Entries::Computed => factor,
+    });
     Ok(TensorForm {
         rank: spec.rank(),
-        parameters: pivots
-            .iter()
-            .map(|&p| {
-                d[p].iter()
-                    .map(|&x| u8::try_from(x).expect("an index is below the dimension"))
-                    .collect()
-            })
-            .collect(),
+        parameters: pivots.iter().map(|&p| indices[p].clone()).collect(),
+        component_classes: classes,
         basis: basis.into_iter().map(Into::into).collect(),
         relations: relations.into(),
     })

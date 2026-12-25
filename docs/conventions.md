@@ -209,7 +209,8 @@ and edges are computed from them.
   [above](#cartesian-axes-and-the-reciprocal-lattice), so that the form can differ from setting to
   setting, as between `321` and `312`.
 - **Independent components** are the first ones, in the order xx, xy, xz, yx, … , that do not follow
-  from those before them. Printed tables at times choose others for the same form.
+  from those before them. Printed tables at times choose others for the same form, and write a sum
+  of components the other way round.
 - **Voigt's notation** numbers the pairs 11, 22, 33, 23, 31, 12 from 1 to 6. The factors of 2 differ
   from quantity to quantity, and the caller passes them; for the piezomagnetic tensor symcrys gives
   the factor of the International Tables.
