@@ -741,15 +741,15 @@ fn a_frame_tilted_by_a_small_angle_has_the_space_of_the_setting_turned() {
     );
 }
 
-/// The length of the projection of a tensor onto those that a group and the intrinsic symmetry
+/// The projection of a tensor onto those that a group and the intrinsic symmetry
 /// allow, computed here from the operations and the permutations of the indices alone: the mean of
 /// the tensor over the permutations, then over the operations.
-fn projected_length<T: crate::op::TimeReversal>(
+fn projected<T: crate::op::TimeReversal>(
     ops: &[crate::cartesian::CartesianOp<3, T>],
     spec: TensorSpec,
     odd: bool,
     x: &[f64],
-) -> f64 {
+) -> Vec<f64> {
     let rank = spec.rank().number();
     let place = |r: usize| 3_usize.pow(u32::try_from(rank - 1 - r).unwrap());
     // Every product of the generating permutations, with its sign.
@@ -810,20 +810,22 @@ fn projected_length<T: crate::op::TimeReversal>(
             .zip(&turned)
             .for_each(|(y, t)| *y += sign * t / order);
     }
-    allowed.iter().map(|y| y * y).sum::<f64>().sqrt()
+    allowed
 }
 
-/// What the component classes of a form say, held against [`projected_length`]: the largest
+/// What the component classes of a form say, held against `project`, [`projected`]: the largest
 /// error over the relations x that they state, of two: |P·x|/|x|, relative to the length of the
 /// relation; and the error in a tensor of length 1 of the span of the basis, |Q·x| for the
 /// orthonormal rows Q of that span, without the rounding of the coefficients, 8·u·|x| for u = 2⁻⁵².
 fn largest_error_of_the_classes(
     form: &TensorForm,
-    length_of: impl Fn(&[f64]) -> f64,
+    project: impl Fn(&[f64]) -> Vec<f64>,
+    threshold: f64,
     what: &str,
 ) -> f64 {
     let count = 3_usize.pow(u32::try_from(form.rank().number()).unwrap());
     let unit = |c: usize| -> Vec<f64> { (0..count).map(|k| f64::from(u8::from(k == c))).collect() };
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(p, q)| p * q).sum::<f64>();
     // The rows of the basis orthonormal, by Gram–Schmidt in two passes, the shortest first, since
     // near a setting a row can be long and nearly parallel to another.
     let mut rows: Vec<Vec<f64>> = form.basis().iter().map(|row| row.to_vec()).collect();
@@ -832,17 +834,16 @@ fn largest_error_of_the_classes(
     let mut span: Vec<Vec<f64>> = Vec::new();
     for mut row in rows {
         for q in span.iter().chain(&span) {
-            let part: f64 = q.iter().zip(&row).map(|(a, b)| a * b).sum();
+            let part = dot(q, &row);
             row.iter_mut().zip(q).for_each(|(x, y)| *x -= part * y);
         }
         let length = norm(&row);
         span.push(row.iter().map(|x| x / length).collect());
     }
     let error = |x: &[f64]| {
-        let length = x.iter().map(|y| y * y).sum::<f64>().sqrt();
-        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(p, q)| p * q).sum::<f64>();
+        let length = norm(x);
         let in_the_basis = span.iter().map(|q| dot(q, x).powi(2)).sum::<f64>().sqrt();
-        (length_of(x) / length).max(in_the_basis - 8.0 * f64::EPSILON * length)
+        (norm(&project(x)) / length).max(in_the_basis - 8.0 * f64::EPSILON * length)
     };
     let classes = form.component_classes();
     let mut of_class: Vec<Option<usize>> = vec![None; count];
@@ -891,6 +892,39 @@ fn largest_error_of_the_classes(
             "{what}: {class:?}"
         );
     }
+    // The classes state every relation that holds, too: no listed component vanishes, no term of a
+    // sum could be left out, and no dependent class is a multiple of another class.
+    let above = |x: f64| x > 0.99 * threshold;
+    for component in classes.iter().flat_map(ComponentClass::components) {
+        let length = norm(&project(&unit(flat(component))));
+        assert!(above(length), "{what}: {component:?} vanishes");
+    }
+    let columns: Vec<Vec<f64>> = firsts.iter().map(|&c| project(&unit(c))).collect();
+    for (k, class) in classes
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !c.is_independent())
+    {
+        // The smallest term with those left out, the smaller ones of the basis, is above the bound.
+        let size = |of: usize, x: f64| x.abs() * norm(&columns[of]);
+        let sizes = class.terms().iter().map(|&(of, x)| size(of, x));
+        let smallest = sizes.fold(f64::INFINITY, f64::min);
+        let independent = (0..classes.len()).filter(|&o| classes[o].is_independent());
+        let in_the_basis = independent.zip(form.basis().iter());
+        let up_to_it: f64 = in_the_basis
+            .map(|(of, row)| size(of, row[firsts[k]]))
+            .filter(|&x| x <= smallest * (1.0 + 1e-6))
+            .sum();
+        assert!(above(up_to_it), "{what}: the smallest term of {class:?}");
+        // Of two dependent classes the later one is held against the earlier one.
+        let others = (0..classes.len()).filter(|&o| classes[o].is_independent() || o < k);
+        for other in others {
+            let (u, v) = (&columns[k], &columns[other]);
+            let f = dot(u, v) / dot(v, v);
+            let outside: Vec<f64> = u.iter().zip(v).map(|(x, y)| x - f * y).collect();
+            assert!(above(norm(&outside)), "{what}: {class:?} and class {other}");
+        }
+    }
     largest
 }
 
@@ -899,7 +933,7 @@ fn largest_error_of_the_classes(
 /// the threshold among them, and turned at will, with the matrices exact or rounded. Every relation
 /// that the classes state holds within 1.5 times the threshold θ of the form in a tensor
 /// of length 1, by a projection computed here; equal components by the intrinsic symmetry are in
-/// one class; a sum has two terms or more.
+/// one class; a sum has two terms or more; and no relation that holds is missing.
 #[test]
 fn the_component_classes_hold_within_the_threshold_in_tilted_and_turned_frames() {
     use crate::cartesian::{CartesianGroup, CartesianOp};
@@ -949,10 +983,10 @@ fn the_component_classes_hold_within_the_threshold_in_tilted_and_turned_frames()
                         refused += 1;
                         continue;
                     };
-                    let length =
-                        |x: &[f64]| projected_length(group.exact_operations(), spec, false, x);
+                    let project = |x: &[f64]| projected(group.exact_operations(), spec, false, x);
                     let threshold = form_pivot_threshold(deviation, spec.rank().number(), 3);
-                    let error = largest_error_of_the_classes(form, length, &what) / threshold;
+                    let error =
+                        largest_error_of_the_classes(form, project, threshold, &what) / threshold;
                     assert!(error < 1.5, "{what}: {error} times the threshold");
                     largest = largest.max(error);
                     checked += 1;

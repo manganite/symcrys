@@ -1261,13 +1261,14 @@ for any of them"): the families have none, and their lattice letter is `p`.
   _Symmetry and Magnetism_ (1966), Table 4f, writes the sum as xxxx. In a totally symmetric tensor
   the three are equal, so that xxyy = xxxx/3, one class. The basis gives every component as a sum of
   the parameters. The smallest terms, in a tensor of length 1, that add up to at most the threshold
-  of "Numbers" below, the one by which the parameters are chosen, are left out; without a term left
-  the component vanishes, with one it is in the class of that parameter, with more it is in the
-  class to which it is proportional within the threshold, or determined by the sum. The threshold is
-  that of the errors of the operations of a caller's group, and at least about 10⁻⁸, by the residual
-  of a group made exact: a smaller difference of two components is in the basis and not in the
-  classes, and where the threshold is large two equal components can lie in two classes that both
-  are near to them.
+  of "Numbers" below, the one by which the parameters are chosen, are left out. A component vanishes
+  where it is, in a tensor of length 1, at most the threshold, or where no term is left; with one
+  term it is in the class of that parameter, with more it is in the class to which it is
+  proportional within the threshold, or determined by the sum. The threshold is that of the errors
+  of the operations of a caller's group, and at least about 10⁻⁸, by the residual of a group made
+  exact: a smaller difference of two components is in the basis and not in the classes, and near the
+  threshold two proportional components, equal ones too, can lie in two classes, where one is within
+  the threshold of a class and the other is not, or each is nearer to another.
 - **Numbers.** A form has as many parameters as the invariant tensors have dimensions, d, the trace
   of the projection P onto them, rounded. The components are taken in their order; a component is
   a pivot where its remainder after the pivots before it lies above one threshold. The remainder

@@ -305,6 +305,10 @@ test('a component class reads back from JSON and refuses parts that do not fit',
   refused({ terms: [[0, Infinity]] });
   refused({ terms: [0] }, TypeError);
   refused({ terms: undefined }, TypeError);
+  // A class with terms begins with its lowest component.
+  const two = { components: [[1, 1], [2, 2]], factors: [1, 1], terms: [[0, 1], [1, 1]] };
+  assert.equal(ComponentClass.fromJSON(two).components().length, 2);
+  throwsError(() => ComponentClass.fromJSON({ ...two, components: [[2, 2], [1, 1]] }), RangeError, 'ComponentClass.fromJSON');
   const without = { ...json, componentClasses: undefined };
   throwsError(() => TensorForm.fromJSON(without), TypeError, 'TensorForm.fromJSON');
   for (const componentClasses of [
@@ -314,6 +318,12 @@ test('a component class reads back from JSON and refuses parts that do not fit',
     [json.componentClasses[1], json.componentClasses[0], ...json.componentClasses.slice(2)],
     // A term that names the dependent class.
     json.componentClasses.with(3, { ...one, terms: [[0, 0.5], [3, -0.5]] }),
+    // A component of the first class in the second one too.
+    json.componentClasses.with(1, {
+      ...json.componentClasses[1],
+      components: [...json.componentClasses[1].components, json.componentClasses[0].components.at(-1)],
+      factors: [...json.componentClasses[1].factors, 1],
+    }),
     // The dependent class as an independent one.
     json.componentClasses.with(3, { ...one, terms: [] }),
   ]) {

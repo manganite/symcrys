@@ -76,14 +76,14 @@ pub(super) struct Resolved<'a> {
 /// to, as the entries of the basis are.
 ///
 /// The components of one orbit under the intrinsic symmetry are equal or opposite exactly: the
-/// lowest one, the seed, stands for them. Each pivot begins a class. Every other seed c is, by the
-/// basis, a sum of the pivots p, `t_c` = Σ b·`t_p`, in which a term changes the component by at most
-/// |b|·|`P·e_p`| in a tensor of length 1. The terms that add up to at most the threshold θ, the
-/// smallest first, are left out: θ bounds the error of P
-/// ([`form_pivot_threshold`](crate::tolerances::form_pivot_threshold)), within which the pivots are
-/// chosen too. What is left decides:
+/// lowest one, the seed, stands for them. Each pivot begins a class. Another seed c with |`P·e_c`|
+/// ≤ θ vanishes, θ being the threshold. Every other seed is, by the basis, a sum of the pivots p,
+/// `t_c` = Σ b·`t_p`, in which a term changes the component by at most |b|·|`P·e_p`| in a tensor of
+/// length 1. The terms that add up to at most θ, the smallest first, are left out: θ bounds the
+/// error of P ([`form_pivot_threshold`](crate::tolerances::form_pivot_threshold)), within which the
+/// pivots are chosen too. What is left decides:
 ///
-/// - no term: the component vanishes;
+/// - no term: the component vanishes too;
 /// - one term: it is in the class of that pivot, with the coefficient as its factor;
 /// - more: it is in the class nearest to it where |`P·e_c` − f·`P·e_r`| ≤ θ for the first component r
 ///   of the class, f fitted by least squares, and else begins a class, which the terms determine.
@@ -104,7 +104,8 @@ pub(super) fn component_classes(
         .map(|(seed, column)| Class::of(*seed, column, Vec::new()))
         .collect();
     let lengths: Vec<f64> = classes.iter().map(|class| length(class.column)).collect();
-    for (c, column) in form.columns.iter().filter(|&&(seed, _)| !is_pivot(seed)) {
+    let others = form.columns.iter().filter(|&&(seed, _)| !is_pivot(seed));
+    for (c, column) in others.filter(|(_, column)| length(column) > form.threshold) {
         let terms = terms_of(*c, form, &lengths);
         match terms[..] {
             [] => {}

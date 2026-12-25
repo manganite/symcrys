@@ -914,10 +914,11 @@ export class ComponentClass {
    *
    * @throws TypeError where `json` is no object of these fields; a `RangeError` for fields that do
    * not fit each other: no component, components of different ranks or of one above 4, those
-   * after the first not in their order, one twice, an index that is not 0, 1 or 2, another number of factors than of
-   * components, a first factor that is not 1, a sum of one term, terms not in their order or one
-   * twice, or a number that is not finite; a
-   * {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1).
+   * after the first not in their order, or the first not the lowest of a class with terms, a
+   * component twice, an index that is not 0, 1 or 2, another number of factors than of components,
+   * a first factor that is not 1, a sum of one term, terms not in their order or one twice, or a
+   * number that is not finite; a {@link SymcrysError} of the kind `Overflow` for an index beyond
+   * ±(2⁵³ − 1).
    * @example
    * ```ts
    * import { ComponentClass } from 'symcrys';
@@ -964,6 +965,10 @@ export class ComponentClass {
       if (terms.length === 1) throw new RangeError(`${operation}: terms holds no entry, or two or more`);
       if (terms.some(([of], i) => i > 0 && of <= (terms[i - 1] as readonly [number, number])[0])) {
         throw new RangeError(`${operation}: terms must be ascending by their index, each index once`);
+      }
+      const [first, second] = components;
+      if (terms.length > 0 && first && second && flat(second) < flat(first)) {
+        throw new RangeError(`${operation}: components of a class with terms must be ascending from the first on`);
       }
       return given(ComponentClass, components, factors, terms);
     });
@@ -1160,9 +1165,10 @@ export class TensorForm {
    * @throws TypeError where `json` is no object of these fields; a `RangeError` for fields that do
    * not fit each other: rows of another length than 3ⁿ, an entry that is not finite, a parameter
    * that is no list of n indices from 0 to 2, another number of rows than of components, a class of
-   * components of another rank, a term that names no independent class, not one independent
-   * class for each parameter, or classes not in the order of their first components; a {@link SymcrysError} of the kind `Overflow` for an
-   * index beyond ±(2⁵³ − 1); the errors of {@link ComponentClass.fromJSON}.
+   * components of another rank, a term that names no independent class, not one independent class
+   * for each parameter, a component in two classes, or classes not in the order of their first
+   * components; a {@link SymcrysError} of the kind `Overflow` for an index beyond ±(2⁵³ − 1); the
+   * errors of {@link ComponentClass.fromJSON}.
    * @example
    * ```ts
    * import { CrystalClass, TensorForm, TensorProperty } from 'symcrys';
@@ -1222,6 +1228,10 @@ export class TensorForm {
       const flat = (c: readonly number[]): number => c.reduce((k, i) => 3 * k + i, 0);
       if (firsts.some((c, i) => i > 0 && flat(c) <= flat(firsts[i - 1] ?? []))) {
         throw new RangeError(`${operation}: componentClasses must be ascending by their first components`);
+      }
+      const all = classes.flatMap((c) => c.components().map(flat));
+      if (new Set(all).size !== all.length) {
+        throw new RangeError(`${operation}: componentClasses holds a component in two classes`);
       }
       return given(TensorForm, rank as TensorRank, basis, parameters, relations, classes);
     });
