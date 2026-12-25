@@ -169,6 +169,9 @@ def test_operations_at_the_edge_of_a_tolerance_are_not_closed_or_unresolved() ->
         cell.operations_in_bravais_group(operations, tolerance=1e-5)
     error = not_closed.value
     assert operations[error.left].compose(operations[error.right]) == operations[error.product]
+    assert math.isclose(error.deviation, 1 - 1.000006**-2, rel_tol=1e-9)
+    above = cell.operations_in_bravais_group(operations, tolerance=1.001 * error.deviation)
+    assert len(above) == 48
     # FormUnresolved: the identity turned by 0.2 rad about z, made exact within the tolerance 0.23
     # as the group 1, whose deviation of about 0.2 per entry lies above the remainders of the
     # components: the gyrotropic tensor, a symmetric tensor of rank 2 with its 6 dimensions under

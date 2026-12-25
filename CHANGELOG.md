@@ -6,6 +6,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Error::NotClosed` (`NotClosedError`, the kind `'NotClosed'`) has the field `deviation`: how much
+  the product that is missing distorts the cell. With a tolerance above it an application finds the
+  group of a nearly symmetric cell without trying.
+
 ### Changed
 
 - npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,

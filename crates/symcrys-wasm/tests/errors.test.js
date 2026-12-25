@@ -397,9 +397,11 @@ test('the kinds of error that only groups and tensors far from the crate give ar
   const cell = new LatticeBasis([[1, 0, 0], [0, 1.000003, 0], [0, 0, 1.000006]]);
   const open = caught(() => cell.operationsInBravaisGroup(ops, { tolerance: 1e-5 }));
   assert.equal(open.kind, 'NotClosed');
-  const { left, right, product: p } = open.data;
+  const { left, right, product: p, deviation } = open.data;
   assert.ok(ops[left].compose(ops[right]).equals(ops[p]));
-  assert.ok(open.message.includes('which distorts the cell beyond the tolerance while they do not'));
+  assert.ok(open.message.includes('which distorts the cell by 1.20e-5, beyond the tolerance, while they do not'));
+  assert.ok(Math.abs(deviation - (1 - 1.000006 ** -2)) < 1e-15);
+  assert.equal(cell.operationsInBravaisGroup(ops, { tolerance: 1.001 * deviation }).length, 48);
   // FormUnresolved: the identity turned by 0.2 rad about z, within the tolerance 0.23: the group 1
   // made exact, its deviation of about 0.2 per entry above the remainders of the components.
   const [c, s] = [Math.cos(0.2), Math.sin(0.2)];

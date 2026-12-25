@@ -183,7 +183,8 @@ impl<const N: usize> LatticeBasis<N> {
     /// # Errors
     ///
     /// [`Error::NotClosed`] where two operations of the list are symmetries within the tolerance,
-    /// but their product, also in the list, is not: with this tolerance the answer is no group.
+    /// but their product, also in the list, is not: with this tolerance the answer is no group. The
+    /// error says how much the product distorts the cell; a tolerance above that keeps it.
     // The Bravais group is Aut(L) = {W ∈ GL(ℤ) | WᵀGW = G} (ITA 2016 § 1.3.3.1, p. 29), decided
     // exactly for the numbers of the basis given. The Bravais group of the edges of a centred cell
     // may be larger than that of the centred lattice; a primitive and a body-centred cubic lattice
@@ -227,6 +228,7 @@ impl<const N: usize> LatticeBasis<N> {
                             left: a,
                             right: b,
                             product: c,
+                            deviation: metric.deviation(operations[c].linear_part()),
                         });
                     }
                 }
