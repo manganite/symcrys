@@ -13,7 +13,7 @@
 mod common;
 
 use common::markdown::Document;
-use symcrys::lattices::{CellParameters, PlaneCellParameters};
+use symcrys::lattices::{CellParameters, LatticeBasis, PlaneCellParameters};
 
 const REFERENCE: &str = "references/itc/vol-b-2008-1.1.5.2-cartesian-frame.md";
 
@@ -310,6 +310,31 @@ fn the_basis_of_a_cell_is_that_of_the_printed_construction_with_r_l_a_and_r_star
                 );
             }
         }
+    }
+}
+
+#[test]
+fn the_volume_of_a_cell_is_the_root_of_the_determinant_of_its_metric() {
+    // V² = det G (ITA 2016 § 1.3.2.3, p. 24), with G from the parameters; over abc the root of
+    // 1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ; and the volume of the reciprocal cell is 1/V
+    // (§ 1.3.2.5, p. 27).
+    for p in cells() {
+        let lattice = p.lattice_basis().unwrap();
+        let volume = lattice.volume().unwrap();
+        let close = |x: f64, y: f64| (x - y).abs() <= LIBRARY_RELATIVE * y;
+        assert!(close(volume, quantities(&p).volume), "{p:?}: {volume}");
+        let ratio = common::volume_ratio(p.alpha, p.beta, p.gamma);
+        assert!(close(volume / (p.a * p.b * p.c), ratio), "{p:?}: {volume}");
+        let reciprocal = LatticeBasis::new(lattice.reciprocal().unwrap()).unwrap();
+        assert!(close(reciprocal.volume().unwrap(), 1.0 / volume), "{p:?}");
+        // The plane: V = ab sin γ.
+        let plane = PlaneCellParameters {
+            a: p.a,
+            b: p.b,
+            gamma: p.gamma,
+        };
+        let area = plane.lattice_basis().unwrap().volume().unwrap();
+        assert!(close(area, p.a * p.b * p.gamma.to_radians().sin()), "{p:?}");
     }
 }
 

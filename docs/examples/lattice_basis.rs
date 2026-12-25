@@ -53,5 +53,6 @@ fn main() -> Result<(), symcrys::Error> {
         "primitive cell of cF: a {:.4}, b {:.4}, c {:.4}, α {:.1}°",
         p.a, p.b, p.c, p.alpha
     );
+    println!("  volume {:.4}", cf.volume()?);
     Ok(())
 }

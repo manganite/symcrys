@@ -234,7 +234,11 @@ fn fields<'py>(py: Python<'py>, error: &Error) -> PyResult<Option<Variant<'py>>>
             left,
             right,
             product,
-        } => ("NotClosedError", of![*operation, *left, *right, *product]),
+            deviation,
+        } => (
+            "NotClosedError",
+            of![*operation, *left, *right, *product, *deviation],
+        ),
         Error::FormUnresolved {
             operation,
             dimension,

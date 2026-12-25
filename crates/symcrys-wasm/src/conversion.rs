@@ -118,6 +118,7 @@ pub(crate) enum Data {
         left: f64,
         right: f64,
         product: f64,
+        deviation: f64,
     },
     FormUnresolved {
         operation: &'static str,
@@ -448,6 +449,7 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
             left,
             right,
             product,
+            deviation,
         } => (
             "NotClosed",
             Data::NotClosed {
@@ -455,6 +457,7 @@ pub(crate) fn fields(error: &Error) -> Result<Option<(&'static str, Data)>, Unsa
                 left: count(*left)?,
                 right: count(*right)?,
                 product: count(*product)?,
+                deviation: *deviation,
             },
         ),
         Error::FormUnresolved {
@@ -872,8 +875,9 @@ mod tests {
                     left: 1,
                     right: 2,
                     product: 6,
+                    deviation: 0.125,
                 },
-                json!({ "operation": "w", "left": 1.0, "right": 2.0, "product": 6.0 }),
+                json!({ "operation": "w", "left": 1.0, "right": 2.0, "product": 6.0, "deviation": 0.125 }),
             ),
             (
                 Error::FormUnresolved {

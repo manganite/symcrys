@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::catalogue::{CatalogueKey, CrystalClass, MagneticPointGroup};
+use crate::lattices::CellParameters;
 use crate::op::Magnetic;
 
 fn lattice(columns: [[f64; 3]; 3]) -> LatticeBasis<3> {
@@ -120,6 +121,7 @@ fn a_tolerance_between_two_distortions_is_refused() {
         left,
         right,
         product,
+        deviation,
         ..
     } = error
     else {
@@ -128,10 +130,107 @@ fn a_tolerance_between_two_distortions_is_refused() {
     let ops = CrystalClass::MBar3M.standard_setting().operations();
     assert_eq!(ops[left].compose(&ops[right]).unwrap(), ops[product]);
     assert!(
-        error
-            .to_string()
-            .contains("which distorts the cell beyond the tolerance while they do not")
+        error.to_string().contains(
+            "which distorts the cell by 1.20e-5, beyond the tolerance, while they do not"
+        )
     );
+    // The product z,x,y carries c onto a: 1 − (a/c)².
+    assert_eq!(ops[product].to_string(), "z,x,y");
+    let expected = 1.0 - 1.000_006_f64.powi(-2);
+    assert!((deviation - expected).abs() < 1e-15, "{deviation}");
+    // Just above it an operation that carries a onto c is missing, (c/a)² − 1, and above that none.
+    let above = |t: f64| kept(CrystalClass::MBar3M, &cell, t * (1.0 + 1e-9));
+    let Err(Error::NotClosed { deviation, .. }) = above(deviation) else {
+        panic!("an operation from a to c is missing")
+    };
+    let expected = 1.000_006_f64.powi(2) - 1.0;
+    assert!((deviation - expected).abs() < 1e-15, "{deviation}");
+    assert_eq!(above(deviation).unwrap().len(), 48);
+}
+
+#[test]
+fn the_deviations_of_the_errors_lead_to_a_group_that_holds_the_operations() {
+    // Cells near the cubic one, from a tolerance between their distortions: each error gives a
+    // larger deviation than the tolerance, and the last answer is a group with the operations that
+    // the first tolerance keeps.
+    let class = CrystalClass::MBar3M;
+    let ops = class.standard_setting().operations();
+    let mut refused = 0;
+    for (b, c, beta) in [
+        (1.000_003, 1.000_006, 90.0),
+        (1.000_01, 0.999_98, 90.000_4),
+        (1.0, 1.0, 90.000_04),
+        (0.999_995, 1.000_004, 89.999_7),
+    ] {
+        let p = CellParameters {
+            a: 1.0,
+            b,
+            c,
+            alpha: 90.0,
+            beta,
+            gamma: 90.0,
+        };
+        let cell = p.lattice_basis().unwrap();
+        for start in [1e-6, 3e-6, 1e-5, 2e-5] {
+            let first: Vec<usize> = (0..ops.len())
+                .filter(|&i| kept_alone(&cell, &ops[i], start))
+                .collect();
+            let mut t = start;
+            let group = loop {
+                match kept(class, &cell, t) {
+                    Ok(group) => break group,
+                    Err(Error::NotClosed { deviation, .. }) => {
+                        assert!(deviation >= t, "{deviation} at {t}");
+                        refused += 1;
+                        t = deviation * (1.0 + 1e-12);
+                    }
+                    Err(error) => panic!("{error:?}"),
+                }
+            };
+            assert!(
+                first.iter().all(|i| group.contains(i)),
+                "{p:?} from {start}"
+            );
+            // No tolerance from the first up to the last gives a group.
+            for k in 0..200 {
+                let between = start + (t - start) * f64::from(k) / 200.0;
+                assert!(
+                    t <= start || kept(class, &cell, between).is_err(),
+                    "{p:?}: {between} below {t}"
+                );
+            }
+        }
+    }
+    assert!(refused > 2, "{refused} refusals");
+}
+
+#[test]
+fn a_product_that_no_tolerance_keeps_is_said_to_be_one() {
+    // Edges 1, 1.3 and 1.6: the threefold rotation z,x,y deviates by 1 − 1/1.6² = 0.61 and more, its
+    // square by 1.6² − 1 = 1.56, above every tolerance.
+    let cell = diagonal(1.0, 1.3, 1.6);
+    let error = kept(CrystalClass::MBar3M, &cell, 0.7).unwrap_err();
+    let Error::NotClosed { deviation, .. } = error else {
+        panic!("{error:?}")
+    };
+    assert!((deviation - 1.56).abs() < 1e-12, "{deviation}");
+    let text = error.to_string();
+    assert!(
+        text.contains("beyond the tolerance, while they do not"),
+        "{text}"
+    );
+    assert!(
+        text.ends_with("; no tolerance, being below 1, keeps operation 8"),
+        "{text}"
+    );
+}
+
+/// Whether the cell keeps an operation, asked alone.
+fn kept_alone(cell: &LatticeBasis<3>, op: &PointOp<3>, t: f64) -> bool {
+    let list = [*op];
+    !cell
+        .operations_in_bravais_group_with(&list, tolerance(t))
+        .is_ok_and(|kept| kept.is_empty())
 }
 
 #[test]

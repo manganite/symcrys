@@ -450,7 +450,7 @@ to them.
 | `Error::NoGroupWithin` | `class NoGroupWithinError(SymcrysError): operation: str, tolerance_defect: ToleranceDefect` | `kind: 'NoGroupWithin', data: { operation: string; toleranceDefect: ToleranceDefect }` | Rule X. |
 | `Error::ToleranceBelowDeviation` | `class ToleranceBelowDeviationError(SymcrysError): operation: str, tolerance: float, operator_deviation: float` | `kind: 'ToleranceBelowDeviation', data: { operation: string; tolerance: number; operatorDeviation: number }` | Rule X. |
 | `Error::NotConventional` | `class NotConventionalError(SymcrysError): operation: str, conventional_defect: ConventionalDefect` | `kind: 'NotConventional', data: { operation: string; conventionalDefect: ConventionalDefect }` | Rule X. |
-| `Error::NotClosed` | `class NotClosedError(SymcrysError): operation: str, left: int, right: int, product: int` | `kind: 'NotClosed', data: { operation: string; left: number; right: number; product: number }` | Rule X. |
+| `Error::NotClosed` | `class NotClosedError(SymcrysError): operation: str, left: int, right: int, product: int, deviation: float` | `kind: 'NotClosed', data: { operation: string; left: number; right: number; product: number; deviation: number }` | Rule X. |
 | `Error::FormUnresolved` | `class FormUnresolvedError(SymcrysError): operation: str, dimension: int, pivots: int` | `kind: 'FormUnresolved', data: { operation: string; dimension: number; pivots: number }` | Rule X. |
 | `Error::NotIntrinsicallySymmetric` | `class NotIntrinsicallySymmetricError(SymcrysError): operation: str, component: int, partner: int, deviation: float` | `kind: 'NotIntrinsicallySymmetric', data: { operation: string; component: number; partner: number; deviation: number }` | Rule X. |
 | `Result` | — | — | **Excluded:** an `Err` is raised or thrown; `Result<T>` is `T`. |
@@ -692,6 +692,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Coordinates::linear` | `linear: IntArray` | `readonly linear: number[][]` |  |
 | `Coordinates::constant` | `constant: FractionArray` | `readonly constant: Rational[]` |  |
 | `Coordinates::from_linear` | `static from_linear(linear: IntArrayLike) -> Coordinates` | `static fromLinear(linear: number[][]): Coordinates` |  |
+| `Coordinates::substitute` | `substitute(values: FractionArrayLike) -> FractionArray; substitute(values: FloatArrayLike) -> FloatArray` | `substitute(values: Rational[]): Rational[]; substitute(values: number[]): number[]` | Overloads as of `CoordinateChange::point`. |
 
 ## Symmetry elements and asymmetric units
 
@@ -980,9 +981,12 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::LatticeBasis::new` | `LatticeBasis(basis: FloatArrayLike)` | `new LatticeBasis(basis: number[][])` |  |
 | `lattices::LatticeBasis::basis` | `basis() -> FloatArray` | `basis(): number[][]` |  |
 | `lattices::LatticeBasis::metric` | `metric() -> FloatArray` | `metric(): number[][]` |  |
+| `lattices::LatticeBasis::volume` | `volume() -> float` | `volume(): number` |  |
 | `lattices::LatticeBasis::reciprocal` | `reciprocal() -> FloatArray` | `reciprocal(): number[][]` |  |
 | `lattices::LatticeBasis::direction` | `direction(uvw: DirectVector) -> FloatArray` | `direction(uvw: DirectVector): number[]` | One signature, the result being floating point for every kind of argument (rule S). |
 | `lattices::LatticeBasis::face_normal` | `face_normal(hkl: ReciprocalVector) -> FloatArray` | `faceNormal(hkl: ReciprocalVector): number[]` | As `direction`. |
+| `lattices::LatticeBasis::direct_coefficients` | `direct_coefficients(vector: FloatArrayLike) -> FloatArray` | `directCoefficients(vector: number[]): number[]` |  |
+| `lattices::LatticeBasis::reciprocal_coefficients` | `reciprocal_coefficients(vector: FloatArrayLike) -> FloatArray` | `reciprocalCoefficients(vector: number[]): number[]` |  |
 | `lattices::LatticeBasis::angle_between_directions` | `angle_between_directions(u: DirectVector, v: DirectVector) -> float` | `angleBetweenDirections(u: DirectVector, v: DirectVector): number` | Each argument of its own kind, as in the crate. |
 | `lattices::LatticeBasis::angle_between_faces` | `angle_between_faces(h1: ReciprocalVector, h2: ReciprocalVector) -> float` | `angleBetweenFaces(h1: ReciprocalVector, h2: ReciprocalVector): number` | As `angle_between_directions`. |
 | `lattices::LatticeBasis::parameters` | `parameters() -> CellParameters \| PlaneCellParameters` | `parameters(): CellParameters \| PlaneCellParameters` | Of space (`CellParameters`) and the plane (`PlaneCellParameters`); raises `ValueError` (`RangeError`) for N = 1 (decision 17). |

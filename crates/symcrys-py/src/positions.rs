@@ -13,8 +13,8 @@ use symcrys::{
 };
 
 use crate::boundary::{
-    GivenAs, MatrixInput, Of, Place, Result, Takes, VectorInput, by_dimension, dimension, list,
-    matrix_result, object, quoted, reduced, text, vector_result,
+    GivenAs, Kind, MatrixInput, Of, Place, Result, Takes, VectorInput, by_dimension, dimension,
+    list, matrix_result, object, quoted, reduced, text, vector_result,
 };
 use crate::dimensions::{dimensional, with_dimension};
 use crate::sites::{SiteValue, equal_or_not};
@@ -118,9 +118,8 @@ fn entries_of(text: &str) -> usize {
 ///
 /// A point on it, for y = 0.3:
 ///
-/// >>> import numpy as np
-/// >>> print(line.linear @ [0, 0.3] + line.constant.astype(float))
-/// [0.25 0.3 ]
+/// >>> line.substitute([0, 0.3])
+/// array([0.25, 0.3 ])
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pyclass(module = "symcrys", frozen, eq, hash)]
@@ -223,6 +222,88 @@ impl Coordinates {
         by_dimension!(entries_of(&text), parsed(&text))
             .of(OPERATION)
             .map(Self)
+    }
+
+    /// The point for given values of the parameters, M·(x, y, z) + c: exact for `int` and
+    /// `Fraction`, in floating point for `float`, also with `int` beside it.
+    ///
+    /// Parameters
+    /// ----------
+    /// values : array_like
+    ///     The values of x, y and z, in the plane of x and y, on a line of x. The value of a parameter
+    ///     that does not occur plays no role, but is a number as the others.
+    ///
+    /// Returns
+    /// -------
+    /// ndarray of Fraction or ndarray of float
+    ///     The point, exact for values given exactly, not reduced modulo the lattice.
+    ///
+    /// Raises
+    /// ------
+    /// NotFiniteError
+    ///     For a value that is not finite.
+    /// OutOfRangeError
+    ///     Where a coordinate in floating point exceeds the range of a `float`, or is not zero and
+    ///     would round to zero.
+    /// OverflowError
+    ///     For an integer or a part of a fraction of magnitude 2⁶³ or more, given, in the result or
+    ///     as a coefficient, or, beside a `float`, for an `int` that no `float` holds exactly, such
+    ///     as ``2**53 + 1``.
+    /// ValueError
+    ///     For values of another number.
+    /// TypeError
+    ///     For a value that is no array-like of numbers, or one that mixes `Fraction` and `float`.
+    ///
+    /// Notes
+    /// -----
+    /// With some values, such as x = 0, the point can lie on a more special position than the
+    /// coordinates say; this is not checked.
+    ///
+    /// Examples
+    /// --------
+    /// The four points of the position 4c of `p4gm` for x = 0.1:
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> c = PlaneGroup("p4gm").standard_setting().wyckoff_positions()[1]
+    /// >>> for coordinates in c.coordinates():
+    /// ...     print(f"{str(coordinates):>9}", coordinates.substitute([0.1, 0]))
+    ///   x,x+1/2 [0.1 0.6]
+    /// -x,-x+1/2 [-0.1  0.4]
+    ///  -x+1/2,x [0.4 0.1]
+    ///  x+1/2,-x [ 0.6 -0.1]
+    ///
+    /// Exact for a fraction:
+    ///
+    /// >>> from fractions import Fraction
+    /// >>> point = c.coordinates()[0].substitute([Fraction(1, 4), 0])
+    /// >>> [str(coordinate) for coordinate in point]
+    /// ['1/4', '3/4']
+    fn substitute<'py>(
+        &self,
+        py: Python<'py>,
+        values: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "Coordinates.substitute";
+        const OF: &str = "the space of the coordinates";
+        fn of<'py, const N: usize>(
+            c: &CrateCoordinates<N>,
+            py: Python<'py>,
+            values: VectorInput<'_>,
+        ) -> Result<Bound<'py, PyAny>> {
+            match values.kind()? {
+                Kind::Exact => {
+                    let values = values.vector::<Rational, N>(OF)?;
+                    vector_result(py, &c.substitute(values).of(OPERATION)?)
+                }
+                Kind::Float => {
+                    let values = values.vector::<f64, N>(OF)?;
+                    vector_result(py, &c.substitute(values).of(OPERATION)?)
+                }
+            }
+        }
+        let place = Place::argument(OPERATION, "values");
+        let values = VectorInput::read(values, place, Takes::Number)?;
+        with_dimension!(&self.0, AnyCoordinates, |c| of(c, py, values))
     }
 
     /// The coefficients of the parameters, a row for each coordinate.
