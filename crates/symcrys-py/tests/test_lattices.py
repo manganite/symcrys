@@ -449,6 +449,7 @@ def test_the_metric_directions_faces_and_angles_are_those_of_the_basis() -> None
         assert entries(basis.basis()) == rows
         assert np.allclose(basis.metric(), a.T @ a, rtol=1e-15)
         assert np.allclose(basis.reciprocal().T @ a, np.eye(len(rows)), atol=1e-15)
+        assert math.isclose(basis.volume(), abs(np.linalg.det(a)), rel_tol=1e-14)
         n = len(rows)
         samples = [s[:n] for s in SAMPLES if any(s[:n])]
         for s in samples:
@@ -593,6 +594,8 @@ def test_a_basis_or_a_cell_is_refused_where_it_is_none() -> None:
                                          "one is of dimension 1$"):
         LatticeBasis([[2.0]]).parameters()
     cubic = LatticeBasis(np.eye(3) * 2)
+    with pytest.raises(symcrys.OutOfRangeError, match=r"^LatticeBasis\.volume: "):
+        LatticeBasis([[1e200, 0.0], [0.0, 1e200]]).volume()
     with pytest.raises(symcrys.ZeroVectorError, match=r"^LatticeBasis\.face_normal: "):
         cubic.face_normal(Hkl(0, 0, 0))
     with pytest.raises(symcrys.NotFiniteError, match=r"^LatticeBasis\.direction: "):

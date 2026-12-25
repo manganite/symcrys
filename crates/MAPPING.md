@@ -978,6 +978,7 @@ the note of each row names the families, found by compiling every method for eve
 | `lattices::LatticeBasis::new` | `LatticeBasis(basis: FloatArrayLike)` | `new LatticeBasis(basis: number[][])` |  |
 | `lattices::LatticeBasis::basis` | `basis() -> FloatArray` | `basis(): number[][]` |  |
 | `lattices::LatticeBasis::metric` | `metric() -> FloatArray` | `metric(): number[][]` |  |
+| `lattices::LatticeBasis::volume` | `volume() -> float` | `volume(): number` |  |
 | `lattices::LatticeBasis::reciprocal` | `reciprocal() -> FloatArray` | `reciprocal(): number[][]` |  |
 | `lattices::LatticeBasis::direction` | `direction(uvw: DirectVector) -> FloatArray` | `direction(uvw: DirectVector): number[]` | One signature, the result being floating point for every kind of argument (rule S). |
 | `lattices::LatticeBasis::face_normal` | `face_normal(hkl: ReciprocalVector) -> FloatArray` | `faceNormal(hkl: ReciprocalVector): number[]` | As `direction`. |

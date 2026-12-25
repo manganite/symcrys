@@ -220,6 +220,28 @@ export class LatticeBasis {
   }
 
   /**
+   * The volume V of the cell, in the plane its area, on a line its length: positive, whatever the
+   * handedness of the basis, in the unit of length cubed (squared in the plane).
+   *
+   * Over the product of the edge lengths, V/(abc), it says how flat the cell is: 1 for perpendicular
+   * edges, 0 for edges in one plane. This is the volume where the edges have the length 1.
+   *
+   * @throws a {@link SymcrysError} of the kind `OutOfRange` for a volume too large for a `number`, or
+   * so small that a `number` rounds it to zero.
+   * @example
+   * ```ts
+   * import { CellParameters } from 'symcrys';
+   *
+   * // Of a cell with a = b = c = 1 and all angles 60° the ratio V/(abc) is √2/2.
+   * const flat = new CellParameters({ a: 1, b: 1, c: 1, alpha: 60, beta: 60, gamma: 60 });
+   * flat.latticeBasis().volume().toFixed(4); // => '0.7071'
+   * ```
+   */
+  volume(): number {
+    return call(() => native.lattice_basis_volume(this.#input('LatticeBasis.volume')));
+  }
+
+  /**
    * The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with
    * aᵢ · a*ⱼ = 1 for i = j and 0 otherwise, without the factor 2π.
    *

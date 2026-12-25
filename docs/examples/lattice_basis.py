@@ -35,3 +35,4 @@ print(f"6/mmm in a cell with a ≠ b: {'; '.join(str(operations[i]) for i in kep
 cf = LatticeBasis([[0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0]])
 p = parameters_of(cf)
 print(f"primitive cell of cF: a {p.a:.4f}, b {p.b:.4f}, c {p.c:.4f}, α {p.alpha:.1f}°")
+print(f"  volume {cf.volume():.4f}")

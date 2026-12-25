@@ -199,6 +199,41 @@ impl LatticeBasis {
         ))
     }
 
+    /// The volume V of the cell, in the plane its area, on a line its length.
+    ///
+    /// Returns
+    /// -------
+    /// float
+    ///     The volume, positive whatever the handedness of the basis, in the unit of length cubed
+    ///     (squared in the plane).
+    ///
+    /// Raises
+    /// ------
+    /// OutOfRangeError
+    ///     For a volume too large for a `float`, or so small that a `float` rounds it to zero.
+    ///
+    /// Notes
+    /// -----
+    /// Over the product of the edge lengths, V/(abc), it says how flat the cell is: 1 for
+    /// perpendicular edges, 0 for edges in one plane. This is the volume where the edges have the
+    /// length 1.
+    ///
+    /// Examples
+    /// --------
+    /// The density of quartz in g/cm³, from its cell in Å, which holds three SiO₂ of 60.084 g/mol
+    /// each:
+    ///
+    /// >>> from symcrys.lattices import CellParameters
+    /// >>> quartz = CellParameters(4.913, 4.913, 5.405, 90, 90, 120)
+    /// >>> volume = quartz.lattice_basis().volume()
+    /// >>> round(volume, 2)
+    /// 112.98
+    /// >>> round(3 * 60.084 / 6.02214076e23 / (volume * 1e-24), 2)
+    /// 2.65
+    fn volume(&self) -> Result<f64> {
+        with_dimension!(&self.0, AnyBasis, |b| b.volume().of("LatticeBasis.volume"))
+    }
+
     /// The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with aᵢ ·
     /// a*ⱼ = 1 for i = j and 0 otherwise, without the factor 2π.
     ///

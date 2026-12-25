@@ -459,6 +459,32 @@ pub fn lattice_basis_metric(
     )?)
 }
 
+/// `volume()`.
+fn volume<const N: usize>(rows: Vec<Vec<f64>>, operation: &'static str) -> Result<f64, Refusal> {
+    lattice::<N>(rows, "the basis", operation)?
+        .volume()
+        .map_err(Refusal::of(operation))
+}
+
+/// `volume()`: the volume of the cell.
+///
+/// # Errors
+///
+/// The refusals of [`LatticeBasis::volume`].
+#[wasm_bindgen]
+pub fn lattice_basis_volume(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] basis: &[f64],
+) -> Result<f64, JsValue> {
+    const OPERATION: &str = "LatticeBasis.volume";
+    let rows = basis_rows(basis, OPERATION)?;
+    Ok(by_dimension!(
+        rows.len(),
+        "the basis",
+        OPERATION,
+        volume(rows, OPERATION)
+    )?)
+}
+
 /// `reciprocal()`.
 fn reciprocal_basis<const N: usize>(
     rows: Vec<Vec<f64>>,

@@ -287,6 +287,36 @@ impl<const N: usize> LatticeBasis<N> {
         })
     }
 
+    /// The volume V of the cell, in the plane its area, on a line its length: positive, whatever the
+    /// handedness of the basis, in the unit of length cubed (squared in the plane).
+    ///
+    /// Over the product of the edge lengths, V/(abc), it says how flat the cell is: 1 for
+    /// perpendicular edges, 0 for edges in one plane. This is the volume where the edges have the
+    /// length 1.
+    ///
+    /// ```
+    /// use symcrys::lattices::{CellParameters, PlaneCellParameters};
+    ///
+    /// // Hexagonal axes: V = a²c·√3/2; the rhombus of the plane: a²·√3/2.
+    /// let cell = CellParameters { a: 2.0, b: 2.0, c: 3.0, alpha: 90.0, beta: 90.0, gamma: 120.0 };
+    /// assert!((cell.lattice_basis()?.volume()? - 6.0 * 3.0_f64.sqrt()).abs() < 1e-14);
+    /// let plane = PlaneCellParameters { a: 2.0, b: 2.0, gamma: 120.0 };
+    /// assert!((plane.lattice_basis()?.volume()? - 2.0 * 3.0_f64.sqrt()).abs() < 1e-14);
+    /// # Ok::<(), symcrys::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfRange`] for a volume too large for an `f64`, or so small that an `f64` rounds
+    /// it to zero.
+    // V = |det A| = √det G, the metric tensor G = AᵀA (ITA 2016 § 1.3.2.3, p. 24).
+    pub fn volume(&self) -> Result<f64> {
+        crate::error::named("LatticeBasis::volume", || {
+            let a = self.ext_basis();
+            leibniz(N, |r, c| a[r][c]).abs().to_f64(OPERATION)
+        })
+    }
+
     /// The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with
     /// aᵢ · a*ⱼ = 1 for i = j and 0 otherwise, without the factor 2π.
     ///
@@ -856,6 +886,39 @@ mod tests {
             LatticeBasis::new([[1.0, 0.0], [0.0, f64::NAN]]),
             Err(Error::NotFinite { .. })
         ));
+    }
+
+    #[test]
+    fn the_volume_is_positive_in_every_dimension_and_handedness() {
+        let volume = |l: LatticeBasis<3>| l.volume().unwrap();
+        // The determinant of a triangular matrix; exchanging two edges changes its sign only.
+        let l = LatticeBasis::new([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0], [0.0, 0.0, 4.0]]).unwrap();
+        let left = LatticeBasis::new([[1.0, 2.0, 0.0], [3.0, 0.0, 1.0], [0.0, 0.0, 4.0]]).unwrap();
+        assert_eq!((volume(l), volume(left)), (24.0, 24.0));
+        let plane = LatticeBasis::new([[2.0, 1.0], [0.0, 3.0]]).unwrap();
+        assert_eq!(plane.volume(), Ok(6.0));
+        assert_eq!(LatticeBasis::new([[-2.5]]).unwrap().volume(), Ok(2.5));
+        // A primitive cell of the lattice cF has a quarter of the volume of the cube, one of cI half
+        // (ITA 2016 Table 2.1.1.2: four and two lattice points in the cell).
+        let cf = LatticeBasis::new([[0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0]]).unwrap();
+        let ci = LatticeBasis::new([[-0.5, 0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, -0.5]]).unwrap();
+        assert_eq!((volume(cf), volume(ci)), (0.25, 0.5));
+    }
+
+    #[test]
+    fn a_volume_beyond_the_range_is_refused_and_one_within_it_given_whatever_the_edges() {
+        let cube =
+            |a: f64| LatticeBasis::new([[a, 0.0, 0.0], [0.0, a, 0.0], [0.0, 0.0, a]]).unwrap();
+        let refused = Err(Error::OutOfRange {
+            operation: "LatticeBasis::volume",
+        });
+        assert_eq!(cube(1e200).volume(), refused);
+        assert_eq!(cube(1e-200).volume(), refused);
+        // The product of two edges is beyond the range, the volume is not.
+        let skew =
+            LatticeBasis::new([[1e200, 0.0, 0.0], [0.0, 1e200, 0.0], [0.0, 0.0, 1e-200]]).unwrap();
+        let v = skew.volume().unwrap();
+        assert!((v / 1e200 - 1.0).abs() < 1e-15, "{v}");
     }
 
     #[test]
