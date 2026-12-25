@@ -125,12 +125,12 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  *
  * The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
  * metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
- * and of the normals of faces, the coefficients of a Cartesian vector, the angles between directions
- * and between faces, the parameters of the cell, and which operations are symmetries of the lattice.
- * The lattice is the one the basis spans; the basis of a centred cell spans the
+ * and of the normals of faces, the coefficients of a Cartesian vector, the angles between
+ * directions and between faces, the parameters of the cell, and which operations are symmetries of
+ * the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
  * lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix, from
- * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
- * ({@link Setting.latticeBasis}). Immutable.
+ * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting ({@link
+ * Setting.latticeBasis}). Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice | The basis of a lattice}.
  *
@@ -308,8 +308,9 @@ export class LatticeBasis {
    * way back from {@link LatticeBasis.direction}.
    *
    * They are those of the vector with its length, in general no integers. As a {@link DirectVector}
-   * they give the direction of the vector again, unless it is zero, and they are the coordinates of the
-   * point at the end of the vector from the origin. A coefficient that vanishes can be left as a rounding error.
+   * they give the direction of the vector again, unless it is zero, and they are the coordinates of
+   * the point at the end of the vector from the origin. A coefficient that vanishes can be left as
+   * a rounding error.
    *
    * @throws TypeError where `vector` is no array of numbers; a `RangeError` for a vector of another
    * dimension; a {@link SymcrysError} of the kind `NotFinite` for a component that is not finite,
