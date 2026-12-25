@@ -79,7 +79,7 @@ The versions up to 0.17 are another library with a different API
 ([documentation](https://manganite.github.io/symcrys-ts/)); `npm install symcrys@0.17` keeps them.
 
 Vite 8 or later needs no configuration. Vite 6 and 7, a progressive web app, and an application
-that renders before the module of about 3.4 MB (1.1 MB gzipped) has loaded:
+that renders before the module of about 3.5 MB (1.2 MB gzipped) has loaded:
 [The npm package in a web application](https://manganite.github.io/symcrys/getting-started.html#the-npm-package-in-a-web-application).
 
 ## Example

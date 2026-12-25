@@ -668,4 +668,5 @@ say how the API is carried over.
 - **rustfmt** for formatting, **clippy** (`all` and `pedantic`) with warnings as errors, rustdoc,
   built for the public and the private items, with warnings as errors.
 - **The published package** holds the library only: `references/`, `tests/`, `.github/` and the
-  process documents are excluded in `Cargo.toml`, and `cargo package` builds what remains.
+  process documents but `docs/process/conventions.md` are excluded in `Cargo.toml`, and
+  `cargo package` builds what remains.

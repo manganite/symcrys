@@ -30,6 +30,11 @@ plane and on the line too.
 
 ## What holds
 
+<!-- The elements `span` before the headings are further addresses of the sections: the
+documentation of published packages links them. -->
+
+<span id="keys"></span><span id="symbols"></span>
+
 ### Groups and symbols
 
 - **Names of groups.** A group is named by its short Hermann–Mauguin symbol in its family: `-3m` is
@@ -90,6 +95,8 @@ it is trigonal one with rhombohedral axes.
 Where the symbol does not tell the axes, the text of a setting adds them after a comma: `3 2,
 rhombohedral axes`.
 
+<span id="axes-of-operations"></span><span id="text-form-of-operations"></span><span id="operations-and-their-order"></span>
+
 ### Operations
 
 - **What a matrix does.** An operation (W, w) carries the point x to Wx + w. The matrix acts on the
@@ -104,6 +111,8 @@ rhombohedral axes`.
   the Seitz symbol of the International Tables names; the sense of a rotation, positive or negative,
   refers to it. In the plane a positive rotation turns a towards b.
 - **Translation part.** It is an exact fraction and is not reduced modulo the lattice.
+
+<span id="text-form-of-changes-of-coordinates"></span>
 
 ### Changes of coordinates
 
@@ -120,6 +129,8 @@ new origin at p, in the old coordinates. It acts on
 
 It is written with the basis first and the origin after a semicolon: `a-b,a+b,2c;0,0,1/2`. Other
 programs may write the inverse change or the origin first.
+
+<span id="cartesian-frame"></span>
 
 ### Cartesian axes and the reciprocal lattice
 
@@ -140,6 +151,8 @@ has other Cartesian axes than the setting: x lies along a, and the threefold axi
 The reciprocal basis satisfies **a**ᵢ · **a**ⱼ\* = δᵢⱼ, without the factor 2π that is common in
 physics.
 
+<span id="indices"></span>
+
 ### Directions and faces
 
 - **Brackets.** `[uvw]` is a lattice direction, `(hkl)` a face or a set of lattice planes. An index
@@ -152,6 +165,8 @@ physics.
   A magnetic point group has those of its class.
 - **Zone axis.** The axis of two faces is their cross product in the order given, reduced to the
   smallest integers.
+
+<span id="linear-forms"></span>
 
 ### Coordinates with letters
 
@@ -189,6 +204,8 @@ point group all elements go through the origin.
 The asymmetric unit is the printed one, given by its inequalities in the printed order; its vertices
 and edges are computed from them.
 
+<span id="groups-of-one-dimension"></span><span id="frieze-groups"></span><span id="plane-groups"></span>
+
 ### The plane and the line
 
 - **Plane groups** have one setting each, with the printed origin.
@@ -204,6 +221,8 @@ and edges are computed from them.
 - **Wyckoff positions** of a magnetic point group are those of its class, since time reversal moves
   no point; each also gives the moments that its site symmetry allows.
 - **Magnetic groups with translations** are not part of symcrys.
+
+<span id="named-properties"></span>
 
 ### Tensors
 
@@ -281,6 +300,8 @@ The International Tables leave these open, or fix them for some groups only:
 - **Spellings.** Symbols are read as they come out of print, a PDF or LaTeX: `-3m`, `3̄m`,
   `\bar{3}m`.
 
+<span id="groups-of-a-list-of-operations"></span>
+
 ### Groups given by their operations
 
 - **Matrices with rounded entries.** The International Tables know exact operations only. symcrys
@@ -290,6 +311,8 @@ The International Tables leave these open, or fix them for some groups only:
   as the icosahedral groups. Such a group has tensor forms and orbits, but no crystal class.
 - **The setting** is the first one of the catalogue with the same operations. A group of matrices in
   another orientation has none.
+
+<span id="metric-of-a-cell"></span><span id="points-in-floating-point"></span><span id="bounds"></span>
 
 ### Tolerances
 
@@ -310,6 +333,8 @@ What it measures depends on the object, and so does the number below which it ha
   product of their edges.
 - **Limits.** A group of a caller has at most 240 operations, and one list at most 10⁶ symmetry
   elements.
+
+<span id="fractions-written-to-rounding"></span><span id="translations-written-as-decimals"></span>
 
 ### Decimals read as fractions
 

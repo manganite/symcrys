@@ -6,6 +6,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
+The computed results are those of 0.18.1; the release adds functions. Three things can need a change
+of code or data: the JSON form of a tensor form that an earlier version of the npm package wrote is
+not read; `Error::NotClosed` has one field more; and in TypeScript some calls of the constructors of
+`SymOp` and `CartesianOp` no longer compile, among them right ones whose options may be absent. Each
+is described below.
+
 ### Added
 
 - `LatticeBasis::volume` (`volume()` in Python and npm): the volume of the cell, in the plane its
@@ -17,9 +25,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 - `Coordinates::substitute` (`substitute(values)` in Python and npm): the point of coordinates such as
   `x,x+1/2` for given values of the parameters, exact or in floating point.
 - `Error::NotClosed` (`NotClosedError`, the kind `'NotClosed'`) has the field `deviation`: how much
-  the product that is missing distorts the cell. It tells the next tolerance to try; repeated, it
-  leads to the group of a nearly symmetric cell. Code that names every field of the variant, or makes
-  a `NotClosedError` in Python, has one more.
+  the product that is missing distorts the cell. A tolerance just above it is the next to try;
+  repeated, this leads to the group of a nearly symmetric cell. Code that names every field of the
+  variant, or makes a `NotClosedError` in Python, has one more.
 - `Setting::cartesian_wyckoff_position` and `Setting::cartesian_wyckoff_position_with`
   (`cartesianWyckoffPosition` in npm, with an optional tolerance in both packages): the Wyckoff
   position of a direction in Cartesian coordinates, decided by the same distance as its site symmetry
@@ -27,8 +35,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 - `TensorForm::component_classes` (`componentClasses` in npm) with the type `ComponentClass`: the
   components of a form in classes, those that are proportional in every allowed tensor, under a
   setting nearly always equal or opposite, and the sum that determines a class from others. This is
-  what a scheme of the form or a list of its relations shows. The form with `serde` and its JSON
-  form in npm have the field `component_classes` (`componentClasses`) as well; one written by an
+  what a scheme of the form or a list of its relations shows. What `serde` writes of a form has the
+  field `component_classes` as well. The JSON form in npm has `componentClasses`; one written by an
   earlier version is not read.
 - `Setting::polar_axes` and `Setting::nonpolar_directions` (`polarAxes` and `nonpolarDirections` in
   npm) of every point group: the axes whose two senses are not equivalent, and the directions that
@@ -37,6 +45,12 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ### Changed
 
+- The first call of `tensor_form` computes the classes of the components too: it takes about 12 %
+  longer for a setting, and up to twice as long, 0.3 ms more, for a general tensor of rank 4 under a
+  group of operations in a general frame. Later calls are as fast as before.
+- The page of conventions on the site is a short overview for users. The complete text, with the
+  places in print and the reasons, is `docs/process/conventions.md` in the repository and in the
+  crate.
 - npm: the README and the guide name the browsers the package runs in, Chrome and Edge from 96,
   Firefox from 93 and Safari from 16.4, and the guide shows how an application avoids a fault of
   Safari before 27 with several imports at once.
@@ -610,6 +624,7 @@ errors change.
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/manganite/symcrys/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/manganite/symcrys/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/manganite/symcrys/releases/tag/v0.18.0
