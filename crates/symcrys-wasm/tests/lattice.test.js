@@ -125,6 +125,31 @@ test('directions, faces and their angles are those of the crate, for every kind 
   throwsError(() => cubic.angleBetweenFaces(new Hkl(1, 0, 0), 'x'), TypeError);
 });
 
+test('the volume is that of the crate in each dimension', () => {
+  assert.equal(new LatticeBasis([[2, 1, 0], [0, 3, 1], [0, 0, 4]]).volume(), 24);
+  assert.equal(new LatticeBasis([[1, 2], [3, 0]]).volume(), 6);
+  assert.equal(new LatticeBasis([[-2.5]]).volume(), 2.5);
+  throwsKind(() => new LatticeBasis([[1e200, 0], [0, 1e200]]).volume(), 'OutOfRange', { operation: 'LatticeBasis.volume' });
+});
+
+test('the coefficients of a Cartesian vector give it again', () => {
+  const l = new LatticeBasis([[2, 1, 0], [0, 4, 0], [0, 0, 5]]);
+  assert.deepEqual(l.directCoefficients([4, 4, 10]), [1.5, 1, 2]);
+  assert.deepEqual(l.reciprocalCoefficients([0.5, 0.25, 0]), [1, 1.5, 0]);
+  const h = hexagonal.latticeBasis();
+  const direction = h.direction(new Uvw(2, 1, 3));
+  near(h.direction(h.directCoefficients(direction)), direction, 4 * Number.EPSILON);
+  const normal = h.faceNormal(new Hkl(2, 1, 3));
+  near(h.faceNormal(h.reciprocalCoefficients(normal)), normal, 4 * Number.EPSILON);
+  throwsKind(() => l.directCoefficients([0, NaN, 0]), 'NotFinite', { operation: 'LatticeBasis.directCoefficients' });
+  throwsKind(() => new LatticeBasis([[1e200]]).reciprocalCoefficients([1e200]), 'OutOfRange', {
+    operation: 'LatticeBasis.reciprocalCoefficients',
+  });
+  throwsError(() => l.directCoefficients([1, 0]), RangeError,
+    'LatticeBasis.directCoefficients: there are 2 entries in the vector, and the dimension is 3: pass 3 entries');
+  throwsError(() => l.reciprocalCoefficients(new Hkl(1, 0, 0)), TypeError);
+});
+
 test('a lattice is refused where its basis is no basis', () => {
   throwsKind(() => new LatticeBasis([[1, 0], [0, 0]]), 'Singular', { operation: 'LatticeBasis' });
   throwsKind(() => new LatticeBasis([[NaN, 0], [0, 1]]), 'NotFinite', { operation: 'LatticeBasis' });

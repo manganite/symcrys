@@ -15,9 +15,9 @@ use symcrys::lattices::{
 use symcrys::{Magnetic, NonMagnetic, PointOp, TimeReversal, Tolerance};
 
 use crate::boundary::{
-    GivenAs, Keyword, MatrixInput, Of, Place, Refusal, Result, Takes, by_dimension, dimension,
-    float, instance, instances, list, matrix_result, not_asked_of, object, other_dimension,
-    tolerance_of, vector_result,
+    GivenAs, Keyword, MatrixInput, Of, Place, Refusal, Result, Takes, VectorInput, by_dimension,
+    dimension, float, instance, instances, list, matrix_result, not_asked_of, object,
+    other_dimension, tolerance_of, vector_result,
 };
 use crate::dimensions::{Pick, dimensional, with_dimension};
 use crate::indices::{AnyHkl, AnyUvw};
@@ -52,9 +52,10 @@ where
 /// A basis of a lattice in Cartesian coordinates, its edge vectors the columns of a matrix.
 ///
 /// The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
-/// metric tensor, the reciprocal basis, the Cartesian vectors of directions and of the normals of
-/// faces, the angles between them, the parameters of the cell, and which operations are symmetries
-/// of the lattice. It is made from its matrix, from the parameters of a cell
+/// metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
+/// and of the normals of faces, the coefficients of a Cartesian vector, the angles between
+/// directions and between faces, the parameters of the cell, and which operations are symmetries of
+/// the lattice. It is made from its matrix, from the parameters of a cell
 /// (`CellParameters.lattice_basis`) or for a setting (`Setting.lattice_basis`).
 ///
 /// Parameters
@@ -199,6 +200,41 @@ impl LatticeBasis {
         ))
     }
 
+    /// The volume V of the cell, in the plane its area, on a line its length.
+    ///
+    /// Returns
+    /// -------
+    /// float
+    ///     The volume, positive whatever the handedness of the basis, in the unit of length cubed
+    ///     (squared in the plane).
+    ///
+    /// Raises
+    /// ------
+    /// OutOfRangeError
+    ///     For a volume too large for a `float`, or so small that a `float` rounds it to zero.
+    ///
+    /// Notes
+    /// -----
+    /// Over the product of the edge lengths, V/(abc), it says how flat the cell is: 1 for
+    /// perpendicular edges, 0 for edges in one plane. This is the volume where the edges have the
+    /// length 1.
+    ///
+    /// Examples
+    /// --------
+    /// The density of quartz in g/cm³, from its cell in Å, which holds three SiO₂ of 60.084 g/mol
+    /// each:
+    ///
+    /// >>> from symcrys.lattices import CellParameters
+    /// >>> quartz = CellParameters(4.913, 4.913, 5.405, 90, 90, 120)
+    /// >>> volume = quartz.lattice_basis().volume()
+    /// >>> round(volume, 2)
+    /// 112.98
+    /// >>> round(3 * 60.084 / 6.02214076e23 / (volume * 1e-24), 2)
+    /// 2.65
+    fn volume(&self) -> Result<f64> {
+        with_dimension!(&self.0, AnyBasis, |b| b.volume().of("LatticeBasis.volume"))
+    }
+
     /// The reciprocal basis: its vectors a*, b*, c*, the columns of a Cartesian matrix, with aᵢ ·
     /// a*ⱼ = 1 for i = j and 0 otherwise, without the factor 2π.
     ///
@@ -267,6 +303,7 @@ impl LatticeBasis {
     /// See Also
     /// --------
     /// LatticeBasis.face_normal : The normal of a face.
+    /// LatticeBasis.direct_coefficients : The way back.
     ///
     /// Examples
     /// --------
@@ -323,6 +360,7 @@ impl LatticeBasis {
     /// See Also
     /// --------
     /// LatticeBasis.direction : The vector along a direction.
+    /// LatticeBasis.reciprocal_coefficients : The way back.
     ///
     /// Examples
     /// --------
@@ -352,6 +390,117 @@ impl LatticeBasis {
             with_coefficients!(hkl, |h| vector_result(py, &b.face_normal(h).of(OPERATION)?))
         }
         with_dimension!(&self.0, AnyBasis, |b| of(b, py, hkl))
+    }
+
+    /// The coefficients u, v, w of a Cartesian vector in the basis: the way back from `direction`.
+    ///
+    /// The vector is u a + v b + w c.
+    ///
+    /// Parameters
+    /// ----------
+    /// vector : array_like of float or int
+    ///     The vector.
+    ///
+    /// Returns
+    /// -------
+    /// ndarray of float
+    ///     The coefficients, those of the vector with its length, in general no integers. A coefficient
+    ///     that vanishes can be left as a rounding error.
+    ///
+    /// Raises
+    /// ------
+    /// NotFiniteError
+    ///     For a component that is not finite.
+    /// OutOfRangeError
+    ///     For a coefficient beyond the range of a `float`, or one not zero that would round to zero.
+    /// OverflowError
+    ///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+    /// ValueError
+    ///     For a vector of another dimension.
+    /// TypeError
+    ///     For a value that is no array-like of `float` and `int`.
+    ///
+    /// See Also
+    /// --------
+    /// LatticeBasis.reciprocal_coefficients : The coefficients in the reciprocal basis.
+    /// symcrys.CoordinateChange.direction : The coefficients in another basis.
+    ///
+    /// Examples
+    /// --------
+    /// The fractional coordinates of an atom of an orthorhombic cell, given in Å from the origin:
+    ///
+    /// >>> from symcrys.lattices import CellParameters
+    /// >>> basis = CellParameters(4, 5, 8, 90, 90, 90).lattice_basis()
+    /// >>> basis.direct_coefficients([2, 2.5, 6])
+    /// array([0.5 , 0.5 , 0.75])
+    fn direct_coefficients<'py>(
+        &self,
+        py: Python<'py>,
+        vector: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "LatticeBasis.direct_coefficients";
+        let vector = VectorInput::read(vector, Place::argument(OPERATION, "vector"), Takes::Real)?;
+        with_dimension!(&self.0, AnyBasis, |b| vector_result(
+            py,
+            &b.direct_coefficients(vector.vector(THE_BASIS)?)
+                .of(OPERATION)?
+        ))
+    }
+
+    /// The coefficients h, k, l of a Cartesian vector in the reciprocal basis: the way back from
+    /// `face_normal`.
+    ///
+    /// The vector is h a* + k b* + l c*.
+    ///
+    /// Parameters
+    /// ----------
+    /// vector : array_like of float or int
+    ///     The vector.
+    ///
+    /// Returns
+    /// -------
+    /// ndarray of float
+    ///     The coefficients, those of the vector with its length, in general no integers. A coefficient
+    ///     that vanishes can be left as a rounding error.
+    ///
+    /// Raises
+    /// ------
+    /// NotFiniteError
+    ///     For a component that is not finite.
+    /// OutOfRangeError
+    ///     For a coefficient beyond the range of a `float`, or one not zero that would round to zero.
+    /// OverflowError
+    ///     For an `int` that no `float` holds exactly, such as ``2**53 + 1``.
+    /// ValueError
+    ///     For a vector of another dimension.
+    /// TypeError
+    ///     For a value that is no array-like of `float` and `int`.
+    ///
+    /// See Also
+    /// --------
+    /// LatticeBasis.direct_coefficients : The coefficients in the basis.
+    ///
+    /// Examples
+    /// --------
+    /// A scattering vector of a cubic crystal with a = 5 Å, in 1/Å without the factor 2π, and the
+    /// indices of its reflection:
+    ///
+    /// >>> from symcrys.lattices import CellParameters
+    /// >>> basis = CellParameters(5, 5, 5, 90, 90, 90).lattice_basis()
+    /// >>> basis.reciprocal_coefficients([0.2, 0.2, 0.4]).round(3)
+    /// array([1., 1., 2.])
+    fn reciprocal_coefficients<'py>(
+        &self,
+        py: Python<'py>,
+        vector: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "LatticeBasis.reciprocal_coefficients";
+        let vector = VectorInput::read(vector, Place::argument(OPERATION, "vector"), Takes::Real)?;
+        with_dimension!(&self.0, AnyBasis, |b| vector_result(
+            py,
+            &b.reciprocal_coefficients(vector.vector(THE_BASIS)?)
+                .of(OPERATION)?
+        ))
     }
 
     /// The angle between two directions `u` and `v` in degrees, from 0° to 180°.
@@ -758,12 +907,11 @@ fn parameter(value: &Bound<'_, PyAny>, operation: &'static str, name: &str) -> R
 ///
 /// Examples
 /// --------
-/// The monoclinic cell of baddeleyite, ZrO₂, in Å, and its volume, the determinant of its basis:
+/// The monoclinic cell of baddeleyite, ZrO₂, in Å, and its volume in Å³:
 ///
-/// >>> import numpy as np
 /// >>> from symcrys.lattices import CellParameters
 /// >>> cell = CellParameters(5.151, 5.212, 5.317, 90, 99.23, 90)
-/// >>> round(float(np.linalg.det(cell.lattice_basis().basis())), 1)
+/// >>> round(cell.lattice_basis().volume(), 1)
 /// 140.9
 ///
 /// The parameters by name, here of a tetragonal cell:
@@ -1035,13 +1183,11 @@ impl CellParameters {
 ///
 /// Examples
 /// --------
-/// The hexagonal cell of graphene, a = b = 2.46 Å, and its area, the determinant of its basis:
+/// The hexagonal cell of graphene, a = b = 2.46 Å, and its area in Å²:
 ///
-/// >>> import numpy as np
 /// >>> from symcrys.lattices import PlaneCellParameters
 /// >>> graphene = PlaneCellParameters(2.46, 2.46, 120)
-/// >>> basis = graphene.lattice_basis().basis()
-/// >>> round(float(np.linalg.det(basis)), 3)
+/// >>> round(graphene.lattice_basis().volume(), 3)
 /// 5.241
 // A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
