@@ -6,9 +6,10 @@ use std::fmt;
 
 use crate::math::Rational;
 use crate::math::fraction::{WrittenFraction, written_fraction};
+use crate::tolerances::kinds::ToleranceKind as _;
 use crate::tolerances::{
     EXACT_GROUP_MATCH, EXACT_GROUP_PASSES, EXACT_GROUP_RESIDUAL, FLAT_CELL_RATIO,
-    HALF_LEAST_DISTANCE, NEAR_COPIES_FACTOR, WRITTEN_FRACTION_DENOMINATOR,
+    HALF_LEAST_DISTANCE, MetricTensors, NEAR_COPIES_FACTOR, WRITTEN_FRACTION_DENOMINATOR,
     WRITTEN_FRACTION_EPSILON, WRITTEN_TRANSLATION_DENOMINATOR, WRITTEN_TRANSLATION_PLACES,
 };
 
@@ -293,6 +294,13 @@ pub enum Error {
     /// Two operations of a list are symmetries of a lattice within the tolerance, but their
     /// product, also in the list, is not: with this tolerance the answer is no group. Indices are
     /// positions in the list, counted from 0.
+    ///
+    /// A tolerance above `deviation` keeps the product as well, and any that gives a group with the
+    /// two operations lies above it. In a list that is itself a group another product can then be the
+    /// one that is missing: repeated each time with a tolerance just above the deviation given, the
+    /// call ends with the least tolerance above the first for which the operations kept form a group.
+    /// A tolerance is below 1: at a deviation of 1 or more, in a cell far from the symmetry, none
+    /// keeps the product, and one that gives a group does not keep both operations.
     NotClosed {
         /// The method the caller called, as its path
         /// (`LatticeBasis::operations_in_bravais_group_with`).
@@ -303,6 +311,9 @@ pub enum Error {
         right: usize,
         /// Their product.
         product: usize,
+        /// How much the product distorts the cell: the largest entry of `|RᵀR − 1|` for the
+        /// operation R in Cartesian coordinates, at or above the tolerance.
+        deviation: f64,
     },
     /// The errors of the matrices of a group leave open which components of a tensor are
     /// independent. Give the matrices to more digits.
@@ -907,15 +918,26 @@ impl fmt::Display for Error {
                 left,
                 right,
                 product,
+                deviation,
                 ..
-            } => write!(
-                f,
-                "the operations a tolerance keeps form no group: the product of operations \
-                 {left} and {right} (counted from 0) is operation {product}, which distorts the \
-                 cell beyond the tolerance while they do not; pass a tolerance below the \
-                 distortion of operation {left} or {right}, or one above that of operation \
-                 {product}"
-            ),
+            } => {
+                write!(
+                    f,
+                    "the operations a tolerance keeps form no group: the product of operations \
+                     {left} and {right} (counted from 0) is operation {product}, which distorts the \
+                     cell by {deviation:.2e}, beyond the tolerance, while they do not; pass a \
+                     tolerance below the distortion of operation {left} or {right}"
+                )?;
+                // Every tolerance of a metric is below its bound.
+                if *deviation < MetricTensors::BOUND {
+                    write!(f, ", or one above that of operation {product}")
+                } else {
+                    write!(
+                        f,
+                        "; no tolerance, being below 1, keeps operation {product}"
+                    )
+                }
+            }
         }
     }
 }
@@ -1389,11 +1411,12 @@ mod tests {
                     left: 1,
                     right: 2,
                     product: 6,
+                    deviation: 1.2e-5,
                 },
                 "LatticeBasis::operations_in_bravais_group_with: the operations a tolerance keeps \
                  form no group: the product of operations 1 and 2 (counted from 0) is operation 6, \
-                 which distorts the cell beyond the tolerance while they do not; pass a tolerance \
-                 below the distortion of operation 1 or 2, or one above that of operation 6",
+                 which distorts the cell by 1.20e-5, beyond the tolerance, while they do not; pass \
+                 a tolerance below the distortion of operation 1 or 2, or one above that of operation 6",
             ),
         ]
     }

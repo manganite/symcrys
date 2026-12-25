@@ -386,12 +386,16 @@ export interface SymcrysErrorData {
   /** Two operations of a list are symmetries of a lattice within the tolerance, but their
    * product, also in the list, is not: with this tolerance the answer is no group. `right` is
    * the operation applied first, `left` the one applied second and `product` their product,
-   * each a position in the list, counted from 0. */
+   * each a position in the list, counted from 0. `deviation` is how much the product distorts the
+   * cell, the largest entry of |RᵀR − 1| for the operation R in Cartesian coordinates: a tolerance
+   * above it keeps the product as well, though another can then be missing. A tolerance is below 1:
+   * at a deviation of 1 or more none keeps the product. */
   readonly NotClosed: {
     readonly operation: string;
     readonly left: number;
     readonly right: number;
     readonly product: number;
+    readonly deviation: number;
   };
   /** The errors of the matrices of a group leave open which components of a tensor are independent.
    * Give the matrices to more digits. Matrices exact to rounding can be refused as well, at some

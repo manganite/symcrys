@@ -1699,6 +1699,10 @@ class NotClosedError(SymcrysError):
         The position of the operation applied first.
     product : int
         The position of their product.
+    deviation : float
+        How much the product distorts the cell, the largest entry of ``|RᵀR − 1|`` for the operation
+        R in Cartesian coordinates. A tolerance above it keeps the product as well, though another
+        can then be missing. A tolerance is below 1: at a deviation of 1 or more none keeps it.
 
     Examples
     --------
@@ -1719,25 +1723,36 @@ class NotClosedError(SymcrysError):
     ...             cube, tolerance=tolerance
     ...         )
     ...     except NotClosedError as error:
-    ...         print(tolerance, cube[error.product], "is missing")
+    ...         missing = cube[error.product]
+    ...         print(tolerance, f"{missing}: {error.deviation:.4f}")
     ...     else:
     ...         print(tolerance, len(kept))
     0.001 8
-    0.007 z,x,y is missing
+    0.007 z,x,y: 0.0099
     0.02 48
     """
 
-    _fields = ("operation", "left", "right", "product")
+    _fields = ("operation", "left", "right", "product", "deviation")
     operation: str
     left: int
     right: int
     product: int
+    deviation: float
 
-    def __init__(self, message: str, operation: str, left: int, right: int, product: int) -> None:
+    def __init__(
+        self,
+        message: str,
+        operation: str,
+        left: int,
+        right: int,
+        product: int,
+        deviation: float,
+    ) -> None:
         super().__init__(message, operation)
         self.left = left
         self.right = right
         self.product = product
+        self.deviation = deviation
 
 
 class FormUnresolvedError(SymcrysError):
