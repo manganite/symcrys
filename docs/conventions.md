@@ -10,14 +10,14 @@ which decides where the two differ.
 ## The standard
 
 symcrys follows the _International Tables for Crystallography_, in every family of groups and
-without an option to choose another convention. What they print symcrys gives as printed, but for
+without an option to choose another convention. What they print, symcrys gives as printed, but for
 what is named [below](#where-symcrys-differs-or-goes-further): symbols, settings, the order of the
 operations, Wyckoff letters, the choice of the origin.
 
 | Volume                                                 | What symcrys takes from it                                                  |
 | ------------------------------------------------------ | --------------------------------------------------------------------------- |
 | A, _Space-group symmetry_ (2016)                       | point groups, plane groups, settings, crystal forms, changes of coordinates |
-| A, 5th edition (2006)                                  | the generators of the point groups, from the tables of the space groups     |
+| A, 5th edition (2006)                                  | the generators of the crystal classes, from the tables of the space groups  |
 | A1, _Symmetry relations_ (2006)                        | how a change of coordinates is written                                      |
 | B, _Reciprocal space_ (2008)                           | the Cartesian axes of a cell                                                |
 | C, _Mathematical, physical and chemical tables_ (2006) | the reciprocal basis, zones and angles                                      |
@@ -25,7 +25,8 @@ operations, Wyckoff letters, the choice of the origin.
 | E, _Subperiodic groups_ (2010)                         | frieze groups                                                               |
 
 Volume A names the groups of one dimension but has no tables of them. There symcrys follows D. B.
-Litvin, _Magnetic Space Groups_ (2007), as it does in the way magnetic moments are written.
+Litvin, _Magnetic Space Groups_ (2007), as it does for the components of magnetic moments, in the
+plane and on the line too.
 
 ## What holds
 
@@ -38,11 +39,12 @@ Litvin, _Magnetic Space Groups_ (2007), as it does in the way magnetic moments a
 - **Magnetic point groups.** All 122 are there: 32 white groups with the symbol of their class
   (`32`), 32 grey groups with `1'` after it (`321'`), and 58 black-and-white groups with primes
   (`4'mm'`). A crystal without magnetic order has a grey group, not a white one.
-- **Characters.** The overbar is written `-` before its digit (`-3m`), the prime `'`. - **Full
-  symbols** have one entry for each set of symmetry directions, with spaces between them: `2/m 2/m
-  2/m`, `3 2 1`, `1 2/m 1`. The entry `1` says that there is no symmetry along the directions of a
-  set. Where only the first entry says something, the others are left out (`4`, `6/m`), but not in
-  the monoclinic system.
+- **Characters.** The overbar is written `-` before its digit (`-3m`), the prime `'`.
+- **Full symbols** have one entry for each set of symmetry directions, with spaces between them:
+  `2/m 2/m 2/m`, `3 2 1`, `1 2/m 1`. The entry `1` says that there is no symmetry along the
+  directions of a set. Where only the first entry says something, the others are left out (`4`,
+  `6/m`), but not in the monoclinic system and in the frieze group `p211` (`p 2 1 1`). A cubic
+  symbol leaves out a last `1` (`2 3`).
 - **Other notations.** Schoenflies symbols are read and written, Shubnikov symbols only written.
 
 ### Classifications
@@ -246,25 +248,27 @@ The International Tables leave these open, or fix them for some groups only:
   cell along z. Convert before you compare components.
 - **The axis of an operation without a setting.** For matrices of your own the first component of
   the axis that is not zero is positive. The axis and the sense can then both be the opposite of the
-  printed ones; the operation is the same. - **The sense of the zone axis** of two faces, which
-  follows their order.
+  printed ones; the operation is the same.
+- **The sense of the zone axis** of two faces, which follows their order.
 - **The independent components** of a tensor: the first ones.
 - **The order of the limiting forms** of a crystal form, of symmetry elements and of the vertices of
-  an asymmetric unit. - **The change from the standard setting** to the operations of a caller,
-  where several changes do it. For the point group it is the change of the setting that has these
-  operations, or else the one of the smallest cell and, among those, of the shortest basis vectors.
-  For a plane group or a group of the line it is the identity or the first matrix of determinant 1
-  with the entries −1, 0 and 1 that fits, with the least origin.
+  an asymmetric unit.
+- **The change from the standard setting** to the operations of a caller, where several changes do
+  it. For the point group it is the change of the setting that has these operations, or else the one
+  of the smallest cell and, among those, of the shortest basis vectors. For a plane group or a group
+  of the line it is the identity or the first matrix of determinant 1 with the entries −1, 0 and 1
+  that fits, with the least origin.
 
 ### Written or read otherwise
 
 - **The location of a symmetry element** can be written with another point of the same axis or plane
-  than in print: `x+1/4,x,1/8` for the printed `x,x-1/4,1/8`. - **Names in common use** that are
-  not, or no longer, those of the International Tables are read, not written: `pmg` for the plane
-  group `p2mg`, `p2` for the frieze group `p211`. A name that the International Tables give to
-  another group means that group: `p1m1`, in some books the frieze group with its mirror line along
-  the translations, is read as the group with mirror lines across them; the former is `p11m`. -
-  **The symmetry of a crystal form** is written with the symbol of its class, `-6m2` where print has
+  than in print: `x+1/4,x,1/8` for the printed `x,x-1/4,1/8`.
+- **Names in common use** that are not, or no longer, those of the International Tables are read,
+  not written: `pmg` for the plane group `p2mg`, `p2` for the frieze group `p211`. A name that the
+  International Tables give to another group means that group: `p1m1`, in some books the frieze
+  group with its mirror line along the translations, is read as the group with mirror lines across
+  them; the former is `p11m`.
+- **The symmetry of a crystal form** is written with the symbol of its class, `-6m2` where print has
   `-62m`.
 - **Spellings.** Symbols are read as they come out of print, a PDF or LaTeX: `-3m`, `3̄m`,
   `\bar{3}m`.
@@ -304,12 +308,14 @@ What it measures depends on the object, and so does the number below which it ha
 symcrys computes with exact fractions and reads a decimal as one only where it is clear which is
 meant:
 
-| Where                                   | 0.5 | 0.333                                        | 0.333333333 |
-| --------------------------------------- | --- | -------------------------------------------- | ----------- |
-| the translation part of an operation    | 1/2 | 1/3                                          | 1/3         |
-| the origin of a change of coordinates   | 1/2 | refused: 1/3 or 333/1000?                    | 1/3         |
-| the matrix P of a change of coordinates | 1/2 | 1/3 within a tolerance of 10⁻³, else refused | 1/3         |
+| Where                                   | 0.5 | 0.333                                                  | 0.333333333 |
+| --------------------------------------- | --- | ------------------------------------------------------ | ----------- |
+| the translation part of an operation    | 1/2 | 1/3                                                    | 1/3         |
+| the origin of a change of coordinates   | 1/2 | refused: 1/3 or 333/1000?                              | 1/3         |
+| the matrix P of a change of coordinates | 1/2 | 1/3 where that lies within the tolerance, else refused | 1/3         |
 
 A decimal in a translation part has to be a multiple of 1/24, given exactly or rounded to three
 places or more; any other translation is written as a fraction, `x+1/10`. An origin can be any
-fraction; a decimal is read as one with a denominator up to 1000 that lies within 10⁻⁹.
+fraction; a decimal is read as one with a denominator up to 1000 that lies within 10⁻⁹. An entry of
+P is read like a component of the origin, or else as the simplest fraction within the tolerance:
+0.666667 is 2/3.

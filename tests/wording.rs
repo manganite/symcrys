@@ -452,6 +452,14 @@ fn anchors_linked(text: &str, file: &str) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
+/// Whether a file is a source of the Python or of the npm package, whose texts their users read.
+fn in_a_package(path: &str) -> bool {
+    path.starts_with("crates/")
+        && ["/src/", "/python/", "/ts/"]
+            .iter()
+            .any(|directory| path.contains(directory))
+}
+
 /// The headings of a text of conventions, which alone have anchors.
 fn headings(conventions: &str) -> Vec<String> {
     conventions
@@ -544,6 +552,8 @@ fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
             let found = match of {
                 Text::Complete => in_complete,
                 Text::Page => in_page,
+                // The packages link the page only (`GUIDE.md` §5, "Bindings").
+                Text::Either if in_a_package(path) => in_page,
                 Text::Either => in_complete || in_page,
             };
             if !found {
@@ -580,14 +590,22 @@ fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
 }
 
 /// The page of conventions of the site cites no section, table, figure or page of print
-/// (`GUIDE.md` §7); the anchors are in the complete text.
+/// (`GUIDE.md` §7); the anchors are in the complete text. Its lists are whole.
 #[test]
-fn the_page_of_conventions_cites_no_place_in_print() {
+fn the_page_of_conventions_cites_no_place_in_print_and_has_whole_lists() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let page = std::fs::read_to_string(root.join("docs/conventions.md"))
         .expect("the page is in the checkout");
     let found = places_in_print(&on_one_line(&page));
     assert!(found.is_empty(), "docs/conventions.md cites {found:?}");
+    // An item of a list begins a line: within one it is a piece of the item before it.
+    let swallowed =
+        |line: &&str| line.trim_start_matches("- ").contains("- **") || line.ends_with(" -");
+    let swallowed: Vec<&str> = page.lines().filter(swallowed).collect();
+    assert!(
+        swallowed.is_empty(),
+        "docs/conventions.md has {swallowed:?}"
+    );
     let complete = std::fs::read_to_string(root.join("docs/process/conventions.md"))
         .expect("the complete text is in the checkout");
     let anchors = places_in_print(&on_one_line(&complete)).len();
