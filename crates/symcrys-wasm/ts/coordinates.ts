@@ -8,6 +8,7 @@ import { call } from './errors.js';
 import { Flat, Input } from './flat.js';
 import type { Rational } from './rational.js';
 import { GIVEN, given, instance, jsonObject } from './values.js';
+import { imageOf, valuesInput } from './vectors.js';
 
 /** The coordinates of the parts the crate gave. */
 function coordinatesOf(data: Float64Array): Coordinates {
@@ -178,6 +179,39 @@ export class Coordinates {
    */
   static parse(text: string): Coordinates {
     return coordinatesOf(call(() => native.coordinates_parse(text)));
+  }
+
+  /**
+   * The point for given values of the parameters, M·(x, y, z) + c: exact for an array of
+   * {@link Rational}, in floating point for an array of numbers.
+   *
+   * There is a value for each of x, y and z, in the plane for x and y, on a line for x; that of a
+   * parameter that does not occur plays no role, but is a number as the others. With some values,
+   * such as x = 0, the point can lie on a more special position than the coordinates say; this is
+   * not checked. The point is not reduced modulo the lattice.
+   *
+   * @throws TypeError where `values` is no array of numbers or of `Rational`s; a `RangeError` for
+   * values of another number; a {@link SymcrysError} of the kind `Overflow` where an exact
+   * coordinate does not fit, `NotFinite` for a value that is not finite, `OutOfRange` where a
+   * coordinate in floating point exceeds the range of a `number`, or is not zero and would round to
+   * zero.
+   * @example
+   * ```ts
+   * import { PlaneGroup, Rational } from 'symcrys';
+   *
+   * // The position 4c of p4gm, x,x+1/2.
+   * const c = PlaneGroup.of('p4gm').standardSetting().wyckoffPositions()[1]!.coordinates()[0]!;
+   * c.substitute([0.125, 0]); // => [0.125, 0.625]
+   * c.substitute([new Rational(1, 4), Rational.ZERO]).map(String); // => ['1/4', '3/4']
+   * ```
+   */
+  substitute(values: readonly Rational[]): readonly Rational[];
+  substitute(values: readonly number[]): readonly number[];
+  substitute(values: readonly Rational[] | readonly number[]): readonly Rational[] | readonly number[] {
+    const operation = 'Coordinates.substitute';
+    const [kind, input] = valuesInput(values, operation);
+    const coordinates = Input.of(operation, (w) => writeCoordinates(w, this));
+    return imageOf(kind, call(() => native.coordinates_substitute(coordinates, kind, input)));
   }
 
   /**

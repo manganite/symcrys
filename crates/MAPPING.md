@@ -690,6 +690,7 @@ the note of each row names the families, found by compiling every method for eve
 | `Coordinates::linear` | `linear: IntArray` | `readonly linear: number[][]` |  |
 | `Coordinates::constant` | `constant: FractionArray` | `readonly constant: Rational[]` |  |
 | `Coordinates::from_linear` | `static from_linear(linear: IntArrayLike) -> Coordinates` | `static fromLinear(linear: number[][]): Coordinates` |  |
+| `Coordinates::substitute` | `substitute(values: FractionArrayLike) -> FractionArray; substitute(values: FloatArrayLike) -> FloatArray` | `substitute(values: Rational[]): Rational[]; substitute(values: number[]): number[]` | Overloads as of `CoordinateChange::point`. |
 
 ## Symmetry elements and asymmetric units
 

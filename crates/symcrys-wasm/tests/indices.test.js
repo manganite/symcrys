@@ -251,6 +251,24 @@ test('an index form is its coefficients, of the letters of its dimension', () =>
   throwsError(() => SymbolicIndex.fromJSON({ h: 1, k: 0, l: 0, constant: 0 }), TypeError);
 });
 
+test('the point of coordinates is exact for rationals and in floating point for numbers', () => {
+  // The position 4c of p4gm, x,x+1/2 (ITA 2016 p. 187).
+  const c = Coordinates.parse('x,x+1/2');
+  assert.deepEqual(c.substitute([new Rational(1, 4), Rational.ZERO]).map(String), ['1/4', '3/4']);
+  assert.deepEqual(c.substitute([0.125, 7]), [0.125, 0.625]);
+  assert.deepEqual(Coordinates.parse('-x+2y+1/2,x,0').substitute([0.25, 0.5, 0]), [1.25, 0.25, 0]);
+  const operation = 'Coordinates.substitute';
+  throwsKind(() => c.substitute([0.5, NaN]), 'NotFinite', { operation });
+  throwsKind(() => c.substitute([Number.MAX_VALUE, Infinity]), 'NotFinite', { operation });
+  throwsKind(() => Coordinates.parse('2x').substitute([Number.MAX_VALUE]), 'OutOfRange', { operation });
+  throwsError(() => c.substitute([0.5]), RangeError,
+    'Coordinates.substitute: there is 1 entry in the vector of values, and the dimension is 2: pass 2 entries');
+  throwsError(() => c.substitute('x'), TypeError,
+    'Coordinates.substitute: the vector of values must be an array of numbers or Rationals, not string');
+  throwsError(() => c.substitute([Rational.ZERO, 0]), TypeError,
+    'Coordinates.substitute: the vector of values is exact where every entry is a Rational and in floating point where every entry is a number, not a mix of both');
+});
+
 test('the coordinates are those that ITA prints', () => {
   // ITA 2016 Table 3.2.3.2, 6/mmm, p. 764, positions e and f, as tests/wyckoff_reference.rs
   // compares them.

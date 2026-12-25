@@ -641,6 +641,35 @@ def test_the_asymmetric_units_are_those_of_print() -> None:
 # Coordinates.
 
 
+def test_the_point_of_printed_coordinates_is_their_value_for_the_values_of_the_parameters() -> None:
+    # Each printed coordinate evaluated term by term (`value`), beside the point of the crate, exact
+    # and in floating point.
+    given = [Fraction(1, 7), Fraction(-2, 5), Fraction(3, 11)]
+    count = 0
+    for _, printed, _, _ in FAMILIES:
+        for g in printed:
+            for p in g.positions:
+                for c in p.coordinates:
+                    terms = c.split(",")
+                    values = given[: len(terms)]
+                    expected = [value(t, dict(zip("xyz", values))) for t in terms]
+                    coordinates = Coordinates.parse(c)
+                    assert list(coordinates.substitute(values)) == expected, c
+                    point = coordinates.substitute([float(x) for x in values])
+                    assert np.allclose(point, [float(x) for x in expected], rtol=1e-15), c
+                    count += 1
+    assert count > 100
+    line = Coordinates.parse("x,x+1/2")
+    assert line.substitute([0, 0.5]).dtype == np.float64
+    with pytest.raises(ValueError, match="^Coordinates.substitute: values has 3 entries, where the "
+                                         "space of the coordinates is of dimension 2"):
+        line.substitute([1, 2, 3])
+    with pytest.raises(symcrys.NotFiniteError, match=r"^Coordinates\.substitute: "):
+        line.substitute([0.5, float("nan")])
+    with pytest.raises(symcrys.OverflowError, match=r"^Coordinates\.substitute: "):
+        line.substitute([2**63 - 1, 0])
+
+
 def test_coordinates_are_read_and_written_as_print_writes_them() -> None:
     for _, printed, _, _ in FAMILIES:
         for g in printed:
