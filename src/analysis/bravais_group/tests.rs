@@ -191,9 +191,35 @@ fn the_deviations_of_the_errors_lead_to_a_group_that_holds_the_operations() {
                 first.iter().all(|i| group.contains(i)),
                 "{p:?} from {start}"
             );
+            // No tolerance from the first up to the last gives a group.
+            for k in 0..200 {
+                let between = start + (t - start) * f64::from(k) / 200.0;
+                assert!(
+                    t <= start || kept(class, &cell, between).is_err(),
+                    "{p:?}: {between} below {t}"
+                );
+            }
         }
     }
     assert!(refused > 2, "{refused} refusals");
+}
+
+#[test]
+fn a_product_that_no_tolerance_keeps_is_said_to_be_one() {
+    // Edges 1, 1.3 and 1.6: the threefold rotation z,x,y deviates by 1 − 1/1.6² = 0.61 and more, its
+    // square by 1.6² − 1 = 1.56, above every tolerance.
+    let cell = diagonal(1.0, 1.3, 1.6);
+    let error = kept(CrystalClass::MBar3M, &cell, 0.7).unwrap_err();
+    let Error::NotClosed { deviation, .. } = error else {
+        panic!("{error:?}")
+    };
+    assert!((deviation - 1.56).abs() < 1e-12, "{deviation}");
+    let text = error.to_string();
+    assert!(
+        text.contains("beyond the tolerance, while they do not"),
+        "{text}"
+    );
+    assert!(text.ends_with(": none keeps operation 8"), "{text}");
 }
 
 /// Whether the cell keeps an operation, asked alone.

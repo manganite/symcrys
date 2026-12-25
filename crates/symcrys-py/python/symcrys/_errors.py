@@ -1702,7 +1702,7 @@ class NotClosedError(SymcrysError):
     deviation : float
         How much the product distorts the cell, the largest entry of ``|RᵀR − 1|`` for the operation
         R in Cartesian coordinates. A tolerance above it keeps the product as well, though another
-        can then be missing.
+        can then be missing. A tolerance is below 1: at a deviation of 1 or more none keeps it.
 
     Examples
     --------

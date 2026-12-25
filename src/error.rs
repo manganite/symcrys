@@ -6,9 +6,10 @@ use std::fmt;
 
 use crate::math::Rational;
 use crate::math::fraction::{WrittenFraction, written_fraction};
+use crate::tolerances::kinds::ToleranceKind as _;
 use crate::tolerances::{
     EXACT_GROUP_MATCH, EXACT_GROUP_PASSES, EXACT_GROUP_RESIDUAL, FLAT_CELL_RATIO,
-    HALF_LEAST_DISTANCE, NEAR_COPIES_FACTOR, WRITTEN_FRACTION_DENOMINATOR,
+    HALF_LEAST_DISTANCE, MetricTensors, NEAR_COPIES_FACTOR, WRITTEN_FRACTION_DENOMINATOR,
     WRITTEN_FRACTION_EPSILON, WRITTEN_TRANSLATION_DENOMINATOR, WRITTEN_TRANSLATION_PLACES,
 };
 
@@ -295,9 +296,12 @@ pub enum Error {
     /// positions in the list, counted from 0.
     ///
     /// A tolerance above `deviation` keeps the product as well, and any that gives a group with the
-    /// two operations lies above it. Another product can then be the one that is missing: repeated
-    /// each time with a tolerance just above the deviation given, the call ends with the least
-    /// tolerance above the first for which the operations kept form a group.
+    /// two operations lies above it. In a list that is itself a group another product can then be the
+    /// one that is missing: repeated each time with a tolerance just above the deviation given, the
+    /// call ends with the least tolerance above the first for which the operations kept form a group.
+    /// A tolerance is below 1: at a deviation of 1 or more, in a cell far from the symmetry, none
+    /// keeps the product, and only a tolerance below the distortions of the two operations gives a
+    /// group.
     NotClosed {
         /// The method the caller called, as its path
         /// (`LatticeBasis::operations_in_bravais_group_with`).
@@ -917,14 +921,21 @@ impl fmt::Display for Error {
                 product,
                 deviation,
                 ..
-            } => write!(
-                f,
-                "the operations a tolerance keeps form no group: the product of operations \
-                 {left} and {right} (counted from 0) is operation {product}, which distorts the \
-                 cell by {deviation:.2e}, beyond the tolerance, while they do not; pass a tolerance below the \
-                 distortion of operation {left} or {right}, or one above that of operation \
-                 {product}"
-            ),
+            } => {
+                write!(
+                    f,
+                    "the operations a tolerance keeps form no group: the product of operations \
+                     {left} and {right} (counted from 0) is operation {product}, which distorts the \
+                     cell by {deviation:.2e}, beyond the tolerance, while they do not; pass a \
+                     tolerance below the distortion of operation {left} or {right}"
+                )?;
+                // Every tolerance of a metric is below its bound.
+                if *deviation < MetricTensors::BOUND {
+                    write!(f, ", or one above that of operation {product}")
+                } else {
+                    write!(f, ": none keeps operation {product}")
+                }
+            }
         }
     }
 }

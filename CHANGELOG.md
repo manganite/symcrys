@@ -9,8 +9,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 ### Added
 
 - `Error::NotClosed` (`NotClosedError`, the kind `'NotClosed'`) has the field `deviation`: how much
-  the product that is missing distorts the cell. With a tolerance above it an application finds the
-  group of a nearly symmetric cell without trying.
+  the product that is missing distorts the cell. It tells the next tolerance to try; repeated, it
+  leads to the group of a nearly symmetric cell. Code that names every field of the variant, or makes
+  a `NotClosedError` in Python, has one more.
 
 ### Changed
 

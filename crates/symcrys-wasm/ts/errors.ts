@@ -388,7 +388,8 @@ export interface SymcrysErrorData {
    * the operation applied first, `left` the one applied second and `product` their product,
    * each a position in the list, counted from 0. `deviation` is how much the product distorts the
    * cell, the largest entry of |RᵀR − 1| for the operation R in Cartesian coordinates: a tolerance
-   * above it keeps the product as well, though another can then be missing. */
+   * above it keeps the product as well, though another can then be missing. A tolerance is below 1:
+   * at a deviation of 1 or more none keeps the product. */
   readonly NotClosed: {
     readonly operation: string;
     readonly left: number;

@@ -551,7 +551,8 @@ impl LatticeBasis {
     /// ------
     /// NotClosedError
     ///     Where two operations of the list are symmetries within the tolerance, but their product,
-    ///     also in the list, is not: with this tolerance the answer is no group.
+    ///     also in the list, is not: with this tolerance the answer is no group. The error says how
+    ///     much the product distorts the cell.
     /// InvalidToleranceError
     ///     For a tolerance that is not above 0 and below 1.
     /// ValueError
