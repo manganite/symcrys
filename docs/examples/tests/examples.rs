@@ -236,6 +236,7 @@ const EXAMPLES: &[(&str, &str)] = &[
     // The chapter "Property tensors".
     ("tensor_kinds", env!("CARGO_BIN_EXE_tensor_kinds")),
     ("tensor_form", env!("CARGO_BIN_EXE_tensor_form")),
+    ("scheme_of_a_form", env!("CARGO_BIN_EXE_scheme_of_a_form")),
     (
         "form_in_two_settings",
         env!("CARGO_BIN_EXE_form_in_two_settings"),

@@ -439,6 +439,7 @@ function values() {
     ...[p2mg.wyckoffPositions()[0], MagneticPointGroup.of("4'").standardSetting().wyckoffPositions()[0]],
     ...[p2mg.wyckoffDistances([0.2, 0.3])[0], p2mg.wyckoffDistances(point)[0]],
     ...[CrystalClass.of('6mm').standardSetting().tensorForm(TensorProperty.spec('Pyroelectric')), vector],
+    ...[CrystalClass.of('6mm').standardSetting().tensorForm(new TensorSpec('Four', 'Polar', 'SymmetricPairsExchangeable')).componentClasses()[3]],
     ...[new MagneticTensorSpec(vector, 'Odd'), new Tensor(vector, [0, 0, 1], { tolerance: 1e-6 })],
   ].map((value) => [value, undefined]).concat([
     [cubic.siteSymmetry(new Hkl(0, 0, 1)).pointGroup(), CrystalClass],

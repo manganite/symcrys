@@ -22,6 +22,7 @@ import symcrys
 from symcrys import (
     CartesianGroup,
     CartesianOp,
+    ComponentClass,
     IntrinsicSymmetry,
     MagneticTensorProperty,
     MagneticTensorSpec,
@@ -513,3 +514,47 @@ def test_the_refusals_of_voigt_s_notation() -> None:
     loose: Any = VoigtFactor.Two
     with pytest.raises(TypeError, match="^Tensor.to_voigt: factors must be a sequence"):
         strain.to_voigt(loose)
+
+
+def test_the_component_classes_of_a_form_are_the_relations_of_its_basis() -> None:
+    """The classes and their sums give the basis; a component in no class vanishes."""
+    elastic = TensorSpec(
+        TensorRank.Four, TensorKind.Polar, IntrinsicSymmetry.SymmetricPairsExchangeable
+    )
+
+    def flat(component: list[int]) -> int:
+        return int(np.ravel_multi_index(component, (3, 3, 3, 3)))
+
+    for name in ("1", "2/m", "3", "32", "4", "6/mmm", "m-3m"):
+        form = CrystalClass(name).standard_setting().tensor_form(elastic)
+        basis = form.basis()
+        rest = basis.copy()
+        classes = form.component_classes()
+        assert [c.components()[0] for c in classes if c.is_independent()] == form.parameters()
+        for one in classes:
+            assert isinstance(one, ComponentClass)
+            first = basis[:, flat(one.components()[0])]
+            for component, factor in zip(one.components(), one.factors(), strict=True):
+                np.testing.assert_array_equal(basis[:, flat(component)], factor * first)
+                rest[:, flat(component)] = 0
+            if not one.is_independent():
+                total = np.zeros(len(basis))
+                for of, coefficient in one.terms():
+                    total += coefficient * basis[:, flat(classes[of].components()[0])]
+                np.testing.assert_array_equal(total, first)
+        assert not rest.any()
+
+
+def test_a_component_class_is_a_value() -> None:
+    """Equality, copies and the text of a class."""
+    spec = TensorProperty.Pyroelectric.spec()
+    [a] = CrystalClass("6mm").standard_setting().tensor_form(spec).component_classes()
+    [b] = CrystalClass("4mm").standard_setting().tensor_form(spec).component_classes()
+    [c] = CrystalClass("m").standard_setting().tensor_form(spec).component_classes()[:1]
+    assert a == b and a != c and a != 1
+    assert copy.copy(a) is a and copy.deepcopy(a) is a
+    assert repr(a) == "ComponentClass(components=[[2]], factors=array([1.]), terms=[])"
+    with pytest.raises(TypeError):
+        hash(a)
+    with pytest.raises(TypeError):
+        ComponentClass()

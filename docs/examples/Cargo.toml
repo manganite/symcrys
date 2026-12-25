@@ -517,6 +517,12 @@ test = false
 doctest = false
 
 [[bin]]
+name = "scheme_of_a_form"
+path = "scheme_of_a_form.rs"
+test = false
+doctest = false
+
+[[bin]]
 name = "form_in_two_settings"
 path = "form_in_two_settings.rs"
 test = false

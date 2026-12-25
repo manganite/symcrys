@@ -897,6 +897,12 @@ the note of each row names the families, found by compiling every method for eve
 | `TensorForm::basis` | `basis() -> FloatArray` | `basis(): number[][]` | 2-D: one row per parameter. |
 | `TensorForm::parameters` | `parameters() -> list[list[int]]` | `parameters(): number[][]` |  |
 | `TensorForm::relations` | `relations() -> FloatArray` | `relations(): number[][]` | 2-D. |
+| `TensorForm::component_classes` | `component_classes() -> list[ComponentClass]` | `componentClasses(): ComponentClass[]` |  |
+| `ComponentClass` | `class ComponentClass` | `class ComponentClass` | A result value with methods (rule R). Traits: PartialEq. |
+| `ComponentClass::components` | `components() -> list[list[int]]` | `components(): number[][]` |  |
+| `ComponentClass::factors` | `factors() -> FloatArray` | `factors(): number[]` |  |
+| `ComponentClass::is_independent` | `is_independent() -> bool` | `isIndependent(): boolean` |  |
+| `ComponentClass::terms` | `terms() -> list[tuple[int, float]]` | `terms(): [number, number][]` |  |
 | `TensorSpec` | `class TensorSpec` | `class TensorSpec` | A value class. Traits: Eq, Hash. |
 | `TensorSpec::new` | `TensorSpec(rank: TensorRank, kind: TensorKind, intrinsic_symmetry: IntrinsicSymmetry)` | `new TensorSpec(rank: TensorRank, kind: TensorKind, intrinsicSymmetry: IntrinsicSymmetry)` |  |
 | `TensorSpec::rank` | `rank() -> TensorRank` | `rank(): TensorRank` |  |
@@ -1585,73 +1591,71 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     parts (`SymbolicIndices`, `SymbolicDirection`), has no public constructor; its JSON form is the text that the crate
     writes and what reading it needs besides (`{ text, dimension }`), read back by the crate.
 22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
-    constructor of its parts (`SymbolPosition`, `DirectionElements`, `SiteSymmetry`,
-    `OrbitEntry`, `Identified`, `AffineIdentified`, `CartesianIdentified`, `CrystalForm`,
-    `WyckoffPosition`, `MagneticWyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`,
-    `FamilyGroupMap`, `TensorForm`), and a struct of public fields of which the package makes no value of a
-    caller (`AffineOperationDescription`, `SymmetryElement`), holds the data the crate gave it. Its `equals`
-    compares them field by field, each as its own type compares (a number, a string, a boolean or
-    a key by `===`, a value of the package by its `equals`, which asks the crate): the crate's
-    equality of the fields, derived in the crate; a value of another class or dimension is never
-    equal. Its `fromJSON` checks the shape and the types of the fields (an n or an order of a
+    constructor of its parts (`SymbolPosition`, `DirectionElements`, `SiteSymmetry`, `OrbitEntry`,
+    `Identified`, `AffineIdentified`, `CartesianIdentified`, `CrystalForm`, `WyckoffPosition`,
+    `MagneticWyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`, `FamilyGroupMap`, `TensorForm`,
+    `ComponentClass`), and a struct of public fields of which the package makes no value of a caller
+    (`AffineOperationDescription`, `SymmetryElement`), holds the data the crate gave it. Its
+    `equals` compares them field by field, each as its own type compares (a number, a string, a
+    boolean or a key by `===`, a value of the package by its `equals`, which asks the crate): the
+    crate's equality of the fields, derived in the crate; a value of another class or dimension is
+    never equal. Its `fromJSON` checks the shape and the types of the fields (an n or an order of a
     rotation an integer from 0 to 255, the crate's `u8`), never values of the domain such as the
-    orders of rotations, which would be a table of the domain in the binding, and refuses with
-    a `RangeError` what the crate never gives (a zero direction, indices that the crate gives
+    orders of rotations, which would be a table of the domain in the binding, and refuses with a
+    `RangeError` what the crate never gives (a zero direction, indices that the crate gives
     ascending, each once, in another order (the operations of a site symmetry, of an entry of an
     orbit and of a Wyckoff position, the vertices of a facet), parts of different dimensions or
-    counts, a setting of another group than the
-    key, a correspondence that does not name the operations of a whole group), and makes the value of
-    them, a field that is a value of the package read by its own `fromJSON`, whose errors name
-    the outer reader (GUIDE.md §5, "Errors") and say after their text, which stays as it is, in
-    which part of the form the value stands (`AffineGroup.fromJSON: linear must be an array, not
-    undefined; in entry 1 of operations`, `…; in direction of entry 1 of directions`), and a field
-    that is a member of an enumeration of
-    the crate (a kind of element, of operation, of crystal form) read by its name in the native
-    module, as every member is (decision 20); a field whose class
-    the JSON form cannot tell is written with the name of its class beside it (`siteType` of a
-    `SiteSymmetry`, `imageType` of an `OrbitEntry`: `'Uvw'` or `'Hkl'`; a point needs none, its
-    coordinates, numbers or the JSON forms of `Rational`s, telling exact from floating point), and
-    a value of a key of a family (`Identified`) is read in the family its caller names, as a
-    `Setting` is (`Identified.fromJSON(K, json)`). Parts that the crate never gives together are,
-    besides those named, an operation of the site-symmetry group of a point under a point group
-    with a translation part or a lattice translation that is not zero, affine operations in that
-    of a direction, a field of a description or an element that its kind does not have (a glide
-    vector of a rotation, an inversion point of a mirror, a location of a translation) and the
-    absence of one that it has (the intrinsic translation of a glide, the axis of a mirror), an
-    index of a facet or an edge of no inequality or vertex, edges of an asymmetric unit not of the
-    plane, an orientation of a `CartesianIdentified` that is no square matrix of finite numbers of
-    the dimension of the family, and Cartesian operations in the site-symmetry group of a site that
-    is no Cartesian direction, a point in floating point; another number of moments of a magnetic
-    Wyckoff position than of its coordinates, or a moment that is no square matrix of their
-    dimension; a linear part of an affine description with time reversal (one of another kind
-    than its operation is taken, as the crate has no question that tells them apart); a
-    correspondence onto a family group that does not map onto
-    each of its operations, one of an `Identified` or an `AffineIdentified` that does not name each
-    operation of the group once, and one of a `CartesianIdentified`, of whose group a caller gives
-    any operations that generate it, that names operations of which the crate makes another group;
-    rows of a tensor form of another length than the 3ⁿ components of its rank, a parameter that is
-    no list of n indices from 0 to 2, another number of parameters than rows of the basis or of
-    relations than of the components that are no parameter. The operations of a site-symmetry group
-    are `SymOp`s or, of a Cartesian direction under a `CartesianGroup`, `CartesianOp`s, which
+    counts, a setting of another group than the key, a correspondence that does not name the
+    operations of a whole group), and makes the value of them, a field that is a value of the
+    package read by its own `fromJSON`, whose errors name the outer reader (GUIDE.md §5, "Errors")
+    and say after their text, which stays as it is, in which part of the form the value stands
+    (`AffineGroup.fromJSON: linear must be an array, not undefined; in entry 1 of operations`, `…;
+    in direction of entry 1 of directions`), and a field that is a member of an enumeration of the
+    crate (a kind of element, of operation, of crystal form) read by its name in the native module,
+    as every member is (decision 20); a field whose class the JSON form cannot tell is written with
+    the name of its class beside it (`siteType` of a `SiteSymmetry`, `imageType` of an `OrbitEntry`:
+    `'Uvw'` or `'Hkl'`; a point needs none, its coordinates, numbers or the JSON forms of
+    `Rational`s, telling exact from floating point), and a value of a key of a family (`Identified`)
+    is read in the family its caller names, as a `Setting` is (`Identified.fromJSON(K, json)`).
+    Parts that the crate never gives together are, besides those named, an operation of the
+    site-symmetry group of a point under a point group with a translation part or a lattice
+    translation that is not zero, affine operations in that of a direction, a field of a description
+    or an element that its kind does not have (a glide vector of a rotation, an inversion point of a
+    mirror, a location of a translation) and the absence of one that it has (the intrinsic
+    translation of a glide, the axis of a mirror), an index of a facet or an edge of no inequality
+    or vertex, edges of an asymmetric unit not of the plane, an orientation of a
+    `CartesianIdentified` that is no square matrix of finite numbers of the dimension of the family,
+    and Cartesian operations in the site-symmetry group of a site that is no Cartesian direction, a
+    point in floating point; another number of moments of a magnetic Wyckoff position than of its
+    coordinates, or a moment that is no square matrix of their dimension; a linear part of an affine
+    description with time reversal (one of another kind than its operation is taken, as the crate
+    has no question that tells them apart); a correspondence onto a family group that does not map
+    onto each of its operations, one of an `Identified` or an `AffineIdentified` that does not name
+    each operation of the group once, and one of a `CartesianIdentified`, of whose group a caller
+    gives any operations that generate it, that names operations of which the crate makes another
+    group; rows of a tensor form of another length than the 3ⁿ components of its rank, a parameter
+    that is no list of n indices from 0 to 2, another number of parameters than rows of the basis or
+    of relations than of the components that are no parameter. The operations of a site-symmetry
+    group are `SymOp`s or, of a Cartesian direction under a `CartesianGroup`, `CartesianOp`s, which
     their JSON forms tell apart (a `CartesianOp` writes a `matrix`), all of one kind:
     `SiteSymmetry.fromJSON` gives the union of the two, whose `pointGroup` has a signature of its
-    own. An integer of a JSON form is read as an integer of a caller (rule N): beyond
-    ±(2⁵³ − 1) an overflow, a negative index or a count below 1 a `RangeError`. A method of the crate on such a value whose answer the crate computes from its fields
+    own. An integer of a JSON form is read as an integer of a caller (rule N): beyond ±(2⁵³ − 1) an
+    overflow, a negative index or a count below 1 a `RangeError`. A method of the crate on such a
+    value whose answer the crate computes from its fields
     (`AffineOperationDescription.lineDirection`, `SymmetryElement.dimension`) passes the fields
     back, which the native module reads as the crate's struct; the edges of an asymmetric unit of
-    the plane, which the crate computes of a unit it makes only itself, are data the crate gave
-    with the unit, part of its JSON form. The JSON form of an `OperationDescription`
-    holds the fields and the dimension, which the identity and the inversion do not show; the crate
-    makes a description of a caller from its text only, so that `fromJSON` takes the fields that
-    the crate reads back from the Seitz symbol it writes of them, and refuses all others with a
-    `RangeError`: those of no point operation of the dimension (a reflection without its normal, an
-    identity with an axis, the zero direction, an n that is not that of the kind), and an axis that
-    is not written as the crate writes it, with coprime indices and one of them positive.
-    A refusal of a JSON form names a field as the form writes it (`linear`, not `the linear part`),
-    an entry of a list `entry 1 of operations` and a row of a matrix `row 0 of basis`, in every
-    reader, those of the values with a constructor included. A method of space only (`DirectionElements.rotation`)
-    is refused for another dimension by the layer, which knows the dimension of the data it
-    holds (decision 17).
+    the plane, which the crate computes of a unit it makes only itself, are data the crate gave with
+    the unit, part of its JSON form. The JSON form of an `OperationDescription` holds the fields and
+    the dimension, which the identity and the inversion do not show; the crate makes a description
+    of a caller from its text only, so that `fromJSON` takes the fields that the crate reads back
+    from the Seitz symbol it writes of them, and refuses all others with a `RangeError`: those of no
+    point operation of the dimension (a reflection without its normal, an identity with an axis, the
+    zero direction, an n that is not that of the kind), and an axis that is not written as the crate
+    writes it, with coprime indices and one of them positive. A refusal of a JSON form names a field
+    as the form writes it (`linear`, not `the linear part`), an entry of a list `entry 1 of
+    operations` and a row of a matrix `row 0 of basis`, in every reader, those of the values with a
+    constructor included. A method of space only (`DirectionElements.rotation`) is refused for
+    another dimension by the layer, which knows the dimension of the data it holds (decision 17).
 23. **Keys and settings at the boundary.** In both bindings a key crosses the boundary as its
     ordinal, its 0-based position in `ALL` (`CatalogueKey::ordinal`): the members of a key are
     made from `crates/members.txt` in the order of `ALL` (rule K), which the test of the mapping

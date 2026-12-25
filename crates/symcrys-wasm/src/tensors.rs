@@ -7,9 +7,9 @@
 //! Every answer is the crate's.
 
 use symcrys::{
-    Components, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec,
-    NonMagnetic, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank, TensorSpec,
-    TimeParity, Tolerance, Voigt, VoigtFactor,
+    ComponentClass, Components, IntrinsicSymmetry, Magnetic, MagneticTensorProperty,
+    MagneticTensorSpec, NonMagnetic, Tensor, TensorForm, TensorKind, TensorProperty, TensorRank,
+    TensorSpec, TimeParity, Tolerance, Voigt, VoigtFactor,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -379,21 +379,56 @@ pub fn voigt_factor_factor(
 }
 
 /// [`TensorForm`] as the fields of a flat result, in their order: the rank by the name of its
-/// variant, the rows of the basis, the parameters as lists of indices and the rows of the
-/// relations.
+/// variant, the rows of the basis, the parameters as lists of indices, the rows of the relations
+/// and the component classes.
 pub(crate) struct FormParts {
     rank: Member<TensorRank>,
     basis: Vec<Vec<f64>>,
     parameters: Vec<Vec<f64>>,
     relations: Vec<Vec<f64>>,
+    component_classes: Vec<ClassParts>,
 }
 
 encode_fields!(FormParts {
     rank,
     basis,
     parameters,
-    relations
+    relations,
+    component_classes
 });
+
+/// [`ComponentClass`] as the fields of a flat result, in their order: its components as lists of
+/// indices, their factors, and its terms, the index and the coefficient of each.
+struct ClassParts {
+    components: Vec<Vec<f64>>,
+    factors: Vec<f64>,
+    terms: Vec<(usize, f64)>,
+}
+
+encode_fields!(ClassParts {
+    components,
+    factors,
+    terms
+});
+
+impl ClassParts {
+    /// The parts of `class`.
+    fn of(class: &ComponentClass) -> Self {
+        Self {
+            components: index_lists(class.components()),
+            factors: class.factors().to_vec(),
+            terms: class.terms().to_vec(),
+        }
+    }
+}
+
+/// The indices of components, as numbers of a flat result.
+fn index_lists(components: &[Box<[u8]>]) -> Vec<Vec<f64>> {
+    components
+        .iter()
+        .map(|c| c.iter().copied().map(f64::from).collect())
+        .collect()
+}
 
 impl FormParts {
     /// The parts of `form`.
@@ -402,12 +437,13 @@ impl FormParts {
         Self {
             rank: Member(form.rank()),
             basis: rows(form.basis()),
-            parameters: form
-                .parameters()
-                .iter()
-                .map(|p| p.iter().copied().map(f64::from).collect())
-                .collect(),
+            parameters: index_lists(form.parameters()),
             relations: rows(form.relations()),
+            component_classes: form
+                .component_classes()
+                .iter()
+                .map(ClassParts::of)
+                .collect(),
         }
     }
 }

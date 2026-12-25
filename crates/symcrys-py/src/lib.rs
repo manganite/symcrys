@@ -93,7 +93,9 @@ mod _native {
     #[pymodule_export]
     use crate::sites::{AffineIdentified, Identified, OrbitEntry, SiteSymmetry};
     #[pymodule_export]
-    use crate::tensors::{MagneticTensorSpec, OrthogonalMatrix, Tensor, TensorForm, TensorSpec};
+    use crate::tensors::{
+        ComponentClass, MagneticTensorSpec, OrthogonalMatrix, Tensor, TensorForm, TensorSpec,
+    };
     #[pymodule_export]
     use crate::vocabulary::{
         bravais_lattice_conventional_cell, bravais_lattice_is_centred, bravais_lattice_symbol,
