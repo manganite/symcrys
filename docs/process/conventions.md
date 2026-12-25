@@ -363,22 +363,24 @@ of the further settings, are the crate's.
 
 ## Linear forms
 
-The coordinates of a position or of the location of a symmetry element (`x,-x,z`,
-`-x+y,-x,z+1/3`), the coordinates and the moment of an operation ("Text form of operations"), the
-symbolic Miller indices of a crystal form (`h,k,2k-h`) and the basis vectors of a change of
-coordinates ("Text form of changes of coordinates") are linear forms in letters: x, y, z of a
-point, u, v, w of a magnetic moment, h, k, l of a face, a, b, c of a basis, the first N of them in
-N dimensions, and for indices i = −(h + k) where there are h and k. The coefficients are integers,
-but those of a basis vector, which are fractions. The constant of a coordinate is a fraction, that
-of an index an integer; a basis vector has none.
+The coordinates of a position or of the location of a symmetry element (`x,-x,z`, `-x+y,-x,z+1/3`),
+the coordinates and the moment of an operation ("Text form of operations"), the symbolic Miller
+indices of a crystal form (`h,k,2k-h`), the directions in letters (`[u,2u,w]`) and the basis vectors
+of a change of coordinates ("Text form of changes of coordinates") are linear forms in letters: x,
+y, z of a point, u, v, w of a magnetic moment or a direction, h, k, l of a face, a, b, c of a basis,
+the first N of them in N dimensions, and for indices i = −(h + k) where there are h and k. The
+coefficients are integers, but those of a basis vector, which are fractions. The constant of a
+coordinate is a fraction, that of an index an integer; a basis vector and an index of a direction
+have none.
 
-- **Written** with a coefficient other than ±1 before its letter, each term after the first with
-  its sign, `0` for a form without terms, and no spaces. The terms of a coordinate stand in the
-  order of the letters, the constant last (`-x+y+1/2`), as ITA writes coordinates; those of an
-  index with a positive coefficient first, then the negative ones, each in the order of the
-  letters (`2k-h`), as ITA Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) write them. Print has no index
-  with a constant; that the constant of an index stands last among the terms of its sign
-  (`2k+1-h`, `1-2h`, `h-1`) is a rule of the crate.
+- **Written** with a coefficient other than ±1 before its letter, each term after the first with its
+  sign, `0` for a form without terms, and no spaces. The terms of a coordinate stand in the order of
+  the letters, the constant last (`-x+y+1/2`), as ITA writes coordinates; those of an index with a
+  positive coefficient first, then the negative ones, each in the order of the letters (`2k-h`), as
+  ITA Tables 3.2.3.1 and 3.2.3.2 (pp. 742–769) write them. Those of an index of a direction stand in
+  the order of the letters (`[-u+v,u,w]`), a rule of the crate, since print has one letter in each
+  (Table 3.2.2.2, p. 739). Print has no index with a constant; that the constant of an index stands
+  last among the terms of its sign (`2k+1-h`, `1-2h`, `h-1`) is a rule of the crate.
 - **Read** with the terms in any order, the constant anywhere among them: `1/2-x` is `-x+1/2`,
   `-h+2k` is `2k-h`; a spelling only, which changes no value, so that every form the crate writes is
   read back as the same form. Equivalent spellings read as well: leading zeros in a coefficient or a
@@ -662,9 +664,10 @@ Part 7, "Symmetry operations").
   setting with hexagonal axes are written with four indices, as ITA Table 3.2.3.2 prints them.
 - **Directions in letters** are written in brackets with commas, `[u,2u,w]`, each index a linear
   form in u, v, w ("Linear forms") without a constant, and read so or with the indices side by side,
-  as print writes them, `[u2uw]`; a single direction is written and read as a `[uvw]` in numbers. A
-  number other than 0 beside letters is refused. That the indices are separated by commas is the
-  crate's.
+  as print writes them, `[u2uw]`, with a minus sign for the overbar. Side by side, white space ends
+  an index, and a 1 before a letter is an index of its own, so that `[1 u v]` and `[1uv]` have three
+  indices; a single direction is written and read as a `[uvw]` in numbers. A number other than 0
+  beside letters is refused. That the indices are separated by commas is the crate's.
 - **Polar axes and nonpolar directions.** A direction d is nonpolar where an operation W of the
   point group reverses it, W·d = −d (ITA § 3.2.2.1.4 and Table 3.2.2.2, p. 739): the solutions of (W
   + 1)·d = 0 are the plane normal to a twofold axis, the normal of a mirror plane, the axis of a

@@ -367,7 +367,9 @@ test('directions in letters are read, asked and refused', () => {
   assert.equal(plane.single(), undefined);
   assert.ok(SymbolicDirection.parse('[-1-10]', 3).contains(new Uvw(2, 2, 0)));
   const kind = (name) => (e) => e instanceof SymcrysError && e.kind === name;
-  assert.throws(() => SymbolicDirection.parse('[1,v,w]', 3), kind('Parse'));
+  for (const text of ['[1,v,w]', '[1 u v w]', '[u 2 v w]', '[1uv]']) {
+    assert.throws(() => SymbolicDirection.parse(text, 3), kind('Parse'));
+  }
   assert.throws(() => SymbolicDirection.parse('[000]', 3), kind('ZeroVector'));
   assert.throws(() => plane.contains(new Uvw(0, 0, 0)), kind('ZeroVector'));
   assert.throws(() => plane.substitute(new Uvw(0, 1, 0)), kind('InvalidInput'));

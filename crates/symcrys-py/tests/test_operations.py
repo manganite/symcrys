@@ -705,7 +705,7 @@ def test_the_polar_axes_and_nonpolar_directions_are_those_of_the_orbits() -> Non
         for setting in CrystalClass(name).settings():
             sets = [one for equivalent in setting.nonpolar_directions() for one in equivalent]
             for direction in small[: len(small) // 2]:
-                opposite = Uvw(*(-x for x in direction.indices))
+                opposite = Uvw(*(-int(x) for x in direction.indices))
                 reversed_ = any(e.image == opposite for e in setting.orbit(direction))
                 assert any(one.contains(direction) for one in sets) == reversed_
             for axis in setting.polar_axes():
@@ -728,12 +728,15 @@ def test_directions_in_letters_are_values_with_a_text() -> None:
     assert plane != SymbolicDirection("[u,v]", dimension=2)
     assert hash(plane) == hash(SymbolicDirection("[u, 2u, w]", dimension=3))
     assert pickle.loads(pickle.dumps(plane)) == plane and copy.copy(plane) == plane
-    assert plane.coefficients().tolist() == [[1, 0, 0], [2, 0, 0], [0, 0, 1]]
+    np.testing.assert_array_equal(plane.coefficients(), [[1, 0, 0], [2, 0, 0], [0, 0, 1]])
     assert plane.substitute(Uvw(1, 5, 3)) == Uvw(1, 2, 3)
     single = SymbolicDirection("[-1-10]", dimension=3)
     assert single.single() == Uvw(-1, -1, 0) and single.contains(Uvw(2, 2, 0))
     with pytest.raises(symcrys.ParseError, match="^SymbolicDirection: "):
         SymbolicDirection("[1,v,w]", dimension=3)
+    for text in ("[1 u v w]", "[u 2 v w]", "[1uv]"):
+        with pytest.raises(symcrys.ParseError, match="^SymbolicDirection: "):
+            SymbolicDirection(text, dimension=3)
     with pytest.raises(symcrys.ZeroVectorError, match="^SymbolicDirection.contains: "):
         plane.contains(Uvw(0, 0, 0))
     with pytest.raises(symcrys.InvalidInputError, match="^SymbolicDirection.substitute: "):

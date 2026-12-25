@@ -224,7 +224,8 @@ equivalent, in `321` the three twofold axes. The nonpolar directions come as set
 `[u,2u,w]` are the directions of the plane normal to the twofold axis [100], and a single direction,
 such as the normal of a mirror plane, stands in numbers. Equivalent sets are together. Every
 direction that is in no set is polar. In a class with the inversion every direction is nonpolar,
-`[u,v,w]`. The International Tables print the same sets, at times with other signs of the letters.
+`[u,v,w]`. The International Tables print these sets as well; where symcrys writes them otherwise
+is among the [conventions](conventions.md#written-or-read-otherwise).
 
 ```{example} nonpolar_directions
 ```

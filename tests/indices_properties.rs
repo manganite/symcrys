@@ -2,7 +2,7 @@
 //! overflow, never a panic or a wrapped value, at the ends of the range.
 
 use proptest::prelude::*;
-use symcrys::{Error, Hkil, Hkl, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
+use symcrys::{Error, Hkil, Hkl, SymbolicDirection, SymbolicIndex, SymbolicIndices, Uvtw, Uvw};
 
 fn integer() -> impl Strategy<Value = i64> + Clone {
     prop_oneof![
@@ -171,6 +171,36 @@ proptest! {
             }
             Err(Error::InvalidInput { .. }) => prop_assert!(exact.iter().all(|&x| x == 0)),
             Err(Error::Overflow { .. }) => prop_assert!(!fits),
+            Err(e) => prop_assert!(false, "{e}"),
+        }
+    }
+
+    #[test]
+    fn directions_in_letters_are_read_back_and_hold_what_their_letters_give(
+        rows in prop::array::uniform3(prop::array::uniform3(-5_i64..=5)),
+        values in prop::array::uniform3(-1000_i64..=1000),
+    ) {
+        let index = |row: &[i64; 3]| -> String {
+            let terms = row.iter().zip(["u", "v", "w"]).filter(|&(&x, _)| x != 0);
+            let text = terms.map(|(x, letter)| format!("{x:+}{letter}")).collect::<Vec<_>>().concat();
+            if text.is_empty() { "0".to_string() } else { text.trim_start_matches('+').to_string() }
+        };
+        let text = format!("[{}]", rows.each_ref().map(index).join(","));
+        let read = text.parse::<SymbolicDirection<3>>();
+        if rows == [[0; 3]; 3] {
+            prop_assert!(matches!(read, Err(Error::ZeroVector { .. })), "{text}");
+            return Ok(());
+        }
+        let directions = read.unwrap();
+        prop_assert_eq!(directions.coefficients().rows(), &rows);
+        prop_assert_eq!(directions.to_string().parse::<SymbolicDirection<3>>(), Ok(directions));
+        let exact = rows.map(|row| row.iter().zip(&values).map(|(a, b)| a * b).sum::<i64>());
+        match directions.substitute(Uvw(values)) {
+            Ok(d) => {
+                prop_assert_eq!(d, Uvw(exact));
+                prop_assert_eq!(directions.contains(d), Ok(true));
+            }
+            Err(Error::InvalidInput { .. }) => prop_assert_eq!(exact, [0; 3]),
             Err(e) => prop_assert!(false, "{e}"),
         }
     }

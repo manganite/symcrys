@@ -5,7 +5,10 @@ use std::fmt;
 use std::str::FromStr;
 
 use super::Uvw;
-use super::linear_forms::{FormLetters, FormRefusal, TermOrder, read_form, write_form};
+use super::indices::read_bracketed;
+use super::linear_forms::{
+    FormLetters, FormRefusal, TermOrder, letter_list, read_form, write_form,
+};
 use crate::error::{Error, Result};
 use crate::math::Matrix;
 use crate::math::exact::integer_rank;
@@ -27,6 +30,10 @@ const DIRECTION_LETTERS: &str = "uvw";
 /// ([`Setting::nonpolar_directions`](crate::Setting::nonpolar_directions)). An index is a sum of
 /// the letters with integer coefficients, `2u` or `u-v`. In the plane the letters are u and v, on a
 /// line u.
+///
+/// Two values are equal where their indices are, letter by letter: `[u,2u,w]` and `[-u,-2u,w]` hold
+/// the same directions and are not equal. [`contains`](Self::contains) tells whether a direction is
+/// held.
 ///
 /// `N` is 1, 2 or 3; reading and writing directions of another dimension is refused at compile
 /// time:
@@ -135,9 +142,7 @@ impl<const N: usize> SymbolicDirection<N> {
                         .checked_add(i128::from(coefficient) * i128::from(value))
                         .ok_or(Error::Overflow { operation })?;
                 }
-                *o = fit_i64(sum)
-                    .filter(|&x| x != i64::MIN)
-                    .ok_or(Error::Overflow { operation })?;
+                *o = fit_i64(sum).ok_or(Error::Overflow { operation })?;
             }
             if uvw.iter().all(|&x| x == 0) {
                 return Err(Error::InvalidInput {
@@ -168,22 +173,25 @@ impl<const N: usize> fmt::Display for SymbolicDirection<N> {
 }
 
 /// The indices written side by side, as print writes them (`u2uw`, `-u0w`): each a sign or none,
-/// then a letter with a coefficient of one digit or none, or a digit.
+/// then a letter with a coefficient from 2 to 9 directly before it or none, or a digit. White space
+/// ends an index, so that it joins no two of them (`1 u`, `2 u`).
 fn side_by_side(text: &str) -> Vec<String> {
     let mut parts = Vec::new();
-    let mut part = String::new();
-    let mut characters = text.chars().filter(|c| !c.is_whitespace()).peekable();
-    while let Some(c) = characters.next() {
-        part.push(c);
-        // The digit of a coefficient stands before its letter; a 0 is an index.
-        let of_a_letter =
-            ('1'..='9').contains(&c) && characters.peek().is_some_and(char::is_ascii_alphabetic);
-        if c != '-' && !of_a_letter {
-            parts.push(std::mem::take(&mut part));
+    for word in text.split_whitespace() {
+        let mut part = String::new();
+        let mut characters = word.chars().peekable();
+        while let Some(c) = characters.next() {
+            part.push(c);
+            // Print writes no coefficient 1, and a 0 is an index.
+            let of_a_letter = ('2'..='9').contains(&c)
+                && characters.peek().is_some_and(char::is_ascii_alphabetic);
+            if c != '-' && !of_a_letter {
+                parts.push(std::mem::take(&mut part));
+            }
         }
-    }
-    if !part.is_empty() {
-        parts.push(part);
+        if !part.is_empty() {
+            parts.push(part);
+        }
     }
     parts
 }
@@ -192,26 +200,26 @@ impl<const N: usize> FromStr for SymbolicDirection<N> {
     type Err = Error;
 
     /// Reads directions as [`Display`](fmt::Display) writes them, `[u,2u,w]`, and as print does,
-    /// with the indices side by side, `[u2uw]`; a single direction as a [`Uvw`] is read, `[1-10]`.
+    /// with the indices side by side, `[u2uw]`, and a minus sign for the overbar; a single
+    /// direction as a [`Uvw`] is read, `[1-10]`.
     ///
-    /// Numbers other than 0 stand beside no letters: `[1,v,w]` is refused, as its directions are not
-    /// those of a plane through the origin.
+    /// Numbers other than 0 stand beside no letters: `[1,v,w]` is refused, as its directions are
+    /// not those of a plane through the origin.
     ///
     /// # Errors
     ///
     /// [`Error::Parse`] for any other text, with what is wrong where a letter stands twice in an
     /// index, a coefficient is zero or a letter is one of another dimension; [`Error::ZeroVector`]
-    /// where every index is zero; [`Error::Overflow`] for a number that does not fit.
+    /// where every index is zero; [`Error::Overflow`] for a coefficient that does not fit.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("SymbolicDirection::from_str", || {
             assert_small::<N>();
-            let letters: Vec<String> = DIRECTION_LETTERS[..N].chars().map(String::from).collect();
             let expected = || {
+                let letters = letter_list::<N>(DIRECTION_LETTERS);
                 format!(
-                    "one index per axis ({N} in all) in [], each a sum of the letters {} or, in \
-                     all of them, a number, such as [{}] or {}",
-                    letters.join(", "),
-                    letters.join(","),
+                    "one index per axis ({N} in all) in [], in letters ({letters}) or all of them \
+                     numbers, such as [{}] or {}",
+                    letters.replace(' ', ""),
                     Uvw::<N>(std::array::from_fn(|i| i64::from(i == 0))),
                 )
             };
@@ -221,13 +229,14 @@ impl<const N: usize> FromStr for SymbolicDirection<N> {
             let inner = inner.strip_prefix('[').and_then(|t| t.strip_suffix(']'));
             let inner = inner.ok_or_else(malformed)?;
             if !inner.contains(char::is_alphabetic) {
-                let single = Uvw::<N>::from_str(text).map_err(|_| malformed())?;
-                if single.0.iter().all(|&x| x == 0) {
+                let single = read_bracketed::<N>(text, '[', ']')
+                    .map_err(|refusal| refusal.into_error(OPERATION, text, expected))?;
+                if single.iter().all(|&x| x == 0) {
                     return Err(Error::ZeroVector {
                         operation: OPERATION,
                     });
                 }
-                return Ok(Self::from_single(single));
+                return Ok(Self::from_single(Uvw(single)));
             }
             let mut parts: Vec<String> = inner
                 .split(',')
@@ -245,7 +254,7 @@ impl<const N: usize> FromStr for SymbolicDirection<N> {
                 let (coefficients, constant) =
                     read_form::<N, i64, i64>(part, &form_letters, -i64::MAX).map_err(refused)?;
                 if constant != 0 {
-                    return Err(malformed());
+                    return Err(refused(FormRefusal::BesideLetters { form: part.clone() }));
                 }
                 *row = coefficients;
             }
@@ -270,6 +279,10 @@ mod tests {
             ("[u-v, u, 3w]", "[u-v,u,3w]"),
             ("[1-10]", "[1-10]"),
             ("[10,-1,0]", "[10,-1,0]"),
+            ("[-u 2v w]", "[-u,2v,w]"),
+            ("[1u,v,w]", "[u,v,w]"),
+            // The terms stand in the order of the letters.
+            ("[v-u,u,w]", "[-u+v,u,w]"),
         ] {
             let read: SymbolicDirection<3> = printed.parse().unwrap();
             assert_eq!(read.to_string(), written);
@@ -295,6 +308,14 @@ mod tests {
             "[u+u,v,w]",
             "[0v,u,w]",
             "[u,v,1/2w]",
+            // White space joins no two indices, and a 1 before a letter is one.
+            "[1 u v w]",
+            "[u 1 v w]",
+            "[u 2 v w]",
+            "[2 u v]",
+            "[1uvw]",
+            "[1uv]",
+            "[- u v w]",
         ] {
             let refused = text.parse::<SymbolicDirection<3>>();
             assert!(
@@ -306,6 +327,10 @@ mod tests {
             "[000]".parse::<SymbolicDirection<3>>(),
             Err(Error::ZeroVector { .. })
         ));
+        for text in ["[1 u v]", "[2 u v]", "[1uv]"] {
+            let refused = text.parse::<SymbolicDirection<2>>();
+            assert!(matches!(refused, Err(Error::Parse { .. })), "{text}");
+        }
         assert!(matches!(
             "[u,w]".parse::<SymbolicDirection<2>>(),
             Err(Error::Parse { .. })
@@ -333,6 +358,11 @@ mod tests {
         ));
         assert!(matches!(
             plane.substitute(Uvw([i64::MAX, 0, 0])),
+            Err(Error::Overflow { .. })
+        ));
+        // An index i64::MIN is no index of a direction.
+        assert!(matches!(
+            plane.substitute(Uvw([-(1 << 62), 0, 0])),
             Err(Error::Overflow { .. })
         ));
         assert!(matches!(

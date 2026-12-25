@@ -367,7 +367,10 @@ fn directions_in_letters_are_read_back_in_their_text_form() {
     assert_eq!(round_trip(&plane), json!("[u-v,v]"));
     let line: SymbolicDirection<1> = "[u]".parse().expect("directions");
     assert_eq!(round_trip(&line), json!("[u]"));
-    refused::<SymbolicDirection<3>>("each a sum of the letters u, v, w", json!("[1,v,w]"));
+    refused::<SymbolicDirection<3>>(
+        "in letters (u, v, w) or all of them numbers",
+        json!("[1,v,w]"),
+    );
 }
 
 #[test]

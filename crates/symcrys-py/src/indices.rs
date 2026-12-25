@@ -1478,7 +1478,8 @@ impl SymbolicIndices {
 /// ----------
 /// text : str
 ///     The indices in brackets, separated by commas, ``[u,2u,w]``, or side by side as print writes
-///     them, ``[u2uw]``; a single direction as a `Uvw` is written.
+///     them, ``[u2uw]``, with a minus sign for the overbar; a single direction as a `Uvw` is
+///     written.
 /// dimension : int
 ///     1, 2 or 3.
 ///
@@ -1490,7 +1491,7 @@ impl SymbolicIndices {
 /// ZeroVectorError
 ///     Where every index is zero.
 /// OverflowError
-///     For a number that does not fit.
+///     For a coefficient that does not fit.
 /// ValueError
 ///     For a dimension other than 1, 2 and 3.
 /// TypeError
@@ -1503,6 +1504,10 @@ impl SymbolicIndices {
 ///
 /// Notes
 /// -----
+/// Two values are equal where their indices are, letter by letter: ``[u,2u,w]`` and
+/// ``[-u,-2u,w]`` hold the same directions and are not equal. `SymbolicDirection.contains` tells
+/// whether a direction is held.
+///
 /// Guide: <https://manganite.github.io/symcrys/point-groups.html#polar-directions>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters>.
 ///

@@ -1285,13 +1285,13 @@ export class SymbolicDirection {
 
   /**
    * Reads directions of the dimension, 1, 2 or 3: the indices in brackets, separated by commas,
-   * `[u,2u,w]`, or side by side as print writes them, `[u2uw]`; a single direction as an
-   * {@link Uvw} is written.
+   * `[u,2u,w]`, or side by side as print writes them, `[u2uw]`, with a minus sign for the overbar;
+   * a single direction as an {@link Uvw} is written.
    *
    * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
    * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text,
    * among them one with letters and a number other than 0, `ZeroVector` where every index is zero,
-   * `Overflow` for a number that does not fit.
+   * `Overflow` for a coefficient that does not fit.
    * @example
    * ```ts
    * import { SymbolicDirection } from 'symcrys';

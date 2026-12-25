@@ -76,12 +76,12 @@ fn nonpolar<const N: usize>(
     let mut sets: Vec<(usize, Reversed<N>)> = operations
         .iter()
         .map(|(w, description)| {
-            let along = |d: &Uvw<N>| {
-                let axis = description.axis?;
-                (axis == *d || axis.0.map(|x| -x) == d.0).then_some(())
-            };
-            let place = directions.iter().position(|d| along(d).is_some());
-            (place.map_or(0, |i| i + 1), Reversed::by(w))
+            let place = description.axis.map_or(0, |axis| {
+                let along = |d: &Uvw<N>| axis == *d || axis.0.map(|x| -x) == d.0;
+                let place = directions.iter().position(along);
+                1 + place.expect("every axis and normal is along a symmetry direction")
+            });
+            (place, Reversed::by(w))
         })
         .filter(|(_, set)| !set.vectors.is_empty())
         .collect();
@@ -218,11 +218,12 @@ impl<K: PointGroupKey> Setting<K> {
     /// The nonpolar directions of a point group in this setting: those that an operation carries
     /// onto their opposites, as sets with free letters, equivalent sets together.
     ///
-    /// A set is a plane of directions such as `[u,v,0]`, those normal to a twofold axis or an axis of
-    /// even order, or one direction, the normal of a mirror plane or the axis of a rotoinversion
-    /// that lies in no such plane. Every other direction is polar. Where the group holds the
-    /// inversion every direction is nonpolar, `[u,v,w]`, and there is no set where every direction
-    /// is polar. The sets are in the order of the symmetry directions to which they belong.
+    /// A set is a plane of directions such as `[u,v,0]`, those normal to an axis of even order, or
+    /// one direction, the normal of a mirror plane or the axis of a rotoinversion that lies in no
+    /// such plane. Every other direction is polar. Where the group holds the inversion every
+    /// direction is nonpolar, `[u,v,w]`, as in the plane where it holds a rotation of even order,
+    /// `[u,v]`; and there is no set where every direction is polar. The sets are in the order of
+    /// the symmetry directions to which they belong.
     ///
     /// A magnetic point group has the nonpolar directions of its crystal class: a direction is
     /// compared with its opposite as a direction, which time reversal leaves as it is.
