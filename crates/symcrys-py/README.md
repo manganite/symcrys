@@ -104,7 +104,7 @@ letter of each, its site symmetry and the first of its coordinates, as ITC print
 - **Reference**: [on the site](https://manganite.github.io/symcrys/python/index.html), and the docstrings,
   with examples, which an editor and `help()` show (`help("symcrys.plane_groups")`).
 - **Conventions**: [the frames, settings, symbols and tolerances](https://manganite.github.io/symcrys/conventions.html)
-  with their print sources.
+  and where symcrys differs from the International Tables.
 
 The library also exists for [Rust and TypeScript](https://github.com/manganite/symcrys), with
 an API in the idiom of each language.

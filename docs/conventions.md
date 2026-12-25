@@ -2,29 +2,30 @@
 
 Crystallography leaves choices open: which axes a cell has, how a symbol is written, where an origin
 lies. This page states the choices of symcrys: the standard it follows, what holds in it, and where
-it differs from the standard or goes further. It is an overview. The complete rules, each with its
-place in the literature, are kept with the source code, in
+it differs from the standard or goes further. It is an overview. The complete rules, with their
+places in the literature or a note that a rule is one of symcrys, are kept with the source code, in
 [`docs/process/conventions.md`](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md),
 which decides where the two differ.
 
 ## The standard
 
 symcrys follows the _International Tables for Crystallography_, in every family of groups and
-without an option to choose another convention. Where they print something, symcrys gives it as
-printed: symbols, settings, the order of the operations, Wyckoff letters, the choice of the origin.
+without an option to choose another convention. What they print symcrys gives as printed, but for
+what is named [below](#where-symcrys-differs-or-goes-further): symbols, settings, the order of the
+operations, Wyckoff letters, the choice of the origin.
 
 | Volume                                                 | What symcrys takes from it                                                  |
 | ------------------------------------------------------ | --------------------------------------------------------------------------- |
 | A, _Space-group symmetry_ (2016)                       | point groups, plane groups, settings, crystal forms, changes of coordinates |
-| A, 5th edition (2006)                                  | the generators of the groups, from the tables of the space groups           |
+| A, 5th edition (2006)                                  | the generators of the point groups, from the tables of the space groups     |
 | A1, _Symmetry relations_ (2006)                        | how a change of coordinates is written                                      |
 | B, _Reciprocal space_ (2008)                           | the Cartesian axes of a cell                                                |
 | C, _Mathematical, physical and chemical tables_ (2006) | the reciprocal basis, zones and angles                                      |
 | D, _Physical properties of crystals_ (2013)            | magnetic point groups, property tensors, Voigt's notation                   |
 | E, _Subperiodic groups_ (2010)                         | frieze groups                                                               |
 
-Volume A has no tables of the groups of one dimension and few of magnetic groups with moments. There
-symcrys follows D. B. Litvin, _Magnetic Group Tables_ (2013) and _Magnetic Space Groups_ (2007).
+Volume A names the groups of one dimension but has no tables of them. There symcrys follows D. B.
+Litvin, _Magnetic Space Groups_ (2007), as it does in the way magnetic moments are written.
 
 ## What holds
 
@@ -37,9 +38,11 @@ symcrys follows D. B. Litvin, _Magnetic Group Tables_ (2013) and _Magnetic Space
 - **Magnetic point groups.** All 122 are there: 32 white groups with the symbol of their class
   (`32`), 32 grey groups with `1'` after it (`321'`), and 58 black-and-white groups with primes
   (`4'mm'`). A crystal without magnetic order has a grey group, not a white one.
-- **Characters.** The overbar is written `-` before its digit (`-3m`), the prime `'`.
-- **Full symbols** have one entry for each symmetry direction, with spaces between them: `2/m 2/m
-  2/m`, `3 2 1`, `1 2/m 1`. The entry `1` says that there is no symmetry along a direction.
+- **Characters.** The overbar is written `-` before its digit (`-3m`), the prime `'`. - **Full
+  symbols** have one entry for each set of symmetry directions, with spaces between them: `2/m 2/m
+  2/m`, `3 2 1`, `1 2/m 1`. The entry `1` says that there is no symmetry along the directions of a
+  set. Where only the first entry says something, the others are left out (`4`, `6/m`), but not in
+  the monoclinic system.
 - **Other notations.** Schoenflies symbols are read and written, Shubnikov symbols only written.
 
 ### Classifications
@@ -61,10 +64,10 @@ setting.
 
 ### Settings
 
-A setting describes a group on given axes and with a given origin. Each group has the settings that
-the International Tables print, numbered from 1, and a few more
-([below](#beyond-the-international-tables)). Setting 1 is the standard setting. A setting is chosen
-by its symbol; a symbol that several settings share means the standard setting.
+A setting describes a group on given axes and with a given origin. Each group has the settings whose
+symbols the International Tables print, numbered from 1; for some of them symcrys derives the
+operations ([below](#beyond-the-international-tables)). Setting 1 is the standard setting. A setting
+is chosen by its symbol; a symbol that several settings share means the standard setting.
 
 | Groups                                                                     | Settings, in their order          |
 | -------------------------------------------------------------------------- | --------------------------------- |
@@ -79,7 +82,8 @@ by its symbol; a symbol that several settings share means the standard setting.
 | every other crystal class, plane point group, plane group and frieze group | one                               |
 
 A white or grey magnetic group has the settings of its class. A black-and-white group has a setting
-for each orientation in which its symbol reads differently, such as `4'mm'` and `4'm'm`.
+for each orientation in which its symbol reads differently, such as `4'mm'` and `4'm'm`, and where
+it is trigonal one with rhombohedral axes.
 
 Where the symbol does not tell the axes, the text of a setting adds them after a comma: `3 2,
 rhombohedral axes`.
@@ -119,16 +123,17 @@ programs may write the inverse change or the origin first.
 
 Tensors and Cartesian matrices refer to right-handed orthonormal axes x, y, z.
 
-| Given                            | Axes                                                 |
-| -------------------------------- | ---------------------------------------------------- |
-| a setting                        | x along a, y along b, z along c                      |
-| a setting with hexagonal axes    | x along a, z along c, b at 120° from a               |
-| a setting with rhombohedral axes | those of the hexagonal cell in obverse setting       |
-| a cell given by its parameters   | x along a, b in the plane xy with y > 0, z along c\* |
+| Given                            | Axes                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| a setting                        | x along a, y along b, z along c                                            |
+| a setting with hexagonal axes    | x along a, z along c, b at 120° from a                                     |
+| a setting with rhombohedral axes | those of the hexagonal cell in obverse setting, z along the threefold axis |
+| a cell given by its parameters   | x along a, b in the plane xy with y > 0, z along c\*                       |
 
 In `321` a twofold axis thus lies along x, and in `2` with unique axis b the twofold axis is y. For
 a monoclinic or triclinic setting x, y, z stand for a, b, c whatever the angles of the cell, which
-do not change the matrices of these groups.
+do not change the matrices of these groups. A cell with rhombohedral axes given by its parameters
+has other Cartesian axes than the setting: x lies along a, and the threefold axis is not z.
 
 The reciprocal basis satisfies **a**ᵢ · **a**ⱼ\* = δᵢⱼ, without the factor 2π that is common in
 physics.
@@ -167,10 +172,11 @@ a tetragonal dipyramid stays one, also where its faces happen to form an octahed
 
 ### Symmetry elements
 
-An element is given once for all its translates by lattice vectors, with its location written as
-coordinates: `1/4,y`. An axis or plane that holds both a rotation and a screw rotation, or both a
-reflection and a glide reflection, is named after the rotation or the reflection. In a point group
-all elements go through the origin.
+An element is given once for all its translates by lattice vectors, or as every translate that meets
+a box, with its location written as coordinates: `1/4,y`. A grey group lists each element twice,
+without time reversal and with it. An axis or plane that holds both a rotation and a screw rotation,
+or both a reflection and a glide reflection, is named after the rotation or the reflection. In a
+point group all elements go through the origin.
 
 ### Asymmetric units
 
@@ -196,14 +202,15 @@ and edges are computed from them.
 ### Tensors
 
 - **Kinds.** A tensor has a rank from 0 to 4, is polar or axial, is time-even or time-odd, and may
-  be symmetric under the exchange of its own indices.
+  be symmetric or antisymmetric under the exchange of its own indices.
 - **Forms are Cartesian:** they refer to the axes
-  [above](#cartesian-axes-and-the-reciprocal-lattice), so that another setting of a group has
-  another form.
+  [above](#cartesian-axes-and-the-reciprocal-lattice), so that the form can differ from setting to
+  setting, as between `321` and `312`.
 - **Independent components** are the first ones, in the order xx, xy, xz, yx, … , that do not follow
   from those before them. Printed tables at times choose others for the same form.
-- **Voigt's notation** numbers the pairs 11, 22, 33, 23, 31, 12 from 1 to 6. Factors of 2 differ
-  from quantity to quantity and are always given by the caller.
+- **Voigt's notation** numbers the pairs 11, 22, 33, 23, 31, 12 from 1 to 6. The factors of 2 differ
+  from quantity to quantity, and the caller passes them; for the piezomagnetic tensor symcrys gives
+  the factor of the International Tables.
 - **Time-odd tensors** vanish in a grey group. In a white group they have the forms of the time-even
   ones.
 - **Named properties** say whether a group allows a tensor: pyroelectric, ferroaxial, gyrotropic and
@@ -215,15 +222,16 @@ and edges are computed from them.
 
 ### Beyond the International Tables
 
-The International Tables do not give these; symcrys derives them by the rules of what is printed:
+The International Tables have no tables of these; symcrys derives them by the rules of what is
+printed:
 
-- **Further settings:** the monoclinic classes with unique axis a, `2mm` and `m2m` of the class
-  `mm2`, and the settings of the black-and-white groups besides the standard one. Their Wyckoff
-  positions keep the letters of the setting they come from.
+- **The operations and positions of further settings,** whose symbols alone are printed: the
+  monoclinic classes with unique axis a, `2mm` and `m2m` of the class `mm2`, and the settings of the
+  black-and-white groups besides the standard one. Their Wyckoff positions keep the letters of the
+  setting they come from.
 - **Magnetic point groups:** their Wyckoff positions, site-symmetry symbols, allowed moments and
   symmetry elements.
-- **The plane point group `11m`,** the point group of a frieze group with its mirror line along the
-  translations.
+- **The plane point group `11m`,** the point group of the frieze groups `p11m` and `p11g`.
 - **One dimension:** the Wyckoff positions and crystal forms of the point groups `1` and `m`.
 - **The property ferroaxial,** a term of the recent literature.
 
@@ -238,20 +246,26 @@ The International Tables leave these open, or fix them for some groups only:
   cell along z. Convert before you compare components.
 - **The axis of an operation without a setting.** For matrices of your own the first component of
   the axis that is not zero is positive. The axis and the sense can then both be the opposite of the
-  printed ones; the operation is the same.
+  printed ones; the operation is the same. - **The sense of the zone axis** of two faces, which
+  follows their order.
+- **The independent components** of a tensor: the first ones.
 - **The order of the limiting forms** of a crystal form, of symmetry elements and of the vertices of
-  an asymmetric unit.
-- **The change from the standard setting** to a group given by its operations. Several changes do
-  it. Where a setting has the operations of the group, symcrys gives the change of that setting;
-  otherwise the one of the smallest cell and, among those, of the shortest basis vectors.
+  an asymmetric unit. - **The change from the standard setting** to the operations of a caller,
+  where several changes do it. For the point group it is the change of the setting that has these
+  operations, or else the one of the smallest cell and, among those, of the shortest basis vectors.
+  For a plane group or a group of the line it is the identity or the first matrix of determinant 1
+  with the entries −1, 0 and 1 that fits, with the least origin.
 
 ### Written or read otherwise
 
 - **The location of a symmetry element** can be written with another point of the same axis or plane
-  than in print: `x+1/4,x,1/8` for the printed `x,x-1/4,1/8`.
-- **Names no longer in the standard** are read, not written: `pmg` for the plane group `p2mg`, `p2`
-  for the frieze group `p211`. A name that is the symbol of another group is not read: `p1m1`, in
-  some books the frieze group with its mirror line along the translations, is `p11m` here.
+  than in print: `x+1/4,x,1/8` for the printed `x,x-1/4,1/8`. - **Names in common use** that are
+  not, or no longer, those of the International Tables are read, not written: `pmg` for the plane
+  group `p2mg`, `p2` for the frieze group `p211`. A name that the International Tables give to
+  another group means that group: `p1m1`, in some books the frieze group with its mirror line along
+  the translations, is read as the group with mirror lines across them; the former is `p11m`. -
+  **The symmetry of a crystal form** is written with the symbol of its class, `-6m2` where print has
+  `-62m`.
 - **Spellings.** Symbols are read as they come out of print, a PDF or LaTeX: `-3m`, `3̄m`,
   `\bar{3}m`.
 
@@ -268,15 +282,15 @@ The International Tables leave these open, or fix them for some groups only:
 ### Tolerances
 
 Numbers of a caller are compared within a tolerance, which each call takes; the default is 10⁻⁵.
-What it measures depends on the object:
+What it measures depends on the object, and so does the number below which it has to lie:
 
-| Object                 | The tolerance bounds                                               | Below |
-| ---------------------- | ------------------------------------------------------------------ | ----- |
-| Cartesian operations   | the difference of each matrix entry                                | 0.236 |
-| Cartesian directions   | the distance of the unit vector from an axis or a plane            | 1     |
-| points                 | the difference of each coordinate, modulo the lattice              | 1/2   |
-| metrics of a cell      | the distortion of the cell by an operation, RᵀR − 1 for each entry | 1     |
-| components of a tensor | the difference relative to the largest component                   | 1     |
+| Object                                         | The tolerance bounds                                                                                   | The tolerance is below |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------- |
+| Cartesian operations; the matrix P of a change | the difference of each entry                                                                           | 0.236                  |
+| Cartesian directions                           | the distance of the unit vector from an axis or a plane                                                | 1                      |
+| points                                         | the difference of each coordinate, modulo the lattice                                                  | 1/2                    |
+| metrics of a cell                              | the change of its lengths and angles by an operation, each entry of RᵀR − 1 for its Cartesian matrix R | 1                      |
+| components of a tensor                         | the difference relative to the largest component                                                       | 1                      |
 
 - **A point or direction near several elements** gets the most special one within the tolerance, and
   all its answers are those of the point or direction set onto it.
@@ -290,10 +304,12 @@ What it measures depends on the object:
 symcrys computes with exact fractions and reads a decimal as one only where it is clear which is
 meant:
 
-| Where                                 | 0.5 | 0.333                     | 0.333333333 |
-| ------------------------------------- | --- | ------------------------- | ----------- |
-| the translation part of an operation  | 1/2 | 1/3                       | 1/3         |
-| the origin of a change of coordinates | 1/2 | refused: 1/3 or 333/1000? | 1/3         |
+| Where                                   | 0.5 | 0.333                                        | 0.333333333 |
+| --------------------------------------- | --- | -------------------------------------------- | ----------- |
+| the translation part of an operation    | 1/2 | 1/3                                          | 1/3         |
+| the origin of a change of coordinates   | 1/2 | refused: 1/3 or 333/1000?                    | 1/3         |
+| the matrix P of a change of coordinates | 1/2 | 1/3 within a tolerance of 10⁻³, else refused | 1/3         |
 
-A translation part is a multiple of 1/24. An origin can be any fraction; with a denominator up to
-1000 it is recognised within 10⁻⁹.
+A decimal in a translation part has to be a multiple of 1/24, given exactly or rounded to three
+places or more; any other translation is written as a fraction, `x+1/10`. An origin can be any
+fraction; a decimal is read as one with a denominator up to 1000 that lies within 10⁻⁹.

@@ -27,7 +27,7 @@ export let EPSILON: number;
  * {@link EPSILON}, 10⁻⁵, where none is passed. The bounds here are fixed: which decimals are read
  * as fractions, when a cell is degenerate, when a group made of Cartesian matrices is exact, how
  * large a group or a list can be, and, as `<KIND>_TOLERANCE_BOUND`, the bound that a tolerance of
- * each kind must lie below; the conventions state their reasons. Frozen.
+ * each kind must lie below. Frozen.
  *
  * Guide: {@link https://manganite.github.io/symcrys/numbers.html#tolerances | Tolerances}.
  *

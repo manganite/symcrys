@@ -76,7 +76,7 @@ Every gate with its options, the site and the benchmarks: [`CONTRIBUTING.md`](CO
 | How symcrys is cited                                                | `CITATION.cff`                                   |
 | Changes per version                                                 | `CHANGELOG.md`                                   |
 | Supported versions, reporting a vulnerability                       | `SECURITY.md`                                    |
-| The binding rules of the crate; the process                         | `GUIDE.md`; this file and `docs/process/`        |
+| The binding rules of the crate; the process                         | `GUIDE.md`; this file and the rest of `docs/process/` |
 | Open work, ideas, questions; reasons of decisions                   | issues and pull requests                         |
 | The plan of a larger piece of work                                  | its `epic` issue                                 |
 | The figures of an audit                                             | where `docs/process/audits.md` says              |

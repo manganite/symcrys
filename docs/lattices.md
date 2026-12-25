@@ -13,9 +13,10 @@ package exports all of them at its top level.
 Groups and lattices are classified in several ways, and symcrys keeps four of them apart: the
 crystal system of a point group, the lattice system of a lattice, the crystal family that joins the
 two, and the conventional coordinate system of a setting. What each is of and what it decides is
-stated in the conventions, ["Classifications"](conventions.md#classifications). They are easily
-confused, because their names overlap: "hexagonal" names a crystal system, a crystal family, a
-lattice system and a kind of axes. The section ["The class -3m in the four
+stated in the complete conventions,
+["Classifications"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#classifications).
+They are easily confused, because their names overlap: "hexagonal" names a crystal system, a crystal
+family, a lattice system and a kind of axes. The section ["The class -3m in the four
 classifications"](#the-class--3m-in-the-four-classifications) below reads them for one class.
 
 ## Crystal systems and crystal families

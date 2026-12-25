@@ -515,9 +515,11 @@ and the reciprocal lattice"](conventions.md#cartesian-axes-and-the-reciprocal-la
 cell of a crystal: its edges have length 1, for rhombohedral axes those of the hexagonal cell, and
 for a monoclinic or triclinic setting a, b and c lie along x, y and z. The matrices R do not depend
 on the parameters of the cell, neither on its edges nor on an angle that the class leaves free, as
-the conventions show. The basis of a crystal's own cell is made from its cell parameters, as
-[Lattices and the classifications, "The basis of a lattice"](lattices.md#the-basis-of-a-lattice)
-shows, in a frame that the reference of the crate states at <a
+the complete conventions show, ["Cartesian
+frame"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#cartesian-frame).
+The basis of a crystal's own cell is made from its cell parameters, as [Lattices and the
+classifications, "The basis of a lattice"](lattices.md#the-basis-of-a-lattice) shows, in a frame
+that the reference of the crate states at <a
 href="rust/symcrys/lattices/struct.CellParameters.html#method.lattice_basis">the lattice basis of a
 cell</a>. The matrices R of a setting hold in that frame too, except on rhombohedral axes: there the
 setting has the threefold axis along z, the cell its own a along x, so that R of the one does not go

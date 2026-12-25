@@ -505,8 +505,7 @@ a sequence of `int` or `Fraction`, exact, or of `float`; `wyckoff_position(point
 The point group of a frieze group is a plane point group. symcrys gives it as the setting of the
 plane point group whose operations are the linear parts of the frieze group, not as a group of its
 own: the point group of `p11m` and of `p11g`, with the reflection x,−y, is `m` in its setting `11m`;
-that of `p1m1`, with the reflection −x,y, is `m` in its standard setting. The settings are stated in
-the conventions, ["The plane and the line"](conventions.md#the-plane-and-the-line), and [the map
+that of `p1m1`, with the reflection −x,y, is `m` in its standard setting. The settings are stated in the conventions, ["Settings"](conventions.md#settings), and [the map
 from a group with translations to its point
 group](groups-with-translations.md#the-point-group-as-a-map) at <a
 href="rust/symcrys/struct.Setting.html#method.point_group">the point group of a setting</a>.
