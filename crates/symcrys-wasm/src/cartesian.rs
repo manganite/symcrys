@@ -964,6 +964,37 @@ pub fn setting_cartesian_group(
     })
 }
 
+/// `cartesianWyckoffPosition(direction, { tolerance })` of `Setting`: the Wyckoff position of a
+/// Cartesian direction.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the key, the number, the direction and the tolerance; a
+/// `RangeError` for a direction of another dimension; the crate's refusals.
+#[wasm_bindgen]
+pub fn setting_cartesian_wyckoff_position(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] value: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "unknown")] options_tolerance: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    by_setting!(
+        family,
+        "cartesianWyckoffPosition",
+        point,
+        |K, N, OPERATION| {
+            let setting = setting_of!(K, key, number, OPERATION);
+            let v = direction::<N>(value, OPERATION)?;
+            let t = directions_tolerance(options_tolerance, OPERATION)?;
+            let position = setting
+                .cartesian_wyckoff_position_with(v, t)
+                .map_err(Refusal::of(OPERATION))?;
+            Ok(Flat::of(position, OPERATION)?)
+        }
+    )
+}
+
 /// The site symmetry of a Cartesian direction that an instance passes to `operation`, the
 /// direction and the rest of its fields, in the dimension `N`, its operations of the kind `T`.
 fn site_given<const N: usize, T: Reversal>(

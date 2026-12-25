@@ -527,6 +527,16 @@ pub(crate) mod family {
         /// The Wyckoff positions of a setting, in ITA's order.
         fn wyckoff_positions_of(setting: Setting<K>) -> &'static [Self::Position];
     }
+
+    /// The families of point groups, whose settings have the Wyckoff position of a direction.
+    pub trait Directed<K: CatalogueKey>: Listed<K> {
+        /// The Wyckoff position of the directions whose site symmetry consists of the operations
+        /// of these indices.
+        fn position_of_site_symmetry(
+            setting: Setting<K>,
+            operations: &[usize],
+        ) -> Result<&'static Self::Position>;
+    }
 }
 
 /// The kind of tolerance of a vector in floating point of a setting.

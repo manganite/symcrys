@@ -20,6 +20,10 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   the product that is missing distorts the cell. It tells the next tolerance to try; repeated, it
   leads to the group of a nearly symmetric cell. Code that names every field of the variant, or makes
   a `NotClosedError` in Python, has one more.
+- `Setting::cartesian_wyckoff_position` and `Setting::cartesian_wyckoff_position_with`
+  (`cartesianWyckoffPosition` in npm, with an optional tolerance in both packages): the Wyckoff
+  position of a direction in Cartesian coordinates, decided by the same distance as its site symmetry
+  under the Cartesian group of the setting, so that the two always agree.
 
 ### Changed
 

@@ -1,8 +1,8 @@
-//! The Wyckoff positions of 321, positions of points, and the position, site symmetry and orbit of
-//! one point.
+//! The Wyckoff positions of 321, positions of points, the position, site symmetry and orbit of one
+//! point, and the position of a direction in Cartesian coordinates.
 
 use symcrys::crystal_classes::CrystalClass;
-use symcrys::{Rational, Vector};
+use symcrys::{Rational, Tolerance, Vector};
 
 /// The coordinates of a point, separated by spaces.
 fn joined(point: &Vector<Rational, 3>) -> String {
@@ -42,5 +42,18 @@ fn main() -> Result<(), symcrys::Error> {
         .map(|e| joined(&e.image))
         .collect();
     println!("  orbit {}", orbit.join(", "));
+    // A direction in the Cartesian frame, 0.1° from the threefold axis along z.
+    let angle = 0.1_f64.to_radians();
+    let direction = Vector::new([angle.sin(), 0.0, angle.cos()]);
+    for tolerance in [1e-5, 1e-2] {
+        let tolerance = Tolerance::new(tolerance)?;
+        let position = setting.cartesian_wyckoff_position_with(direction, tolerance)?;
+        println!(
+            "0.1° from z, within {:.5}: position {}, {}",
+            tolerance.value(),
+            position.letter(),
+            position.site_symmetry_symbol()
+        );
+    }
     Ok(())
 }

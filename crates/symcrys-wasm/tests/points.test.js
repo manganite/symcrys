@@ -135,6 +135,39 @@ test('the site symmetry of a special position is printed, with its point group',
   }
 });
 
+test('the Wyckoff position of a Cartesian direction is that of the points on it', () => {
+  // The first coordinates of every position but the origin, with values that leave them general, as
+  // a direction of the basis of the setting, for the printed positions of the point groups.
+  const values = [0.3, 0.17, 0.71];
+  let compared = 0;
+  for (const setting of [...CrystalClass.ALL, ...PlanePointGroup.ALL, ...LinePointGroup.ALL].flatMap((k) => k.settings())) {
+    const basis = setting.latticeBasis();
+    for (const position of setting.wyckoffPositions()) {
+      const { linear } = position.coordinates()[0];
+      const x = linear.map((row) => row.reduce((s, c, i) => s + c * values[i], 0));
+      if (x.every((v) => v === 0)) continue;
+      const found = setting.cartesianWyckoffPosition(basis.direction(x));
+      assert.ok(found.equals(position), `${setting} ${position.letter()}`);
+      compared += 1;
+    }
+  }
+  assert.ok(compared > 150, String(compared));
+  // Near the tolerance the distance of the unit vector decides, not the coordinates.
+  const cubic = CrystalClass.of('m-3m').standardSetting();
+  const pole = [0.390524, 0.650873, 0.651042];
+  const options = { tolerance: 1e-4 };
+  assert.equal(cubic.cartesianGroup().siteSymmetry(pole, options).operations.length, 1);
+  assert.equal(cubic.cartesianWyckoffPosition(pole, options).siteSymmetrySymbol(), '1');
+  assert.equal(cubic.wyckoffPosition(pole, options).siteSymmetrySymbol(), '..m');
+  const operation = 'Setting.cartesianWyckoffPosition';
+  throwsKind(() => cubic.cartesianWyckoffPosition([0, 0, 0]), 'ZeroVector', { operation });
+  throwsKind(() => cubic.cartesianWyckoffPosition([0, NaN, 0]), 'NotFinite', { operation });
+  throwsKind(() => cubic.cartesianWyckoffPosition([0, 0, 1], { tolerance: 1 }), 'InvalidTolerance');
+  assert.throws(() => cubic.cartesianWyckoffPosition([0, 1]), RangeError);
+  assert.throws(() => cubic.cartesianWyckoffPosition(new Uvw(0, 0, 1)), TypeError);
+  assert.throws(() => PlaneGroup.of('p2').standardSetting().cartesianWyckoffPosition([0, 1]), TypeError);
+});
+
 test('the orbit of a special position is its coordinates, with the centring', () => {
   for (const [type, printed] of FAMILIES) {
     for (const g of printed) {
