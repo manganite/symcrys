@@ -219,7 +219,10 @@ fn a_product_that_no_tolerance_keeps_is_said_to_be_one() {
         text.contains("beyond the tolerance, while they do not"),
         "{text}"
     );
-    assert!(text.ends_with(": none keeps operation 8"), "{text}");
+    assert!(
+        text.ends_with("; no tolerance, being below 1, keeps operation 8"),
+        "{text}"
+    );
 }
 
 /// Whether the cell keeps an operation, asked alone.

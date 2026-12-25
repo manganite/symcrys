@@ -300,8 +300,7 @@ pub enum Error {
     /// one that is missing: repeated each time with a tolerance just above the deviation given, the
     /// call ends with the least tolerance above the first for which the operations kept form a group.
     /// A tolerance is below 1: at a deviation of 1 or more, in a cell far from the symmetry, none
-    /// keeps the product, and only a tolerance below the distortions of the two operations gives a
-    /// group.
+    /// keeps the product, and one that gives a group does not keep both operations.
     NotClosed {
         /// The method the caller called, as its path
         /// (`LatticeBasis::operations_in_bravais_group_with`).
@@ -933,7 +932,10 @@ impl fmt::Display for Error {
                 if *deviation < MetricTensors::BOUND {
                     write!(f, ", or one above that of operation {product}")
                 } else {
-                    write!(f, ": none keeps operation {product}")
+                    write!(
+                        f,
+                        "; no tolerance, being below 1, keeps operation {product}"
+                    )
                 }
             }
         }
