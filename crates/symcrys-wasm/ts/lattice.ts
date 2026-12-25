@@ -126,10 +126,10 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  * The edge vectors are a, b, c in space, a and b in the plane, a on the line. The basis gives the
  * metric tensor, the volume of the cell, the reciprocal basis, the Cartesian vectors of directions
  * and of the normals of faces, the angles between them, the parameters of the cell, and which
- * operations are symmetries of the lattice. The lattice is the one the basis spans; the basis of a centred cell spans the
- * lattice of its corners alone. Lengths are in the unit of the caller. Made from its matrix, from
- * the parameters of a cell ({@link CellParameters.latticeBasis}) or for a setting
- * ({@link Setting.latticeBasis}). Immutable.
+ * operations are symmetries of the lattice. The lattice is the one the basis spans; the basis of a
+ * centred cell spans the lattice of its corners alone. Lengths are in the unit of the caller. Made
+ * from its matrix, from the parameters of a cell ({@link CellParameters.latticeBasis}) or for a
+ * setting ({@link Setting.latticeBasis}). Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice | The basis of a lattice}.
  *
