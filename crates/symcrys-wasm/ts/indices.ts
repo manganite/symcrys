@@ -37,7 +37,7 @@ export interface SymbolicParts {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#directions-and-faces | Directions and faces}.
  *
  * @example
  * ```ts
@@ -254,7 +254,7 @@ export class Hkl {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#directions-and-faces | Directions and faces}.
  *
  * @example
  * ```ts
@@ -443,7 +443,7 @@ export class Uvw {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#directions-and-faces | Directions and faces}.
  *
  * @example
  * ```ts
@@ -613,7 +613,7 @@ export class Hkil {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#directions-and-faces | Directions and faces}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#indices | Indices}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#directions-and-faces | Directions and faces}.
  *
  * @example
  * ```ts
@@ -833,7 +833,7 @@ function symbolicOf(data: Float64Array): SymbolicIndices {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#linear-forms | Linear forms}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters | Coordinates with letters}.
  *
  * @example
  * ```ts
@@ -1044,7 +1044,7 @@ export class SymbolicIndex {
  *
  * Guide: {@link https://manganite.github.io/symcrys/point-groups.html#crystal-forms | Crystal forms}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#linear-forms | Linear forms}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters | Coordinates with letters}.
  *
  * @example
  * ```ts

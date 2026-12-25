@@ -1388,7 +1388,7 @@ fn the_lexer_and_the_other_patterns_match_what_they_name() {
     assert!(names_symcrys("// a symcrys-like reading"));
     assert!(!names_symcrys("/// use symcrys::Rational;"));
     assert!(!names_symcrys(
-        "//! <https://github.com/manganite/symcrys/blob/main/docs/conventions.md>."
+        "//! <https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md>."
     ));
     assert!(names_symcrys(
         "// see https://github.com/manganite/symcrys-ts/"

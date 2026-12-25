@@ -525,8 +525,8 @@ impl<const N: usize, T: TimeReversal> AffineOp<N, T> {
     /// Each component of the translation part is read as a multiple of 1/24, given exactly (0.5),
     /// rounded to three decimals or more, or computed in double precision: 0.333 and
     /// 0.3333333333333333 are 1/3. Any other number is refused; such a translation is given as a
-    /// fraction to [`new`](SymOp::new). The full rule: `docs/conventions.md`, "Translations written
-    /// as decimals".
+    /// fraction to [`new`](SymOp::new). The full rule: `docs/process/conventions.md`, "Translations
+    /// written as decimals".
     ///
     /// ```
     /// use symcrys::{AffineOp, Matrix, NonMagnetic, Vector};

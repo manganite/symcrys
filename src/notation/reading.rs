@@ -22,12 +22,13 @@ use crate::error::{Error, Result};
 use crate::notation::symbols::SymbolFamily;
 
 /// A symbol in the spelling of the crate, without spaces, read from the spellings of print and
-/// typesetting (`docs/conventions.md`, "Symbols"): the overbar as `-` before its digit (also a
-/// minus sign `−` or a hyphen `‐`, `‑`; a combining overline, a combining macron or a macron after
-/// the digit; LaTeX `\bar{3}`, `\bar 3`, `\overline{3}`), the prime as `'` (also `′`, `’`, `ʹ`
-/// and the Greek numeral sign canonically equivalent to `ʹ`), subscripts as plain characters
-/// (also Unicode subscripts, `_{3v}`, `_3`) where print writes one ([`reads_as_subscript`]); white
-/// space is dropped. It takes time linear in the length of the text.
+/// typesetting (`docs/process/conventions.md`, "Symbols"): the overbar as `-` before its digit
+/// (also a minus sign `−` or a hyphen `‐`, `‑`; a combining overline, a combining macron or a
+/// macron after the digit; LaTeX `\bar{3}`, `\bar 3`, `\overline{3}`), the prime as `'` (also `′`,
+/// `’`, `ʹ` and the Greek numeral sign canonically equivalent to `ʹ`), subscripts as plain
+/// characters (also Unicode subscripts, `_{3v}`, `_3`) where print writes one
+/// ([`reads_as_subscript`]); white space is dropped. It takes time linear in the length of the
+/// text.
 pub(crate) fn compact(text: &str) -> String {
     spell(text, Overbar::Before)
 }
@@ -46,7 +47,7 @@ pub(crate) fn is_overbar_after(c: char) -> bool {
 }
 
 /// Linear forms in letters in the spelling of the crate, read from the spellings of print and
-/// typesetting (`docs/conventions.md`, "Text form of operations", "Text form of changes of
+/// typesetting (`docs/process/conventions.md`, "Text form of operations", "Text form of changes of
 /// coordinates"): white space dropped, a minus sign or hyphen as `-`, an overbar over one of the
 /// letters of `letters` (`x̄`, `c̄`, a mark after the letter, or a letter with a macron, `ā`, `ȳ`
 /// and `ū`) as a minus sign before its term. `None` where white space stands between a digit and a
@@ -679,8 +680,8 @@ impl<K: family::ReadsSymbols> FromStr for Setting<K> {
     /// [`Error::Parse`] for the symbol of no setting, for a Schoenflies symbol, which names a group
     /// but none of its settings, and for a qualifier that the family does not have or that no
     /// setting of the symbol meets.
-    // `docs/conventions.md`, "Settings". Read are also the short symbol by the rule (`32'1` for the
-    // standard setting of `32'`) and a Shubnikov symbol that reads as the same group in
+    // `docs/process/conventions.md`, "Settings". Read are also the short symbol by the rule (`32'1`
+    // for the standard setting of `32'`) and a Shubnikov symbol that reads as the same group in
     // Hermann–Mauguin.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Setting::from_str", || K::setting_from_str(text))

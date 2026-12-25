@@ -171,7 +171,7 @@ pub struct AffineOperationDescription<const N: usize> {
     /// reflection or a glide reflection, the axis of a rotoinversion and the point of an inversion.
     /// On a line and in the plane the text is the printed one. In space print at times writes the
     /// same element otherwise, `x,x-1/4,1/8` for `x+1/4,x,1/8`; the rule here is stated in
-    /// `docs/conventions.md`, "Axes of operations".
+    /// `docs/process/conventions.md`, "Axes of operations".
     pub location: Option<Coordinates<N>>,
     /// The screw vector of a screw rotation, along its axis, or the glide vector of a glide
     /// reflection, along its plane or line; `None` for the other kinds.

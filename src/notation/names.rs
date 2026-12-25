@@ -1,6 +1,6 @@
 //! Reading the names of the vocabulary, the names by which the members of a classification are
 //! written (`trigonal`, `screw rotation`, `tetragonal prism`, `totally symmetric`): one reader with
-//! one tolerance for every type (`docs/conventions.md`, "Names of the vocabulary").
+//! one tolerance for every type (`docs/process/conventions.md`, "Names of the vocabulary").
 
 use std::borrow::Cow;
 use std::fmt;

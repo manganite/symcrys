@@ -115,7 +115,7 @@ dimensional!(
 /// Notes
 /// -----
 /// Guide: <https://manganite.github.io/symcrys/operations.html#point-operations>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#operations>.
 ///
 /// Examples
 /// --------
@@ -362,7 +362,7 @@ impl OperationDescription {
 /// Notes
 /// -----
 /// Guide: <https://manganite.github.io/symcrys/operations.html#operations-with-a-translation-part>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#operations>.
 ///
 /// Examples
 /// --------
@@ -862,7 +862,7 @@ impl DirectionElements {
 /// group belongs to no position.
 ///
 /// Guide: <https://manganite.github.io/symcrys/settings.html#the-positions-of-a-symbol>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#symbols>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-and-symbols>.
 ///
 /// Examples
 /// --------

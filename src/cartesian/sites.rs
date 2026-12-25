@@ -1,8 +1,8 @@
 //! The Cartesian group of a setting of the catalogue ([`Setting::cartesian_group`]), which decides
 //! the site symmetry and orbit of a Cartesian direction within a tolerance as for a caller's
-//! Cartesian group (`docs/conventions.md`, "Site symmetry of Cartesian directions"): the setting's
-//! Cartesian operations, the whole group in its order, are its group, so that the indices are
-//! those of [`operations`](crate::Setting::operations).
+//! Cartesian group (`docs/process/conventions.md`, "Site symmetry of Cartesian directions"): the
+//! setting's Cartesian operations, the whole group in its order, are its group, so that the indices
+//! are those of [`operations`](crate::Setting::operations).
 //!
 //! One implementation serves every family of point groups whose settings have Cartesian
 //! operations, a capability of the family ([`family::CartesianFrame`]): the crystal classes, the
@@ -26,8 +26,8 @@ use crate::tolerances::{Directions, Tolerance};
 pub(crate) trait CartesianFamily<const N: usize, T: TimeReversal>:
     PointGroupKey<Operation = PointOp<N, T>>
 {
-    /// The basis of a setting in the Cartesian frame, exact (`docs/conventions.md`, "Cartesian
-    /// frame").
+    /// The basis of a setting in the Cartesian frame, exact (`docs/process/conventions.md`,
+    /// "Cartesian frame").
     fn exact_basis_of(setting: Setting<Self>) -> Basis<N>;
 
     /// The cache of the Cartesian settings of the family: of each setting its Cartesian group and

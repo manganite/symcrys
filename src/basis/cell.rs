@@ -173,7 +173,7 @@ impl CellAngles {
 
 impl CellParameters {
     /// The basis of the cell in Cartesian coordinates: a along x, b in the xy plane with y > 0, c
-    /// on the side of +z, so that z is along c* (`docs/conventions.md`, "Cartesian frame").
+    /// on the side of +z, so that z is along c* (`docs/process/conventions.md`, "Cartesian frame").
     ///
     /// # Errors
     ///
@@ -496,7 +496,7 @@ impl<const N: usize> LatticeBasis<N> {
     /// [`Error::ZeroVector`] for a zero vector.
     // The bound on the rounding error grows with the condition of each vector, the sum of the
     // lengths of its parts |uⱼ|·|aⱼ| over its length, large where the parts nearly cancel
-    // (`docs/conventions.md`, "Bounds").
+    // (`docs/process/conventions.md`, "Bounds").
     pub fn angle_between_directions<U: DirectVector<N>, V: DirectVector<N>>(
         &self,
         u: U,

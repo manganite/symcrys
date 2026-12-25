@@ -120,8 +120,9 @@ the image of the point x, y, z, and in brackets the image of the magnetic moment
 components along the basis vectors. Time reversal shows in the second part only, in its signs.
 Operations without time reversal, their products and what they describe are the subject of
 [Operations and changes of coordinates](operations.md). The rule and the spellings that are read are
-stated in the conventions, ["Text form of operations"](conventions.md#text-form-of-operations). The
-Seitz symbols beside the operations carry a prime where the operation is combined with time
+stated in the complete conventions, ["Text form of
+operations"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#text-form-of-operations).
+The Seitz symbols beside the operations carry a prime where the operation is combined with time
 reversal.
 
 The operations of `-3'm'` in its standard setting are the identity, the two threefold rotations and
@@ -181,7 +182,8 @@ change places as well. All six orientations occur in the literature. The class 4
 setting, and the group `4'/mmm'` a second, `4'/mm'm`, in the basis turned by 45° about c, where the
 mirrors normal to a and b carry the time reversal. The group `-3'm'` has the three settings of its
 class: the orientations −3′m′1 and −3′1m′, here with their full symbols, and the setting with
-rhombohedral axes. The list is stated in the conventions, ["Settings"](conventions.md#settings).
+rhombohedral axes. The list is stated in the complete conventions,
+["Settings"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#settings).
 
 ```{example} black_white_settings
 ```
@@ -233,8 +235,9 @@ has the magnetic moments allowed there: those that every operation of the site s
 at the further coordinates their images. A moment is given by a matrix M of integers: the moment is
 M·(u, v, w), its components along the basis vectors, with u, v, w free, so that a column of M that
 is not zero is a direction along which the moment may lie, and a zero matrix means that there is no
-moment. How the parameters are named and how the symbols are written is stated in the conventions,
-["Magnetic groups"](conventions.md#magnetic-groups).
+moment. How the parameters are named and how the symbols are written is stated in the complete
+conventions, ["Magnetic
+groups"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#magnetic-groups).
 
 The example writes these directions, for u, v and w in turn, at each coordinate of the positions of
 `-3'm'`. Litvin's tables give the same moments, `0,0,z [0,0,w]` and `0,0,-z [0,0,-w]` for one, at

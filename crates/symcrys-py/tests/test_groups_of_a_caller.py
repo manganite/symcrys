@@ -5,8 +5,8 @@ groups they are identified as, with the results and the refusals of the boundary
 each with its class. The expected values are read from the transcriptions of print in
 `references/` (`printed.py`), which the crate's tests hold to print, or derived from them: ITA 2016
 Tables 1.4.2.1, 1.5.1.1, 3.2.2.1, 3.2.3.1 and 3.2.3.2, ITA 2006 Part 7, ITA 2016 Chapter 2.2 and
-Litvin's Table 3-1D; the Cartesian frame of a setting is that of `docs/conventions.md`, "Cartesian
-frame", R = B·W·B⁻¹ with b at 120° from a for hexagonal axes.
+Litvin's Table 3-1D; the Cartesian frame of a setting is that of `docs/process/conventions.md`,
+"Cartesian frame", R = B·W·B⁻¹ with b at 120° from a for hexagonal axes.
 """
 
 from __future__ import annotations
@@ -107,7 +107,7 @@ def hexagonal(short: str) -> bool:
 
 
 def frame(n: int, hexagonal: bool) -> np.ndarray[Any, Any]:
-    """The basis B of a setting in the Cartesian frame (`docs/conventions.md`, "Cartesian
+    """The basis B of a setting in the Cartesian frame (`docs/process/conventions.md`, "Cartesian
     frame"): the identity, but for hexagonal axes b at 120° from a, of length 1."""
     b = np.identity(n)
     if hexagonal:

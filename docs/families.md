@@ -94,8 +94,8 @@ standard setting is `3m1`; read as a setting, a symbol keeps its orientation ([S
 that tells an orientation"](settings.md#a-symbol-that-tells-an-orientation)). The reading never
 changes the group that a symbol names: a text that names no group of the family is
 [refused](numbers.md#errors), and no symbol of the catalogue names two groups of one family. The
-spellings that are read are listed in the conventions of the crate,
-["Symbols"](conventions.md#symbols).
+spellings that are read are listed in the complete conventions of the crate,
+["Symbols"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#symbols).
 
 ```{example} reading_keys
 ```
@@ -138,17 +138,17 @@ groups share the symbol `p1`, which names a group of each family.
 ## What a key tells
 
 The keys of a family come in the order of the tables of ITC, those of the magnetic point groups in
-an order of the crate, white, grey, then black-and-white (the conventions,
-["Keys"](conventions.md#keys)), and a key knows its position in that order. Of a point group, the
-key gives its order and what its operations decide: whether it holds the inversion
-(centrosymmetric), whether a direction is fixed by every operation (polar), whether every operation
-is a rotation (enantiomorphic), and its Laue class, the group of its operations together with their
-products with the inversion; of a crystal class and a magnetic point group also the Schoenflies
-symbol. A magnetic point group is centrosymmetric where it holds the inversion without time reversal
-(`-1'` and `m'm'm'` are not), and is polar, enantiomorphic and of a Laue class as its crystal class
-is. Of a group with translations, the key gives its number. Of the 32 crystal classes, 10 are polar
-(pyroelectric), 11 enantiomorphic and 11 centrosymmetric. The centrosymmetric ones are the 11 Laue
-classes: each is its own Laue class.
+an order of the crate, white, grey, then black-and-white (the complete conventions,
+["Keys"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#keys)), and a
+key knows its position in that order. Of a point group, the key gives its order and what its
+operations decide: whether it holds the inversion (centrosymmetric), whether a direction is fixed by
+every operation (polar), whether every operation is a rotation (enantiomorphic), and its Laue class,
+the group of its operations together with their products with the inversion; of a crystal class and
+a magnetic point group also the Schoenflies symbol. A magnetic point group is centrosymmetric where
+it holds the inversion without time reversal (`-1'` and `m'm'm'` are not), and is polar,
+enantiomorphic and of a Laue class as its crystal class is. Of a group with translations, the key
+gives its number. Of the 32 crystal classes, 10 are polar (pyroelectric), 11 enantiomorphic and 11
+centrosymmetric. The centrosymmetric ones are the 11 Laue classes: each is its own Laue class.
 
 ```{example} key_properties
 ```
@@ -205,15 +205,18 @@ The key types in the reference of each language:
 - **The families and the numbers of their types:** ITA 2016 § 1.3.1 (p. 22) and Table 3.6.2.1
   (p. 853); ITC Vol. E § 1.2.1 (pp. 5–6).
 - **The polar, enantiomorphic and Laue classes:** ITA 2016 Table 3.2.2.1 (p. 738).
-- **Each family:** the conventions, ["Sources"](conventions.md#sources) and
-  ["Keys"](conventions.md#keys); for the positions and the crystal forms of the point groups
-  ["Wyckoff positions"](conventions.md#wyckoff-positions) and
-  ["Crystal forms"](conventions.md#crystal-forms). The module of the family in the reference of the
-  crate lists its items:
-  <a href="rust/symcrys/crystal_classes/index.html">crystal classes</a>,
-  <a href="rust/symcrys/magnetic_point_groups/index.html">magnetic point groups</a>,
-  <a href="rust/symcrys/plane_point_groups/index.html">plane point groups</a>,
-  <a href="rust/symcrys/plane_groups/index.html">plane groups</a>,
-  <a href="rust/symcrys/frieze_groups/index.html">frieze groups</a>,
-  <a href="rust/symcrys/line_point_groups/index.html">point groups of the line</a> and
-  <a href="rust/symcrys/line_groups/index.html">line groups</a>.
+- **Each family:** the complete conventions,
+  ["Sources"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#sources)
+  and ["Keys"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#keys); for
+  the positions and the crystal forms of the point groups ["Wyckoff
+  positions"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#wyckoff-positions)
+  and ["Crystal
+  forms"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#crystal-forms).
+  The module of the family in the reference of the crate lists its items: <a
+  href="rust/symcrys/crystal_classes/index.html">crystal classes</a>, <a
+  href="rust/symcrys/magnetic_point_groups/index.html">magnetic point groups</a>, <a
+  href="rust/symcrys/plane_point_groups/index.html">plane point groups</a>, <a
+  href="rust/symcrys/plane_groups/index.html">plane groups</a>, <a
+  href="rust/symcrys/frieze_groups/index.html">frieze groups</a>, <a
+  href="rust/symcrys/line_point_groups/index.html">point groups of the line</a> and <a
+  href="rust/symcrys/line_groups/index.html">line groups</a>.

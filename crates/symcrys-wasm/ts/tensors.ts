@@ -346,7 +346,7 @@ export const TimeParity: {
  *
  * Guide: {@link https://manganite.github.io/symcrys/tensors.html#the-properties-that-a-group-allows | The properties that a group allows}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#named-properties | Named properties}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tensors | Tensors}.
  *
  * @example
  * ```ts

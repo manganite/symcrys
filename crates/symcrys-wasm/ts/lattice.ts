@@ -134,7 +134,7 @@ export type ReciprocalVector = Hkl | readonly Rational[] | readonly number[];
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-basis-of-a-lattice | The basis of a lattice}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-frame | Cartesian frame}, {@link https://manganite.github.io/symcrys/conventions.html#metric-of-a-cell | Metric of a cell}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice | Cartesian axes and the reciprocal lattice}, {@link https://manganite.github.io/symcrys/conventions.html#tolerances | Tolerances}.
  *
  * @example
  * ```ts
@@ -549,7 +549,7 @@ interface SpaceFields {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-frame | Cartesian frame}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice | Cartesian axes and the reciprocal lattice}.
  *
  * @example
  * ```ts
@@ -797,7 +797,7 @@ interface PlaneFields {
  *
  * Guide: {@link https://manganite.github.io/symcrys/lattices.html#the-parameters-of-a-cell-and-their-restrictions | The parameters of a cell and their restrictions}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-frame | Cartesian frame}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice | Cartesian axes and the reciprocal lattice}.
  *
  * @example
  * ```ts

@@ -148,8 +148,9 @@ The group they generate has the key and the 48 operations of the class, but no s
 one setting of m3̄m has cubic axes. The change gives the basis vectors of a primitive cell in cubic
 axes, and its inverse the cubic axes in the basis of the list. The basis vectors printed are those
 above turned by 90° about b, an operation of m3̄m, so that the operations of the list are the same
-in both bases; which of such equivalent changes symcrys gives is stated in the conventions, ["Groups
-of a list of operations"](conventions.md#groups-of-a-list-of-operations).
+in both bases; which of such equivalent changes symcrys gives is stated in the complete conventions,
+["Groups of a list of
+operations"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#groups-of-a-list-of-operations).
 
 ```{example} point_group_of_a_list
 ```
@@ -255,10 +256,11 @@ The catalogue has the line groups and the plane groups, so that a list of one or
 identified as a whole: with its key, its setting where the operations are those of the catalogue, a
 change of coordinates (P, p) from the standard setting, and the correspondence of the operations.
 The origin p may be any. The basis is that of a conventional cell of the lattice, or another that a
-matrix P of determinant 1 with the entries −1, 0 and 1 leads to from it (the conventions, ["Groups
-of a list of operations"](conventions.md#groups-of-a-list-of-operations)). The catalogue has no rod,
-layer or space groups: of a list of three dimensions the point group is identified and the points
-are answered, and the space group is no question of it.
+matrix P of determinant 1 with the entries −1, 0 and 1 leads to from it (the complete conventions,
+["Groups of a list of
+operations"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#groups-of-a-list-of-operations)).
+The catalogue has no rod, layer or space groups: of a list of three dimensions the point group is
+identified and the points are answered, and the space group is no question of it.
 
 The example describes a pattern with a mirror line along a through the origin and a twofold point at
 0,1/4. It is p2mg, whose standard setting has a twofold point in the origin and the mirror line
@@ -302,13 +304,13 @@ dimensions it throws a `RangeError`.
 
 A list is refused as a group where its operations generate more than 240 modulo the lattice, more
 than any space group has in its conventional cell, 192 at most (the conventions,
-["Bounds"](conventions.md#bounds)): where they generate infinitely many, as the shear x+y,y does, or
-translations by a very small part of a basis vector. In the basis of a supercell a space group has
-more operations, since the translations of the smaller cell count too: Pm3̄m in a cell of twice the
-edges has 8 · 48 = 384 and is refused. Its operations are then given in the conventional cell. A
-group is refused as a plane group where no matrix P of the kind above leads to its basis: −x,−y and
-y,x are operations of c2mm in a primitive basis, of which the point group is found and the plane
-group is not. In the centred cell, with the centring translation in the list, it is.
+["Tolerances"](conventions.md#tolerances)): where they generate infinitely many, as the shear x+y,y
+does, or translations by a very small part of a basis vector. In the basis of a supercell a space
+group has more operations, since the translations of the smaller cell count too: Pm3̄m in a cell of
+twice the edges has 8 · 48 = 384 and is refused. Its operations are then given in the conventional
+cell. A group is refused as a plane group where no matrix P of the kind above leads to its basis:
+−x,−y and y,x are operations of c2mm in a primitive basis, of which the point group is found and the
+plane group is not. In the centred cell, with the centring translation in the list, it is.
 
 ```{example} list_refusals
 ```
@@ -322,7 +324,8 @@ has no translations; operations with translations are described in the basis of 
 [above](#operations-written-by-another-program). Each matrix must be orthogonal within a tolerance,
 10⁻⁵ per entry by default, which matrices written to six decimals keep. They are closed into a group
 within the tolerance and replaced by the nearest exact group, to which every further question is
-put; how this is done is stated in the conventions, ["Tolerances"](conventions.md#tolerances).
+put; how this is done is stated in the complete conventions,
+["Tolerances"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#tolerances).
 
 The point group is identified in the Cartesian frame of the catalogue ([Operations and changes of
 coordinates, "The Cartesian frame of a setting"](operations.md#the-cartesian-frame-of-a-setting)):
@@ -343,7 +346,8 @@ refers to the standard setting, and it need not be the identity where the group 
 the first frame R turns c onto −z and a onto another of the twofold axes, one of several rotations
 that carry the group onto itself, so that the threefold rotation given is −x+y,−x,z of the standard
 setting, by −120° about c. The orientation is needed where there is no setting; its rule is in the
-conventions, ["Groups of a list of operations"](conventions.md#groups-of-a-list-of-operations).
+complete conventions, ["Groups of a list of
+operations"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#groups-of-a-list-of-operations).
 
 The last lines show the group made exact: 0.866025 has become √3/2, and the matrix given moves a
 unit vector by up to 4 · 10⁻⁷ from where the exact one moves it.
@@ -415,8 +419,7 @@ multiplicities of the positions x,0,0 and 0,0,z of `321` and x,−x,z and 0,0,z 
 A direction is compared with the symmetry elements within a tolerance of its own, the distance of
 its unit vector from the element. The direction 0.001,0,1 lies 10⁻³ from the threefold axis: within
 the default tolerance, 10⁻⁵, it is a general direction with six images; within 10⁻² it is set onto
-the axis (the conventions, ["Site symmetry of Cartesian
-directions"](conventions.md#site-symmetry-of-cartesian-directions)).
+the axis (the conventions, ["Tolerances"](conventions.md#tolerances)).
 
 ```{example} directions_of_matrices
 ```

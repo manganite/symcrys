@@ -1,11 +1,11 @@
 //! Site symmetry, orbits and Wyckoff positions of the points of a setting of the catalogue, in
 //! every dimension and for every rank of its lattice, the point groups (r = 0) included: modulo
 //! the lattice of a group with translations, in the basis of its conventional cell; as they are
-//! for a point group, in the basis of its setting (`docs/conventions.md`, "Wyckoff positions",
-//! "Points in floating point"). One implementation serves both, over the translation part of the
-//! operations, a point operation moving x to W·x, an affine one to W·x + w, and over their time
-//! reversal: time reversal moves no point, so a magnetic group is decided on its own operations,
-//! primed or not, with the symmetry elements of its family group F.
+//! for a point group, in the basis of its setting (`docs/process/conventions.md`, "Wyckoff
+//! positions", "Points in floating point"). One implementation serves both, over the translation
+//! part of the operations, a point operation moving x to W·x, an affine one to W·x + w, and over
+//! their time reversal: time reversal moves no point, so a magnetic group is decided on its own
+//! operations, primed or not, with the symmetry elements of its family group F.
 //!
 //! An exact point is decided exactly: its site symmetry, the fixed set of that site-symmetry group,
 //! and the Wyckoff position whose orbit holds the fixed set. A point in floating point is set onto

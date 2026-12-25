@@ -139,11 +139,11 @@ pub(super) const fn plane_group(group: PlaneGroup) -> PlaneGroupData {
 
 /// The selected generators of each setting of a plane point group, the settings in the order of
 /// their indices, each with its basis in the standard setting: convention data, as
-/// `docs/conventions.md`, "Settings", states it. `31m` is `3m1` in the triple hexagonal cell H₁
-/// of the plane, a′ = a − b, b′ = a + 2b (the cell of ITA 2016 Table 1.5.1.1, row 25, p. 79, whose
-/// c is invariant); `11m` is `m` in the basis turned by a quarter turn, a′ = b, b′ = −a, whose
-/// matrix P is that of the fourfold rotation, as the space group of a rectangular group with its
-/// axes exchanged is found ([`AffineGroup::space_group`](crate::AffineGroup::space_group)).
+/// `docs/process/conventions.md`, "Settings", states it. `31m` is `3m1` in the triple hexagonal
+/// cell H₁ of the plane, a′ = a − b, b′ = a + 2b (the cell of ITA 2016 Table 1.5.1.1, row 25, p.
+/// 79, whose c is invariant); `11m` is `m` in the basis turned by a quarter turn, a′ = b, b′ = −a,
+/// whose matrix P is that of the fourfold rotation, as the space group of a rectangular group with
+/// its axes exchanged is found ([`AffineGroup::space_group`](crate::AffineGroup::space_group)).
 pub(super) const fn plane_point_group(group: PlanePointGroup) -> &'static [SettingData<2>] {
     use PlanePointGroup as G;
     match group {

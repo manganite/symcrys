@@ -5,7 +5,8 @@
 //! by the same rule. The special positions are the orbits of the subspaces V through the origin
 //! with V = Fix(Stab V); the origin, where it is the fixed space of the whole group, is the
 //! position `o`. What a family decides, its symmetry directions and the choices of ITA that follow
-//! no rule, the family gives as data ([`Family`]; `docs/conventions.md`, "Wyckoff positions").
+//! no rule, the family gives as data ([`Family`]; `docs/process/conventions.md`, "Wyckoff
+//! positions").
 
 use super::{Conventions, Letters, WyckoffPosition, positions};
 use crate::analysis::elements::fixed::{FixedSet, directions, flat};

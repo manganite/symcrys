@@ -817,7 +817,7 @@ export function identifiedOf<T>(type: Function & { readonly prototype: T }, data
  *
  * Guide: {@link https://manganite.github.io/symcrys/own-groups.html#the-point-group-of-a-list | The point group of a list}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations | Groups of a list of operations}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#groups-given-by-their-operations | Groups given by their operations}.
  *
  * @example
  * ```ts
@@ -927,7 +927,7 @@ export class Identified<K extends PointGroupKey> {
    * setting itself. Otherwise the columns of P⁻¹ are the edge vectors, in the basis of the
    * operations, of the smallest cell of their lattice in which the group has the operations of its
    * standard setting: for a cubic group given in a primitive basis, the cubic cell. Several changes
-   * do this; which one is given is stated in the conventions, "Groups of a list of operations".
+   * do this; which one is given is stated in the conventions, "Chosen by symcrys".
    *
    * @example
    * ```ts

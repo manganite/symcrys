@@ -100,7 +100,7 @@ impl<const N: usize> AsymmetricUnit<N> {
     // The vertices of a region that holds whole lines are those of its section with the coordinates
     // of the free columns of its inequalities 0; vertices that share no edge, and those of every
     // other dimension than the plane, are ordered by the last coordinate, then by the one before it
-    // (`docs/conventions.md`, "Asymmetric units").
+    // (`docs/process/conventions.md`, "Asymmetric units").
     #[must_use]
     pub fn vertices(&self) -> &[Vector<Rational, N>] {
         &self.vertices

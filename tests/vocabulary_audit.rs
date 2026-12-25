@@ -1,7 +1,7 @@
-//! The names of the vocabulary (`docs/conventions.md`, "Names of the vocabulary"): every name of
-//! every type is written, read back and read in every tolerant spelling, no spelling is read as two
-//! members of a type, and the error of a text that is no name lists the names the type writes. The
-//! types whose texts are symbols are read as their exceptions state.
+//! The names of the vocabulary (`docs/process/conventions.md`, "Names of the vocabulary"): every
+//! name of every type is written, read back and read in every tolerant spelling, no spelling is
+//! read as two members of a type, and the error of a text that is no name lists the names the type
+//! writes. The types whose texts are symbols are read as their exceptions state.
 
 mod common;
 

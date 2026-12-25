@@ -103,7 +103,7 @@ class CrystalClass(_PlainPointGroupKey, _AxesQueryKey):
     digit as a word (``Bar42M``, ``FourOverMmm``). ``<`` orders the classes from triclinic to cubic.
 
     Guide: <https://manganite.github.io/symcrys/families.html#keys>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#keys>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-and-symbols>.
 
     Examples
     --------

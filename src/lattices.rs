@@ -20,8 +20,8 @@
 //! [`crystal_classes`](crate::crystal_classes) and
 //! [`plane_point_groups`](crate::plane_point_groups). The conventions of the lattices follow the
 //! _International Tables for Crystallography_; they are stated, each with its source, in
-//! `docs/conventions.md`, "Classifications", "Changes of coordinates" (the cells), "Cartesian frame"
-//! and "Metric of a cell".
+//! `docs/process/conventions.md`, "Classifications", "Changes of coordinates" (the cells),
+//! "Cartesian frame" and "Metric of a cell".
 //!
 //! ```
 //! use symcrys::lattices::{CellParameters, LatticeSystem};

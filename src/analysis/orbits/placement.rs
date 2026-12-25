@@ -1,10 +1,10 @@
 //! The placement of a point in floating point onto the most special symmetry element of a group
-//! within a tolerance, in every dimension and for every rank of the lattice (`docs/conventions.md`,
-//! "Points in floating point"): the candidates are the fixed sets of the site-symmetry groups
-//! modulo the lattice ([`special_sets`](crate::analysis::elements::fixed::special_sets), for a
-//! setting the orbits of its Wyckoff positions), their distances per coordinate decided exactly
-//! ([`nearest`]), so that the answer holds for the numbers given also where the matrices have large
-//! entries.
+//! within a tolerance, in every dimension and for every rank of the lattice
+//! (`docs/process/conventions.md`, "Points in floating point"): the candidates are the fixed sets
+//! of the site-symmetry groups modulo the lattice
+//! ([`special_sets`](crate::analysis::elements::fixed::special_sets), for a setting the orbits of
+//! its Wyckoff positions), their distances per coordinate decided exactly ([`nearest`]), so that
+//! the answer holds for the numbers given also where the matrices have large entries.
 
 use super::caller::{Found, exactly_at, fixes_every_point, orbit, overflow, sealed, symmetry};
 use super::{OrbitEntry, SiteSymmetry};
@@ -211,9 +211,9 @@ pub(crate) fn cmp_near<const N: usize>(a: &Near<N>, b: &Near<N>) -> Ordering {
 }
 
 /// The site symmetry of a point in floating point under the elements `ops` of a group modulo its
-/// lattice (`docs/conventions.md`, "Points in floating point"): the point set onto the candidate
-/// that [`choose`] chooses, with the label of that candidate, none for the whole space. The
-/// lattice translations are computed for the candidate chosen only.
+/// lattice (`docs/process/conventions.md`, "Points in floating point"): the point set onto the
+/// candidate that [`choose`] chooses, with the label of that candidate, none for the whole space.
+/// The lattice translations are computed for the candidate chosen only.
 ///
 /// The point set onto a fixed set is a fraction whose terms grow with the steps of [`nearest`];
 /// it is taken in lowest terms before its site symmetry is decided, as the coordinates of an exact
@@ -255,14 +255,14 @@ pub(crate) fn place<'a, const N: usize, T: TimeReversal, W: TranslationPart<N>, 
     Ok((exactly_at(ops, on, lattice)?, label))
 }
 
-/// The point in floating point set onto its symmetry element (`docs/conventions.md`, "Points in
-/// floating point"), not reduced to lowest terms, with the order of its site-symmetry group and
-/// the label of the candidate it is set onto, none for the whole space: of the fixed sets of the
-/// site-symmetry groups (`candidates`, each with the order of its site-symmetry group and a label)
-/// whose distance to the point, per coordinate modulo the lattice, is below the tolerance, the one
-/// of the site-symmetry group of the highest order, of those of equal order the nearest; the whole
-/// space, fixed by the identity, always qualifies. The point is set onto the point of the set
-/// nearest to it ([`onto`]); of candidates equally near, onto the one nearest in the Euclidean
+/// The point in floating point set onto its symmetry element (`docs/process/conventions.md`,
+/// "Points in floating point"), not reduced to lowest terms, with the order of its site-symmetry
+/// group and the label of the candidate it is set onto, none for the whole space: of the fixed sets
+/// of the site-symmetry groups (`candidates`, each with the order of its site-symmetry group and a
+/// label) whose distance to the point, per coordinate modulo the lattice, is below the tolerance,
+/// the one of the site-symmetry group of the highest order, of those of equal order the nearest;
+/// the whole space, fixed by the identity, always qualifies. The point is set onto the point of the
+/// set nearest to it ([`onto`]); of candidates equally near, onto the one nearest in the Euclidean
 /// norm of the lattice coordinates, then the one whose point is least modulo the lattice, compared
 /// from the first coordinate ([`cmp_near`]): a rule of the points alone, so that the answer does
 /// not depend on the order of the operations. A set whose lower bound ([`below`]) already rules it

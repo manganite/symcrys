@@ -179,7 +179,7 @@ where
 /// without it, ``CartesianOp[bool]`` with it.
 ///
 /// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-frame>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#cartesian-axes-and-the-reciprocal-lattice>.
 ///
 /// Examples
 /// --------
@@ -470,7 +470,7 @@ dimensional!(
 /// Notes
 /// -----
 /// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#axes-of-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#operations>.
 ///
 /// Examples
 /// --------
@@ -1922,7 +1922,7 @@ where
 /// ``CartesianIdentified[CrystalClass]``.
 ///
 /// Guide: <https://manganite.github.io/symcrys/own-groups.html#matrices-in-a-cartesian-frame>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-a-list-of-operations>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-given-by-their-operations>.
 ///
 /// Examples
 /// --------

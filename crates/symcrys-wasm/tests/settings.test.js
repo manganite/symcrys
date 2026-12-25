@@ -264,7 +264,8 @@ test('a setting has the printed change of coordinates from the standard setting'
 });
 
 test('the lattice basis is that of the Cartesian frame of the crate', () => {
-  // docs/conventions.md, "Cartesian frame": the identity, but the hexagonal basis of edges 1.
+  // docs/process/conventions.md, "Cartesian frame": the identity, but the hexagonal basis of edges
+  // 1.
   assert.deepEqual(CrystalClass.of('mmm').standardSetting().latticeBasis().basis(), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
   const hexagonal = CrystalClass.of('6/mmm').standardSetting().latticeBasis();
   assert.ok(hexagonal instanceof LatticeBasis);

@@ -2,8 +2,8 @@
 //! every dimension (ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21): each a geometric element with
 //! its element set, the operations whose location it is, named after its defining operation;
 //! exact in the basis of the setting, once modulo the lattice and the centring or every translate
-//! that meets a box (`docs/conventions.md`, "Symmetry elements"). A point group, the lattice
-//! {0}, has its elements through the origin. Drawing them stays with the applications.
+//! that meets a box (`docs/process/conventions.md`, "Symmetry elements"). A point group, the
+//! lattice {0}, has its elements through the origin. Drawing them stays with the applications.
 //!
 //! The element of an operation (W, w) is the location of (W, w) reduced by its intrinsic
 //! translation, with the operations whose location it is: a rotation point or axis holds the
@@ -94,7 +94,7 @@ impl std::fmt::Display for SymmetryElementKind {
     /// assert_eq!(SymmetryElementKind::Centre.to_string(), "inversion centre");
     /// ```
     // A word of one of the names that ITA 2016 Table 1.2.3.1 (p. 20) and Table 2.1.2.1 (p. 145)
-    // print for the kind (`docs/conventions.md`, "Symmetry elements").
+    // print for the kind (`docs/process/conventions.md`, "Symmetry elements").
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Mirror => "mirror",
@@ -166,7 +166,7 @@ impl std::str::FromStr for SymmetryElementKind {
 /// point group each element is there twice, once without and once with time reversal. Given by
 /// [`Setting::symmetry_elements`] and [`Setting::symmetry_elements_in`].
 // ITA 2016 § 1.2.3, Table 1.2.3.1 (pp. 20–21): the geometric element with its element set, named
-// after its defining operation (`docs/conventions.md`, "Symmetry elements").
+// after its defining operation (`docs/process/conventions.md`, "Symmetry elements").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -193,8 +193,8 @@ pub struct SymmetryElement<const N: usize> {
     // Of the vectors of the element set the one whose coefficients in the Hermite basis of the
     // translations along the element lie in [0, 1). Along an axis that basis is the shortest
     // translation along it, in the sense of the direction of the location, so that a screw vector
-    // j/n of it makes the axis nⱼ (ITA 2016 § 1.2.2.4, p. 16; `docs/conventions.md`, "Symmetry
-    // elements").
+    // j/n of it makes the axis nⱼ (ITA 2016 § 1.2.2.4, p. 16; `docs/process/conventions.md`,
+    // "Symmetry elements").
     pub intrinsic_translation: Option<Vector<Rational, N>>,
     /// The inversion point of a rotoinversion axis; `None` for the other kinds.
     pub inversion_point: Option<Vector<Rational, N>>,
@@ -1024,8 +1024,8 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     // Sorted by the dimension, then by descending n, by the directions, by the constant compared
     // from the last coordinate backwards, by the kind, by the intrinsic translation and the
     // inversion point, and the element without time reversal before the one with it; of the
-    // translates of an element the one whose constant is least in [0, 1) (`docs/conventions.md`,
-    // "Symmetry elements").
+    // translates of an element the one whose constant is least in [0, 1)
+    // (`docs/process/conventions.md`, "Symmetry elements").
     #[must_use]
     pub fn symmetry_elements(self) -> &'static [ElementOf<K>]
     where
@@ -1080,8 +1080,8 @@ impl<K: AffineGroupKey> Setting<K> {
     ///
     /// As [`symmetry_elements`](Self::symmetry_elements).
     // A rotoinversion axis of space is given where its inversion point lies in the box
-    // (`docs/conventions.md`, "Symmetry elements"). The elements are counted exactly before any is
-    // listed.
+    // (`docs/process/conventions.md`, "Symmetry elements"). The elements are counted exactly before
+    // any is listed.
     pub fn symmetry_elements_in<const N: usize>(
         self,
         lower: Vector<Rational, N>,

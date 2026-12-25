@@ -143,10 +143,11 @@ A [change of coordinates](operations.md#changes-of-coordinates) is exact, also w
 program: each is read as a fraction. The number is a fraction written to rounding where it lies
 within 10⁻⁹ of a fraction with a denominator of at most 1000, and a number that is none is refused
 rather than approximated. The two bounds hold whatever the tolerance; their reasons are stated in
-the conventions, ["Fractions written to rounding"](conventions.md#fractions-written-to-rounding). An
-entry of the matrix of a change that is no such fraction is read within a tolerance as well, so that
-0.666667 is 2/3 there; that rule is stated in ["Changes of
-coordinates"](conventions.md#changes-of-coordinates).
+the complete conventions, ["Fractions written to
+rounding"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#fractions-written-to-rounding).
+An entry of the matrix of a change that is no such fraction is read within a tolerance as well, so
+that 0.666667 is 2/3 there; that rule is stated in ["Changes of
+coordinates"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#changes-of-coordinates).
 
 A third or a sixth rounded to two or three decimals is refused as an origin shift: 0.333 may be 1/3
 or 333/1000, and 0.17 may be 1/6 or 17/100, and the error names both. In the matrix of a change such
@@ -164,8 +165,9 @@ The example reads origin shifts. A third is refused with two to eight decimals.
 
 The translation part of an [operation](operations.md#the-text-of-an-operation) is read by another
 rule, since it is one of few fractions: a component is a multiple of 1/24, and 0.333 is 1/3 there.
-Both rules, and the reason for the difference, are stated in the conventions,
-["Translations written as decimals"](conventions.md#translations-written-as-decimals).
+Both rules, and the reason for the difference, are stated in the complete conventions,
+["Translations written as
+decimals"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#translations-written-as-decimals).
 
 `````{tab-set}
 :sync-group: language
@@ -212,14 +214,15 @@ compared, and there are five kinds:
 | Metric tensors | a cell given with a group, whose operations must keep it, and which operations of a list keep a cell ([Lattices and the classifications](lattices.md)) | the relative change of the metric of the cell under an operation: about twice the relative difference of two edges that the group makes equal, or about twice the error, in radians, of an angle that it fixes at 90° or 120°, and more where several deviate |
 | Components     | a tensor given by its components, which must have its intrinsic symmetry ([Property tensors](tensors.md))                                              | the difference of two components that the symmetry makes equal, relative to the largest component of the tensor                                                                                                                                               |
 
-The exact measure of each kind, its bound and the reasons are stated in the conventions,
-["Tolerances"](conventions.md#tolerances). A tolerance is used as it is given, and a difference
-counts as none where it is below the tolerance, not where it is equal to it.
+The exact measure of each kind, its bound and the reasons are stated in the complete conventions,
+["Tolerances"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#tolerances).
+A tolerance is used as it is given, and a difference counts as none where it is below the tolerance,
+not where it is equal to it.
 
 Some input is refused by a fixed bound, which no tolerance changes: a number that is no fraction
 written to rounding, as an origin shift (above), and a cell or basis that is nearly flat, whose
 volume is at most 10⁻⁶ of the product of its edges (the conventions,
-["Tolerances"](conventions.md#tolerances), "Degenerate input").
+["Tolerances"](conventions.md#tolerances)).
 
 ### Near a tolerance
 
@@ -231,8 +234,9 @@ normal to y and 0.021 from the fourfold axis, 1.2° away. Within 10⁻⁵ it is 
 number, and within 0.03 on the axis, whose direction has only its opposite beside it. Where the
 answer depends on the tolerance in this way, the input does not decide the question by itself: how
 precise the numbers are has to come from the measurement or the calculation that gave them. Of two
-elements equally special the nearest is taken; the rule is stated in the conventions,
-["Site symmetry of Cartesian directions"](conventions.md#site-symmetry-of-cartesian-directions).
+elements equally special the nearest is taken; the rule is stated in the complete conventions,
+["Site symmetry of Cartesian
+directions"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#site-symmetry-of-cartesian-directions).
 
 ```{example} tolerance_of_directions
 ```

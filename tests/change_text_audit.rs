@@ -1,7 +1,7 @@
 //! Every change of coordinates of the catalogue, the change of every setting of every family from
 //! the standard setting of its group (`Setting::change_from_standard`) and its inverse, is
-//! written in the text form of `docs/conventions.md`, "Text form of changes of coordinates", and
-//! read back as itself.
+//! written in the text form of `docs/process/conventions.md`, "Text form of changes of
+//! coordinates", and read back as itself.
 
 use symcrys::crystal_classes::CrystalClass;
 use symcrys::frieze_groups::FriezeGroup;

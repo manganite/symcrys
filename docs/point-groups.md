@@ -56,12 +56,13 @@ operation without translation, written by `toString()`.
 ## Directions and faces
 
 A lattice direction [uvw] and a face (hkl) are given by their indices in the basis of the setting,
-written in brackets and read from that text; in the plane a direction [uv] and an edge (hk), on
-the line a single index. With hexagonal axes a face also has the Bravais–Miller indices (hkil) and
-a direction the four indices [uvtw]; symcrys converts both ways. An operation carries a direction
-and a face onto their images, and two faces that are not parallel have a zone axis. The text forms,
-the conversion into four indices, the action of an operation on a face and the sign of the zone
-axis are stated in the conventions, ["Indices"](conventions.md#indices).
+written in brackets and read from that text; in the plane a direction [uv] and an edge (hk), on the
+line a single index. With hexagonal axes a face also has the Bravais–Miller indices (hkil) and a
+direction the four indices [uvtw]; symcrys converts both ways. An operation carries a direction and
+a face onto their images, and two faces that are not parallel have a zone axis. The text forms, the
+conversion into four indices, the action of an operation on a face and the sign of the zone axis are
+stated in the complete conventions,
+["Indices"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#indices).
 
 ```{example} directions_and_faces
 ```
@@ -112,8 +113,8 @@ setting whose operations they are where there is one, and a [change of
 basis](operations.md#changes-of-coordinates) that carries the standard setting of that group onto
 them, written in its text form. The change and how it is chosen where no setting has the operations
 are stated at <a href="rust/symcrys/struct.Identified.html#method.change_from_standard">the change
-of an identified group</a> and in the conventions, ["Groups of a list of
-operations"](conventions.md#groups-of-a-list-of-operations).
+of an identified group</a> and in the complete conventions, ["Groups of a list of
+operations"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#groups-of-a-list-of-operations).
 
 In `321`, the face (0001) is kept by the threefold axis: its face symmetry is `3`, in the setting
 `3`, and two faces, (0001) and (000-1), are equivalent. The face (11-20) is kept by the twofold axis
@@ -229,9 +230,10 @@ symmetry of the basic form but a higher eigensymmetry. Each form gives the lette
 multiplicity of its position, its oriented face-symmetry symbol and the operations of its face
 symmetry, its type, and the Miller indices of its first face, with letters for the indices that are
 free. ITA states no rule for the order of the limiting forms of a position or for the first face of
-a form; that of symcrys and the exceptions it takes from ITA are stated in the conventions,
-["Crystal forms"](conventions.md#crystal-forms). The origin, which ITA lists as the position `o` of
-point forms, is no position of faces.
+a form; that of symcrys and the exceptions it takes from ITA are stated in the complete conventions,
+["Crystal
+forms"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#crystal-forms).
+The origin, which ITA lists as the position `o` of point forms, is no position of faces.
 
 The forms of `321` are in the general position `c` the trigonal trapezohedron with its limiting
 forms, the ditrigonal prism, the trigonal dipyramid, the rhombohedron and the hexagonal prism; in
@@ -282,10 +284,11 @@ sphenoid and the dome as two), with its names, its number of faces and its eigen
 symmetry of the form as a polyhedron of its own. A form whose eigensymmetry is higher than the point
 group is noncharacteristic: the hexagonal prism of 32 has six faces of face symmetry 1 and the
 eigensymmetry `6/mmm`. Two types of cubic forms {hhl} can have the same number of faces and the same
-eigensymmetry, as the tetragon-trioctahedron and the trigon-trioctahedron of m-3m; the condition
-|h| < |l| or |h| > |l| tells them apart, and the type gives it. The example prints `-6m2` where ITA prints `-62m`; the text forms of the
-types and of their eigensymmetries are stated in the conventions, ["Crystal
-forms"](conventions.md#crystal-forms).
+eigensymmetry, as the tetragon-trioctahedron and the trigon-trioctahedron of m-3m; the condition |h|
+< |l| or |h| > |l| tells them apart, and the type gives it. The example prints `-6m2` where ITA
+prints `-62m`; the text forms of the types and of their eigensymmetries are stated in the complete
+conventions, ["Crystal
+forms"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#crystal-forms).
 
 ```{example} crystal_form_types
 ```
@@ -328,7 +331,8 @@ the crystal forms are the edge forms, of ten types; the two settings of `3m` dif
 edges of their forms. On the line a face is a point h of the line: a point group of one dimension
 has a pedion, one point, or a pinacoid, the points h and −h, and the first face of each form is
 written `1`. Print lists no forms of the line; they follow the rule of the other dimensions, as the
-conventions state in ["Groups of one dimension"](conventions.md#groups-of-one-dimension).
+complete conventions state in ["Groups of one
+dimension"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#groups-of-one-dimension).
 
 ```{example} edge_and_line_forms
 ```
@@ -384,9 +388,10 @@ rotation axis (in the plane a rotation point), a rotoinversion axis with its inv
 mirror, and an inversion centre. Each element has its kind, written by its text form, its n (of an
 axis or a rotation point its order, 2 for a mirror, 1 for a centre), its axis, for a mirror the
 normal, and its location; a centre and a rotation point have no axis. How the elements are taken and
-listed is stated in the conventions, ["Symmetry elements"](conventions.md#symmetry-elements). The
-elements of a group with translations, their locations off the origin, glide and screw components
-and their translates, are the subject of [Groups with translations, "Symmetry
+listed is stated in the complete conventions, ["Symmetry
+elements"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#symmetry-elements).
+The elements of a group with translations, their locations off the origin, glide and screw
+components and their translates, are the subject of [Groups with translations, "Symmetry
 elements"](groups-with-translations.md#symmetry-elements).
 
 The example shows `-3m1`, the Laue class of 32, whose elements are of four kinds: the centre at
@@ -437,12 +442,13 @@ the rule that gives the [positions of the groups with
 translations](groups-with-translations.md#wyckoff-positions). Each position has its multiplicity,
 its letter, its oriented site-symmetry symbol and its coordinates, the first and their images. The
 rule, its letters, its first coordinates and the position `o` of the origin are stated in the
-conventions, ["Wyckoff positions"](conventions.md#wyckoff-positions). The site symmetry, the Wyckoff
-position and the orbit of a point are asked of the setting as those of a direction are, the point
-given in exact fractions; a point in floating point is [set onto the position it lies on within a
-tolerance](groups-with-translations.md#points-in-floating-point)
-(<a href="rust/symcrys/struct.Setting.html#method.site_symmetry_with">the site symmetry of a point
-in floating point</a>).
+complete conventions, ["Wyckoff
+positions"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#wyckoff-positions).
+The site symmetry, the Wyckoff position and the orbit of a point are asked of the setting as those
+of a direction are, the point given in exact fractions; a point in floating point is [set onto the
+position it lies on within a tolerance](groups-with-translations.md#points-in-floating-point) (<a
+href="rust/symcrys/struct.Setting.html#method.site_symmetry_with">the site symmetry of a point in
+floating point</a>).
 
 The positions of `321` are `6c` `1`, `3b` `.2.` on the twofold axes, `2a` `3..` on the threefold
 axis, and `1o` `32.`. The point 1/2, 0, 0 lies on the twofold axis along [100], in the position `b`.
@@ -500,9 +506,10 @@ The point group of a frieze group is a plane point group. symcrys gives it as th
 plane point group whose operations are the linear parts of the frieze group, not as a group of its
 own: the point group of `p11m` and of `p11g`, with the reflection x,−y, is `m` in its setting `11m`;
 that of `p1m1`, with the reflection −x,y, is `m` in its standard setting. The settings are stated in
-the conventions, ["Frieze groups"](conventions.md#frieze-groups), and [the map from a group with
-translations to its point group](groups-with-translations.md#the-point-group-as-a-map) at
-<a href="rust/symcrys/struct.Setting.html#method.point_group">the point group of a setting</a>.
+the conventions, ["The plane and the line"](conventions.md#the-plane-and-the-line), and [the map
+from a group with translations to its point
+group](groups-with-translations.md#the-point-group-as-a-map) at <a
+href="rust/symcrys/struct.Setting.html#method.point_group">the point group of a setting</a>.
 
 ```{example} frieze_point_groups
 ```

@@ -501,7 +501,7 @@ fn turned_basis(
 /// all the same. The distance of a turned basis tensor from the span of the basis is measured with
 /// an orthonormal basis, not by the values at the parameters, whose errors the factors multiply. It
 /// is bounded by the rounding of the operations, u = 2⁻⁵³, times the largest factor, here 4 times
-/// that, and by the entries set to a value within 10⁻¹² (`docs/conventions.md`, "Bounds").
+/// that, and by the entries set to a value within 10⁻¹² (`docs/process/conventions.md`, "Bounds").
 #[test]
 fn a_frame_tilted_by_a_small_angle_has_the_space_of_the_setting_turned() {
     let dot = |a: &[f64], b: &[f64]| -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() };
@@ -827,7 +827,7 @@ fn implies(a: IntrinsicSymmetry, b: IntrinsicSymmetry) -> bool {
 fn the_index_symmetries_are_ordered_by_the_rule_of_the_conventions() {
     // By the least rank at which they apply; a symmetry that implies another after it; where
     // neither implies the other, symmetric before antisymmetric and the first pair before the last
-    // (docs/conventions.md, "Tensors").
+    // (docs/process/conventions.md, "Tensors").
     let all = IntrinsicSymmetry::ALL;
     let antisymmetric = |s: IntrinsicSymmetry| {
         s.permutations(highest_rank(s))
@@ -863,7 +863,8 @@ fn the_index_symmetries_are_ordered_by_the_rule_of_the_conventions() {
 
 #[test]
 fn the_properties_are_ordered_by_their_tensors() {
-    // Time parity, rank, polar before axial, intrinsic symmetry (docs/conventions.md, "Tensors").
+    // Time parity, rank, polar before axial, intrinsic symmetry (docs/process/conventions.md,
+    // "Tensors").
     let key = |s: MagneticTensorSpec| {
         let intrinsic = IntrinsicSymmetry::ALL
             .iter()

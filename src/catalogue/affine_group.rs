@@ -149,7 +149,7 @@ pub struct AffineSetting<const N: usize> {
     /// The point group and the map of the operations onto it.
     pub(crate) point_group_map: PointGroupMap<N>,
     /// The change from the standard setting: the identity, since a group with translations of the
-    /// catalogue has one setting, its standard (`docs/conventions.md`, "Settings").
+    /// catalogue has one setting, its standard (`docs/process/conventions.md`, "Settings").
     pub(crate) change: CoordinateChange<N>,
     /// The descriptions of the operations, computed on first use.
     pub(crate) descriptions: OnceLock<Box<[AffineOperationDescription<N>]>>,

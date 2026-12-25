@@ -1,7 +1,8 @@
 //! The distance of a point to every Wyckoff position of a setting, in every dimension and for
-//! every rank of the lattice, the point groups (r = 0) included (`docs/conventions.md`, "Points in
-//! floating point"), with the nearest point of each, decided exactly: per coordinate modulo the
-//! lattice, or Euclidean in the metric of a basis, whose square root is taken once at the end.
+//! every rank of the lattice, the point groups (r = 0) included (`docs/process/conventions.md`,
+//! "Points in floating point"), with the nearest point of each, decided exactly: per coordinate
+//! modulo the lattice, or Euclidean in the metric of a basis, whose square root is taken once at
+//! the end.
 //!
 //! The point set of a position is the union of the fixed sets of its orbit, the centrings
 //! included, with all their lattice translates: points, lines or planes; the whole space for the

@@ -56,7 +56,7 @@ impl<K: PointGroupKey> Setting<K> {
     /// assert_eq!(oblique.non_acute_angles, [CellAngle::Gamma]);
     /// # Ok::<(), symcrys::Error>(())
     /// ```
-    // Those of the conventional coordinate system of the setting (`docs/conventions.md`,
+    // Those of the conventional coordinate system of the setting (`docs/process/conventions.md`,
     // "Classifications"), computed from the metric tensors that the operations keep.
     pub fn cell_restrictions<const N: usize, T: TimeReversal>(self) -> CellRestrictions
     where
@@ -68,8 +68,8 @@ impl<K: PointGroupKey> Setting<K> {
 
 /// A setting of a point group as data: its selected generators, as matrices W, and its basis in
 /// the standard setting, the columns of P with (a′, b′) = (a, b)·P; none for the standard setting.
-/// The basis is convention data (`docs/conventions.md`, "Settings"). The plane point groups hold
-/// their settings so; the crystal classes name their bases by cells of a lattice
+/// The basis is convention data (`docs/process/conventions.md`, "Settings"). The plane point groups
+/// hold their settings so; the crystal classes name their bases by cells of a lattice
 /// (`LatticeCell`), which the crate has for space only.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SettingData<const N: usize> {
@@ -168,7 +168,7 @@ impl<const N: usize> PointSetting<N, Magnetic> {
     /// The group `member` of the magnetic superfamily of the group of `setting`, generated from
     /// the generators of the setting with their time reversal ([`magnetic::generators`]), so that
     /// operation k of a white or black-and-white group is operation k of the setting with its time
-    /// reversal (`docs/conventions.md`, "Operations and their order").
+    /// reversal (`docs/process/conventions.md`, "Operations and their order").
     ///
     /// # Panics
     ///
@@ -622,8 +622,8 @@ pub(crate) fn basis_vector<const N: usize>(v: &[i64; N]) -> Option<usize> {
 mod tests;
 
 /// The kinds of the operations of a point group, (det W, tr W, time reversal), sorted: how often
-/// each combination occurs, which differs for every group of a family (`docs/conventions.md`,
-/// "Groups of a list of operations").
+/// each combination occurs, which differs for every group of a family
+/// (`docs/process/conventions.md`, "Groups of a list of operations").
 pub(crate) fn signature<const N: usize, T: TimeReversal>(
     operations: impl IntoIterator<Item = PointOp<N, T>>,
 ) -> Vec<(i64, i64, bool)> {

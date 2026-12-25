@@ -3,7 +3,7 @@
 Notes
 -----
 Guide: <https://manganite.github.io/symcrys/groups-with-translations.html>.
-Conventions: <https://manganite.github.io/symcrys/conventions.html#plane-groups>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line>.
 
 Examples
 --------
@@ -76,7 +76,7 @@ class PlaneGroup(_AffineGroupKey):
     the groups by their number.
 
     Guide: <https://manganite.github.io/symcrys/families.html#keys>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#keys>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-and-symbols>.
 
     Examples
     --------

@@ -56,9 +56,9 @@ edition (2016), with the space-group tables of the 5th (2006); Volume E (2010) f
 groups; and Volume D (2013) for the magnetic point groups and the property tensors. The groups of
 one dimension, for which ITC refers to other tables, follow D. B. Litvin, _Magnetic Space Groups_
 (2007). Magnetic groups with translations are not in the catalogue; where the guide takes one as an
-example, it is given by its operations. The page [Conventions](conventions.md) states each
-convention with its printed source, and says where the literature gives no rule and the rule is one
-of symcrys. The chapters explain in their own words what symcrys computes; those that rest on the
+example, it is given by its operations. The page [Conventions](conventions.md) gives an
+overview of what holds in symcrys, and says where it differs from the International Tables or goes
+further. The chapters explain in their own words what symcrys computes; those that rest on the
 literature name it at their end, under "Sources".
 
 ## A first example

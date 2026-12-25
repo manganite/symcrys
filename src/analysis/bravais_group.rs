@@ -4,7 +4,7 @@
 //!
 //! The deviation is measured in the Cartesian frame, the largest entry of `|RᵀR − 1|` for
 //! `R = B·W·B⁻¹`, so that neither the unit of the lengths nor the basis of the cell matters
-//! (`docs/conventions.md`, "Metric of a cell"). With `B = B̂·2^e` for an integer matrix
+//! (`docs/process/conventions.md`, "Metric of a cell"). With `B = B̂·2^e` for an integer matrix
 //! B̂ (each entry of an `f64` is an integer times a power of 2),
 //! `RᵀR − 1 = adj(B̂)ᵀ·(WᵀĜW − Ĝ)·adj(B̂) / det(B̂)²`, `Ĝ = B̂ᵀB̂`: the power of 2 cancels, and the
 //! comparison with the tolerance is one of integers.
@@ -166,9 +166,9 @@ impl<const N: usize> LatticeBasis<N> {
     ///
     /// An operation is a symmetry where it keeps the lengths and angles of the cell, `WᵀGW = G` for
     /// its matrix W and the metric tensor G. The tolerance bounds the magnitude of the entries of
-    /// `RᵀR − 1`, with R the operation in Cartesian coordinates (`docs/conventions.md`, "Metric of
-    /// a cell"). Time reversal plays no role; an operation with a translation is passed by its
-    /// linear part.
+    /// `RᵀR − 1`, with R the operation in Cartesian coordinates (`docs/process/conventions.md`,
+    /// "Metric of a cell"). Time reversal plays no role; an operation with a translation is passed
+    /// by its linear part.
     ///
     /// A measured cell may need a larger tolerance than 10⁻⁵: at 0.001, two edges at 90° or 120°
     /// that an operation exchanges may differ by 0.04 %, or an angle that it fixes at 90° by

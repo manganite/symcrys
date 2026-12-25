@@ -97,8 +97,8 @@ impl<const N: usize> CoordinateChange<N> {
     ///   as the decimal. In P it is the third or the sixth where that lies within `tolerance`,
     ///   0.333 at 10⁻³, and is refused otherwise; in the shift it is refused.
     ///
-    /// The full rules: `docs/conventions.md`, "Fractions written to rounding" and "Changes of
-    /// coordinates".
+    /// The full rules: `docs/process/conventions.md`, "Fractions written to rounding" and "Changes
+    /// of coordinates".
     ///
     /// # Errors
     ///

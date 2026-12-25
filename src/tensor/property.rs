@@ -16,7 +16,7 @@ use super::voigt::VoigtFactor;
 ///
 /// ITA 2016 Table 3.2.2.1 (p. 738), the classes that allow pyroelectricity, piezoelectricity and
 /// optical activity.
-// `docs/conventions.md`, "Named properties".
+// `docs/process/conventions.md`, "Named properties".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[must_use]
 pub enum TensorProperty {
@@ -38,7 +38,7 @@ pub enum TensorProperty {
 
 impl TensorProperty {
     /// The 4 properties, by the rank of their tensors.
-    // `docs/conventions.md`, "Named properties", gives the rule of the order.
+    // `docs/process/conventions.md`, "Named properties", gives the rule of the order.
     pub const ALL: [Self; 4] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
@@ -108,7 +108,7 @@ pub enum MagneticTensorProperty {
 
 impl MagneticTensorProperty {
     /// The 8 properties, the time-even ones first, each half by the rank of its tensors.
-    // `docs/conventions.md`, "Named properties", gives the rule of the order.
+    // `docs/process/conventions.md`, "Named properties", gives the rule of the order.
     pub const ALL: [Self; 8] = [
         Self::Pyroelectric,
         Self::Ferroaxial,
@@ -128,7 +128,7 @@ impl MagneticTensorProperty {
     /// of second-harmonic generation, so that the caller chooses; the tensors of the others have
     /// rank 1 or 2 and are written with their own indices.
     // The piezoelectric d: ITC Vol. D § 1.1.4.10.3, pp. 24–25; the susceptibility: § 1.7.2.2.1.3,
-    // p. 185; Λ: eq. (1.5.7.4), p. 134 (`docs/conventions.md`, "Tensors").
+    // p. 185; Λ: eq. (1.5.7.4), p. 134 (`docs/process/conventions.md`, "Tensors").
     #[must_use]
     pub const fn voigt_factors(self) -> Option<&'static [VoigtFactor]> {
         match self {

@@ -48,7 +48,10 @@ bypassed. How work in this repository is done is in [`AGENTS.md`](AGENTS.md).
 - **Reference edition:** ITA 6th ed. (2016). Exception: what comes from the space-group tables
   (Ch. 2.3) is anchored in the 5th ed. (2006, Part 7).
 - **The conventions** (frames, settings, symbols, keys, tolerances) are decided in this repository
-  and stated in [`docs/conventions.md`](docs/conventions.md), each with its print anchor.
+  and stated in [`docs/process/conventions.md`](docs/process/conventions.md), each with its print
+  anchor. [`docs/conventions.md`](docs/conventions.md) is their overview for users: the standard,
+  what holds, and where symcrys differs from the standard or goes further. A change of a convention
+  changes the overview where it is stated there; where the two differ, the complete text holds.
 - **No special solutions for applications.** An application's choice is no reason for behaviour of
   the API; an application whose frame, setting or symbol differs from ITC converts in the
   application.
@@ -59,7 +62,8 @@ bypassed. How work in this repository is done is in [`AGENTS.md`](AGENTS.md).
   crate writes, documents and uses for its keys. A name that is not ITC's, or that ITC has given
   up, but that is in common use in the literature (`p2` for the frieze group `p211`, `pmg` for the
   plane group `p2mg`) is only read, and is marked as such where it is held and in
-  `docs/conventions.md`. It is not read where it is ITC's name of another thing of the same family.
+  `docs/process/conventions.md`. It is not read where it is ITC's name of another thing of the same
+  family.
 - **Signs of axes:** the axis of an operation (for a reflection, its normal) carries the sign of
   its Seitz symbol (ITA 2016 § 1.4.2), in every entry point.
 - **Birss is a second print check**, not a source: Birss's tables are carried into the ITC frame
@@ -83,7 +87,7 @@ bypassed. How work in this repository is done is in [`AGENTS.md`](AGENTS.md).
 - **`references/` is only the anchor of the tests**, never the source of an API result.
 - **Names say what a thing is in crystallographic terms.** The usual notation of the field (symbols,
   Wyckoff letters, Miller indices, group numbers) is used as it is. A print source is cited in
-  `docs/conventions.md`, in a comment or in rustdoc (§7), never in a name of library code;
+  `docs/process/conventions.md`, in a comment or in rustdoc (§7), never in a name of library code;
   test-only code may be named after the anchor it checks.
 - **Equivalent things are named by one recognisable scheme**, so that the name of one tells the
   names of the others.
@@ -257,14 +261,13 @@ bug, which an issue or the epic of a plan lists.
   rustdoc: derived from the mathematics or from the representation of numbers (2⁶³, the largest
   order of a group of a family), with the derivation and a test where the derivation can be
   checked (the largest order against the catalogue); a convention of the crate, with its reason
-  in `docs/conventions.md` (`EPSILON`, the bound of degenerate cells); or a threshold of a
+  in `docs/process/conventions.md` (`EPSILON`, the bound of degenerate cells); or a threshold of a
   floating-point algorithm, derived from the precision of binary64, the dimension and the order
   of the group, and where no bound can be derived, a convention with its reason in
-  `docs/conventions.md` and a test that measures its margin over every group of the catalogue in
-  random orientations. Public are `EPSILON`,
-  `Tolerance` with its kinds, and the bounds a caller meets in a result or an error; the others
-  are `pub(crate)` in the same module. The derivation of a bound stays in its
-  rustdoc (§7 names the place of every other anchor).
+  `docs/process/conventions.md` and a test that measures its margin over every group of the
+  catalogue in random orientations. Public are `EPSILON`, `Tolerance` with its kinds, and the bounds
+  a caller meets in a result or an error; the others are `pub(crate)` in the same module. The
+  derivation of a bound stays in its rustdoc (§7 names the place of every other anchor).
 - **One cache per kind of result.** An expensive result that the crate computes again for the same
   input is cached once: the resolved settings and the other results of the catalogue in the caches
   of the catalogue, one per kind of result and keyed by its keys, a result of another kind (the
@@ -351,10 +354,10 @@ bug, which an issue or the epic of a plan lists.
   criteria of the family only, so that a criterion the family does not know cannot be written; one
   that does not apply to the group is refused with an error that says so. `Setting<K>` implements
   `Display` and `FromStr`, `Display` written so that `FromStr` reads it back as the same setting
-  (`docs/conventions.md`, "Settings"). Unlike other input ("Input" below), a symbol that several
-  settings share, read without a qualifier, is the standard setting, not an error. The readers of a
-  setting (`axes`, `unique_axis`) exist for every family with these choices; a reader answers
-  `Some(c)` for every setting that a query with the criterion c selects.
+  (`docs/process/conventions.md`, "Settings"). Unlike other input ("Input" below), a symbol that
+  several settings share, read without a qualifier, is the standard setting, not an error. The
+  readers of a setting (`axes`, `unique_axis`) exist for every family with these choices; a reader
+  answers `Some(c)` for every setting that a query with the criterion c selects.
 - **Identification** of a caller's group is `None` where the group is valid but of no type of the
   catalogue, and an `Err` only for input that is no valid group; the correspondence of the
   operations has one type in every result.
@@ -386,20 +389,21 @@ bug, which an issue or the epic of a plan lists.
   it.
 - **Tolerances are typed by their kind**: `Tolerance<Operations>`, `Tolerance<Directions>`,
   `Tolerance<Points>`, `Tolerance<MetricTensors>`, `Tolerance<Components>`, with the metrics and
-  bounds of `docs/conventions.md`, validated once at construction (`Error::InvalidTolerance`),
-  default `EPSILON`, all in the module `tolerances` of the crate. A tolerance of one kind cannot be
-  passed where another is compared. A caller's tolerance is used as given, never raised: a number of
-  a caller is compared only within it (`docs/conventions.md`, "Tolerances"). A fixed threshold
-  applies only to numbers the crate made exact (the group made exact of a caller's Cartesian
-  operations): a constant bound on the residual of that construction, derived a priori ("Bounds",
-  §4). Reading a fraction written to rounding and refusing degenerate input are no comparisons;
-  their fixed bounds are conventions (`docs/conventions.md`, "Fractions written to rounding",
-  "Tolerances").
+  bounds of `docs/process/conventions.md`, validated once at construction
+  (`Error::InvalidTolerance`), default `EPSILON`, all in the module `tolerances` of the crate. A
+  tolerance of one kind cannot be passed where another is compared. A caller's tolerance is used as
+  given, never raised: a number of a caller is compared only within it
+  (`docs/process/conventions.md`, "Tolerances"). A fixed threshold applies only to numbers the crate
+  made exact (the group made exact of a caller's Cartesian operations): a constant bound on the
+  residual of that construction, derived a priori ("Bounds", §4). Reading a fraction written to
+  rounding and refusing degenerate input are no comparisons; their fixed bounds are conventions
+  (`docs/process/conventions.md`, "Fractions written to rounding", "Tolerances").
 - **Changes of coordinates are exact.** A change (P, p) is a pair of rationals; read from floating
   point, every entry of P is a fraction (written to rounding, or the simplest within the tolerance),
-  every component of p a fraction written to rounding (`docs/conventions.md`), and any other number
-  is refused with an error that says so. A computed shift (√2 − 1) is subtracted from the points by
-  the caller; the change itself stays a change between coordinate systems (ITA 2016 § 1.5.1).
+  every component of p a fraction written to rounding (`docs/process/conventions.md`), and any other
+  number is refused with an error that says so. A computed shift (√2 − 1) is subtracted from the
+  points by the caller; the change itself stays a change between coordinate systems (ITA 2016 §
+  1.5.1).
 
 ### Errors
 
@@ -556,13 +560,13 @@ say how the API is carried over.
   which a test of the binding checks, for the members of classes as well. Its first sentence says
   what the item is or answers, in the words of the crate's rustdoc, and stands alone. It links the
   guide of the documentation site for the concept. It cites no table, page, chapter or figure: the
-  sources of the bindings are in `docs/conventions.md`, whose section the doc comment of a class or
-  module may link, the same in each binding. What a user needs to know of print is said in words,
-  that the International Tables list no positions for a setting, or that a result differs from them.
-  A doc comment, a message and a comment a user reads speak the terms of the binding's language: no
-  item, type or spelling of Rust (`SymOp::parse`, `Option`, `i64`, `Vec`), which a test of each
-  binding looks for in its declarations or stubs and in its messages. A message, of the crate as
-  well, calls the library symcrys, not the crate.
+  sources are in `docs/process/conventions.md`. The doc comment of a class or module may link a
+  section of the page `docs/conventions.md` of the site, the same in each binding. What a user needs
+  to know of print is said in words, that the International Tables list no positions for a setting,
+  or that a result differs from them. A doc comment, a message and a comment a user reads speak the
+  terms of the binding's language: no item, type or spelling of Rust (`SymOp::parse`, `Option`,
+  `i64`, `Vec`), which a test of each binding looks for in its declarations or stubs and in its
+  messages. A message, of the crate as well, calls the library symcrys, not the crate.
 - **The sections of a docstring.** A docstring of the Python package has the form of
   [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html). After the first sentence and
   what a reader needs to know next come the sections in this order, each only where it has something
@@ -634,13 +638,14 @@ say how the API is carried over.
   `tests/wording.rs` enforces this.
 - **One description of every public item of the crate: its rustdoc comment.** It says what the user
   gets, and names a print source, last, only where the user needs it to compare or to choose. Every
-  other anchor is in `docs/conventions.md` or at the data, in a comment or in the rustdoc of a
-  private item. The doc comment of an item of a binding describes it for its language (§5,
+  other anchor is in `docs/process/conventions.md` or at the data, in a comment or in the rustdoc of
+  a private item. The doc comment of an item of a binding describes it for its language (§5,
   "Bindings").
 - **The guide of the site speaks for itself**: it names the standards it follows once, at the front,
   and explains in its own words. A citation with its page stands in the text only where the reader
   compares an output with print, for a fact of experiment or history, or where the literature
-  differs; what a chapter rests on is listed in its section "Sources".
+  differs; what a chapter rests on is listed in its section "Sources". The page of conventions cites
+  no section, table or page of print.
 - **Everything shown runs**: examples in rustdoc and in the README are doctests; so are the examples
   of the bindings and of the documentation site, each in its language.
 - **The README speaks to users**: what symcrys gives, shown by figures that it computes itself, how

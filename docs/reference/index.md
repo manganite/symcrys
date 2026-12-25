@@ -11,5 +11,6 @@ crate and each package carry, and is written in the terms of that language.
 - **TypeScript**: <a href="../ts/index.html">the reference of the package</a>, made by TypeDoc
   from its declarations.
 
-The print sources are in the [conventions](../conventions.md); an item names one where a result is
-compared with a printed table or where the literature differs.
+What the references take for granted, the axes, the order of operations and the way symbols are
+written, is on the page [Conventions](../conventions.md). An item names a print source where a result
+is compared with a printed table or where the literature differs.

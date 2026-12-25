@@ -8,8 +8,8 @@
 //! can be.
 //!
 //! Each bound states its kind: derived from the mathematics or from the representation of numbers,
-//! a convention of the crate, or a threshold of a floating-point algorithm (`docs/conventions.md`,
-//! "Bounds").
+//! a convention of the crate, or a threshold of a floating-point algorithm
+//! (`docs/process/conventions.md`, "Bounds").
 
 use crate::math::fraction::binary;
 use crate::math::trig::DEGREES;
@@ -26,23 +26,24 @@ pub(crate) use kinds::{
 /// [`WRITTEN_FRACTION_DENOMINATOR`] where it is read as this fraction, whatever the tolerance:
 /// 0.333333333 is 1/3, a fraction written to rounding.
 ///
-/// A convention of the crate (`docs/conventions.md`, "Fractions written to rounding"): twice the
-/// rounding of a fraction written to nine decimals, so that such a fraction is read as itself, and
-/// far above the rounding of one computed in binary64.
+/// A convention of the crate (`docs/process/conventions.md`, "Fractions written to rounding"):
+/// twice the rounding of a fraction written to nine decimals, so that such a fraction is read as
+/// itself, and far above the rounding of one computed in binary64.
 pub const WRITTEN_FRACTION_EPSILON: f64 = 1e-9;
 
 /// The largest denominator of a fraction written to rounding ([`WRITTEN_FRACTION_EPSILON`]): 0.375
 /// is 3/8.
 ///
-/// A convention of the crate (`docs/conventions.md`, "Fractions written to rounding"): every number
-/// of three decimals has such a denominator, and a number that is no such fraction lies within
+/// A convention of the crate (`docs/process/conventions.md`, "Fractions written to rounding"):
+/// every number of three decimals has such a denominator, and a number that is no such fraction
+/// lies within
 /// [`WRITTEN_FRACTION_EPSILON`] of one with a chance of about 6·10⁻⁴, as about 3·1000²/π² of them
 /// lie in an interval of length 1, each with a window of 2·10⁻⁹.
 pub const WRITTEN_FRACTION_DENOMINATOR: i64 = 1000;
 
 /// The numbers of places at which a decimal that is the rounding of a third or a sixth is refused
 /// as a fraction written to rounding, since it may be that fraction or the decimal: 0.33 is 1/3
-/// or 33/100, 0.167 is 1/6 or 167/1000. A convention of the crate (`docs/conventions.md`,
+/// or 33/100, 0.167 is 1/6 or 167/1000. A convention of the crate (`docs/process/conventions.md`,
 /// "Fractions written to rounding"): with one place the decimal is read (0.3, 0.7), and with four
 /// or more its denominator exceeds [`WRITTEN_FRACTION_DENOMINATOR`], so that it is no fraction
 /// written to rounding anyway.
@@ -51,8 +52,8 @@ pub(crate) const ROUNDED_SIXTH_PLACES: std::ops::RangeInclusive<u32> = 2..=3;
 /// The denominator with which the translation part of an operation is read from decimals: each
 /// component is a multiple of 1/24.
 ///
-/// A convention of the crate (`docs/conventions.md`, "Translations written as decimals"): its
-/// divisors 2, 3, 4 and 6 are the denominators of the screw vectors and of the centrings, and 8
+/// A convention of the crate (`docs/process/conventions.md`, "Translations written as decimals"):
+/// its divisors 2, 3, 4 and 6 are the denominators of the screw vectors and of the centrings, and 8
 /// that of a shift of the origin to a special position by eighths.
 pub const WRITTEN_TRANSLATION_DENOMINATOR: i64 = 24;
 
@@ -60,9 +61,10 @@ pub const WRITTEN_TRANSLATION_DENOMINATOR: i64 = 24;
 /// as the multiple of 1/24 ([`WRITTEN_TRANSLATION_DENOMINATOR`]) whose rounding it is: 0.333 is
 /// 1/3, 0.33 is refused.
 ///
-/// A convention of the crate (`docs/conventions.md`, "Translations written as decimals"): from
-/// three decimals on every multiple of 1/24 has one rounding (1/8 = 0.125 has two at two decimals,
-/// 0.12 and 0.13), and 24 of the 1000 numbers of three decimals in a unit interval are read.
+/// A convention of the crate (`docs/process/conventions.md`, "Translations written as decimals"):
+/// from three decimals on every multiple of 1/24 has one rounding (1/8 = 0.125 has two at two
+/// decimals, 0.12 and 0.13), and 24 of the 1000 numbers of three decimals in a unit interval are
+/// read.
 pub const WRITTEN_TRANSLATION_PLACES: i64 = 3;
 
 /// 2⁶³, the magnitude of a number that no numerator or denominator of a [`Rational`] reaches: a
@@ -91,9 +93,9 @@ pub(crate) const CONTINUED_FRACTION_QUOTIENTS: usize = 93;
 /// common multiple of N denominators below 2⁶³ and whose integers are a numerator below 2⁶³ times
 /// the other N − 1 denominators, all below 2^(63·N), at most 2¹⁸⁹ for N up to
 /// [`LARGEST_DIMENSION`]; the bound is the width of the wide integers in which the content is
-/// computed, above that, so that every text the crate writes reads back (`docs/conventions.md`,
-/// "Text form of changes of coordinates"). Checked when the crate is compiled, and by a test at
-/// both sides.
+/// computed, above that, so that every text the crate writes reads back
+/// (`docs/process/conventions.md`, "Text form of changes of coordinates"). Checked when the crate
+/// is compiled, and by a test at both sides.
 pub(crate) const BASIS_VECTOR_NUMBER_BITS: u64 = 256;
 
 const _: () = assert!(63 * LARGEST_DIMENSION as u64 <= BASIS_VECTOR_NUMBER_BITS);
@@ -183,10 +185,10 @@ pub(crate) const DENOMINATOR_BOUND_SLACK: f64 = 3.0 * f64::EPSILON;
 /// `tolerance` that is no fraction written to rounding: the largest q with
 /// q³ · `tolerance` ≤ 1 + [`DENOMINATOR_BOUND_SLACK`], decided exactly on the binary values of the
 /// tolerance and the bound, at most [`DENOMINATOR_CAP`]. A convention of the crate
-/// (`docs/conventions.md`, "Changes of coordinates"): a number without a fraction (cos 30°) meets
-/// one of the about 3Q²/π² fractions of a unit interval with a denominator of at most Q within the
-/// tolerance with a chance of about (6/π²) · Q² · tolerance, and with Q = tolerance^(−1/3) that
-/// chance is proportional to tolerance^(1/3), about 1.3 % at 10⁻⁵ (Q = 46).
+/// (`docs/process/conventions.md`, "Changes of coordinates"): a number without a fraction (cos 30°)
+/// meets one of the about 3Q²/π² fractions of a unit interval with a denominator of at most Q
+/// within the tolerance with a chance of about (6/π²) · Q² · tolerance, and with Q =
+/// tolerance^(−1/3) that chance is proportional to tolerance^(1/3), about 1.3 % at 10⁻⁵ (Q = 46).
 pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
     let (tm, te) = binary(tolerance);
     let (bm, be) = binary(1.0 + DENOMINATOR_BOUND_SLACK);
@@ -219,7 +221,8 @@ pub(crate) fn largest_denominator(tolerance: f64) -> i64 {
 /// lengths, is at most this; in the plane the area over ab, sin γ.
 ///
 /// One criterion for a cell given by its parameters and for a basis, independent of the unit of the
-/// lengths and of their ratios. A convention of the crate (`docs/conventions.md`, "Tolerances").
+/// lengths and of their ratios. A convention of the crate (`docs/process/conventions.md`,
+/// "Tolerances").
 pub const FLAT_CELL_RATIO: f64 = 1e-6;
 
 /// The square of [`FLAT_CELL_RATIO`], the bound of the radicand
@@ -229,9 +232,9 @@ pub(crate) const FLAT_CELL_RADICAND: f64 = FLAT_CELL_RATIO * FLAT_CELL_RATIO;
 /// The largest order of a group given by its operations, Cartesian or modulo the translations of
 /// its lattice.
 ///
-/// A convention of the crate (`docs/conventions.md`, "Bounds"): the icosahedral point groups with
-/// time reversal have 240 elements, a space group in its conventional cell 192 at most modulo ℤ³;
-/// in the basis of a supercell it has more.
+/// A convention of the crate (`docs/process/conventions.md`, "Bounds"): the icosahedral point
+/// groups with time reversal have 240 elements, a space group in its conventional cell 192 at most
+/// modulo ℤ³; in the basis of a supercell it has more.
 pub const CALLER_GROUP_ORDER: usize = 240;
 
 /// The bound of a tolerance of [`Operations`], √2/6 ≈ 0.236: a matrix lies within a smaller
@@ -264,29 +267,29 @@ pub(crate) fn exact_group_settled(order: usize, dimension: usize) -> f64 {
 /// exact group near them; one that needs more is refused.
 ///
 /// The same bound holds for the square root of its metric. A threshold of the crate
-/// (`docs/conventions.md`, "Bounds"), whose margin over every group of the catalogue in random
-/// orientations a test measures.
+/// (`docs/process/conventions.md`, "Bounds"), whose margin over every group of the catalogue in
+/// random orientations a test measures.
 pub const EXACT_GROUP_PASSES: usize = 50;
 
 /// An entry of a group made exact within this of 0, ±1/2, ±√2/2, ±√3/2 or ±1 is set to it, so
-/// that exact input stays exact. A threshold of the crate (`docs/conventions.md`, "Bounds"),
-/// whose margin over the exact groups of the catalogue in random orientations a test measures;
-/// it stays small, as an entry of a group made exact from rounded input may lie that far from
-/// such a value by right, and setting it would cost orthogonality.
+/// that exact input stays exact. A threshold of the crate (`docs/process/conventions.md`,
+/// "Bounds"), whose margin over the exact groups of the catalogue in random orientations a test
+/// measures; it stays small, as an entry of a group made exact from rounded input may lie that far
+/// from such a value by right, and setting it would cost orthogonality.
 pub(crate) const EXACT_GROUP_SNAP: f64 = 1e-12;
 
 /// How exact the group is that replaces a group of Cartesian matrices: orthogonal and closed under
 /// products to this per entry.
 ///
-/// A threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
-/// catalogue in random orientations a test measures.
+/// A threshold of the crate (`docs/process/conventions.md`, "Bounds"), whose margin over every
+/// group of the catalogue in random orientations a test measures.
 pub const EXACT_GROUP_RESIDUAL: f64 = 1e-9;
 
 /// Two elements that Cartesian operations generate are taken for one operation with two errors, and
 /// the operations refused, where they are closer than this many times the tolerance, at most
 /// [`HALF_LEAST_DISTANCE`].
 ///
-/// A convention of the crate (`docs/conventions.md`, "Bounds").
+/// A convention of the crate (`docs/process/conventions.md`, "Bounds").
 pub const NEAR_COPIES_FACTOR: f64 = 10.0;
 
 /// Two matrices computed from an exact group of Cartesian operations stand for the same element
@@ -308,8 +311,8 @@ pub const EXACT_GROUP_MATCH: f64 =
 
 /// A catalogue group turned onto a caller's group made exact matches it to this per entry, and
 /// axes of the two groups are parallel, or at the same angle, to this in their dot products. A
-/// threshold of the crate (`docs/conventions.md`, "Bounds"), whose margin over every group of the
-/// catalogue in random orientations a test measures.
+/// threshold of the crate (`docs/process/conventions.md`, "Bounds"), whose margin over every group
+/// of the catalogue in random orientations a test measures.
 pub(crate) const ORIENTATION_MATCH: f64 = 1e-6;
 
 /// The Jacobi rotations of the operator norm stop when the off-diagonal entries of `MᵀM` above the
@@ -323,9 +326,9 @@ pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 
 /// The rounding error of the direction of the Cartesian image of a vector of direct or reciprocal
 /// space in a lattice basis, A·u or cof(A)·h, in units of u = 2⁻⁵³ and of the condition of the
-/// image ([`angle_rounding_bound`]). A convention of the crate (`docs/conventions.md`, "Bounds"):
-/// 32, about 3.6 times what is derived for a basis whose entries are right to rounding, so that it
-/// also serves a cell from its parameters.
+/// image ([`angle_rounding_bound`]). A convention of the crate (`docs/process/conventions.md`,
+/// "Bounds"): 32, about 3.6 times what is derived for a basis whose entries are right to rounding,
+/// so that it also serves a cell from its parameters.
 ///
 /// **A basis right to rounding** (each entry within one rounding of its own value: a caller's
 /// matrix, taken as rounded, and the bases of the catalogue, correctly rounded), first order, at
@@ -360,8 +363,9 @@ pub(crate) const JACOBI_SETTLED: f64 = f64::EPSILON;
 pub(crate) const IMAGE_ROUNDINGS: f64 = 32.0;
 
 /// The rounding error of the angle of two unit vectors, in units of u = 2⁻⁵³, beyond that of
-/// their directions ([`IMAGE_ROUNDINGS`]). A convention of the crate (`docs/conventions.md`,
-/// "Bounds"): 64, about 2.8 times what is derived, for a cell from its parameters as
+/// their directions ([`IMAGE_ROUNDINGS`]). A convention of the crate
+/// (`docs/process/conventions.md`, "Bounds"): 64, about 2.8 times what is derived, for a cell from
+/// its parameters as
 /// [`IMAGE_ROUNDINGS`]. Derived from
 /// binary64 to first order: each unit vector a vector divided by its norm, componentwise within 1
 /// rounding, which turns it by at most u (2 for the two); the dot product of N = 3 terms (3); the
@@ -394,7 +398,7 @@ pub(crate) fn angle_rounding_bound(conditions: f64) -> f64 {
 }
 
 /// The largest number of sweeps of the Jacobi rotations. A threshold of the crate
-/// (`docs/conventions.md`, "Bounds"), whose margin a test measures.
+/// (`docs/process/conventions.md`, "Bounds"), whose margin a test measures.
 pub(crate) const JACOBI_SWEEPS: usize = 50;
 
 /// A bound of the difference per entry of a Cartesian operation of the catalogue from the exact
@@ -420,7 +424,7 @@ pub(crate) const FIT_PASSES: usize = 2;
 /// The threshold of the remainders of a tensor form of rank `rank` in `dimension` dimensions
 /// under operations each within `deviation` per entry of an exact group of at most
 /// [`CALLER_GROUP_ORDER`] elements: a component whose remainder lies above it is a pivot
-/// (`docs/conventions.md`, "Tensors"). The remainder of a component is |P·ρ|/|ρ| for the
+/// (`docs/process/conventions.md`, "Tensors"). The remainder of a component is |P·ρ|/|ρ| for the
 /// projection P onto the invariant tensors and the relation ρ that expresses the component by the
 /// pivots before it, fitted by least squares; it is 0 where the component depends on them, and an
 /// error E of P moves it by at most |E| to first order. Derived; the threshold bounds |E| in the
@@ -459,7 +463,7 @@ pub(crate) fn form_pivot_threshold(deviation: f64, rank: usize, dimension: usize
 /// An entry of a tensor form of the catalogue within this of a multiple of 1/[`FORM_DENOMINATOR`]
 /// is set to it, so that the forms of the point groups in their settings come out exact; the forms
 /// of a caller's group keep their entries as computed. A convention of the crate
-/// (`docs/conventions.md`, "Tensors"), whose margin over the forms of the catalogue a test
+/// (`docs/process/conventions.md`, "Tensors"), whose margin over the forms of the catalogue a test
 /// measures: their entries come within about 10⁻¹⁵ of such a multiple before they are set.
 pub(crate) const FORM_SNAP: f64 = 1e-9;
 
@@ -499,10 +503,10 @@ pub(crate) const FRIEZE_GROUP_ORDER: usize = 4;
 /// The most symmetry elements, of every kind together, that one call lists for a box; a box that
 /// meets more is refused.
 ///
-/// A convention of the crate (`docs/conventions.md`, "Bounds"), so that a call takes bounded memory
-/// and time: a list of 10⁶ elements, about 400 × 400 cells of `p6mm`, takes about 0.2 GB in the
-/// plane and 0.3 GB in space and some seconds to compute; a box that meets more is refused before
-/// its elements are listed.
+/// A convention of the crate (`docs/process/conventions.md`, "Bounds"), so that a call takes
+/// bounded memory and time: a list of 10⁶ elements, about 400 × 400 cells of `p6mm`, takes about
+/// 0.2 GB in the plane and 0.3 GB in space and some seconds to compute; a box that meets more is
+/// refused before its elements are listed.
 pub const SYMMETRY_ELEMENT_COUNT: usize = 1_000_000;
 
 /// The largest count that an error gives, 2⁵³ − 1; it stands for a larger one as well, and the text

@@ -96,9 +96,9 @@ The elastic constants of quartz, equal ones in one colour, open with opposite si
 - **Groups of your own,** given by their operations: their point group identified, and in one and two
   dimensions the line or plane group, with the change of coordinates from the standard setting.
 
-New here? Begin with [Getting started](getting-started.md). The [conventions](conventions.md) state
-each convention with its printed source, and say where the literature gives no rule and the rule is
-one of symcrys.
+New here? Begin with [Getting started](getting-started.md). The [conventions](conventions.md) tell
+which standard symcrys follows, what holds in it, and where it differs from the standard or goes
+further.
 
 ```{toctree}
 :caption: Guide

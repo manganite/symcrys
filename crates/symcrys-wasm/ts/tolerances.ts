@@ -31,7 +31,7 @@ export let EPSILON: number;
  *
  * Guide: {@link https://manganite.github.io/symcrys/numbers.html#tolerances | Tolerances}.
  *
- * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tolerances | Tolerances}, {@link https://manganite.github.io/symcrys/conventions.html#bounds | Bounds}, {@link https://manganite.github.io/symcrys/conventions.html#fractions-written-to-rounding | Fractions written to rounding}, {@link https://manganite.github.io/symcrys/conventions.html#translations-written-as-decimals | Translations written as decimals}.
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#tolerances | Tolerances}, {@link https://manganite.github.io/symcrys/conventions.html#decimals-read-as-fractions | Decimals read as fractions}.
  *
  * @example
  * ```ts

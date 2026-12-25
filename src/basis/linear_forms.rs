@@ -19,9 +19,9 @@
 //! constant of the result fit their types.
 //!
 //! A number is an integer or a fraction. A decimal (`0.5`) is read where the rule by which it is a
-//! fraction is stated (`docs/conventions.md`): as the constant of a coordinate of an operation
-//! ([`Translation`]) and as a component of an origin shift ([`read_fractions`]); anywhere else it
-//! is refused as a decimal, but for a constant that is zero.
+//! fraction is stated (`docs/process/conventions.md`): as the constant of a coordinate of an
+//! operation ([`Translation`]) and as a component of an origin shift ([`read_fractions`]); anywhere
+//! else it is refused as a decimal, but for a constant that is zero.
 //!
 //! A vector with fractions as coefficients is written as Vol. A1 (2006, p. 283) writes the basis
 //! vectors of a change: with integer coefficients as it is, else with one fraction, the content of

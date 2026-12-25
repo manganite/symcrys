@@ -29,11 +29,11 @@ pub(crate) trait SymmetryDirections<const N: usize>: Copy {
 // grouped by position of the full symbol, in the printed order; which representative of a set and
 // which order cannot be derived. The directions refer to the conventional coordinate system
 // (D. Schwarzenbach, _Kristallographie_ (2001), p. 63 and Tab. 2.10, p. 64). Two rows of the
-// table are read by their coordinate system (`docs/conventions.md`, "Symbols"): the monoclinic
-// row prints the unique axis alone, and the monoclinic full symbol reads along a, b, c (ITA 2016
-// § 2.1.3.15, p. 171; Schwarzenbach Tab. 2.10), the positions of the orthorhombic one; the row
-// "Rhombohedral (hexagonal axes)" prints no tertiary set, and the hexagonal coordinate system has
-// the tertiary set of the row "Hexagonal", which `312` and `321` need.
+// table are read by their coordinate system (`docs/process/conventions.md`, "Symbols"): the
+// monoclinic row prints the unique axis alone, and the monoclinic full symbol reads along a, b, c
+// (ITA 2016 § 2.1.3.15, p. 171; Schwarzenbach Tab. 2.10), the positions of the orthorhombic one;
+// the row "Rhombohedral (hexagonal axes)" prints no tertiary set, and the hexagonal coordinate
+// system has the tertiary set of the row "Hexagonal", which `312` and `321` need.
 
 const ORTHORHOMBIC: [&[Uvw<3>]; 3] = [&[Uvw([1, 0, 0])], &[Uvw([0, 1, 0])], &[Uvw([0, 0, 1])]];
 const TETRAGONAL: [&[Uvw<3>]; 3] = [

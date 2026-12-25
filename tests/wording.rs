@@ -1,7 +1,7 @@
 //! Personal wording and traces of history in the files of the repository (GUIDE.md,
 //! "Documentation"): rules, documentation, comments and rustdoc state what holds, not who said it,
-//! when, or in which issue. A section of `docs/conventions.md` that a text names is one of the
-//! file.
+//! when, or in which issue. A section of the conventions that a text names is one of theirs, and
+//! their page on the site cites no place in print.
 
 use std::path::Path;
 use std::process::Command;
@@ -377,8 +377,8 @@ fn names_at_the_start(text: &str) -> Vec<String> {
     names
 }
 
-/// The sections of `docs/conventions.md` that a text, on one line, names in quotes after the file
-/// or `the conventions`: `docs/conventions.md`, "A" and "B"; the conventions ("A");
+/// The sections of the conventions that a text, on one line, names in quotes after the file or `the
+/// conventions`: `docs/process/conventions.md`, "A" and "B"; the conventions ("A");
 /// `(conventions.md#a), "An item"`.
 fn sections_named(text: &str) -> Vec<String> {
     ["conventions.md", "the conventions"]
@@ -394,19 +394,38 @@ fn sections_named(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The titles in quotes of the links into `docs/conventions.md` in a text on one line, each with
-/// the anchor it links: `["A title"](conventions.md#a-title)`.
-fn titles_linked(text: &str) -> Vec<(String, String)> {
-    text.match_indices("conventions.md#")
-        .filter_map(|(at, file)| {
-            let (_, title) = text[..at].strip_suffix("\"](")?.rsplit_once("[\"")?;
-            let (anchor, _) = text[at + file.len()..].split_once(')')?;
+/// The complete conventions, as the guide of the site and the bindings link them.
+const COMPLETE: &str =
+    "https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#";
+
+/// The page of conventions of the site, as the bindings link it.
+const PAGE: &str = "https://manganite.github.io/symcrys/conventions.html#";
+
+/// The titles in quotes of the links that begin with `file` in a text on one line, each with the
+/// anchor it links: `["A title"](conventions.md#a-title)`.
+fn titles_linked(text: &str, file: &str) -> Vec<(String, String)> {
+    text.match_indices(&format!("\"]({file}"))
+        .filter_map(|(at, before)| {
+            let (_, title) = text[..at].rsplit_once("[\"")?;
+            let (anchor, _) = text[at + before.len()..].split_once(')')?;
             Some((title.to_string(), anchor.to_string()))
         })
         .collect()
 }
 
-/// The sections that `docs/conventions.md`, on one line, names of itself: the names in quotes after
+/// The anchors after `file` in a text, wherever it stands.
+fn anchors_linked(text: &str, file: &str) -> Vec<String> {
+    text.match_indices(file)
+        .map(|(at, _)| {
+            text[at + file.len()..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .collect()
+        })
+        .collect()
+}
+
+/// The sections that `docs/process/conventions.md`, on one line, names of itself: the names in quotes after
 /// a bracket or `of`, ("A" below), the rule of "A" and "B". A quotation of print there begins with
 /// a small letter or is a sentence, longer than the name of a section, of six words at most.
 fn own_sections_named(conventions: &str) -> Vec<String> {
@@ -418,7 +437,7 @@ fn own_sections_named(conventions: &str) -> Vec<String> {
         .collect()
 }
 
-/// The sections of `docs/conventions.md`: its headings and the names in bold that begin an item or
+/// The sections of a text of conventions: its headings and the names in bold that begin an item or
 /// a paragraph.
 fn sections_of_the_conventions(conventions: &str) -> Vec<String> {
     let heading = |line: &str| Some(line.trim_start_matches('#').strip_prefix(' ')?.to_string());
@@ -445,20 +464,28 @@ fn anchor_of(heading: &str) -> String {
     heading.to_lowercase().replace(' ', "-")
 }
 
-/// Every section of `docs/conventions.md` that a file names is a heading or an item of it. Read are
-/// the names in quotes after the file or `the conventions` ([`sections_named`]), the titles in
-/// quotes of the links into the file, against the heading of the anchor ([`titles_linked`]), and
-/// the names in the file itself after a bracket or `of` ([`own_sections_named`]). Not read are a
-/// name before the file ("A" of `docs/conventions.md`), a name with other words between the two, a
-/// name within a string of Rust, whose quotes are escaped, and any other name of its own in the
-/// file (what "A" refuses), which nothing tells from a quotation of print. That the anchor of a
-/// link exists is checked by the build of the site.
+/// Every section of the conventions that a file names is a heading or an item of them, of the
+/// complete text, `docs/process/conventions.md`, or of the page of the site, `docs/conventions.md`,
+/// whose links are read apart. Read are the names in quotes after the file or `the conventions`
+/// ([`sections_named`]), the titles in quotes of the links into each of the two, against the heading
+/// of the anchor ([`titles_linked`]), the anchors of the links of the bindings ([`anchors_linked`]),
+/// and the names in the complete text itself after a bracket or `of` ([`own_sections_named`]). Not
+/// read are a name before the file ("A" of `docs/process/conventions.md`), a name with other words
+/// between the two, a name within a string of Rust, whose quotes are escaped, and any other name of
+/// its own in the complete text (what "A" refuses), which nothing tells from a quotation of print.
 #[test]
 fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let conventions = std::fs::read_to_string(root.join("docs/conventions.md"))
-        .expect("the conventions are in the checkout");
-    let sections = sections_of_the_conventions(&conventions);
+    let sections = |file: &str| {
+        let text = std::fs::read_to_string(root.join(file)).expect("the text is in the checkout");
+        sections_of_the_conventions(&text)
+    };
+    let complete = sections("docs/process/conventions.md");
+    let page = sections("docs/conventions.md");
+    let anchors = |sections: &[String]| -> Vec<String> {
+        sections.iter().map(|name| anchor_of(name)).collect()
+    };
+    let (anchors_complete, anchors_page) = (anchors(&complete), anchors(&page));
     let (mut named, mut linked) = (0, 0);
     let mut unknown = Vec::new();
     for path in files_under_version_control(root)
@@ -470,35 +497,88 @@ fn every_section_of_the_conventions_that_a_file_names_is_one_of_them() {
         };
         let text = on_one_line(&text);
         let mut names = sections_named(&text);
-        if path == "docs/conventions.md" {
+        if path == "docs/process/conventions.md" {
             names.extend(own_sections_named(&text));
         }
         named += names.len();
+        // What users read may name a section of the page.
+        let of_the_page = path.starts_with("crates/") || path.starts_with("docs/");
         for name in names {
-            if !sections.contains(&name) {
+            if !(complete.contains(&name) || of_the_page && page.contains(&name)) {
                 unknown.push(format!("{path}: {name:?}"));
             }
         }
-        for (title, anchor) in titles_linked(&text) {
-            linked += 1;
-            if !sections.contains(&title) || anchor_of(&title) != anchor {
-                unknown.push(format!("{path}: {title:?} for #{anchor}"));
+        for (file, sections) in [("conventions.md#", &page), (COMPLETE, &complete)] {
+            for (title, anchor) in titles_linked(&text, file) {
+                linked += 1;
+                if !sections.contains(&title) || anchor_of(&title) != anchor {
+                    unknown.push(format!("{path}: {title:?} for {file}{anchor}"));
+                }
+            }
+        }
+        if path != "tests/wording.rs" {
+            for (file, anchors) in [(PAGE, &anchors_page), (COMPLETE, &anchors_complete)] {
+                for anchor in anchors_linked(&text, file) {
+                    linked += 1;
+                    if !anchors.contains(&anchor) {
+                        unknown.push(format!("{path}: {file}{anchor}"));
+                    }
+                }
             }
         }
     }
     assert!(named > 150, "{named} names of sections are read");
-    assert!(linked > 30, "{linked} titles of links are read");
+    assert!(linked > 200, "{linked} links are read");
     assert!(
         unknown.is_empty(),
-        "docs/conventions.md has no such section:\n{}",
+        "the conventions have no such section:\n{}",
         unknown.join("\n")
     );
+}
+
+/// The page of conventions of the site cites no section, table, figure or page of print
+/// (`GUIDE.md` §7); the anchors are in the complete text.
+#[test]
+fn the_page_of_conventions_cites_no_place_in_print() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let page = std::fs::read_to_string(root.join("docs/conventions.md"))
+        .expect("the page is in the checkout");
+    let found = places_in_print(&on_one_line(&page));
+    assert!(found.is_empty(), "docs/conventions.md cites {found:?}");
+    let complete = std::fs::read_to_string(root.join("docs/process/conventions.md"))
+        .expect("the complete text is in the checkout");
+    let anchors = places_in_print(&on_one_line(&complete)).len();
+    assert!(anchors > 300, "{anchors} places in print are read");
+}
+
+/// The places in print that a text on one line cites: `§ 1.4.2`, `Table 2.1.1.1`, `Fig. 1`, `Ch. 3`,
+/// `eq. (1.5.1.8)`, `p. 39`, `pp. 77–80`.
+fn places_in_print(text: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split(' ').collect();
+    let is_place = |word: &str| {
+        let word = word.trim_start_matches(['(', '[']);
+        [
+            "§", "§§", "Table", "Tables", "Tab.", "Fig.", "Figs.", "Ch.", "eq.", "eqs.", "p.",
+            "pp.",
+        ]
+        .contains(&word)
+    };
+    let numbered = |word: &str| {
+        word.trim_start_matches('(')
+            .starts_with(|c: char| c.is_ascii_digit())
+    };
+    words
+        .windows(2)
+        .filter(|w| is_place(w[0]) && numbered(w[1]))
+        .map(|w| w.join(" "))
+        .collect()
 }
 
 #[test]
 fn the_names_of_sections_are_read_in_each_form() {
     let named = |text: &str| sections_named(&on_one_line(text));
-    let one = "/// frame (`docs/conventions.md`, \"Cartesian\n    /// frame\"), \"no name\"";
+    let one =
+        "/// frame (`docs/process/conventions.md`, \"Cartesian\n    /// frame\"), \"no name\"";
     assert_eq!(named(one), ["Cartesian frame"]);
     for text in [
         "`docs/conventions.md`, \"Symbols\" and \"Settings\"",
@@ -509,9 +589,18 @@ fn the_names_of_sections_are_read_in_each_form() {
     ] {
         assert_eq!(named(text), ["Symbols", "Settings"], "{text}");
     }
+    let links = "in [\"Plane groups\"](conventions.md#plane-groups), [so](conventions.md#a)";
+    let plane_groups = [("Plane groups".to_string(), "plane-groups".to_string())];
+    assert_eq!(titles_linked(links, "conventions.md#"), plane_groups);
+    assert_eq!(titles_linked(links, COMPLETE), []);
+    let links = format!("in [\"Plane groups\"]({COMPLETE}plane-groups), <{PAGE}settings>.");
+    assert_eq!(titles_linked(&links, "conventions.md#"), []);
+    assert_eq!(titles_linked(&links, COMPLETE), plane_groups);
+    assert_eq!(anchors_linked(&links, PAGE), ["settings"]);
+    assert_eq!(anchors_linked(&links, COMPLETE), ["plane-groups"]);
     assert_eq!(
-        titles_linked("in [\"Plane groups\"](conventions.md#plane-groups), [so](conventions.md#a)"),
-        [("Plane groups".to_string(), "plane-groups".to_string())]
+        places_in_print("ITA § 1.4.2 (Table 2.1, pp. 3–4), a Table of p. and 3"),
+        ["§ 1.4.2", "(Table 2.1,", "pp. 3–4),"]
     );
     assert_eq!(
         own_sections_named("by (\"Tensors\" below), the rule of \"Keys\" and \"Bounds\", (\"x\")"),

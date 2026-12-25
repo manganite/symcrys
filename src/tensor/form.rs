@@ -29,8 +29,8 @@ const OPERATION: &str = "tensor form";
 /// ([`Setting::cartesian_operations`]) or of the matrices of a caller's group. A tensor of rank n
 /// has 3ⁿ of them, listed with the last index varying fastest (xx, xy, xz, yx, … at rank 2). Given
 /// by [`Setting::tensor_form`] and [`CartesianGroup::tensor_form`].
-// A component is numbered by its flat index in base 3, i₁·3ⁿ⁻¹ + … + iₙ (`docs/conventions.md`,
-// "Tensors").
+// A component is numbered by its flat index in base 3, i₁·3ⁿ⁻¹ + … + iₙ
+// (`docs/process/conventions.md`, "Tensors").
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[must_use]
@@ -396,7 +396,7 @@ impl Span {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Entries {
     /// Each within [`FORM_SNAP`] of a multiple of 1/[`FORM_DENOMINATOR`] set to it: the forms of
-    /// the catalogue, whose entries are such multiples (`docs/conventions.md`, "Tensors").
+    /// the catalogue, whose entries are such multiples (`docs/process/conventions.md`, "Tensors").
     Exact,
     /// Kept as computed: the forms of a caller's group.
     Computed,
@@ -679,7 +679,7 @@ impl<K: PointGroupKey> Setting<K> {
 /// specification of its family. A component is a parameter where its remainder after the parameters
 /// before it lies above one threshold, derived from the deviation of the caller's operations from
 /// the group made exact, the precision of binary64, the rank and the dimension
-/// (`docs/conventions.md`, "Tensors"); a refusal is kept too.
+/// (`docs/process/conventions.md`, "Tensors"); a refusal is kept too.
 fn kept_form<const N: usize, T: family::Tensors>(
     group: &CartesianGroup<N, T>,
     spec: T::Spec,

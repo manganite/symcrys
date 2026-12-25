@@ -458,8 +458,8 @@ def printed_distance(
     x: list[Fraction], group: Group, position: Position, periodic: int
 ) -> Fraction:
     """The distance per coordinate of the point `x` to a printed position whose coordinates each
-    have their own parameters (`docs/conventions.md`, "Points in floating point"): of each of its
-    coordinates, with each centring and lattice translation, the largest distance of a fixed
+    have their own parameters (`docs/process/conventions.md`, "Points in floating point"): of each of
+    its coordinates, with each centring and lattice translation, the largest distance of a fixed
     coordinate (a coordinate with its parameter takes every value), the least over them."""
     distances = []
     for coordinates in position.coordinates:

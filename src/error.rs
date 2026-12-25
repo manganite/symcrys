@@ -250,7 +250,7 @@ pub enum Error {
     /// crystallographic point group, or a group with fivefold axes whose operations all have a
     /// rotation part of order 1 to 6: C5 and the icosahedral groups are such groups, C5h and D5h
     /// are not.
-    // `docs/conventions.md`, "Tolerances".
+    // `docs/process/conventions.md`, "Tolerances".
     NotCrystallographicOrder {
         /// The method the caller called, as its path (`CartesianGroup::new`).
         operation: &'static str,

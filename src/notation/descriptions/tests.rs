@@ -75,7 +75,8 @@ fn every_seitz_symbol_of_the_plane_reads_back() {
 
 #[test]
 fn a_seitz_symbol_of_a_line_is_one_of_its_operations() {
-    // On a line −1 is the reflection m_1, the normal [1] (docs/conventions.md, "One dimension").
+    // On a line −1 is the reflection m_1, the normal [1] (docs/process/conventions.md, "One
+    // dimension").
     assert_eq!(
         "m_1".parse::<OperationDescription<1>>(),
         Ok(describe_point(&Matrix::new([[-1]])).unwrap())

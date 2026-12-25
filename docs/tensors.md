@@ -39,9 +39,9 @@ Which group it is depends on the magnetic order of the crystal:
 The components of a form refer to the Cartesian frame of the setting: in `321` x is along a, a
 twofold axis, and z along c, the threefold axis. The frame is shown in [Operations and changes of
 coordinates, "The Cartesian frame of a setting"](operations.md#the-cartesian-frame-of-a-setting),
-and stated for every setting in the conventions, ["Cartesian
-frame"](conventions.md#cartesian-frame). A group of Cartesian operations has the frame of its
-matrices.
+and stated for every setting in the conventions, ["Cartesian axes and the reciprocal
+lattice"](conventions.md#cartesian-axes-and-the-reciprocal-lattice). A group of Cartesian operations
+has the frame of its matrices.
 
 ## The kind of a tensor
 
@@ -51,8 +51,8 @@ its intrinsic symmetry, that under permutations of its own indices, which does n
 crystal; and, for a magnetic point group, by its time parity: a time-odd tensor changes its sign
 under an operation with time reversal, a time-even one does not. A crystal class takes time-even
 tensors only. The names of the intrinsic symmetries, with their Jahn symbols, and the order of kinds
-are stated in the conventions,
-["Tensors"](conventions.md#tensors).
+are stated in the complete conventions,
+["Tensors"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#tensors).
 
 Some properties have a name, which gives the kind of their tensor: the piezoelectric tensor d_ijk,
 in P_i = d_ijk T_jk with the polarization P and the stress T, is polar, of rank 3 and symmetric in

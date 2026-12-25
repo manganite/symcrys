@@ -102,7 +102,7 @@ fn entries_of(text: &str) -> usize {
 /// ``str()`` writes the text.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-positions>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#linear-forms>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#coordinates-with-letters>.
 ///
 /// Examples
 /// --------
@@ -963,7 +963,7 @@ where
 /// `float` and an array of floats.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#wyckoff-distances>.
-/// Conventions: <https://manganite.github.io/symcrys/conventions.html#points-in-floating-point>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#tolerances>.
 ///
 /// Examples
 /// --------

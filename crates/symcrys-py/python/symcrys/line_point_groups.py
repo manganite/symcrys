@@ -5,7 +5,7 @@ have no name.
 Notes
 -----
 Guide: <https://manganite.github.io/symcrys/point-groups.html>.
-Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension>.
+Conventions: <https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line>.
 
 Examples
 --------
@@ -68,7 +68,7 @@ class LinePointGroup(_PlainPointGroupKey, _SymbolQueryKey):
     before ``m``.
 
     Guide: <https://manganite.github.io/symcrys/families.html#keys>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line>.
 
     Examples
     --------
@@ -136,7 +136,7 @@ class LineCrystalFormType(_Written, _Read, _Ordered):
     ``<`` orders the pedion before the pinacoid.
 
     Guide: <https://manganite.github.io/symcrys/point-groups.html#edge-forms-and-the-forms-of-the-line>.
-    Conventions: <https://manganite.github.io/symcrys/conventions.html#groups-of-one-dimension>.
+    Conventions: <https://manganite.github.io/symcrys/conventions.html#the-plane-and-the-line>.
 
     Examples
     --------

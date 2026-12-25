@@ -2,7 +2,7 @@
 //! (`Setting::change_from_standard`): it is the identity for the standard setting, it carries the
 //! operations of the standard setting onto those of the setting, and it is the change that the
 //! identification of the operations of the setting gives, a case of its own by the convention of
-//! `docs/conventions.md`, "Groups of a list of operations". Next to that case, the
+//! `docs/process/conventions.md`, "Groups of a list of operations". Next to that case, the
 //! operations of a setting in another basis of their lattice are those of no setting, or of
 //! another setting whose change they get, and otherwise take the smallest cell of the standard
 //! setting. The frieze groups, which the crate does not identify from operations, have one setting
@@ -172,9 +172,9 @@ const SPACE: [Matrix<i64, 3>; 2] = [
 #[test]
 fn the_change_of_a_setting_of_a_crystal_class_is_that_of_its_identification() {
     let (checked, smallest_cell) = plain_point_groups!(CrystalClass, 3, &SPACE);
-    // The 32 classes have 50 settings (docs/conventions.md, "Settings"): 18 besides the standard
-    // settings, two each of `2`, `m`, `2/m`, `mm2`, `32`, `3m` and `-3m`, one each of `-42m`,
-    // `-6m2`, `3` and `-3`.
+    // The 32 classes have 50 settings (docs/process/conventions.md, "Settings"): 18 besides the
+    // standard settings, two each of `2`, `m`, `2/m`, `mm2`, `32`, `3m` and `-3m`, one each of
+    // `-42m`, `-6m2`, `3` and `-3`.
     assert_eq!(checked, 50);
     assert!(smallest_cell > 0);
 }
@@ -203,7 +203,7 @@ fn the_change_of_a_setting_of_a_plane_point_group_is_that_of_its_identification(
 
 #[test]
 fn the_setting_11m_is_m_in_the_basis_turned_by_a_quarter_turn() {
-    // The rule of the crate (docs/conventions.md, "Settings"): a′ = b, b′ = −a.
+    // The rule of the crate (docs/process/conventions.md, "Settings"): a′ = b, b′ = −a.
     let setting = PlanePointGroup::M.setting(2).unwrap();
     assert_eq!(setting.symbol(), "11m");
     let quarter_turn = Matrix::new([[0, -1], [1, 0]]).to_rational().unwrap();

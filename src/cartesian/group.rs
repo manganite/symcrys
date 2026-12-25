@@ -64,10 +64,11 @@ impl<K: PointGroupKey, const N: usize> CartesianIdentified<K, N> {
     /// setting ([`Setting::cartesian_operations`]) onto its operations, R·C·Rᵀ.
     ///
     /// R is not unique: for the class `4`, any rotation about the axis can be added. How the one
-    /// given is chosen is stated in `docs/conventions.md`, "Groups of a list of operations". Its
-    /// columns are the images of the axes of the frame of the standard setting. That of a symmetry
-    /// axis gives the line of the axis, but its sign tells no polar direction of the crystal: a
-    /// rotation by 180° that turns the axis of a polar class over does not change the group.
+    /// given is chosen is stated in `docs/process/conventions.md`, "Groups of a list of
+    /// operations". Its columns are the images of the axes of the frame of the standard setting.
+    /// That of a symmetry axis gives the line of the axis, but its sign tells no polar direction of
+    /// the crystal: a rotation by 180° that turns the axis of a polar class over does not change
+    /// the group.
     #[must_use]
     pub fn orientation(&self) -> &Matrix<f64, N> {
         &self.orientation

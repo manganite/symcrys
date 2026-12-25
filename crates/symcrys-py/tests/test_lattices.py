@@ -367,7 +367,7 @@ def test_directions_and_faces_are_refused_where_they_are_no_vectors() -> None:
 def frame(cell: tuple[float, ...]) -> np.ndarray[Any, Any]:
     """The basis of a cell in the frame that ITC Vol. B, Eqs. (1.1.5.12)–(1.1.5.14), constructs
     from the metric alone, with r_L = a (u = 100) and r* = c* (h = 001), its axes named as the
-    crate names them (`docs/conventions.md`, "Cartesian frame"): x = e₁, y = −e₃, z = e₂."""
+    crate names them (`docs/process/conventions.md`, "Cartesian frame"): x = e₁, y = −e₃, z = e₂."""
     a, b, c, alpha, beta, gamma = cell
     if a != 1.0:
         # In the unit of a, so that the metric of a cell of small or large edges does not leave
@@ -884,7 +884,7 @@ def test_the_distances_in_a_basis_are_those_to_the_printed_positions() -> None:
 
 def per_coordinate_distance(coordinates: list[str], x: list[float]) -> float:
     """The distance per coordinate of the point `x` to the point set of printed coordinates of a
-    frieze group (`docs/conventions.md`, "Points in floating point"), derived here: of each set,
+    frieze group (`docs/process/conventions.md`, "Points in floating point"), derived here: of each set,
     with the translations n·a along x, the largest difference of a fixed coordinate (a
     coordinate with its parameter takes every value), the least over them."""
     distances = []

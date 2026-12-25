@@ -59,7 +59,7 @@ const RHOMBOHEDRAL: LatticeCell = LatticeCell::HR(RhombohedralCell::Rhombohedral
 pub(super) enum Source {
     /// ITA's selected generators, in the basis of the cell `basis` of the lattice of the standard
     /// setting; none for the standard setting. The cell is convention data, the change ITA prints
-    /// between the two settings (ITA 2016 Table 1.5.1.1, pp. 77–80; `docs/conventions.md`,
+    /// between the two settings (ITA 2016 Table 1.5.1.1, pp. 77–80; `docs/process/conventions.md`,
     /// "Settings"), which carries the operations of the standard setting onto the printed ones.
     Printed {
         generators: &'static [Matrix<i64, 3>],

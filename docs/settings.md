@@ -7,17 +7,20 @@ settings of a group are those that ITC prints and those that the conventions of 
 from them, numbered from 1; setting 1 is the ITC standard setting. Another cell of the same lattice
 is no setting of its own but a [change of coordinates](operations.md#changes-of-coordinates). Which
 settings each group has, how the further ones are derived, and their order, are stated in the
-conventions, ["Settings"](conventions.md#settings).
+complete conventions,
+["Settings"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#settings).
 
 ## The settings of a group
 
 A setting has its number, its short and its full Hermann–Mauguin symbol, and knows whether it is the
 standard setting. The positions of the full symbol, separated by spaces, follow the symmetry
 directions of the coordinate system of the setting; how the symbols are written is stated in the
-conventions, ["Symbols"](conventions.md#symbols), "Full symbols" and "Short symbols". Several
-settings of a group can share one short symbol: those of a monoclinic class, those of `3` and `-3`,
-and the standard setting and the setting with rhombohedral axes of a trigonal grey or
-black-and-white group (`32'`; [Magnetic point groups, "The settings of a black-and-white
+complete conventions,
+["Symbols"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#symbols),
+"Full symbols" and "Short symbols". Several settings of a group can share one short symbol: those of
+a monoclinic class, those of `3` and `-3`, and the standard setting and the setting with
+rhombohedral axes of a trigonal grey or black-and-white group (`32'`; [Magnetic point groups, "The
+settings of a black-and-white
 group"](magnetic-point-groups.md#the-settings-of-a-black-and-white-group)). So the settings of a
 crystal class or of a magnetic point group also tell their axes: the unique axis of a monoclinic
 setting, and the axes, hexagonal or rhombohedral, of a trigonal or hexagonal one. The settings of a
@@ -196,8 +199,8 @@ operations of the setting; the change of the standard setting is the identity. I
 has the basis of the triple hexagonal cell H₁ of the standard setting `321`, a′ = a − b, b′ = a +
 2b, c′ = c, and the setting with rhombohedral axes the basis of the primitive rhombohedral cell of
 the obverse triple hexagonal cell R₁, a′ = (2a + b + c)/3, b′ = (−a + b + c)/3, c′ = (−a − 2b +
-c)/3. The changes of every setting are stated in the conventions,
-["Settings"](conventions.md#settings).
+c)/3. The changes of every setting are stated in the complete conventions,
+["Settings"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#settings).
 
 ```{example} setting_change
 ```

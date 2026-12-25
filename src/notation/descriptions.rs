@@ -153,7 +153,7 @@ impl<const N: usize> FromStr for OperationDescription<N> {
     /// for n = 2, no axis for a rotation in space), or an axis in another form (`2_002`, `4+_00-1`
     /// for `4-_001`, `m_-1`).
     // The operations of each dimension: ITA 2016 Tables 1.4.2.1–1.4.2.5, pp. 52–53; on a line the
-    // reflection `m_1` is −1 (`docs/conventions.md`, "Groups of one dimension").
+    // reflection `m_1` is −1 (`docs/process/conventions.md`, "Groups of one dimension").
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("OperationDescription::from_str", || {
             let text = text.trim();

@@ -260,7 +260,7 @@ fn the_32_classes_are_the_crystal_classes_in_a_frame_found_from_their_operations
 
 /// Of the Schoenflies symbols Birss gives in parentheses beside the first, the crate reads those
 /// that ITC Vol. D Table 1.5.2.3 (pp. 111–112) writes for a class (`S6` for -3,
-/// `docs/conventions.md`, "Symbols"), as the class of its row, and none of the others.
+/// `docs/process/conventions.md`, "Symbols"), as the class of its row, and none of the others.
 #[test]
 fn the_schoenflies_alternatives_of_table_3_are_read_where_itc_writes_them() {
     let classes = table_3();

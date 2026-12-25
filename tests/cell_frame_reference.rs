@@ -4,9 +4,9 @@
 //! direct-lattice vector `r_L` along e₁ and a reciprocal-lattice vector r* ⟂ `r_L` along e₂, with
 //! e₃ = e₁ × e₂, and gives the Cartesian components `T^i_k` of the basis vectors from the metric
 //! alone; the test evaluates the expressions of Eq. (1.1.5.14) as the transcription writes them,
-//! in its notation. The frame of the crate (`docs/conventions.md`, "Cartesian frame") is that
-//! construction with `r_L` = a and r* = c*, its axes named x = e₁, y = −e₃, z = e₂ (a rule of the
-//! crate).
+//! in its notation. The frame of the crate (`docs/process/conventions.md`, "Cartesian frame") is
+//! that construction with `r_L` = a and r* = c*, its axes named x = e₁, y = −e₃, z = e₂ (a rule of
+//! the crate).
 
 #![allow(clippy::needless_range_loop)] // the indices are those of the printed formulas
 

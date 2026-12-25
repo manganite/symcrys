@@ -62,8 +62,8 @@ corresponds to one coset of the translations, the operations of the group with t
 symcrys computes the point group by this map and identifies it as a setting of a point group of the
 catalogue, whose operations are the linear parts in the order in which the operations of the group
 reach them: `4mm` for `p4gm`; for `p11m` and `p11g`, whose point group is `m`, its setting `11m`,
-with the reflection x,−y, as the conventions state in ["Frieze
-groups"](conventions.md#frieze-groups).
+with the reflection x,−y, as the conventions state in ["Beyond the International
+Tables"](conventions.md#beyond-the-international-tables).
 
 In the example, every operation of `p4gm` has a linear part of its own modulo the lattice, and in
 the centred `c2mm` each linear part comes from two operations, which differ by the centring
@@ -119,13 +119,18 @@ position first and then by descending letter. Each has its letter, its multiplic
 points of an orbit per cell of the lattice, the centring included (per period a for a frieze group),
 its oriented site-symmetry symbol, and its coordinates: those of the (0,…,0)+ set, each a text form
 such as `x,x+1/2`. They are computed from the operations of the group, by one rule for every rank of
-lattice, which the conventions state with the choices it makes (the letters, the first coordinates,
-the order of the entries of a symbol), in ["Wyckoff positions"](conventions.md#wyckoff-positions),
-["Plane groups"](conventions.md#plane-groups), ["Frieze groups"](conventions.md#frieze-groups) and
-["Groups of one dimension"](conventions.md#groups-of-one-dimension). Values in place of x and y give
-a point of the position, exact or in floating point. The example prints the positions of `p4gm`, the
-points of its position 4c for x = 1/8, and the positions of the frieze group `p2mg` (ITC Vol. E,
-p. 38).
+lattice, which the complete conventions state with the choices it makes (the letters, the first
+coordinates, the order of the entries of a symbol), in ["Wyckoff
+positions"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#wyckoff-positions),
+["Plane
+groups"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#plane-groups),
+["Frieze
+groups"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#frieze-groups)
+and ["Groups of one
+dimension"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#groups-of-one-dimension).
+Values in place of x and y give a point of the position, exact or in floating point. The example
+prints the positions of `p4gm`, the points of its position 4c for x = 1/8, and the positions of the
+frieze group `p2mg` (ITC Vol. E, p. 38).
 
 ```{example} positions_of_a_group
 ```
@@ -170,10 +175,11 @@ modulo the lattice, each with the lattice translation t for which W·x + w + t =
 whose linear parts form a point group, [identified as a point group of the
 catalogue](point-groups.md#site-symmetry). The multiplicity is the order of the group modulo the
 lattice over that of the site symmetry; the Wyckoff position of the point is the one whose orbit
-holds the fixed set of its site symmetry (the conventions, ["Wyckoff
-positions"](conventions.md#wyckoff-positions)). A point of a frieze group is taken modulo a only,
-its y as it is. The example asks for three points of `p4gm`: the origin, of position 2a `4..`;
-1/2,0, of position 2b `2.mm`; and 1/4,3/4, the point x = 1/4 of position 4c `..m`, x,x+1/2.
+holds the fixed set of its site symmetry (the complete conventions, ["Wyckoff
+positions"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#wyckoff-positions)).
+A point of a frieze group is taken modulo a only, its y as it is. The example asks for three points
+of `p4gm`: the origin, of position 2a `4..`; 1/2,0, of position 2b `2.mm`; and 1/4,3/4, the point x
+= 1/4 of position 4c `..m`, x,x+1/2.
 
 ```{example} site_symmetry_of_a_point
 ```
@@ -251,16 +257,17 @@ point onto it.
 
 ## Points in floating point
 
-A point in floating point is compared with the symmetry elements within a tolerance of points,
-per coordinate modulo the lattice: it is set onto the most special Wyckoff position that lies
-within the tolerance, and its site symmetry, its Wyckoff position and its orbit are those of the
-point set there, so that the three answers agree. The default tolerance is `EPSILON`, 10⁻⁵. The
-rule, with its ties, is stated in the conventions, ["Points in floating
-point"](conventions.md#points-in-floating-point); the kinds of tolerance and their bounds in
-["Tolerances"](conventions.md#tolerances); what they measure and how one is chosen is shown in
-[Numbers, tolerances and errors, "Tolerances"](numbers.md#tolerances). The point 0.2501,0.7499 lies
-10⁻⁴ from the line x,x+1/2 of position 4c of `p4gm`: in the general position within the default
-tolerance, on the line within 10⁻³. The programs print the coordinates to four decimals.
+A point in floating point is compared with the symmetry elements within a tolerance of points, per
+coordinate modulo the lattice: it is set onto the most special Wyckoff position that lies within the
+tolerance, and its site symmetry, its Wyckoff position and its orbit are those of the point set
+there, so that the three answers agree. The default tolerance is `EPSILON`, 10⁻⁵. The rule, with its
+ties, is stated in the complete conventions, ["Points in floating
+point"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#points-in-floating-point);
+the kinds of tolerance and their bounds in ["Tolerances"](conventions.md#tolerances); what they
+measure and how one is chosen is shown in [Numbers, tolerances and errors,
+"Tolerances"](numbers.md#tolerances). The point 0.2501,0.7499 lies 10⁻⁴ from the line x,x+1/2 of
+position 4c of `p4gm`: in the general position within the default tolerance, on the line within
+10⁻³. The programs print the coordinates to four decimals.
 
 ```{example} point_in_floating_point
 ```
@@ -294,12 +301,13 @@ tolerance, on the line within 10⁻³. The programs print the coordinates to fou
 ## Wyckoff distances
 
 The Wyckoff distances of a point are its distance to every Wyckoff position, in the order of the
-positions, each with the point of the position nearest to it: per coordinate modulo the lattice,
-or, with the [basis of a cell](lattices.md#the-basis-of-a-lattice), Euclidean in its metric. Of an
-exact point they are exact. How the distance is measured and how a tie is decided is stated in the
-conventions, ["Points in floating point"](conventions.md#points-in-floating-point). In the example
-the point 1/10,1/3 of `p4gm` lies in the general position d; the nearest line of position c, x + y =
-1/2, is reached by moving both coordinates by 1/30.
+positions, each with the point of the position nearest to it: per coordinate modulo the lattice, or,
+with the [basis of a cell](lattices.md#the-basis-of-a-lattice), Euclidean in its metric. Of an exact
+point they are exact. How the distance is measured and how a tie is decided is stated in the
+complete conventions, ["Points in floating
+point"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#points-in-floating-point).
+In the example the point 1/10,1/3 of `p4gm` lies in the general position d; the nearest line of
+position c, x + y = 1/2, is reached by moving both coordinates by 1/30.
 
 ```{example} wyckoff_distances
 ```
@@ -343,7 +351,8 @@ double inequality is two of them, so that 0 ≤ x ≤ 1/2 is (−1,0)·(x,y) ≤
 plane. A point group has no asymmetric unit. The example prints the units of the plane groups `p4gm`
 and `p6mm` (ITA 2016, pp. 187, 192) and of the frieze group `p11m` (ITC Vol. E, p. 35), the last
 unbounded along b. The order of the inequalities and of the vertices, and the vertices of an
-unbounded unit are stated in the conventions, ["Asymmetric units"](conventions.md#asymmetric-units).
+unbounded unit are stated in the complete conventions, ["Asymmetric
+units"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#asymmetric-units).
 
 ```{example} asymmetric_units
 ```
@@ -386,9 +395,10 @@ rotation point of the plane, named after the highest n of a rotation about it; a
 line a mirror point, which holds a reflection; a glide line, which holds glide reflections only,
 with its glide vector. The elements are listed once modulo the lattice and the centring, or as every
 translate that meets a box, its boundary included; which translate stands for an element, which
-glide vector, and the order of the list are stated in the conventions, ["Symmetry
-elements"](conventions.md#symmetry-elements). The elements of a point group, all through the origin,
-are shown in [Point groups, "Symmetry elements"](point-groups.md#symmetry-elements).
+glide vector, and the order of the list are stated in the complete conventions, ["Symmetry
+elements"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#symmetry-elements).
+The elements of a point group, all through the origin, are shown in [Point groups, "Symmetry
+elements"](point-groups.md#symmetry-elements).
 
 Among the elements of `p4gm` are those of its operations (2) to (8): the fourfold point 0,0 of (2),
 (3) and (4), the glide lines 1/4,y with glide vector 0,1/2 and x,1/4 with 1/2,0 of (5) and (6), the

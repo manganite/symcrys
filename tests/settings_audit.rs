@@ -1,8 +1,8 @@
 //! Every setting of every family: its text is its full symbol, followed after a comma by a
 //! qualifier exactly where the full symbol alone names another setting, and reads back as the same
-//! setting (`docs/conventions.md`, "Settings"); a query of its full symbol and of its axes and
-//! unique axis selects it; a query without a symbol and choices selects the standard setting; and
-//! the readers of a setting answer the criterion of every query that selects it.
+//! setting (`docs/process/conventions.md`, "Settings"); a query of its full symbol and of its axes
+//! and unique axis selects it; a query without a symbol and choices selects the standard setting;
+//! and the readers of a setting answer the criterion of every query that selects it.
 
 mod common;
 
