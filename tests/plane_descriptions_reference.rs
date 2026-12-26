@@ -1,9 +1,9 @@
 //! The descriptions of the operations of the plane are as ITA prints them: every entry of the
 //! blocks "Symmetry operations" of the 17 plane groups (ITA 2016 Chapter 2.2, pp. 176–192; for a
 //! centred group both sets), with its symbol as text, its glide or translation vector and the
-//! location of its symmetry element; and the Seitz symbols of the linear parts with the orientation of their
-//! lines, Tables 1.4.2.4 and 1.4.2.5 (p. 53), for the plane point groups and for every operation of
-//! the plane groups.
+//! location of its symmetry element; and the Seitz symbols of the linear parts with the orientation
+//! of their lines, Tables 1.4.2.4 and 1.4.2.5 (p. 53), for the plane point groups and for every
+//! operation of the plane groups.
 
 mod common;
 

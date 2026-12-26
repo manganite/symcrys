@@ -1649,9 +1649,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     own. An integer of a JSON form is read as an integer of a caller (rule N): beyond ±(2⁵³ − 1) an
     overflow, a negative index or a count below 1 a `RangeError`. A method of the crate on such a
     value whose answer the crate computes from its fields
-    (`AffineOperationDescription.lineDirection` and `symbol`, `SymmetryElement.dimension`) passes the fields
-    back, which the native module reads as the crate's struct; the edges of an asymmetric unit of
-    the plane, which the crate computes of a unit it makes only itself, are data the crate gave with
+    (`AffineOperationDescription.lineDirection` and `symbol`, `SymmetryElement.dimension`) passes
+    the fields back, which the native module reads as the crate's struct; the edges of an asymmetric
+    unit of the plane, which the crate computes of a unit it makes only itself, are data the crate gave with
     the unit, part of its JSON form. The JSON form of an `OperationDescription` holds the fields and
     the dimension, which the identity and the inversion do not show; the crate makes a description
     of a caller from its text only, so that `fromJSON` takes the fields that the crate reads back

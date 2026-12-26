@@ -1,8 +1,8 @@
-//! The descriptions of the operations of the groups with translations for the classes of the
-//! layer in TypeScript (`crates/MAPPING.md`, "Descriptions of operations"): the description of an
-//! affine operation (`SymOp::describe`) and of the operations of a setting of a group with
-//! translations, as flat data (`crate::flat`). A description that an instance passes back
-//! (`lineDirection()`, `symbol()`) is read as the crate's struct again; every answer is the crate's.
+//! The descriptions of the operations of the groups with translations for the classes of the layer
+//! in TypeScript (`crates/MAPPING.md`, "Descriptions of operations"): the description of an affine
+//! operation (`SymOp::describe`) and of the operations of a setting of a group with translations,
+//! as flat data (`crate::flat`). A description that an instance passes back (`lineDirection()`,
+//! `symbol()`) is read as the crate's struct again; every answer is the crate's.
 
 use symcrys::{
     AffineOperationDescription, AffineOperationKind, Coordinates, NonMagnetic, Rational, Vector,
@@ -163,7 +163,7 @@ pub fn sym_op_describe(
 }
 
 /// A description of an affine operation that an instance passes, as the layer wrote it
-/// (`fieldsInput` of `ts/descriptions.ts`): its kind as the name of its member, the
+/// (`affineInput` of `ts/descriptions.ts`): its kind as the name of its member, the
 /// description of its linear part, its translation part, the location of its element, its
 /// intrinsic translation and its inversion point, each but the kind and the linear part an option.
 struct Fields {

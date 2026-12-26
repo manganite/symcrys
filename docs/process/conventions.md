@@ -601,8 +601,8 @@ have none.
   vector stands in parentheses for a translation (`t(1/2,1/2)`) and a glide (`g(1/2,1/2) x,x`); a
   glide by exactly half a basis vector has its letter, `a x,0`, `b 1/4,y`. Another member of the
   coset, whose glide vector differs by a lattice vector, keeps its vector (`g(3/2,0) x,0`), so that
-  no two operations of a group share a symbol; print shows none of these. ITC Vol. E writes the glide
-  by a/2 of a frieze group `g x,0` (pp. 36, 38); the crate writes `a x,0` there too, as the
+  no two operations of a group share a symbol; print shows none of these. ITC Vol. E writes the
+  glide by a/2 of a frieze group `g x,0` (pp. 36, 38); the crate writes `a x,0` there too, as the
   description of an operation does not know its group. The symbols of space, whose glides have the
   letters n, d and e as well, come with the space groups; until then an operation of space has no
   symbol.

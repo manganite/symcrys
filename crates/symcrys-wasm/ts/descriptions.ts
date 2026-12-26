@@ -973,6 +973,19 @@ export function affineDescriptionsOf(data: Float64Array): readonly AffineOperati
   return Flat.read(data, (r) => r.list(readAffineDescription));
 }
 
+/** The fields of `d` as the native module reads them (`Fields` of `src/affine.rs`), for
+ * `operation`. */
+function affineInput(d: AffineOperationDescription, operation: string): Float64Array {
+  return Input.of(operation, (w) => {
+    w.text(d.kind, 'kind');
+    writeDescription(w, fieldsOf(d.linear));
+    w.option(d.translation, (w, t) => w.rationals(t, 'the translation'));
+    w.option(d.location, writeCoordinates);
+    w.option(d.intrinsicTranslation, (w, t) => w.rationals(t, 'the intrinsic translation'));
+    w.option(d.inversionPoint, (w, t) => w.rationals(t, 'the inversion point'));
+  });
+}
+
 /**
  * What an operation (W, w) is: its kind, its linear part, the location of its symmetry element, and
  * its screw or glide vector.
@@ -1194,7 +1207,7 @@ export class AffineOperationDescription {
   lineDirection(): Uvw | undefined {
     const data = call(() =>
       native.affine_operation_description_line_direction(
-        this.#fieldsInput('AffineOperationDescription.lineDirection'),
+        affineInput(this, 'AffineOperationDescription.lineDirection'),
         this.linear.toJSON().dimension,
       ),
     );
@@ -1208,8 +1221,8 @@ export class AffineOperationDescription {
    * such as `4+ 0,0`, `m 1/4,y`, `a x,1/4`, `g(1/2,1/2) x,x`, `t(1/2,1/2)` or `1`; on a line `m 0`.
    *
    * The letters `a` and `b` stand for the glides by exactly half of that basis vector; every other
-   * glide is `g` with its vector, `g(3/2,0) x,0`, so that no two operations of a group have the same
-   * symbol. An operation of a frieze group is written alike, `a x,0`, where the tables of these
+   * glide is `g` with its vector, `g(3/2,0) x,0`, so that no two operations of a group have the
+   * same symbol. An operation of a frieze group is written alike, `a x,0`, where the tables of these
    * groups print `g x,0`.
    *
    * @throws RangeError for an operation of space.
@@ -1223,20 +1236,8 @@ export class AffineOperationDescription {
   symbol(): string {
     const operation = 'AffineOperationDescription.symbol';
     return call(() =>
-      native.affine_operation_description_symbol(this.#fieldsInput(operation), this.linear.toJSON().dimension),
+      native.affine_operation_description_symbol(affineInput(this, operation), this.linear.toJSON().dimension),
     );
-  }
-
-  /** The fields as the native module reads them (`Fields` of `src/affine.rs`), for `operation`. */
-  #fieldsInput(operation: string): Float64Array {
-    return Input.of(operation, (w) => {
-      w.text(this.kind, 'kind');
-      writeDescription(w, fieldsOf(this.linear));
-      w.option(this.translation, (w, t) => w.rationals(t, 'the translation'));
-      w.option(this.location, writeCoordinates);
-      w.option(this.intrinsicTranslation, (w, t) => w.rationals(t, 'the intrinsic translation'));
-      w.option(this.inversionPoint, (w, t) => w.rationals(t, 'the inversion point'));
-    });
   }
 
   /**

@@ -55,9 +55,40 @@ fn a_rotation_a_translation_and_the_operations_of_a_line_have_their_symbols() {
     }
 }
 
+/// The vector is that of the kind, whatever a caller sets beside it, and a kind that the plane does
+/// not have is written by its linear part.
+#[test]
+fn fields_set_by_hand_give_the_symbol_of_the_kind() {
+    let describe = |text: &str| text.parse::<AffineOp<2>>().unwrap().describe().unwrap();
+    let third = Vector::new([Rational::new(1, 3).unwrap(), Rational::ZERO]);
+    let glide = AffineOperationDescription {
+        translation: Some(third),
+        ..describe("x+1/2,-y")
+    };
+    assert_eq!(glide.symbol(), "a x,0");
+    let translation = AffineOperationDescription {
+        intrinsic_translation: Some(third),
+        ..describe("x+1/2,y")
+    };
+    assert_eq!(translation.symbol(), "t(1/2,0)");
+    let rotation = AffineOperationDescription {
+        intrinsic_translation: Some(third),
+        ..describe("-y,x")
+    };
+    assert_eq!(rotation.symbol(), "4+ 0,0");
+    for kind in [
+        AffineOperationKind::ScrewRotation,
+        AffineOperationKind::Inversion,
+        AffineOperationKind::Rotoinversion,
+    ] {
+        let other = AffineOperationDescription { kind, ..rotation };
+        assert_eq!(other.symbol(), "4+ 0,0", "{kind}");
+    }
+}
+
 /// No two operations of a group share a symbol: of every plane and frieze group, its operations
-/// followed by the translations of a few cells. (In different metrics one symbol names two matrices:
-/// `m x,0` is `x,-y` on perpendicular and `x-y,-y` on hexagonal axes.)
+/// followed by the translations of a few cells. (In different metrics one symbol names two
+/// matrices: `m x,0` is `x,-y` on perpendicular and `x-y,-y` on hexagonal axes.)
 #[test]
 fn different_operations_of_a_group_have_different_symbols() {
     let plane = PlaneGroup::ALL

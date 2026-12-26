@@ -1,8 +1,6 @@
 //! The symbols of the operations of the plane and the line, as the blocks "Symmetry operations" of
 //! print write them: `4+ 0,0`, `m 1/4,y`, `a x,1/4`, `g(1/2,1/2) x,x`, `t(1/2,1/2)`.
 
-use std::fmt::Write;
-
 use super::{AffineOperationDescription, AffineOperationKind, Sense};
 use crate::math::{Rational, Vector};
 
@@ -18,38 +16,45 @@ fn axial_glide<const N: usize>(glide: &Vector<Rational, N>) -> Option<char> {
     (others == 1).then_some(letter)
 }
 
-/// The symbol of an operation of the plane or the line: that of its kind, a vector in parentheses
-/// where neither the kind nor a letter gives it, and the location of its element.
+/// The vector in parentheses, `(1/2,1/2)`; nothing where there is none.
+fn parenthesised<const N: usize>(vector: Option<&Vector<Rational, N>>) -> String {
+    vector.map_or_else(String::new, |v| {
+        format!("({})", v.components().map(|x| x.to_string()).join(","))
+    })
+}
+
+/// The symbol of an operation of the plane or the line: that of its kind, with the vector of a
+/// translation, or of a glide without a letter, in parentheses, and the location of its element.
 fn symbol<const N: usize>(d: &AffineOperationDescription<N>) -> String {
-    let n = d.linear.n;
-    let sense = match d.linear.sense {
-        Some(Sense::Plus) => "+",
-        Some(Sense::Minus) => "-",
-        None => "",
-    };
-    let vector = d.translation.or(d.intrinsic_translation);
-    let letter = vector.as_ref().and_then(axial_glide);
-    let (mut text, vector) = match (d.kind, letter) {
-        (AffineOperationKind::Identity, _) => ("1".to_string(), None),
-        (AffineOperationKind::Translation, _) => ("t".to_string(), vector),
-        (AffineOperationKind::Reflection, _) => ("m".to_string(), None),
-        (AffineOperationKind::GlideReflection, Some(letter)) => (letter.to_string(), None),
-        (AffineOperationKind::GlideReflection, None) => ("g".to_string(), vector),
-        (AffineOperationKind::Rotation | AffineOperationKind::ScrewRotation, _) => {
-            (format!("{n}{sense}"), vector)
+    let of_kind = match d.kind {
+        AffineOperationKind::Identity => "1".to_string(),
+        AffineOperationKind::Translation => format!("t{}", parenthesised(d.translation.as_ref())),
+        AffineOperationKind::Reflection => "m".to_string(),
+        AffineOperationKind::GlideReflection => {
+            let glide = d.intrinsic_translation.as_ref();
+            glide.and_then(axial_glide).map_or_else(
+                || format!("g{}", parenthesised(glide)),
+                |letter| letter.to_string(),
+            )
         }
-        (AffineOperationKind::Inversion | AffineOperationKind::Rotoinversion, _) => {
-            (format!("-{n}{sense}"), vector)
+        AffineOperationKind::Rotation => {
+            let sense = match d.linear.sense {
+                Some(Sense::Plus) => "+",
+                Some(Sense::Minus) => "-",
+                None => "",
+            };
+            format!("{}{sense}", d.linear.n)
         }
+        // Kinds of space alone, which only fields set by hand give an operation of the plane or
+        // the line: the Seitz symbol of the linear part.
+        AffineOperationKind::ScrewRotation
+        | AffineOperationKind::Inversion
+        | AffineOperationKind::Rotoinversion => d.linear.to_string(),
     };
-    if let Some(v) = vector {
-        let entries = v.components().map(|x| x.to_string());
-        write!(text, "({})", entries.join(",")).expect("a text takes every text");
+    match &d.location {
+        Some(location) => format!("{of_kind} {location}"),
+        None => of_kind,
     }
-    if let Some(location) = &d.location {
-        write!(text, " {location}").expect("a text takes every text");
-    }
-    text
 }
 
 impl AffineOperationDescription<2> {
@@ -58,9 +63,10 @@ impl AffineOperationDescription<2> {
     /// `4+ 0,0`, `m 1/4,y`, `a x,1/4`, `g(1/2,1/2) x,x`, `t(1/2,1/2)`, or `1`.
     ///
     /// The letters `a` and `b` stand for the glides by exactly half of that basis vector; every
-    /// other glide is `g` with its vector, `g(3/2,0) x,0`, so that no two operations of a group have
-    /// the same symbol. An operation of a frieze group is written alike, `a x,0`, where the tables
-    /// of these groups print `g x,0`.
+    /// other glide is `g` with its vector, `g(3/2,0) x,0`, so that no two operations of a group
+    /// have the same symbol. An operation of a frieze group is written alike, `a x,0`, where the
+    /// tables of these groups print `g x,0`. The symbol is made of the fields as they are: where a
+    /// caller set them, they have to belong to one operation.
     ///
     /// ```
     /// use symcrys::AffineOp;
@@ -99,8 +105,8 @@ impl AffineOperationDescription<2> {
 }
 
 impl AffineOperationDescription<1> {
-    /// The symbol of the operation of a line, as print writes it: `1`, `m 0` for the reflection
-    /// through the point 0, `m 1/4`, and `t(1/2)` for a translation.
+    /// The symbol of the operation of a line: `1`, `m 0` for the reflection through the point 0, as
+    /// print writes them, and in the same way `m 1/4` and, for a translation, `t(1/2)`.
     ///
     /// ```
     /// use symcrys::line_groups::LineGroup;
