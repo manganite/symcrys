@@ -6,6 +6,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-26
+
+The computed results are those of 0.19.0; the release adds functions, among them texts as the
+International Tables print them. Two things can need a change of code or data, both of an asymmetric
+unit and its inequalities: their JSON forms, that of the npm package and that of `serde`, and in
+TypeScript a plain object where an `Inequality` is asked. Each is described below.
+
 ### Added
 
 - `Setting::crystal_form` (`crystal_form(face)` in Python, `crystalForm(face)` in npm): the crystal
@@ -652,7 +659,8 @@ errors change.
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/manganite/symcrys/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/manganite/symcrys/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/manganite/symcrys/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/manganite/symcrys/releases/tag/v0.18.0
