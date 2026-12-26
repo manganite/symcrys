@@ -106,7 +106,8 @@ impl AffineOperationDescription<2> {
 
 impl AffineOperationDescription<1> {
     /// The symbol of the operation of a line: `1`, `m 0` for the reflection through the point 0, as
-    /// print writes them, and in the same way `m 1/4` and, for a translation, `t(1/2)`.
+    /// print writes them, and in the same way `m 1/4` and, for a translation, `t(1/2)`. Fields that
+    /// a caller set have to belong to one operation.
     ///
     /// ```
     /// use symcrys::line_groups::LineGroup;

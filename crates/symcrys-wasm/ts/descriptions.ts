@@ -1222,8 +1222,9 @@ export class AffineOperationDescription {
    *
    * The letters `a` and `b` stand for the glides by exactly half of that basis vector; every other
    * glide is `g` with its vector, `g(3/2,0) x,0`, so that no two operations of a group have the
-   * same symbol. An operation of a frieze group is written alike, `a x,0`, where the tables of these
-   * groups print `g x,0`.
+   * same symbol. An operation of a frieze group is written alike, `a x,0`, where the tables of
+   * these groups print `g x,0`. The symbol is made of the fields as they are, those of a JSON form
+   * included, which have to belong to one operation.
    *
    * @throws RangeError for an operation of space.
    * @example
