@@ -202,8 +202,8 @@ impl<const N: usize> Work<N> {
         form_type::<K, N>(faces, &self.metric, &self.ops)
     }
 
-    /// The types of the forms of a subspace, of its `general` faces ([`generic`](Self::generic)): one, or two that differ by the
-    /// condition on (hhl) of the cubic forms, |h| < |l| first.
+    /// The types of the forms of a subspace, of its `general` faces ([`generic`](Self::generic)):
+    /// one, or two that differ by the condition on (hhl) of the cubic forms, |h| < |l| first.
     pub(super) fn form_types<K: FormFamily<N>>(&self, general: &[[i64; N]]) -> Vec<K::FormType> {
         let mut out: Vec<K::FormType> = Vec::new();
         for &h in general {
@@ -230,8 +230,9 @@ impl<const N: usize> Work<N> {
     }
 
     /// The first face ITA prints for a limiting form on the spaces of `orbit`, the orbit of a
-    /// subspace of the faces `basic` of the position: of these spaces a listed one, otherwise by the rule: integer
-    /// pivots first, then those in `basic`, then the order of the family. In the working basis.
+    /// subspace of the faces `basic` of the position: of these spaces a listed one, otherwise
+    /// by the rule: integer pivots first, then those in `basic`, then the order of the family. In the
+    /// working basis.
     pub(super) fn first_of(
         &self,
         orbit: &[Vectors<N>],

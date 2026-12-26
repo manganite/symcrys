@@ -1305,7 +1305,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
    * ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for `|h| < |l|`,
    * then one for `|h| > |l|`: both are basic forms in `-43m` and `m-3m`, limiting forms in the
-   * other classes.
+   * other classes. {@link Setting.crystalForm} gives the one that a given face makes.
    *
    * @throws TypeError for a setting of a magnetic point group or of a group with translations.
    * @example
@@ -1336,9 +1336,13 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    *
    * It is the form of these very indices, a limiting form where the face makes one: in `4mm` the
    * face (321) makes the ditetragonal pyramid (hkl), the face (210) the ditetragonal prism (hk0).
-   * The two belong to one Wyckoff position, whose letter {@link CrystalForm.letter} gives. The face
-   * need not be the one that {@link CrystalForm.millerIndices} writes, nor have coprime indices.
-   * The faces of its form are its {@link Setting.orbit}.
+   * The two belong to one Wyckoff position, whose letter {@link CrystalForm.letter} gives. The
+   * indices need not be coprime.
+   *
+   * The faces of the form are the {@link Setting.orbit} of the face. The face itself need not be the
+   * one that {@link CrystalForm.millerIndices} writes, only equivalent to it for some values of the
+   * letters. {@link CrystalForm.faceSymmetryOperations} are those of the written face;
+   * {@link Setting.siteSymmetry} gives those of the face asked.
    *
    * @throws TypeError where `face` is no `Hkl`, and for a setting of a magnetic point group or of a
    * group with translations; a `RangeError` for a face of another dimension; a

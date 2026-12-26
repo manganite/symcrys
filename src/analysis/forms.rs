@@ -342,6 +342,7 @@ fn face_spaces<T: Eq, const N: usize>(
     first: usize,
 ) -> Vec<FaceSpace<N>> {
     let place = |orbit: &[Vectors<N>], form_type: &T| {
+        // A space of the orbit itself is found without computing the orbit of the space of the form.
         let mut places = (0..forms.len()).filter(|&i| {
             let (space, of_form) = &forms[i];
             of_form == form_type && (orbit.contains(space) || work.lies_in(&orbit[0], space))
@@ -560,7 +561,8 @@ impl<K: PointGroupKey> Setting<K> {
     /// shapes it takes at certain indices: for `4mm` the ditetragonal pyramid (hkl), then the
     /// ditetragonal prism (hk0). In a cubic class the faces (hhl) give two forms, one for
     /// `|h| < |l|`, then one for `|h| > |l|`: both are basic forms in `-43m` and `m-3m`, limiting
-    /// forms in the other classes.
+    /// forms in the other classes. [`crystal_form`](Self::crystal_form) gives the one that a given
+    /// face makes.
     ///
     /// ```
     /// use symcrys::crystal_classes::{CrystalClass, CrystalFormType};
@@ -606,10 +608,13 @@ impl<K: PointGroupKey> Setting<K> {
     ///
     /// It is the form of these very indices, a limiting form where the face makes one: in `4mm` the
     /// face (321) makes the ditetragonal pyramid (hkl), the face (210) the ditetragonal prism
-    /// (hk0). The two belong to one Wyckoff position, whose letter
-    /// [`CrystalForm::letter`] gives. The face need not be the one that
-    /// [`CrystalForm::miller_indices`] writes, nor have coprime indices; its own form has the faces
-    /// of its [`orbit`](Self::orbit).
+    /// (hk0). The two belong to one Wyckoff position, whose letter [`CrystalForm::letter`] gives.
+    /// The indices need not be coprime.
+    ///
+    /// The faces of the form are the [`orbit`](Self::orbit) of the face. The face itself need not
+    /// be the one that [`CrystalForm::miller_indices`] writes, only equivalent to it for some values
+    /// of the letters. [`CrystalForm::face_symmetry_operations`] are those of the written face;
+    /// [`site_symmetry`](Self::site_symmetry) gives those of the face asked.
     ///
     /// ```
     /// use symcrys::Hkl;

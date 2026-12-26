@@ -18,8 +18,8 @@ dimensional!(
 /// One crystal form of a point group, a set of equivalent faces: its type, the indices of one face,
 /// the number of its faces and their symmetry.
 ///
-/// Given by `Setting.crystal_forms` and `Setting.crystal_form`. In the plane it is an edge form, on the line a form of one or
-/// two points.
+/// Given by `Setting.crystal_forms` and `Setting.crystal_form`. In the plane it is an edge form, on
+/// the line a form of one or two points.
 ///
 /// See Also
 /// --------

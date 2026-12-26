@@ -1719,12 +1719,14 @@ impl Setting {
     /// --------
     /// Setting.crystal_forms : All forms of the group.
     /// Setting.orbit : The faces of the form.
+    /// Setting.site_symmetry : The operations that leave the face itself unchanged.
     ///
     /// Notes
     /// -----
     /// The face need not be the one that ``miller_indices()`` of the form writes, only equivalent to
-    /// it for some values of the letters. The form gives the letter of the Wyckoff position of the
-    /// face as well.
+    /// it for some values of the letters. ``face_symmetry_operations()`` of the form are those of the
+    /// written face; ``site_symmetry(face)`` gives those of the face asked. The form gives the letter
+    /// of the Wyckoff position of the face as well.
     ///
     /// Examples
     /// --------
