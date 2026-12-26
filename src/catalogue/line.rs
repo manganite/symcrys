@@ -24,11 +24,11 @@ use super::affine_group::{self, AffineGroupKey, AffineSetting};
 use super::point_group::{self, Holohedries, PointGroupKey, PointSetting, Properties, Requirement};
 use super::{Cache, CatalogueKey, CoordinateSystems, Setting, SettingQuery, sealed, select};
 use crate::analysis::descriptions::{DescriptionFamily, SettingDescriptions};
-use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
+use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame, SettingForms};
 use crate::analysis::wyckoff::{
     Conventions, Family, Frame, Letters, PointConventions, SetOrder, Symbol, WyckoffPosition,
 };
-use crate::analysis::{AsymmetricUnit, CrystalForm, Inequality};
+use crate::analysis::{AsymmetricUnit, Inequality};
 use crate::basis::CoordinateChange;
 use crate::catalogue::LineCrystalFormType;
 use crate::error::Result;
@@ -468,7 +468,7 @@ impl Family<1> for LinePointGroup {
     }
 }
 
-static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new();
+static FORMS: Cache<LinePointGroup, Box<[SettingForms<1>]>> = Cache::new();
 
 /// What the point groups of one dimension give the computation of their crystal forms: the
 /// holohedry of their one lattice system, `m`; no convention data.
@@ -489,7 +489,7 @@ impl FormFamily<1> for LinePointGroup {
         FormConventions::new(&[], &[], &[])
     }
 
-    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<1>]>]>> {
+    fn forms_cache() -> &'static Cache<Self, Box<[SettingForms<1>]>> {
         &FORMS
     }
 }

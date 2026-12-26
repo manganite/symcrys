@@ -960,6 +960,10 @@ one, `6/mmm`, not `-3m`: "for the trigonal point groups, the hexagonal holohedry
   by the letter of their position in the holohedry, descending. Where ITA departs from it (32: the
   trigonal dipyramid before the rhombohedron), the order is convention data (`LIMITING_ORDER`). The
   origin `o` is no position of faces.
+- **The form of a face** is the one of these forms that its orbit is, a limiting form where the face
+  makes one: that of the general faces of the least space that holds the face, of the spaces fixed
+  by operations of the holohedry and their intersections; for the cubic faces (hhl) the condition on
+  the indices decides between the two forms of the space.
 - **First faces.** The basic form of a position lies on its first face: the face the site symmetry
   of the first coordinates of the position fixes; with hexagonal or rhombohedral axes, of the faces
   of its orbit the one with the smallest greatest coefficient, then the greatest coefficients in

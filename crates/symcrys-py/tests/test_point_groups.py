@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from fractions import Fraction
 
+import pytest
+import symcrys
 from printed import indices, section, table, text
 from symcrys import (
     AffineGroup,
@@ -20,6 +22,7 @@ from symcrys import (
     Hkl,
     OperationDescription,
     Setting,
+    SymbolicIndices,
     SymOp,
     TensorProperty,
     Uvw,
@@ -34,6 +37,7 @@ from symcrys.crystal_classes import (
 )
 from symcrys.lattices import AxialSystem, LatticeSystem, PlaneLatticeSystem, UniqueAxis
 from symcrys.line_point_groups import LineCrystalFormType, LinePointGroup
+from symcrys.magnetic_point_groups import MagneticPointGroup
 from symcrys.plane_point_groups import (
     PlaneCrystalFamily,
     PlaneCrystalFormType,
@@ -599,6 +603,12 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
             h = indices(row[6], 3)
             fixing = [i for i, w in enumerate(linear_parts) if tuple(h @ w) == h]
             assert f.face_symmetry_operations() == fixing, (short, row[3], row[6])
+            # The printed first face, its letters in the opposite order for |h| < |l|, and every
+            # face equivalent to it make the printed form.
+            values = Hkl(2, 3, 7) if row[7] == "abs(h)<abs(l)" else Hkl(7, 3, 2)
+            for entry in s.orbit(SymbolicIndices(row[6], dimension=3).substitute(values)):
+                form: CrystalForm[CrystalFormType] = s.crystal_form(entry.image)
+                assert form == f, (short, row[3], row[6], str(entry.image))
             multiplicity = multiplicities_of[(short, axes)][f.letter()]
             assert len(fixing) * multiplicity == len(linear_parts), (short, row[3])
             # The symmetry of the faces is the printed site symmetry of the position, oriented
@@ -613,6 +623,24 @@ def test_every_printed_setting_has_the_printed_face_forms() -> None:
             assert (str(condition) if condition else "") == printed_condition
             if condition is not None:
                 assert HhlCondition(printed_condition) is condition
+
+
+def test_the_form_of_a_face_is_asked_of_a_face_of_the_dimension() -> None:
+    s = CrystalClass("4mm").standard_setting()
+    with pytest.raises(TypeError, match=r"^Setting\.crystal_form: face "):
+        s.crystal_form((2, 1, 0))  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match=r"^Setting\.crystal_form: face "):
+        s.crystal_form(Uvw(2, 1, 0))  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match=r"^Setting\.crystal_form: face "):
+        s.crystal_form(Hkl(2, 1))
+    with pytest.raises(symcrys.ZeroVectorError, match=r"^Setting\.crystal_form: "):
+        s.crystal_form(Hkl(0, 0, 0))
+    with pytest.raises(symcrys.OverflowError, match=r"^Setting\.crystal_form: "):
+        s.crystal_form(Hkl(-(2**63), 0, 1))
+    with pytest.raises(TypeError, match=r"^Setting\.crystal_form: symcrys answers it for the "):
+        MagneticPointGroup("4mm").standard_setting().crystal_form(  # type: ignore[misc]
+            Hkl(2, 1, 0)
+        )
 
 
 def test_every_plane_point_group_has_the_printed_edge_forms() -> None:
@@ -642,6 +670,9 @@ def test_every_plane_point_group_has_the_printed_edge_forms() -> None:
                 assert form_type.eigensymmetry() is PlanePointGroup(group)
             assert str(f.miller_indices()) == row[5].split("; ")[0]
             assert f.multiplicity() == len(row[5].split("; ")) == form_type.edges()
+            # The printed first edge at general values of its letters makes the form.
+            edge = f.miller_indices().substitute(Hkl(7, 3))
+            assert Setting(PlanePointGroup, group).crystal_form(edge) == f, (group, row[5])
     # The forms of the line: a pedion of 1, a pinacoid of m, of the numbers of faces that ITA
     # 2016 Table 3.2.1.3 (p. 724) prints for them.
     faces = [int(r[2]) for r in table(FORM_TYPES, ["No.", "Crystal form", "Faces",
@@ -650,3 +681,4 @@ def test_every_plane_point_group_has_the_printed_edge_forms() -> None:
     [pinacoid] = LinePointGroup.M.standard_setting().crystal_forms()
     assert (pedion.form_type(), pinacoid.form_type()) == tuple(LineCrystalFormType)
     assert [pedion.multiplicity(), pinacoid.multiplicity()] == faces
+    assert LinePointGroup.M.standard_setting().crystal_form(Hkl(-5)) == pinacoid

@@ -6,6 +6,13 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Setting::crystal_form` (`crystal_form(face)` in Python, `crystalForm(face)` in npm): the crystal
+  form that a given face makes, one of those of `crystal_forms`, in the plane that of an edge. It is
+  the form of the very indices, a limiting form where the face makes one: under `4mm` the
+  ditetragonal pyramid for (321), the ditetragonal prism for (210).
+
 ## [0.19.0] - 2026-12-25
 
 The computed results are those of 0.18.1; the release adds functions. Three things can need a change

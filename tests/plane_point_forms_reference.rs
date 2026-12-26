@@ -162,6 +162,10 @@ fn every_plane_point_group_has_the_edge_forms_ita_prints() {
             if let Some(i) = indices.i() {
                 assert_eq!(i.value(Hkl([H, K])), Ok(-(h + k)), "{label}");
             }
+            // Every printed edge makes this form.
+            for &printed in &edges {
+                assert_eq!(s.crystal_form(Hkl(printed)), Ok(form), "{label}");
+            }
             // Its face symmetry: the operations W with (h k)·W = (h k), as many as the order of
             // the group over the number of printed edges.
             let fixing: Vec<usize> = s

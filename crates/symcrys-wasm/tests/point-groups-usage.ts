@@ -81,6 +81,10 @@ Setting.parse(LatticeBasis, 'm');
 export const forms: readonly CrystalForm<CrystalFormType>[] = cubic.crystalForms();
 export const edges: readonly CrystalForm<PlaneCrystalFormType>[] = parsed.crystalForms();
 export const line: readonly CrystalForm<LineCrystalFormType>[] = LinePointGroup.of('m').standardSetting().crystalForms();
+export const formOfFace: CrystalForm<CrystalFormType> = cubic.crystalForm(new Hkl(1, 1, 2));
+export const formOfEdge: CrystalForm<PlaneCrystalFormType> = parsed.crystalForm(new Hkl(1, 1));
+// @ts-expect-error: a face is an Hkl, not a lattice direction.
+cubic.crystalForm(new Uvw(1, 1, 2));
 // @ts-expect-error: the forms of a crystal class are of the kinds of space.
 export const wrongForms: readonly CrystalForm<PlaneCrystalFormType>[] = cubic.crystalForms();
 

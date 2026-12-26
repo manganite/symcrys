@@ -15,28 +15,34 @@ import type { CrystalFormType, LineCrystalFormType, PlaneCrystalFormType } from 
 /** The type of crystal form of any dimension. */
 type AnyFormType = CrystalFormType | PlaneCrystalFormType | LineCrystalFormType;
 
-/** The crystal forms of the parts the crate gave. */
+/** The crystal form of the parts at the place of the reader. */
+function readForm(t: Flat): CrystalForm<AnyFormType> {
+  const letter = t.text();
+  const multiplicity = t.number();
+  const faceSymmetrySymbol = t.text();
+  const faceSymmetryOperations = t.numbers();
+  const isBasic = t.boolean();
+  const formType = t.text();
+  return given(
+    CrystalForm,
+    letter,
+    multiplicity,
+    faceSymmetrySymbol,
+    faceSymmetryOperations,
+    isBasic,
+    formType,
+    given(SymbolicIndices, readSymbolic(t)),
+  ) as CrystalForm<AnyFormType>;
+}
+
+/** The crystal form of a result of the crate. */
+export function formOf(data: Float64Array): CrystalForm<AnyFormType> {
+  return Flat.read(data, readForm);
+}
+
+/** The crystal forms of a result of the crate, a list of forms. */
 export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[] {
-  return Flat.read(data, (r) =>
-    r.list((t) => {
-      const letter = t.text();
-      const multiplicity = t.number();
-      const faceSymmetrySymbol = t.text();
-      const faceSymmetryOperations = t.numbers();
-      const isBasic = t.boolean();
-      const formType = t.text();
-      return given(
-        CrystalForm,
-        letter,
-        multiplicity,
-        faceSymmetrySymbol,
-        faceSymmetryOperations,
-        isBasic,
-        formType,
-        given(SymbolicIndices, readSymbolic(t)),
-      ) as CrystalForm<AnyFormType>;
-    }),
-  );
+  return Flat.read(data, (r) => r.list(readForm));
 }
 
 /**
@@ -44,8 +50,9 @@ export function formsOf(data: Float64Array): readonly CrystalForm<AnyFormType>[]
  * the number of its faces and their symmetry.
  *
  * In the plane it is an edge form, on the line a form of one or two points. Given by
- * {@link Setting.crystalForms}. `F` is the union of the types of forms of its dimension,
- * {@link CrystalFormType}, {@link PlaneCrystalFormType} or {@link LineCrystalFormType}.
+ * {@link Setting.crystalForms} and {@link Setting.crystalForm}. `F` is the union of the types of
+ * forms of its dimension, {@link CrystalFormType}, {@link PlaneCrystalFormType} or
+ * {@link LineCrystalFormType}.
  *
  * For the crystal classes and the plane point groups the forms are those of the International
  * Tables. For the settings with unique axis a, `2mm` and `m2m` of `mm2` and `11m` of the plane
@@ -83,7 +90,7 @@ export class CrystalForm<F> {
     millerIndices: SymbolicIndices,
   ) {
     if (token !== GIVEN) {
-      throw new TypeError('CrystalForm: the crystal forms are given by crystalForms() of a setting');
+      throw new TypeError('CrystalForm: the crystal forms are given by crystalForms() and crystalForm() of a setting');
     }
     this.#letter = letter;
     this.#multiplicity = multiplicity;

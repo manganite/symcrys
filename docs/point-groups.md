@@ -281,7 +281,9 @@ The origin, which ITA lists as the position `o` of point forms, is no position o
 
 The forms of `321` are in the general position `c` the trigonal trapezohedron with its limiting
 forms, the ditrigonal prism, the trigonal dipyramid, the rhombohedron and the hexagonal prism; in
-`b` the trigonal prism and in `a` the pinacoid.
+`b` the trigonal prism and in `a` the pinacoid. symcrys also tells which of them a given face makes:
+in `321` the face (101) the rhombohedron, a limiting form, and the face (211) the trigonal
+trapezohedron.
 
 ```{example} crystal_forms
 ```
@@ -297,6 +299,7 @@ line gives a slice of `CrystalForm<N>`, whose methods are `letter()`, `multiplic
 `face_symmetry_symbol()`, `face_symmetry_operations()`, `is_basic()`, `form_type()` and
 `miller_indices()`. The last gives a `SymbolicIndices<N>`, written by `Display`, whose
 `substitute(values)` takes the values of h, k and l as an `Hkl<N>` and gives that face of the form.
+`crystal_form(face)` gives the form that a face, an `Hkl<N>`, makes.
 ````
 
 ````{tab-item} Python
@@ -307,7 +310,7 @@ line gives a list of {py:class}`~symcrys.CrystalForm`, whose methods are `letter
 `multiplicity()`, `face_symmetry_symbol()`, `face_symmetry_operations()`, `is_basic()`,
 `form_type()` and `miller_indices()`. The last gives a {py:class}`~symcrys.SymbolicIndices`,
 written by `str()`, whose `substitute(values)` takes the values of h, k and l as an `Hkl` and gives
-that face of the form.
+that face of the form. `crystal_form(face)` gives the form that a face, an `Hkl`, makes.
 ````
 
 ````{tab-item} TypeScript
@@ -318,6 +321,7 @@ gives an array of `CrystalForm`, whose methods are `letter()`, `multiplicity()`,
 `faceSymmetrySymbol()`, `faceSymmetryOperations()`, `isBasic()`, `formType()` and
 `millerIndices()`. The last gives a `SymbolicIndices`, written by `toString()`, whose
 `substitute(values)` takes the values of h, k and l as an `Hkl` and gives that face of the form.
+`crystalForm(face)` gives the form that a face, an `Hkl`, makes.
 ````
 `````
 

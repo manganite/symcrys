@@ -15,6 +15,7 @@ import {
   Hkl,
   Identified,
   LinePointGroup,
+  MagneticPointGroup,
   OperationDescription,
   OrbitEntry,
   PlaneGroup,
@@ -311,6 +312,33 @@ test('the crystal forms are the face forms of ITA', () => {
   // edges; on the line, the pinacoid of m.
   assert.deepEqual(PlanePointGroup.of('2mm').standardSetting().crystalForms().map((f) => f.formType()), ['Rhomb', 'PairOfParallelEdges', 'PairOfParallelEdges']);
   assert.deepEqual(LinePointGroup.of('m').standardSetting().crystalForms().map((f) => f.formType()), ['Pinacoid']);
+});
+
+test('the crystal form of a face is the listed one, limiting forms included', () => {
+  // ITA 2016 Table 3.2.3.2: each form of 4mm (p. 750) and m-3m (p. 769) from a face equivalent to
+  // its printed first face, not that face itself; the condition on (hhl) decides 122 and 221.
+  const cases = [
+    ['4mm', [[-2, 3, 1], [-1, 2, 0], [0, 3, -1], [0, -2, 0], [-1, 1, 2], [1, -1, 0], [0, 0, 3]]],
+    ['m-3m', [[3, -1, 2], [2, 1, -1], [2, -1, 2], [1, 0, 2], [0, -1, 1], [2, -2, 2], [0, -3, 0]]],
+  ];
+  for (const [group, faces] of cases) {
+    const setting = CrystalClass.of(group).standardSetting();
+    const forms = setting.crystalForms();
+    assert.equal(forms.length, faces.length);
+    faces.forEach((face, i) => {
+      const form = setting.crystalForm(new Hkl(...face));
+      assert.ok(form.equals(forms[i]), `${group} ${face}: ${form.formType()}`);
+      assert.ok(Object.isFrozen(form));
+    });
+  }
+  assert.equal(PlanePointGroup.of('4mm').standardSetting().crystalForm(new Hkl(2, 1)).formType(), 'Ditetragon');
+  assert.equal(LinePointGroup.of('m').standardSetting().crystalForm(new Hkl(-5)).formType(), 'Pinacoid');
+  const tetragonal = CrystalClass.of('4mm').standardSetting();
+  throwsError(() => tetragonal.crystalForm([2, 1, 0]), TypeError, 'Setting.crystalForm: face must be an instance of Hkl, not an array');
+  throwsError(() => tetragonal.crystalForm(new Uvw(2, 1, 0)), TypeError, 'Setting.crystalForm: face must be an instance of Hkl, not an instance of Uvw');
+  throwsError(() => tetragonal.crystalForm(new Hkl(2, 1)), RangeError, 'Setting.crystalForm: the face is of dimension 2, and the dimension is 3: pass one of dimension 3');
+  throwsKind(() => tetragonal.crystalForm(new Hkl(0, 0, 0)), 'ZeroVector', { operation: 'Setting.crystalForm' });
+  throwsError(() => MagneticPointGroup.of('4mm').standardSetting().crystalForm(new Hkl(2, 1, 0)), TypeError, 'Setting.crystalForm: is asked of the settings of a point group without time reversal; this is a setting of the family MagneticPointGroup');
 });
 
 test('a crystal form reads back from its JSON form and compares field by field', () => {

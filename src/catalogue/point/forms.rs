@@ -5,8 +5,7 @@
 //! number; where that is not the standard setting, a comment gives its short symbol.
 
 use super::{CoordinateSystem, CrystalClass, CrystalSystem};
-use crate::analysis::CrystalForm;
-use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
+use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame, SettingForms};
 use crate::catalogue::point_group::Holohedries;
 use crate::catalogue::{Cache, CrystalFormType, HhlCondition, Setting};
 
@@ -62,7 +61,7 @@ fn holohedry(setting: Setting<CrystalClass>) -> Setting<CrystalClass> {
     }
 }
 
-static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
+static FORMS: Cache<CrystalClass, Box<[SettingForms<3>]>> = Cache::new();
 
 impl FormFamily<3> for CrystalClass {
     type FormType = CrystalFormType;
@@ -92,7 +91,7 @@ impl FormFamily<3> for CrystalClass {
         FormConventions::new(LIMITING_ORDER, FIRST_FACES, FIRST_LIMITING_FACES)
     }
 
-    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<3>]>]>> {
+    fn forms_cache() -> &'static Cache<Self, Box<[SettingForms<3>]>> {
         &FORMS
     }
 
