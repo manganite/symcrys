@@ -426,7 +426,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "symcrys"
-version = "0.19.0"
+version = "0.20.0"
 dependencies = [
  "proptest",
  "serde",
@@ -435,14 +435,14 @@ dependencies = [
 
 [[package]]
 name = "symcrys-guide"
-version = "0.19.0"
+version = "0.20.0"
 dependencies = [
  "symcrys",
 ]
 
 [[package]]
 name = "symcrys-py"
-version = "0.19.0"
+version = "0.20.0"
 dependencies = [
  "numpy",
  "pyo3",
@@ -451,7 +451,7 @@ dependencies = [
 
 [[package]]
 name = "symcrys-wasm"
-version = "0.19.0"
+version = "0.20.0"
 dependencies = [
  "serde",
  "serde-wasm-bindgen",

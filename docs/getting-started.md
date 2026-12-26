@@ -74,7 +74,7 @@ Its standard [setting](settings.md) answers the questions asked of the group in 
 ## The npm package in a web application
 
 The entry for browsers, bundlers and CDNs fetches the WebAssembly module next to it, of about
-3.5 MB (1.2 MB gzipped), and initialises it by a top-level `await`, so that every function is
+3.6 MB (1.2 MB gzipped), and initialises it by a top-level `await`, so that every function is
 synchronous once the import has resolved; the entry for Node reads it synchronously.
 
 **Browsers.** Chrome and Edge from version 96, Firefox from 93 and Safari from 16.4, on iPhone and

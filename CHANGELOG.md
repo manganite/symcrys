@@ -6,6 +6,14 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-26
+
+The computed results are those of 0.19.0; the release adds functions, among them texts as the
+International Tables print them. What can need a change of code or data concerns the asymmetric units
+and their inequalities only: stored JSON, that of a unit in npm and that of an `Inequality` with
+`serde`, is not read; in npm an `Inequality` is no plain object any more; in Python the two are
+printed otherwise. Each is described below.
+
 ### Added
 
 - `Setting::crystal_form` (`crystal_form(face)` in Python, `crystalForm(face)` in npm): the crystal
@@ -19,7 +27,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   inequalities.
 - `AffineOperationDescription::symbol`: the symbol of an operation of the plane or the line, as the
   International Tables write it in the blocks "Symmetry operations": `4+ 0,0`, `m 1/4,y`, `a x,1/4`,
-  `g(1/2,1/2) x,x`, `t(1/2,1/2)`. An operation of space has none yet.
+  `g(1/2,1/2) x,x`, `t(1/2,1/2)`. Those of the frieze groups are written as in the plane groups,
+  `a x,0` where their tables print `g x,0`. An operation of space has none yet.
 - `Inequality` is written, `x ≤ 1/2`, and read back, with `<=` as well (`Inequality.parse` in Python
   and npm, with the dimension); in Python and npm it can be made of its coefficients and its bound.
 
@@ -27,12 +36,17 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 - With `serde` an `Inequality` is written in its text form, `"x ≤ 1/2"`, as the other values with a
   text form are, no longer as `{"coefficients": [2, 0], "bound": 1}`; an asymmetric unit writes its
-  inequalities so as well. One that its text would not give back, with a common factor (2x ≤ 2) or
-  without a coordinate, is refused; no asymmetric unit has such.
-- npm: `Inequality` is a class, no longer an interface: its fields are as before, and a plain object
-  of them is made one by `new Inequality(…)`. The JSON form of an `AsymmetricUnit` has the fields
-  `text` and `conditions`; one written by an earlier version is not read.
-- Python: `repr()` of an `Inequality` is the call that makes it, `Inequality([2, 0], 1)`.
+  inequalities so as well. The earlier form is not read. An inequality that its text would not give
+  back, with a common factor (2x ≤ 2) or without a coordinate, is refused; no asymmetric unit has
+  such.
+- npm: `Inequality` is a class, no longer an interface. Its fields and its JSON form are as before,
+  and a plain object of them is made one by `new Inequality(…)`; a comparison with a plain object that
+  looks at the class, as `assert.deepStrictEqual` does, no longer holds.
+- npm: the JSON form of an `AsymmetricUnit` has the fields `text` and `conditions`; one written by an
+  earlier version is not read.
+- Python: `str()` of an `Inequality` and of an `AsymmetricUnit` is their text, no longer their
+  `repr()`, and the `repr()` of an `Inequality`, also within that of a unit, is the call that makes
+  it, `Inequality([2, 0], 1)`.
 
 ## [0.19.0] - 2026-12-25
 
@@ -652,7 +666,8 @@ errors change.
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/manganite/symcrys/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/manganite/symcrys/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/manganite/symcrys/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/manganite/symcrys/releases/tag/v0.18.0
