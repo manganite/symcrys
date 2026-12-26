@@ -121,3 +121,6 @@ used.
 ## Licence
 
 [MIT](https://github.com/manganite/symcrys/blob/main/LICENSE)
+
+symcrys is developed with the help of [Claude Code](https://claude.com/claude-code) (Anthropic). What
+it computes is tested against the printed International Tables.
