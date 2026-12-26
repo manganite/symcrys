@@ -11,6 +11,7 @@ use crate::catalogue::{
     CrystalClass, CrystalFormType, LineCrystalFormType, LinePointGroup, PlaneCrystalFormType,
     PlanePointGroup,
 };
+use crate::error::Error;
 use crate::math::{Matrix, Rational};
 
 /// A setting prepared for the computation, as its family frames it.
@@ -27,10 +28,17 @@ fn settings<K: FormFamily<N>, const N: usize>() -> impl Iterator<Item = Setting<
 
 /// The faces with indices from −2 to 2, but the zero.
 fn small_faces<const N: usize>() -> impl Iterator<Item = [i64; N]> {
-    let count = 5_u32.pow(u32::try_from(N).unwrap());
-    (0..count).filter_map(|n| {
-        let h: [i64; N] =
-            std::array::from_fn(|i| i64::from(n / 5_u32.pow(u32::try_from(i).unwrap()) % 5) - 2);
+    faces_up_to(2)
+}
+
+/// The faces with indices of magnitude up to `greatest`, but the zero.
+fn faces_up_to<const N: usize>(greatest: u32) -> impl Iterator<Item = [i64; N]> {
+    let values = 2 * greatest + 1;
+    let count = values.pow(u32::try_from(N).unwrap());
+    (0..count).filter_map(move |n| {
+        let h: [i64; N] = std::array::from_fn(|i| {
+            i64::from(n / values.pow(u32::try_from(i).unwrap()) % values) - i64::from(greatest)
+        });
         (h != [0; N]).then_some(h)
     })
 }
@@ -151,6 +159,101 @@ fn the_general_form_is_positive_definite() {
     assert_eq!(general::<1>().det().unwrap(), 5);
     assert_eq!(general::<2>().det().unwrap(), 34);
     assert_eq!(general::<3>().det().unwrap(), 381);
+}
+
+/// The form of every face with indices up to 3 is one of the setting whose first face stands for a
+/// face equivalent to it, with its face symmetry, its number of faces and the type that the faces
+/// of its orbit have by their number and eigensymmetry; it is that of every equivalent face and of
+/// every multiple of the face. Every form is that of one of these faces.
+fn check_the_form_of_a_face<K: FormFamily<N>, const N: usize>()
+where
+    CrystalFormTypes<N>: FormTypes<FormType = K::FormType>,
+{
+    for s in settings::<K, N>() {
+        let work = work(s);
+        let mut met: Vec<&CrystalForm<N>> = Vec::new();
+        for h in faces_up_to::<N>(3) {
+            let what = format!("{s:?} {h:?}");
+            let form = s.crystal_form(Hkl(h)).unwrap();
+            assert!(
+                s.crystal_forms().iter().any(|f| std::ptr::eq(f, form)),
+                "{what}"
+            );
+            let orbit = s.orbit(Hkl(h)).unwrap();
+            assert_eq!(form.multiplicity(), orbit.len(), "{what}");
+            let first = key(&face_span(form.miller_indices()));
+            let of_first: Vec<[i64; N]> = orbit
+                .iter()
+                .map(|e| e.image.0)
+                .filter(|&f| key(&[first.clone(), vec![f]].concat()) == first)
+                .collect();
+            assert!(!of_first.is_empty(), "{what}");
+            for f in of_first {
+                assert_eq!(
+                    s.site_symmetry(Hkl(f)).unwrap().operations,
+                    form.face_symmetry_operations(),
+                    "{what}"
+                );
+            }
+            let faces = work.face_orbit(work.to_work(h));
+            assert!(form.form_type() == work.form_type::<K>(&faces), "{what}");
+            let multiple = h.map(|x| 1_000_000_007 * x);
+            for face in orbit.iter().map(|e| e.image).chain([Hkl(multiple)]) {
+                assert!(
+                    std::ptr::eq(s.crystal_form(face).unwrap(), form),
+                    "{what} {face}"
+                );
+            }
+            if !met.iter().any(|f| std::ptr::eq(*f, form)) {
+                met.push(form);
+            }
+        }
+        assert_eq!(met.len(), s.crystal_forms().len(), "{s:?}");
+    }
+}
+
+#[test]
+fn the_form_of_a_face_is_that_of_its_orbit_in_every_dimension() {
+    check_the_form_of_a_face::<CrystalClass, 3>();
+    check_the_form_of_a_face::<PlanePointGroup, 2>();
+    check_the_form_of_a_face::<LinePointGroup, 1>();
+}
+
+/// The indices are compared exactly: those of a face beside a mirror plane or an axis by one part
+/// in 2⁶³ are no indices of a face on it.
+#[test]
+fn the_form_of_a_face_with_large_indices_is_exact() {
+    let m3m = CrystalClass::MBar3M.standard_setting();
+    let type_of = |h| m3m.crystal_form(Hkl(h)).unwrap().form_type();
+    let n = i64::MAX;
+    assert_eq!(type_of([n, n, -n]), CrystalFormType::Octahedron);
+    assert_eq!(type_of([n, n, 1 - n]), CrystalFormType::TrigonTrioctahedron);
+    assert_eq!(
+        type_of([n - 1, -n, n - 1]),
+        CrystalFormType::TetragonTrioctahedron
+    );
+    assert_eq!(type_of([n, n - 1, n - 2]), CrystalFormType::Hexaoctahedron);
+    assert_eq!(type_of([0, n, n - 1]), CrystalFormType::Tetrahexahedron);
+    assert_eq!(type_of([1, n, n]), CrystalFormType::TrigonTrioctahedron);
+}
+
+#[test]
+fn a_face_of_zeros_or_out_of_range_has_no_form() {
+    let operation = "Setting::crystal_form";
+    let s = CrystalClass::_4Mm.standard_setting();
+    assert_eq!(
+        s.crystal_form(Hkl([0, 0, 0])),
+        Err(Error::ZeroVector { operation })
+    );
+    assert_eq!(
+        s.crystal_form(Hkl([i64::MIN, 0, 1])),
+        Err(Error::Overflow { operation })
+    );
+    let line = LinePointGroup::M.standard_setting();
+    assert_eq!(
+        line.crystal_form(Hkl([0])),
+        Err(Error::ZeroVector { operation })
+    );
 }
 
 /// The types of the forms of every small face are the same in another general form, so that none

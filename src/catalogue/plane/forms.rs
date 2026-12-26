@@ -3,12 +3,11 @@
 //! its edges); they need no convention data.
 
 use super::{PlaneCoordinateSystem, PlaneCrystalSystem, PlanePointGroup};
-use crate::analysis::CrystalForm;
-use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame};
+use crate::analysis::forms::{FaceOrder, FormConventions, FormFamily, FormFrame, SettingForms};
 use crate::catalogue::point_group::Holohedries;
 use crate::catalogue::{Cache, PlaneCrystalFormType, Setting};
 
-static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
+static FORMS: Cache<PlanePointGroup, Box<[SettingForms<2>]>> = Cache::new();
 
 impl FormFamily<2> for PlanePointGroup {
     type FormType = PlaneCrystalFormType;
@@ -33,7 +32,7 @@ impl FormFamily<2> for PlanePointGroup {
         FormConventions::new(&[], &[], &[])
     }
 
-    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<2>]>]>> {
+    fn forms_cache() -> &'static Cache<Self, Box<[SettingForms<2>]>> {
         &FORMS
     }
 }

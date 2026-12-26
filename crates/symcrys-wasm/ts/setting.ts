@@ -54,7 +54,7 @@ import type {
 } from './descriptions.js';
 import { elementsOf, unitOf } from './elements.js';
 import type { AsymmetricUnit, SymmetryElement } from './elements.js';
-import { formsOf } from './forms.js';
+import { formOf, formsOf } from './forms.js';
 import type { CrystalForm } from './forms.js';
 import { Hkl, Uvw, readDirections } from './indices.js';
 import type { SymbolicDirection } from './indices.js';
@@ -998,7 +998,7 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
    * The point is passed as to {@link Setting.siteSymmetry}: exact, or in floating point, then the
    * most special position within `tolerance`, 10⁻⁵ (`EPSILON`) where it is not given. Of a magnetic
    * point group it is a {@link MagneticWyckoffPosition}. The position of a face is that of its
-   * crystal form ({@link Setting.crystalForms}).
+   * crystal form ({@link Setting.crystalForm}).
    *
    * @throws The errors of {@link Setting.siteSymmetry} for a point, and a `TypeError` for a
    * direction or a face.
@@ -1327,6 +1327,49 @@ export class Setting<K extends Exclude<CatalogueKey, BlackWhitePointGroup>> {
     this.#of(PLAIN_POINT_FAMILIES, 'Setting.crystalForms');
     return formsOf(
       call(() => native.setting_crystal_forms(this.#family(), this.#ordinal(), this.#number)),
+    );
+  }
+
+  /**
+   * The crystal form that a face makes: the one of {@link Setting.crystalForms} whose faces are
+   * those equivalent to it; in the plane of an edge, on the line of a point.
+   *
+   * It is the form of these very indices, a limiting form where the face makes one: in `4mm` the
+   * face (321) makes the ditetragonal pyramid (hkl), the face (210) the ditetragonal prism (hk0).
+   * The two belong to one Wyckoff position, whose letter {@link CrystalForm.letter} gives. The face
+   * need not be the one that {@link CrystalForm.millerIndices} writes, nor have coprime indices.
+   * The faces of its form are its {@link Setting.orbit}.
+   *
+   * @throws TypeError where `face` is no `Hkl`, and for a setting of a magnetic point group or of a
+   * group with translations; a `RangeError` for a face of another dimension; a
+   * {@link SymcrysError} of the kind `ZeroVector` for a face whose indices are all zero.
+   * @example
+   * ```ts
+   * import { CrystalClass, Hkl } from 'symcrys';
+   *
+   * const setting = CrystalClass.of('4mm').standardSetting();
+   * setting.crystalForm(new Hkl(3, 2, 1)).formType(); // => 'DitetragonalPyramid'
+   * const prism = setting.crystalForm(new Hkl(2, 1, 0));
+   * [prism.letter(), prism.formType(), prism.isBasic()]; // => ['d', 'DitetragonalPrism', false]
+   * ```
+   */
+  crystalForm(this: Setting<CrystalClass>, face: Hkl): CrystalForm<CrystalFormType>;
+  crystalForm(this: Setting<PlanePointGroup>, face: Hkl): CrystalForm<PlaneCrystalFormType>;
+  crystalForm(this: Setting<LinePointGroup>, face: Hkl): CrystalForm<LineCrystalFormType>;
+  crystalForm(
+    this: Setting<CrystalClass | PlanePointGroup | LinePointGroup>,
+    face: Hkl,
+  ): CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType>;
+  crystalForm(
+    this: Setting<PointGroupKey>,
+    face: Hkl,
+  ): CrystalForm<CrystalFormType | PlaneCrystalFormType | LineCrystalFormType> {
+    const operation = 'Setting.crystalForm';
+    this.#of(PLAIN_POINT_FAMILIES, operation);
+    const { indices } = instance(face, Hkl, 'face', operation);
+    const given = vectorInput('indices', indices, 'the indices of the face', operation);
+    return formOf(
+      call(() => native.setting_crystal_form(this.#family(), this.#ordinal(), this.#number, given)),
     );
   }
 

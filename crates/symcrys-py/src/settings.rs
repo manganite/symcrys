@@ -1170,7 +1170,7 @@ impl Setting {
     /// --------
     /// Setting.wyckoff_positions : All positions of the group.
     /// Setting.wyckoff_distances : How far a point lies from every position.
-    /// Setting.crystal_forms : The position of a face is that of its crystal form.
+    /// Setting.crystal_form : The position of a face is that of its crystal form.
     ///
     /// Examples
     /// --------
@@ -1654,6 +1654,7 @@ impl Setting {
     ///
     /// See Also
     /// --------
+    /// Setting.crystal_form : The form that a given face makes.
     /// Setting.orbit : The faces of the form that a given face makes.
     /// Setting.wyckoff_positions : The positions whose letters the forms have.
     ///
@@ -1686,6 +1687,70 @@ impl Setting {
             s.crystal_forms().iter(),
             |f| CrystalForm::result(py, f)
         ))
+    }
+
+    /// The crystal form that a face makes: the one of ``crystal_forms()`` whose faces are those
+    /// equivalent to it; in the plane of an edge, on the line of a point.
+    ///
+    /// Parameters
+    /// ----------
+    /// face : Hkl
+    ///     The face, in the plane the edge, on the line the point, by its Miller indices. They need
+    ///     not be coprime.
+    ///
+    /// Returns
+    /// -------
+    /// CrystalForm
+    ///     The form of these very indices, a limiting form where the face makes one.
+    ///
+    /// Raises
+    /// ------
+    /// TypeError
+    ///     For another argument than an ``Hkl``, and for a setting of a magnetic point group or of a
+    ///     group with translations.
+    /// ValueError
+    ///     For a face of another dimension.
+    /// ZeroVectorError
+    ///     For a face whose indices are all zero.
+    /// OverflowError
+    ///     For an index of −2⁶³.
+    ///
+    /// See Also
+    /// --------
+    /// Setting.crystal_forms : All forms of the group.
+    /// Setting.orbit : The faces of the form.
+    ///
+    /// Notes
+    /// -----
+    /// The face need not be the one that ``miller_indices()`` of the form writes, only equivalent to
+    /// it for some values of the letters. The form gives the letter of the Wyckoff position of the
+    /// face as well.
+    ///
+    /// Examples
+    /// --------
+    /// In the class ``4mm`` the face (321) makes a ditetragonal pyramid, the face (210), parallel to
+    /// the fourfold axis, a ditetragonal prism, a limiting form of the same position:
+    ///
+    /// >>> from symcrys import Hkl
+    /// >>> from symcrys.crystal_classes import CrystalClass
+    /// >>> setting = CrystalClass("4mm").standard_setting()
+    /// >>> for face in (Hkl(3, 2, 1), Hkl(2, 1, 0)):
+    /// ...     form = setting.crystal_form(face)
+    /// ...     print(face, form.letter(), form.form_type(), form.is_basic())
+    /// (321) d ditetragonal pyramid True
+    /// (210) d ditetragonal prism False
+    #[pyo3(signature = (face))]
+    fn crystal_form<'py>(
+        &self,
+        py: Python<'py>,
+        face: &Bound<'_, PyAny>,
+    ) -> Result<Bound<'py, PyAny>> {
+        const OPERATION: &str = "Setting.crystal_form";
+        on_setting!(&self.0, "crystal_form", plain_point, |s, K, N| {
+            let hkl =
+                Hkl::of_dimension::<N>(face, Place::argument(OPERATION, "face"), THE_SETTING)?;
+            CrystalForm::result(py, s.crystal_form(hkl).of(OPERATION)?)
+        })
     }
 
     /// The polar axes of a point group in this setting: the axes of its rotations whose two senses

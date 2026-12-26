@@ -865,30 +865,23 @@ encode_fields!(FormParts {
     miller_indices
 });
 
-/// The crystal forms of a setting, a result of `operation`.
-fn forms<const N: usize>(
-    list: &[CrystalForm<N>],
-    operation: &'static str,
-) -> Result<Vec<f64>, Refusal>
-where
-    CrystalFormTypes<N>: FormTypes,
-    <CrystalFormTypes<N> as FormTypes>::FormType: FormTypeName,
-{
-    let parts = list
-        .iter()
-        .map(|f| {
-            Ok(FormParts {
-                letter: f.letter().to_string(),
-                multiplicity: count_result(f.multiplicity(), operation)?,
-                face_symmetry_symbol: f.face_symmetry_symbol().to_owned(),
-                face_symmetry_operations: f.face_symmetry_operations().to_vec(),
-                is_basic: f.is_basic(),
-                form_type: f.form_type().type_name(),
-                miller_indices: SymbolicParts::of(f.miller_indices()),
-            })
+impl FormParts {
+    /// The parts of a crystal form, a result of `operation`.
+    fn of<const N: usize>(f: &CrystalForm<N>, operation: &'static str) -> Result<Self, Refusal>
+    where
+        CrystalFormTypes<N>: FormTypes,
+        <CrystalFormTypes<N> as FormTypes>::FormType: FormTypeName,
+    {
+        Ok(Self {
+            letter: f.letter().to_string(),
+            multiplicity: count_result(f.multiplicity(), operation)?,
+            face_symmetry_symbol: f.face_symmetry_symbol().to_owned(),
+            face_symmetry_operations: f.face_symmetry_operations().to_vec(),
+            is_basic: f.is_basic(),
+            form_type: f.form_type().type_name(),
+            miller_indices: SymbolicParts::of(f.miller_indices()),
         })
-        .collect::<Result<Vec<_>, Refusal>>()?;
-    Flat::of(&parts, operation)
+    }
 }
 
 /// `crystalForms()` of `Setting`: the crystal forms of a crystal class, a plane point group or a
@@ -906,6 +899,34 @@ pub fn setting_crystal_forms(
     by_setting!(family, "crystalForms", plain_point, |K, N, OPERATION| {
         let setting = setting_of!(K, key, number, OPERATION);
         let list: &[CrystalForm<N>] = setting.crystal_forms();
-        Ok(forms(list, OPERATION)?)
+        let parts = list
+            .iter()
+            .map(|f| FormParts::of(f, OPERATION))
+            .collect::<Result<Vec<_>, Refusal>>()?;
+        Ok(Flat::of(&parts, OPERATION)?)
+    })
+}
+
+/// `crystalForm(face)` of `Setting`: the crystal form that a face makes under a crystal class, a
+/// plane point group or a point group of the line.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the key, the number and the indices; a `RangeError` for a face
+/// of another dimension; the crate's refusals.
+#[wasm_bindgen]
+pub fn setting_crystal_form(
+    #[wasm_bindgen(unchecked_param_type = "string")] family: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] key: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] number: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] face: &[f64],
+) -> Result<Vec<f64>, JsValue> {
+    by_setting!(family, "crystalForm", plain_point, |K, N, OPERATION| {
+        let setting = setting_of!(K, key, number, OPERATION);
+        let indices = of_value::<i64, N>(integers(face, OPERATION)?, "the face", OPERATION)?;
+        let form = setting
+            .crystal_form(Hkl(indices))
+            .map_err(Refusal::of(OPERATION))?;
+        Ok(Flat::of(&FormParts::of(form, OPERATION)?, OPERATION)?)
     })
 }

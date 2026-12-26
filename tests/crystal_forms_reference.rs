@@ -188,6 +188,42 @@ fn every_printed_form_has_the_face_symmetry_of_its_printed_first_face() {
     assert_eq!(compared, forms.len());
 }
 
+/// A face with the printed indices of a form, its letters at [`GENERAL_VALUES`] or, for the
+/// condition |h| < |l|, at these values in the opposite order, makes the printed form, and so does
+/// every face equivalent to it.
+#[test]
+fn every_printed_face_makes_its_printed_form() {
+    let rows = Document::parse(&common::read(
+        "references/itc/vol-a-table-3.2.3.2-face-forms.md",
+    ))
+    .tables()
+    .unwrap()
+    .remove(0)
+    .rows;
+    for row in &rows {
+        let what = format!("{} {} {} {} {}", row[0], row[1], row[3], row[5], row[6]);
+        let s = setting(&row[0], &row[1]);
+        let mut values = GENERAL_VALUES;
+        match row[7].as_str() {
+            "" | "abs(h)>abs(l)" => {}
+            "abs(h)<abs(l)" => values.reverse(),
+            condition => panic!("{what}: {condition}"),
+        }
+        let face = row[6]
+            .parse::<SymbolicIndices<3>>()
+            .unwrap()
+            .substitute(Hkl(values))
+            .unwrap();
+        for entry in s.orbit(face).unwrap() {
+            let form = s.crystal_form(entry.image).unwrap();
+            assert_eq!(form.letter().to_string(), row[3], "{what} {}", entry.image);
+            assert_eq!(form.is_basic(), row[4] == "basic", "{what} {}", entry.image);
+            assert_eq!(form.form_type(), kind(&row[5]), "{what} {}", entry.image);
+            assert_eq!(form.miller_indices().to_string(), row[6], "{what}");
+        }
+    }
+}
+
 /// A printed face symmetry and a computed site symmetry agree: as printed where print orients
 /// it, without the dots where print leaves them out (`3` for `3..`).
 fn agree(printed: &str, computed: &str) -> bool {

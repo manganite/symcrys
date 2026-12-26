@@ -150,7 +150,7 @@ impl<const N: usize> Work<N> {
     }
 
     /// A subspace of faces of the working basis in the setting's own, in canonical form.
-    fn own(&self, space: &[[i64; N]]) -> Vectors<N> {
+    pub(super) fn own(&self, space: &[[i64; N]]) -> Vectors<N> {
         let back = |h: [i64; N]| match &self.change {
             Some((_, back)) => carried(h, back),
             None => h,
@@ -202,11 +202,11 @@ impl<const N: usize> Work<N> {
         form_type::<K, N>(faces, &self.metric, &self.ops)
     }
 
-    /// The types of the forms of a subspace, of its general faces: one, or two that differ by the
+    /// The types of the forms of a subspace, of its `general` faces ([`generic`](Self::generic)): one, or two that differ by the
     /// condition on (hhl) of the cubic forms, |h| < |l| first.
-    pub(super) fn form_types<K: FormFamily<N>>(&self, space: &[[i64; N]]) -> Vec<K::FormType> {
+    pub(super) fn form_types<K: FormFamily<N>>(&self, general: &[[i64; N]]) -> Vec<K::FormType> {
         let mut out: Vec<K::FormType> = Vec::new();
-        for h in self.generic(space) {
+        for &h in general {
             let k = self.form_type::<K>(&self.face_orbit(h));
             if !out.contains(&k) {
                 out.push(k);
@@ -229,20 +229,17 @@ impl<const N: usize> Work<N> {
         }
     }
 
-    /// The first face ITA prints for a limiting form on `space`, a subspace of the faces `basic`
-    /// of the position: in the orbit of the space, a listed one, otherwise by the rule: integer
+    /// The first face ITA prints for a limiting form on the spaces of `orbit`, the orbit of a
+    /// subspace of the faces `basic` of the position: of these spaces a listed one, otherwise by the rule: integer
     /// pivots first, then those in `basic`, then the order of the family. In the working basis.
     pub(super) fn first_of(
         &self,
-        space: &[[i64; N]],
+        orbit: &[Vectors<N>],
         basic: &[[i64; N]],
         listed: &[Vectors<N>],
         used: &mut Vec<Vectors<N>>,
     ) -> Vectors<N> {
-        let spaces: Vec<Vectors<N>> = orbit(&self.ops, space, apply_to_face)
-            .iter()
-            .map(|s| self.own(s))
-            .collect();
+        let spaces: Vec<Vectors<N>> = orbit.iter().map(|s| self.own(s)).collect();
         let basic = self.own(basic);
         let in_basic = |s: &Vectors<N>| key(&[basic.clone(), s.clone()].concat()) == basic;
         let integral = |s: &Vectors<N>| {
@@ -284,12 +281,20 @@ impl<const N: usize> Work<N> {
         self.last_axis_first && space.iter().all(|h| h[N - 1] == 0)
     }
 
-    /// Whether `a` is a subspace of a space in the orbit of `b`.
+    /// The orbit of a space of faces under the operations of the setting.
+    pub(super) fn space_orbit(&self, space: &[[i64; N]]) -> Vec<Vectors<N>> {
+        orbit(&self.ops, space, apply_to_face)
+    }
+
+    /// Whether `a` lies in a space in the orbit of `b`, or is one.
+    pub(super) fn lies_in(&self, a: &[[i64; N]], b: &[[i64; N]]) -> bool {
+        let holds = |o: &Vectors<N>| key(&[o.as_slice(), a].concat()) == *o;
+        holds(&key(b)) || self.space_orbit(b).iter().any(holds)
+    }
+
+    /// Whether `a` is a subspace of a space in the orbit of `b`, of fewer dimensions.
     pub(super) fn contained(&self, a: &[[i64; N]], b: &[[i64; N]]) -> bool {
-        a.len() < b.len()
-            && orbit(&self.ops, b, apply_to_face)
-                .iter()
-                .any(|o| key(&[o.as_slice(), a].concat()) == *o)
+        a.len() < b.len() && self.lies_in(a, b)
     }
 
     /// The face of a space of the working basis as ITA writes it, in the setting's own basis.

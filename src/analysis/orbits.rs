@@ -360,7 +360,8 @@ pub struct OrbitEntry<X> {
 
 const OPERATION: &str = "site symmetry and orbit";
 
-fn checked<const N: usize, D: Direction<N>>(direction: D) -> Result<D> {
+/// The direction or face, refused where it is zero or has an index of −2⁶³.
+pub(super) fn checked<const N: usize, D: Direction<N>>(direction: D) -> Result<D> {
     let v = direction.components();
     if v.contains(&i64::MIN) {
         return Err(Error::Overflow {
@@ -730,7 +731,7 @@ impl<K: CatalogueKey + Operations> Setting<K> {
     /// point, then the most special position within 10⁻⁵ ([`EPSILON`](crate::EPSILON))
     /// ([`wyckoff_position_with`](Self::wyckoff_position_with) takes another tolerance). Of a
     /// magnetic point group it is a [`MagneticWyckoffPosition`](crate::MagneticWyckoffPosition).
-    /// The position of a face is that of its crystal form ([`crystal_forms`](Self::crystal_forms)).
+    /// The position of a face is that of its crystal form ([`crystal_form`](Self::crystal_form)).
     ///
     /// ```
     /// use symcrys::{Rational, Vector};

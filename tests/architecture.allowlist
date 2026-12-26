@@ -245,10 +245,10 @@ fixed-dimension catalogue/line.rs the point groups and the line groups, families
     impl DescriptionFamily<1> for LinePointGroup {
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<1>]>> {
     fn asymmetric_unit_of(setting: Setting<Self>) -> AsymmetricUnit<1> {
-    static FORMS: Cache<LinePointGroup, Box<[Box<[CrystalForm<1>]>]>> = Cache::new();
+    static FORMS: Cache<LinePointGroup, Box<[SettingForms<1>]>> = Cache::new();
     impl FormFamily<1> for LinePointGroup {
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 1> {
-    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<1>]>]>> {
+    fn forms_cache() -> &'static Cache<Self, Box<[SettingForms<1>]>> {
     impl point_group::family::PointGroups<1> for NonMagnetic {
     impl affine_group::family::SpaceGroups<1> for NonMagnetic {
 
@@ -328,10 +328,10 @@ fixed-dimension catalogue/plane/descriptions.rs the plane point groups, a family
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<2>]>> {
 
 fixed-dimension catalogue/plane/forms.rs the plane point groups, a family of two dimensions: what they give the computation of their crystal forms
-    static FORMS: Cache<PlanePointGroup, Box<[Box<[CrystalForm<2>]>]>> = Cache::new();
+    static FORMS: Cache<PlanePointGroup, Box<[SettingForms<2>]>> = Cache::new();
     impl FormFamily<2> for PlanePointGroup {
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 2> {
-    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<2>]>]>> {
+    fn forms_cache() -> &'static Cache<Self, Box<[SettingForms<2>]>> {
 
 fixed-dimension catalogue/plane/positions.rs the plane point groups, a family of two dimensions: what they give the computation of their Wyckoff positions
     static POSITIONS: Cache<PlanePointGroup, Box<[Box<[WyckoffPosition<2>]>]>> = Cache::new();
@@ -387,10 +387,10 @@ fixed-dimension catalogue/point/descriptions.rs the crystal classes, a family of
     fn descriptions() -> &'static Cache<Self, Box<[SettingDescriptions<3>]>> {
 
 fixed-dimension catalogue/point/forms.rs the crystal classes, a family of three dimensions: what they give the computation of their crystal forms
-    static FORMS: Cache<CrystalClass, Box<[Box<[CrystalForm<3>]>]>> = Cache::new();
+    static FORMS: Cache<CrystalClass, Box<[SettingForms<3>]>> = Cache::new();
     impl FormFamily<3> for CrystalClass {
     fn form_frame(setting: Setting<Self>) -> FormFrame<Self, 3> {
-    fn forms_cache() -> &'static Cache<Self, Box<[Box<[CrystalForm<3>]>]>> {
+    fn forms_cache() -> &'static Cache<Self, Box<[SettingForms<3>]>> {
     fn condition_of(face: [i64; 3]) -> Option<HhlCondition> {
 
 fixed-dimension catalogue/point/positions.rs the crystal classes, a family of three dimensions: what they give the computation of their Wyckoff positions
