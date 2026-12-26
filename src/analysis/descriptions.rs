@@ -17,6 +17,7 @@ use crate::notation::symbols::SymbolFamily;
 use crate::op::{PointOp, TimeReversal};
 
 mod affine;
+mod symbols;
 
 pub(crate) use affine::describe_parts;
 pub use affine::{AffineOperationDescription, AffineOperationKind};

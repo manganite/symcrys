@@ -224,6 +224,16 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
             .map(|d| (d.kind, d.location.map(|l| l.to_string())))
             .collect();
         assert_eq!(described, entries, "{}", p.symbol);
+        // Their symbols are the printed ones, but for the glide by a/2: `g` in print, `a` in the
+        // symbol, which is that of the plane groups.
+        for (d, entry) in setting
+            .describe_operations()
+            .iter()
+            .zip(field("Symmetry operations").split("; "))
+        {
+            let printed = entry.split_once(") ").expect("(k) entry").1;
+            assert_eq!(d.symbol(), printed.replacen("g ", "a ", 1), "{}", p.symbol);
+        }
         // The Seitz symbols (W|w) printed below the operations: W as its symbol, w as printed.
         let symbols: Vec<&str> = field("Seitz symbols").split("; ").collect();
         let seitz: Vec<AffineOp<2>> = symbols.iter().map(|s| seitz(s)).collect();

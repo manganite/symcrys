@@ -263,13 +263,17 @@ complete conventions state the rule in ["Axes of
 operations"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#axes-of-operations),
 "Locations of operations with translations".
 
-The settings of the plane, frieze and line groups describe their operations as well. The example
-describes operations by themselves, without a setting. No symmetry direction then tells the sign of
-an axis or a normal: it is the one with its first non-zero component positive. In the plane this
-gives the Seitz symbol of ITA, in space at times the opposite axis with the opposite sense:
-`z,-x,-y` is `3-_1-11` described by itself, and `3+_-11-1`, as in ITA, described by the setting of
-`m-3m`. The axes and normals of the seven operations of P4₂/mnm have a positive first non-zero
-component in ITA as well, so that their symbols agree.
+The settings of the plane, frieze and line groups describe their operations as well. An operation of
+the plane has its symbol too, as ITA prints it for the plane groups: `4+ 0,0`, `m 1/4,y`, `a x,1/4`
+for a glide by a/2, `g(1/2,1/2) x,x` for another glide, `t(1/2,1/2)` for a translation. The
+operations of a frieze group are written in the same way, `a x,0` where its tables print `g x,0`,
+and so are those of a line, `m 0`. The example describes operations by themselves, without a
+setting. No symmetry direction then tells the sign of an axis or a normal: it is the one with its
+first non-zero component positive. In the plane this gives the Seitz symbol of ITA, in space at
+times the opposite axis with the opposite sense: `z,-x,-y` is `3-_1-11` described by itself, and
+`3+_-11-1`, as in ITA, described by the setting of `m-3m`. The axes and normals of the seven
+operations of P4₂/mnm have a positive first non-zero component in ITA as well, so that their symbols
+agree.
 
 ```{example} affine_operation_descriptions
 ```
@@ -286,7 +290,7 @@ translations a slice of `AffineOperationDescription`, with `kind`, `linear`, `lo
 `intrinsic_translation`, the screw or glide vector, `inversion_point` and `translation`. A field
 that the kind does not have is `None`. `describe()` describes any `AffineOp<N>` without time
 reversal, without a setting; the direction of the line of a reflection or glide reflection of the
-plane is `line_direction()`.
+plane is `line_direction()`, the symbol of an operation of the plane or the line `symbol()`.
 ````
 
 ````{tab-item} Python
@@ -299,8 +303,8 @@ plane is `line_direction()`.
 `intrinsic_translation`, the screw or glide vector, `inversion_point` and `translation`. An
 attribute that the kind does not have is `None`. `describe()` describes any operation with a
 translation part and without a time-reversal part, without a setting; the direction of the line of a
-reflection or glide reflection of the plane is `line_direction()`. `str()` writes a kind and a sense
-as in the example.
+reflection or glide reflection of the plane is `line_direction()`, the symbol of an operation of the
+plane or the line `symbol()`. `str()` writes a kind and a sense as in the example.
 ````
 
 ````{tab-item} TypeScript
@@ -312,7 +316,8 @@ translations an array of `AffineOperationDescription`, with `kind`, `linear`, `l
 `intrinsicTranslation`, the screw or glide vector, `inversionPoint` and `translation`. A property
 that the kind does not have is `undefined`. `describe()` describes any operation with a translation
 part and without a time-reversal part, without a setting; the direction of the line of a reflection
-or glide reflection of the plane is `lineDirection()`. `OperationKind.format`,
+or glide reflection of the plane is `lineDirection()`, the symbol of an operation of the plane or
+the line `symbol()`. `OperationKind.format`,
 `AffineOperationKind.format` and `Sense.format` write a kind and a sense as in the example.
 ````
 `````

@@ -647,6 +647,7 @@ the note of each row names the families, found by compiling every method for eve
 | `AffineOperationDescription::intrinsic_translation` | `intrinsic_translation: FractionArray \| None` | `readonly intrinsicTranslation: Rational[] \| undefined` |  |
 | `AffineOperationDescription::inversion_point` | `inversion_point: FractionArray \| None` | `readonly inversionPoint: Rational[] \| undefined` |  |
 | `AffineOperationDescription::line_direction` | `line_direction() -> Uvw \| None` | `lineDirection(): Uvw \| undefined` |  |
+| `AffineOperationDescription::symbol` | `symbol() -> str` | `symbol(): string` | Of the plane and the line (`AffineOperationDescription<2>`, `<1>`): raises `ValueError` (`RangeError`) for N = 3 (decision 17). |
 | `OperationKind` | `class OperationKind(enum.Enum)` | `type OperationKind = 'Identity' \| 'Inversion' \| 'Rotation' \| 'Rotoinversion' \| 'Reflection'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
 | `OperationKind::ALL` | `list(OperationKind)` | `OperationKind.ALL: OperationKind[]` | **Native:** Python: the iteration of the enum, defined in the order of `ALL`. |
 | `AffineOperationKind` | `class AffineOperationKind(enum.Enum)` | `type AffineOperationKind = 'Identity' \| 'Translation' \| 'Rotation' \| 'ScrewRotation' \| 'Inversion' \| 'Rotoinversion' \| 'Reflection' \| 'GlideReflection'` | Rule E. Traits: Display, FromStr, Eq, Hash. |
@@ -1648,10 +1649,10 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     own. An integer of a JSON form is read as an integer of a caller (rule N): beyond ±(2⁵³ − 1) an
     overflow, a negative index or a count below 1 a `RangeError`. A method of the crate on such a
     value whose answer the crate computes from its fields
-    (`AffineOperationDescription.lineDirection`, `SymmetryElement.dimension`) passes the fields
-    back, which the native module reads as the crate's struct; the edges of an asymmetric unit of
-    the plane, which the crate computes of a unit it makes only itself, are data the crate gave with
-    the unit, part of its JSON form. The JSON form of an `OperationDescription` holds the fields and
+    (`AffineOperationDescription.lineDirection` and `symbol`, `SymmetryElement.dimension`) passes
+    the fields back, which the native module reads as the crate's struct; the edges of an asymmetric
+    unit of the plane, which the crate computes of a unit it makes only itself, are data the crate
+    gave with the unit, part of its JSON form. The JSON form of an `OperationDescription` holds the fields and
     the dimension, which the identity and the inversion do not show; the crate makes a description
     of a caller from its text only, so that `fromJSON` takes the fields that the crate reads back
     from the Seitz symbol it writes of them, and refuses all others with a `RangeError`: those of no

@@ -494,5 +494,9 @@ fixed-dimension analysis/asymmetric_unit/boundary.rs the orientation of the plan
     p: &Vector<Rational, 2>,
     q: &Vector<Rational, 2>,
 
+fixed-dimension analysis/descriptions/symbols.rs the symbols of the operations of the plane and the line: those of space have the letters n, d and e, whose rules come with the space groups, so that the crate gives none for space
+    impl AffineOperationDescription<1> {
+    impl AffineOperationDescription<2> {
+
 fixed-dimension analysis/descriptions.rs the rotation and the rotoinversion about a symmetry direction: an axis of rotation is a direction in three dimensions only (in the plane a rotation has a point, and the line has none)
     impl DirectionElements<3> {

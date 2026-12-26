@@ -609,6 +609,57 @@ impl AffineOperationDescription {
             .transpose())
     }
 
+    /// The symbol of the operation of the plane or the line, as the International Tables write it
+    /// for a plane group: the kind with the glide or translation vector, then the location of the
+    /// element.
+    ///
+    /// Returns
+    /// -------
+    /// str
+    ///     The symbol, such as ``4+ 0,0``, ``m 1/4,y``, ``a x,1/4``, ``g(1/2,1/2) x,x``,
+    ///     ``t(1/2,1/2)`` or ``1``; on a line ``m 0``.
+    ///
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     For an operation of space.
+    ///
+    /// Notes
+    /// -----
+    /// The letters ``a`` and ``b`` stand for the glides by exactly half of that basis vector; every
+    /// other glide is ``g`` with its vector, ``g(3/2,0) x,0``, so that no two operations of a group
+    /// have the same symbol. An operation of a frieze group is written alike, ``a x,0``, where the
+    /// tables of these groups print ``g x,0``.
+    ///
+    /// Examples
+    /// --------
+    /// The operations of the plane group ``p4gm``:
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> setting = PlaneGroup("p4gm").standard_setting()
+    /// >>> for description in setting.describe_operations():
+    /// ...     print(description.symbol())
+    /// 1
+    /// 2 0,0
+    /// 4+ 0,0
+    /// 4- 0,0
+    /// b 1/4,y
+    /// a x,1/4
+    /// g(1/2,1/2) x,x
+    /// m x+1/2,-x
+    fn symbol(&self) -> Result<String> {
+        match &self.0 {
+            AnyAffineDescription::One(d) => Ok(d.symbol()),
+            AnyAffineDescription::Two(d) => Ok(d.symbol()),
+            other @ AnyAffineDescription::Three(_) => Err(not_asked_of(
+                "AffineOperationDescription.symbol",
+                "operations",
+                &[1, 2],
+                other.dimension(),
+            )),
+        }
+    }
+
     /// The value itself, which is immutable, for `copy.copy`.
     fn __copy__(slf: Py<Self>) -> Py<Self> {
         slf
