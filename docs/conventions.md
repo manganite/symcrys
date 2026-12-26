@@ -288,6 +288,8 @@ The International Tables leave these open, or fix them for some groups only:
 
 - **The location of a symmetry element** can be written with another point of the same axis or plane
   than in print: `x+1/4,x,1/8` for the printed `x,x-1/4,1/8`.
+- **The glide reflection of a frieze group** is written `a x,0`, as in the plane groups, where the
+  tables of the frieze groups print `g x,0`.
 - **Names in common use** that are not, or no longer, those of the International Tables are read,
   not written: `pmg` for the plane group `p2mg`, `p2` for the frieze group `p211`. A name that the
   International Tables give to another group means that group: `p1m1`, in some books the frieze

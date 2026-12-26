@@ -180,6 +180,9 @@ test('the descriptions of the operations are the symmetry operations of print', 
         const glide = /^g\((.*)\)$/.exec(symbol);
         if (glide !== null) assert.equal(d.intrinsicTranslation.map(String).join(','), glide[1]);
         if (d.kind === 'Translation') assert.equal(`t(${d.translation.map(String).join(',')})`, symbol);
+        // The symbol is the printed one, but for the glide by a/2 of a frieze group, `g` in print.
+        const written = symbol === 'g' ? 'a' : symbol;
+        assert.equal(d.symbol(), location === undefined ? written : `${written} ${location}`, `${g.symbol} (${i + 1})`);
         // Each description is that of the operation itself, without the setting.
         assert.ok(s.operations()[i].describe().location?.equals(d.location) ?? d.location === undefined);
       }
@@ -201,6 +204,8 @@ test('the glide vectors and the line directions are those of the operations', ()
   const half = new Rational(1, 2);
   const d = new SymOp([[0, 1, 0], [-1, 0, 0], [0, 0, -1]], [Rational.ZERO, Rational.ZERO, half]).describe();
   assert.equal(d.kind, 'Rotoinversion');
+  // An operation of space has no symbol yet.
+  throwsError(() => d.symbol(), RangeError, 'AffineOperationDescription.symbol: symcrys has this for operations of dimension 1 and 2 only, not of dimension 3');
   assert.deepEqual(d.inversionPoint.map(String), ['0', '0', '1/4']);
   assert.equal(String(d.location), '0,0,z');
   // A screw rotation 2₁ along c: its intrinsic translation (ITA 2016 § 1.2.2.4).

@@ -1,7 +1,7 @@
 //! The descriptions of the operations of the plane are as ITA prints them: every entry of the
 //! blocks "Symmetry operations" of the 17 plane groups (ITA 2016 Chapter 2.2, pp. 176–192; for a
-//! centred group both sets), with its symbol, its glide or translation vector and the location of
-//! its symmetry element; and the Seitz symbols of the linear parts with the orientation of their
+//! centred group both sets), with its symbol as text, its glide or translation vector and the
+//! location of its symmetry element; and the Seitz symbols of the linear parts with the orientation of their
 //! lines, Tables 1.4.2.4 and 1.4.2.5 (p. 53), for the plane point groups and for every operation of
 //! the plane groups.
 
@@ -115,6 +115,12 @@ fn entries(line: &str) -> Vec<Printed> {
     line.split("; ").map(printed).collect()
 }
 
+/// The symbols of a printed line, `1` and `2 0,0`, in their order.
+fn symbols(line: &str) -> impl Iterator<Item = String> {
+    line.split("; ")
+        .map(|entry| entry.split_once(") ").expect("(k) entry").1.to_string())
+}
+
 #[test]
 fn every_operation_of_a_plane_group_is_described_as_its_block_symmetry_operations_prints_it() {
     let text = common::read(PLANE_GROUPS);
@@ -125,16 +131,26 @@ fn every_operation_of_a_plane_group_is_described_as_its_block_symmetry_operation
         let (section, symbol) = (&page.section, page.symbol);
         let g = plane_group(symbol).unwrap_or_else(|| panic!("no plane group {symbol}"));
         let mut expected = Vec::new();
+        let mut printed_symbols = Vec::new();
         if let Some(line) = section.field("Symmetry operations") {
             expected.extend(entries(line));
+            printed_symbols.extend(symbols(line));
         } else {
             for set in ["(0,0)+", "(1/2,1/2)+"] {
                 let line = section
                     .field(&format!("Symmetry operations for {set} set"))
                     .unwrap_or_else(|| panic!("{symbol}: the {set} set"));
                 expected.extend(entries(line));
+                printed_symbols.extend(symbols(line));
             }
         }
+        let written: Vec<String> = g
+            .standard_setting()
+            .describe_operations()
+            .iter()
+            .map(AffineOperationDescription::<2>::symbol)
+            .collect();
+        assert_eq!(written, printed_symbols, "{symbol}");
         let got: Vec<Printed> = g
             .standard_setting()
             .describe_operations()

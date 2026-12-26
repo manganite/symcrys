@@ -2,7 +2,7 @@
 //! layer in TypeScript (`crates/MAPPING.md`, "Descriptions of operations"): the description of an
 //! affine operation (`SymOp::describe`) and of the operations of a setting of a group with
 //! translations, as flat data (`crate::flat`). A description that an instance passes back
-//! (`lineDirection()`) is read as the crate's struct again; every answer is the crate's.
+//! (`lineDirection()`, `symbol()`) is read as the crate's struct again; every answer is the crate's.
 
 use symcrys::{
     AffineOperationDescription, AffineOperationKind, Coordinates, NonMagnetic, Rational, Vector,
@@ -11,8 +11,9 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::analyses::{DescriptionParts, GivenDescription};
-use crate::arrays::dimension_given;
-use crate::arrays::{by_dimension, integers_result, rationals_result, vector};
+use crate::arrays::{
+    by_dimension, dimension_given, integers_result, only_of, rationals_result, vector,
+};
 use crate::boundary::Refusal;
 use crate::conversion::Parts;
 use crate::flat::{Flat, Input, encode_fields};
@@ -162,7 +163,7 @@ pub fn sym_op_describe(
 }
 
 /// A description of an affine operation that an instance passes, as the layer wrote it
-/// (`lineDirection` of `ts/descriptions.ts`): its kind as the name of its member, the
+/// (`fieldsInput` of `ts/descriptions.ts`): its kind as the name of its member, the
 /// description of its linear part, its translation part, the location of its element, its
 /// intrinsic translation and its inversion point, each but the kind and the linear part an option.
 struct Fields {
@@ -199,27 +200,37 @@ fn present<const N: usize>(
     given.map(|v| vector(v, name, operation)).transpose()
 }
 
-/// `lineDirection()`: the description of the crate of the fields, in the dimension `N`.
+impl Fields {
+    /// The description of the crate of the fields, in the dimension `N`.
+    fn description<const N: usize>(
+        self,
+        operation: &'static str,
+    ) -> Result<AffineOperationDescription<N>, Refusal> {
+        Ok(AffineOperationDescription {
+            kind: self.kind,
+            linear: self.linear.typed::<N>(operation)?,
+            translation: present(self.translation, "the translation", operation)?,
+            location: self
+                .location
+                .map(|l| l.coordinates::<N>(operation))
+                .transpose()?,
+            intrinsic_translation: present(
+                self.intrinsic_translation,
+                "the intrinsic translation",
+                operation,
+            )?,
+            inversion_point: present(self.inversion_point, "the inversion point", operation)?,
+        })
+    }
+}
+
+/// `lineDirection()` in the dimension `N`.
 fn line_direction<const N: usize>(
     fields: Fields,
     operation: &'static str,
 ) -> Result<Vec<f64>, Refusal> {
-    let d = AffineOperationDescription {
-        kind: fields.kind,
-        linear: fields.linear.typed::<N>(operation)?,
-        translation: present(fields.translation, "the translation", operation)?,
-        location: fields
-            .location
-            .map(|l| l.coordinates::<N>(operation))
-            .transpose()?,
-        intrinsic_translation: present(
-            fields.intrinsic_translation,
-            "the intrinsic translation",
-            operation,
-        )?,
-        inversion_point: present(fields.inversion_point, "the inversion point", operation)?,
-    };
-    let direction = d
+    let direction = fields
+        .description::<N>(operation)?
         .line_direction()
         .map(|u| integers_result(u.0, operation))
         .transpose()?;
@@ -246,4 +257,25 @@ pub fn affine_operation_description_line_direction(
         OPERATION,
         line_direction(fields, OPERATION)
     )?)
+}
+
+/// `symbol()` of `AffineOperationDescription`: the crate's symbol of an operation of the plane or
+/// the line.
+///
+/// # Errors
+///
+/// A `RangeError` for an operation of space (decision 17); the refusals of the boundary for the
+/// fields of an instance that is none.
+#[wasm_bindgen]
+pub fn affine_operation_description_symbol(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] description: &[f64],
+    #[wasm_bindgen(unchecked_param_type = "number")] n: &JsValue,
+) -> Result<String, JsValue> {
+    const OPERATION: &str = "AffineOperationDescription.symbol";
+    let fields = Fields::read(description, OPERATION)?;
+    Ok(match dimension_given(n, OPERATION)? {
+        1 => fields.description::<1>(OPERATION)?.symbol(),
+        2 => fields.description::<2>(OPERATION)?.symbol(),
+        n => return Err(only_of("operations of dimension 1 and 2", n, OPERATION).into()),
+    })
 }

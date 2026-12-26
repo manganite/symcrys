@@ -1192,7 +1192,44 @@ export class AffineOperationDescription {
    * ```
    */
   lineDirection(): Uvw | undefined {
-    const description = Input.of('AffineOperationDescription.lineDirection', (w) => {
+    const data = call(() =>
+      native.affine_operation_description_line_direction(
+        this.#fieldsInput('AffineOperationDescription.lineDirection'),
+        this.linear.toJSON().dimension,
+      ),
+    );
+    const indices = Flat.read(data, (r) => r.option((t) => t.numbers()));
+    return indices === undefined ? undefined : given(Uvw, indices);
+  }
+
+  /**
+   * The symbol of the operation of the plane or the line, as the International Tables write it for
+   * a plane group: the kind with the glide or translation vector, then the location of the element,
+   * such as `4+ 0,0`, `m 1/4,y`, `a x,1/4`, `g(1/2,1/2) x,x`, `t(1/2,1/2)` or `1`; on a line `m 0`.
+   *
+   * The letters `a` and `b` stand for the glides by exactly half of that basis vector; every other
+   * glide is `g` with its vector, `g(3/2,0) x,0`, so that no two operations of a group have the same
+   * symbol. An operation of a frieze group is written alike, `a x,0`, where the tables of these
+   * groups print `g x,0`.
+   *
+   * @throws RangeError for an operation of space.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p4gm').standardSetting().describeOperations().map((d) => d.symbol()); // => ['1', '2 0,0', '4+ 0,0', '4- 0,0', 'b 1/4,y', 'a x,1/4', 'g(1/2,1/2) x,x', 'm x+1/2,-x']
+   * ```
+   */
+  symbol(): string {
+    const operation = 'AffineOperationDescription.symbol';
+    return call(() =>
+      native.affine_operation_description_symbol(this.#fieldsInput(operation), this.linear.toJSON().dimension),
+    );
+  }
+
+  /** The fields as the native module reads them (`Fields` of `src/affine.rs`), for `operation`. */
+  #fieldsInput(operation: string): Float64Array {
+    return Input.of(operation, (w) => {
       w.text(this.kind, 'kind');
       writeDescription(w, fieldsOf(this.linear));
       w.option(this.translation, (w, t) => w.rationals(t, 'the translation'));
@@ -1200,11 +1237,6 @@ export class AffineOperationDescription {
       w.option(this.intrinsicTranslation, (w, t) => w.rationals(t, 'the intrinsic translation'));
       w.option(this.inversionPoint, (w, t) => w.rationals(t, 'the inversion point'));
     });
-    const data = call(() =>
-      native.affine_operation_description_line_direction(description, this.linear.toJSON().dimension),
-    );
-    const indices = Flat.read(data, (r) => r.option((t) => t.numbers()));
-    return indices === undefined ? undefined : given(Uvw, indices);
   }
 
   /**

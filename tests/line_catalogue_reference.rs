@@ -259,6 +259,13 @@ fn every_operation_of_a_line_group_is_described_as_its_symbol_prints_it() {
             .into_iter()
             .map(printed_description)
             .collect();
+        let symbols: Vec<String> = group
+            .standard_setting()
+            .describe_operations()
+            .iter()
+            .map(symcrys::AffineOperationDescription::<1>::symbol)
+            .collect();
+        assert_eq!(symbols, table.column_cells("Symbol").unwrap(), "{group}");
         let described: Vec<(AffineOperationKind, Option<String>)> = group
             .standard_setting()
             .describe_operations()

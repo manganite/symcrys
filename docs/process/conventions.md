@@ -595,6 +595,18 @@ have none.
   ITA prints `2(1/2,1/2,0) x,x-1/4,1/8` (ITA 2006 p. 715), the crate writes `x+1/4,x,1/8`, the
   same line. The rule of writing is the crate's.
 
+- **Symbols of operations with translations.** An operation of the plane or the line is written as
+  the blocks "Symmetry operations" of the plane groups print it (ITA 2016 Chapter 2.2, pp. 176–192)
+  and Litvin that of a line group: the symbol of its kind, then the location of its element. The
+  vector stands in parentheses for a translation (`t(1/2,1/2)`) and a glide (`g(1/2,1/2) x,x`); a
+  glide by exactly half a basis vector has its letter, `a x,0`, `b 1/4,y`. Another member of the
+  coset, whose glide vector differs by a lattice vector, keeps its vector (`g(3/2,0) x,0`), so that
+  no two operations of a group share a symbol; print shows none of these. ITC Vol. E writes the glide
+  by a/2 of a frieze group `g x,0` (pp. 36, 38); the crate writes `a x,0` there too, as the
+  description of an operation does not know its group. The symbols of space, whose glides have the
+  letters n, d and e as well, come with the space groups; until then an operation of space has no
+  symbol.
+
 ## Symmetry elements
 
 ITA 2016 § 1.2.3, Table 1.2.3.1, pp. 20–21; as ITA draws them for the plane groups (Chapter 2.2,

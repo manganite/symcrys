@@ -318,6 +318,11 @@ def test_the_descriptions_are_the_printed_symmetry_operations() -> None:
                     assert f"t({','.join(str(c) for c in d.translation)})" == symbol
                 # Each operation described alone has the location of print.
                 assert op.describe().location == d.location
+                # The symbol is the printed one, but for the glide by a/2 of a frieze group, `g` in
+                # print.
+                written = "a" if symbol == "g" else symbol
+                expected = written if location is None else f"{written} {location}"
+                assert d.symbol() == op.describe().symbol() == expected, (g.symbol, symbol)
                 assert d.inversion_point is None
     # The lines of the reflections and glide reflections.
     [_, _, mirror, glide_reflection] = FriezeGroup.P2mg.standard_setting().describe_operations()
@@ -325,6 +330,14 @@ def test_the_descriptions_are_the_printed_symmetry_operations() -> None:
     assert glide_reflection.line_direction() == Uvw(1, 0)
     assert mirror.intrinsic_translation is None
     assert PlaneGroup.P2.standard_setting().describe_operations()[1].line_direction() is None
+
+
+def test_an_operation_of_space_has_no_symbol() -> None:
+    d = SymOp.parse("-x,-y,z+1/2", affine=True).describe()
+    with pytest.raises(ValueError, match=r"^AffineOperationDescription\.symbol: a question of the "
+                                         "operations of the line and of the plane, of dimension 1 "
+                                         "and 2, where this one is of dimension 3$"):
+        d.symbol()
 
 
 def test_describe_is_asked_of_an_affine_operation_without_time_reversal() -> None:

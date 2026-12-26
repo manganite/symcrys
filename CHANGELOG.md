@@ -17,6 +17,9 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 - `AsymmetricUnit::conditions` with the type `AsymmetricUnitCondition`: the conditions of a unit as
   print joins its inequalities, `0 ≤ x ≤ 1/2` or `y ≤ min(1 - x, 2x)`, each with its text and its
   inequalities.
+- `AffineOperationDescription::symbol`: the symbol of an operation of the plane or the line, as the
+  International Tables write it in the blocks "Symmetry operations": `4+ 0,0`, `m 1/4,y`, `a x,1/4`,
+  `g(1/2,1/2) x,x`, `t(1/2,1/2)`. An operation of space has none yet.
 - `Inequality` is written, `x ≤ 1/2`, and read back, with `<=` as well (`Inequality.parse` in Python
   and npm, with the dimension); in Python and npm it can be made of its coefficients and its bound.
 
