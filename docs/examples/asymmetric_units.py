@@ -1,5 +1,5 @@
-"""The asymmetric units of two plane groups and of a frieze group: the inequalities
-(m,n)·(x,y) ≤ c that bound each, and the vertices and unbounded directions of the region."""
+"""The asymmetric units of two plane groups and of a frieze group: the conditions of each with
+their inequalities (m,n)·(x,y) ≤ c, and the vertices and unbounded directions of the region."""
 
 from symcrys import AsymmetricUnit
 from symcrys.frieze_groups import FriezeGroup
@@ -7,10 +7,13 @@ from symcrys.plane_groups import PlaneGroup
 
 
 def show(unit: AsymmetricUnit) -> None:
-    """The inequalities, the vertices and, for an unbounded unit, the directions."""
-    for inequality in unit.inequalities():
-        a, b = inequality.coefficients
-        print(f"  ({a},{b})·(x,y) <= {inequality.bound}")
+    """The conditions with their inequalities, the vertices and, for an unbounded unit, the directions."""
+    for condition in unit.conditions():
+        inequalities = []
+        for inequality in condition.inequalities():
+            a, b = inequality.coefficients
+            inequalities.append(f"({a},{b})·(x,y) ≤ {inequality.bound}")
+        print(f"  {condition}: {', '.join(inequalities)}")
     vertices = [",".join(str(c) for c in v) for v in unit.vertices()]
     print(f"  vertices {'; '.join(vertices)}")
     if unit.directions():

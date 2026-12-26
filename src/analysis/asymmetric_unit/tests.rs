@@ -578,6 +578,11 @@ fn the_asymmetric_units_of_four_space_groups_have_the_vertices_and_facets_of_pri
         };
         let inequalities = printed::<3>(field("Asymmetric unit (p. ").unwrap(), &xyz);
         let unit = AsymmetricUnit::new(inequalities);
+        // The text is the printed one as well, but for the `max` of Ia-3d, a lower bound by the
+        // greatest of several values, which no unit of the catalogue has.
+        let text = unit.to_string().replace('≤', "<=");
+        let line = field("Asymmetric unit (p. ").unwrap();
+        assert_eq!(text == line, !line.contains("max("), "{heading}: {text}");
         let vertices = field("Vertices (p. ").unwrap_or_else(|| by_hand[k]);
         let mut expected: Vec<Vector<Rational, 3>> = vertices.split("; ").map(triplet).collect();
         expected.sort_by(|p, q| p.components().iter().rev().cmp(q.components().iter().rev()));

@@ -1166,6 +1166,18 @@ The asymmetric unit of a group with translations is the one its family prints: t
 per bound, the lower first, a `min` or `max` one per argument. The region they bound is computed
 from them in every dimension.
 
+- **The text** of a unit is the printed one, its conditions separated by semicolons, `≤` written as
+  print does and read as `<=` as well: `0 ≤ x ≤ 2/3; 0 ≤ y ≤ 2/3; x ≤ 2y; y ≤ min(1 - x, 2x)` (p3m1).
+  One rule gives it from the inequalities, for every plane group and frieze group that of print. An
+  inequality is solved for the last coordinate with a positive coefficient, which it bounds from
+  above (`x ≤ 2y`, `y ≤ 1/2 - x`), otherwise for the last coordinate it holds, bounded from below
+  (`0 ≤ y`). A bound is written with the constant first and the positive terms before the negative
+  ones, over one denominator where a coefficient is a fraction (`(1 + x)/2`, `x/2`). An upper bound
+  joins the inequality before it where that one bounds the same coordinate, a lower bound to a
+  double inequality, an upper one that closes none to a `min`. A direction without a bound is not
+  mentioned, as in print (`0 ≤ x ≤ 1`, a strip). The unit `0 ≤ z ≤ 1` that Litvin prints for the
+  line group `p1` is written in x, the coordinate of the line. A `max`, which only units of space
+  groups have, is decided with a family of three dimensions.
 - **Vertices and directions.** The region is the convex hull of its vertices plus the cone of its
   directions (Minkowski and Weyl). A region that holds whole lines (the strip 0 ≤ x ≤ 1 of a
   frieze group) has as vertices those of its section with the coordinate subspace through the

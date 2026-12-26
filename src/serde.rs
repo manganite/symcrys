@@ -36,8 +36,8 @@ use crate::tensor::{
     TensorProperty, TensorRank, TensorSpec, TimeParity,
 };
 use crate::{
-    AffineOperationKind, Hkil, OperationDescription, OperationKind, Sense, SymbolicDirection,
-    SymbolicIndex, SymbolicIndices, SymmetryElementKind, Uvtw,
+    AffineOperationKind, Hkil, Inequality, OperationDescription, OperationKind, Sense,
+    SymbolicDirection, SymbolicIndex, SymbolicIndices, SymmetryElementKind, Uvtw,
 };
 use crate::{Operations, Tolerance, ToleranceKind};
 
@@ -166,7 +166,8 @@ text_n!(
     SymbolicIndex,
     SymbolicIndices,
     SymbolicDirection,
-    OperationDescription
+    OperationDescription,
+    Inequality
 );
 
 // --- matrices and vectors ------------------------------------------------------------------------
@@ -212,25 +213,6 @@ impl<'de, T: Deserialize<'de>, const N: usize> Visitor<'de> for Exactly<T, N> {
         items
             .try_into()
             .map_err(|v: Vec<T>| de::Error::invalid_length(v.len(), &self))
-    }
-}
-
-/// An array of any length `N`, as a list of exactly `N` elements: for a field
-/// `#[serde(with = "crate::serde::array")]`.
-pub(crate) mod array {
-    use super::{Deserialize, Deserializer, Serialize, Serializer, exactly};
-
-    pub(crate) fn serialize<S: Serializer, T: Serialize, const N: usize>(
-        array: &[T; N],
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        array[..].serialize(serializer)
-    }
-
-    pub(crate) fn deserialize<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
-        deserializer: D,
-    ) -> Result<[T; N], D::Error> {
-        exactly(deserializer)
     }
 }
 

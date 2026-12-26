@@ -12,6 +12,23 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
   form that a given face makes, one of those of `crystal_forms`, in the plane that of an edge. It is
   the form of the very indices, a limiting form where the face makes one: under `4mm` the
   ditetragonal pyramid for (321), the ditetragonal prism for (210).
+- The text of an asymmetric unit, as print writes it: `AsymmetricUnit` implements `Display` (`str()`
+  in Python, `toString()` in npm), `0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y` for `p4mm`.
+- `AsymmetricUnit::conditions` with the type `AsymmetricUnitCondition`: the conditions of a unit as
+  print joins its inequalities, `0 ≤ x ≤ 1/2` or `y ≤ min(1 - x, 2x)`, each with its text and its
+  inequalities.
+- `Inequality` is written, `x ≤ 1/2`, and read back, with `<=` as well (`Inequality.parse` in Python
+  and npm, with the dimension); in Python and npm it can be made of its coefficients and its bound.
+
+### Changed
+
+- With `serde` an `Inequality` is written in its text form, `"x ≤ 1/2"`, as the other values with a
+  text form are, no longer as `{"coefficients": [2, 0], "bound": 1}`; an asymmetric unit writes its
+  inequalities so as well.
+- npm: `Inequality` is a class, no longer an interface: its fields are as before, and a plain object
+  of them is made one by `new Inequality(…)`. The JSON form of an `AsymmetricUnit` has the fields
+  `text` and `conditions`; one written by an earlier version is not read.
+- Python: `repr()` of an `Inequality` is the call that makes it, `Inequality([2, 0], 1)`.
 
 ## [0.19.0] - 2026-12-25
 

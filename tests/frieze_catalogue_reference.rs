@@ -259,6 +259,14 @@ fn every_frieze_group_is_as_its_page_of_part_2_prints_it() {
             .map(|q: &Inequality<2>| (q.coefficients, q.bound))
             .collect();
         assert_eq!(unit, inequalities(field("Asymmetric unit")), "{}", p.symbol);
+        // Its text is the printed one, a coordinate that print does not bound left out.
+        let text = setting.asymmetric_unit().to_string();
+        assert_eq!(
+            text.replace('≤', "<="),
+            field("Asymmetric unit"),
+            "{}",
+            p.symbol
+        );
     }
     assert_eq!(operations_compared, 1 + 2 + 2 + 2 + 2 + 4 + 4);
 }

@@ -1,6 +1,6 @@
 //! Linear forms in letters, as ITA writes coordinates (`-x+y+1/2`), the images of a magnetic moment
-//! (`u-v`), directions in letters (`[u,2u,w]`), symbolic Miller indices (`2k-h`) and the basis
-//! vectors of a change of coordinates (`a-b`, `1/3(2a+b+c)`): one writer and one reader for all of
+//! (`u-v`), directions in letters (`[u,2u,w]`), symbolic Miller indices (`2k-h`), the bounds of an
+//! asymmetric unit (`(1 + x)/2`) and the basis vectors of a change of coordinates (`a-b`, `1/3(2a+b+c)`): one writer and one reader for all of
 //! them, whose parameters are the letters, the kind of the coefficients (integers or fractions),
 //! the kind of the constant (an integer, a fraction or none) and, for the writer, the order of the
 //! terms, as print writes each.
@@ -28,6 +28,11 @@
 //! the vector, before the form of integers it multiplies (`1/3(-a-2b+c)`, `2/3a`); and read in
 //! that form, with a sign or nothing before the parentheses, a divisor after them (`(b+c)/2`) or a
 //! fraction on each term (`1/2a+b`).
+//!
+//! A bound of an asymmetric unit is written as ITA 2016 Chapter 2.2 writes it, with spaces about its
+//! signs, the constant first and the positive terms before the negative ones: with integer
+//! coefficients as it is (`1/2 - x`, `2y`), else over one denominator (`(1 + x)/2`, `x/2`). It is
+//! read in the forms of a vector, with a constant.
 
 use std::fmt;
 
@@ -36,6 +41,7 @@ use crate::error::{
 };
 use crate::math::exact::BigFraction;
 use crate::math::fraction::{Decimal, WrittenFraction, written_decimal, written_translation};
+use crate::math::integer::gcd_u128;
 use crate::math::matrix::assert_small;
 use crate::math::wide::{BigInt, Wide256};
 use crate::math::{Matrix, Rational, Vector};
@@ -594,6 +600,10 @@ pub(crate) enum TermOrder {
     /// the order of the letters with the constant last, as ITA writes symbolic Miller indices
     /// (`2k-h`, `1-2h`).
     PositiveFirst,
+    /// The terms with a positive coefficient first, then those with a negative one, each part with
+    /// the constant first and then in the order of the letters, with spaces about the signs between
+    /// them, as ITA writes the bounds of an asymmetric unit (`1/2 - x`, `1 + x`).
+    Spaced,
 }
 
 /// A term of a form being written: the coefficient of a letter, or the constant.
@@ -615,33 +625,40 @@ impl<K: Written, C: Written> Term<K, C> {
 /// Writes the form with the `coefficients` of `letters` and the `constant` in the order `order`: a
 /// coefficient other than ±1 before its letter, a term after the first with its sign, `0` for a
 /// form without terms.
-pub(crate) fn write_form<K: Written, C: Constant>(
+pub(crate) fn write_form<K: Written, C: Written>(
     f: &mut fmt::Formatter<'_>,
     coefficients: &[K],
     constant: C,
     letters: &str,
     order: TermOrder,
 ) -> fmt::Result {
+    let spaced = order == TermOrder::Spaced;
+    let constant_at = |first: bool| (spaced == first).then_some(Term::Constant(constant));
     let terms = || {
-        coefficients
+        let letters = coefficients
             .iter()
             .zip(letters.chars())
-            .map(|(&c, letter)| Term::Letter(c, letter))
-            .chain([Term::Constant(constant)])
+            .map(|(&c, letter)| Term::Letter(c, letter));
+        constant_at(true)
+            .into_iter()
+            .chain(letters)
+            .chain(constant_at(false))
             .filter(|t| t.signum() != 0)
     };
     // In the order of the letters all terms at once; positive first the positive ones, then the
     // negative ones.
-    let positive_first = order == TermOrder::PositiveFirst;
+    let positive_first = order != TermOrder::Letters;
     let first = terms().filter(|t| !positive_first || t.signum() > 0);
     let second = terms().filter(|t| positive_first && t.signum() < 0);
     let mut empty = true;
     for term in first.chain(second) {
-        if term.signum() < 0 {
-            f.write_str("-")?;
-        } else if !empty {
-            f.write_str("+")?;
-        }
+        f.write_str(match (term.signum() < 0, empty, spaced) {
+            (true, false, true) => " - ",
+            (true, _, _) => "-",
+            (false, true, _) => "",
+            (false, false, true) => " + ",
+            (false, false, false) => "+",
+        })?;
         match term {
             Term::Letter(c, letter) if c.is_unit() => write!(f, "{letter}")?,
             Term::Letter(c, letter) => {
@@ -714,6 +731,99 @@ pub(crate) fn write_vector<const N: usize>(
         TermOrder::Letters,
     )?;
     f.write_str(")")
+}
+
+/// A bound of a coordinate of an asymmetric unit, a linear form in the other coordinates and a
+/// constant over one denominator, all in lowest terms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LinearBound<const N: usize> {
+    coefficients: [i128; N],
+    constant: i128,
+    denominator: i128,
+}
+
+impl<const N: usize> LinearBound<N> {
+    /// The bound (`coefficients`·x + `constant`)/`denominator`, for numbers of the size of an `i64`
+    /// and a positive denominator.
+    pub(crate) fn new(coefficients: [i128; N], constant: i128, denominator: i128) -> Self {
+        let g = coefficients
+            .iter()
+            .chain([&constant])
+            .fold(denominator.unsigned_abs(), |g, c| {
+                gcd_u128(g, c.unsigned_abs())
+            });
+        let g = i128::try_from(g).expect("a divisor of a number of the size of an i64");
+        Self {
+            coefficients: coefficients.map(|c| c / g),
+            constant: constant / g,
+            denominator: denominator / g,
+        }
+    }
+}
+
+/// The quotient n/d of integers in lowest terms, d positive, as the constant of a [`LinearBound`].
+#[derive(Clone, Copy)]
+struct Quotient(i128, i128);
+
+impl Written for i128 {
+    fn signum(self) -> i64 {
+        i64::from(self > 0) - i64::from(self < 0)
+    }
+
+    fn is_unit(self) -> bool {
+        self.unsigned_abs() == 1
+    }
+
+    fn write_magnitude(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.unsigned_abs())
+    }
+}
+
+impl Written for Quotient {
+    fn signum(self) -> i64 {
+        Written::signum(self.0)
+    }
+
+    fn is_unit(self) -> bool {
+        self.1 == 1 && self.0.is_unit()
+    }
+
+    fn write_magnitude(self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.write_magnitude(f)?;
+        if self.1 == 1 {
+            Ok(())
+        } else {
+            write!(f, "/{}", self.1)
+        }
+    }
+}
+
+/// Writes the bound with the first N of `letters` as ITA 2016 Chapter 2.2 writes those of an
+/// asymmetric unit: where every coefficient is an integer, as it is, with a fraction as constant
+/// (`2/3`, `1/2 - x`, `2y`); otherwise the integers over the denominator, in parentheses where they
+/// have more than one term (`(1 + x)/2`, `x/2`).
+pub(crate) fn write_bound<const N: usize>(
+    f: &mut fmt::Formatter<'_>,
+    bound: &LinearBound<N>,
+    letters: &str,
+) -> fmt::Result {
+    let LinearBound {
+        coefficients,
+        constant,
+        denominator,
+    } = *bound;
+    if coefficients.iter().all(|c| c % denominator == 0) {
+        // The bound is in lowest terms, so that the constant over the denominator is as well.
+        let constant = Quotient(constant, denominator);
+        let coefficients = coefficients.map(|c| c / denominator);
+        return write_form(f, &coefficients, constant, letters, TermOrder::Spaced);
+    }
+    let terms = coefficients.iter().chain([&constant]);
+    let several = terms.filter(|&&c| c != 0).count() > 1;
+    f.write_str(if several { "(" } else { "" })?;
+    write_form(f, &coefficients, constant, letters, TermOrder::Spaced)?;
+    f.write_str(if several { ")" } else { "" })?;
+    write!(f, "/{denominator}")
 }
 
 /// The end of the number that starts at `start`: its decimal digits and, where a bar follows
@@ -893,21 +1003,18 @@ fn rational(x: &BigFraction) -> Result<Rational, FormRefusal> {
     x.to_rational(OVERFLOW).map_err(|_| FormRefusal::Overflow)
 }
 
-/// The vector written `text` in `letters` with fractions as coefficients and without a constant,
-/// as [`write_vector`] writes it and in the other spellings of print: a form whose coefficients
-/// are integers or fractions (`a-b`, `1/2a+b`), or a form in parentheses with a factor, one
-/// scheme: before the parentheses a number with its sign or without, a sign alone or nothing
-/// (`1/3(2a+b+c)`, Vol. A1 (2006) p. 283; `-(a+b)`, the factor −1; `(a+b)`, the factor 1), and after
-/// them a divisor `/d` or nothing (`(b+c)/2`); the form inside has integers or fractions as
-/// coefficients. Each written integer is read as the value it denotes below
-/// 2^[`BASIS_VECTOR_NUMBER_BITS`], which every number [`write_vector`] writes is (an overflow
-/// beyond), and each coefficient is computed exactly, the product of the factor and the sum of
-/// the coefficients of its letter, an overflow where it is no [`Rational`]: the content that
-/// [`write_vector`] writes, whose denominator may exceed 2⁶³, is read back.
-pub(crate) fn read_vector<const N: usize>(
+/// A form with fractions as coefficients that a number multiplies, as [`read_multiple`] reads it:
+/// the factor, not zero, the coefficients and the constant of the form.
+type Multiple<const N: usize, C> = (BigFraction, [BigFraction; N], C);
+
+/// The form written `text` in `letters` with integers or fractions as coefficients and a constant of
+/// the kind `C`, alone or in parentheses with a factor, one scheme: before the parentheses a number
+/// with its sign or without, a sign alone or nothing (`1/3(2a+b+c)`, `-(a+b)`, the factor −1;
+/// `(a+b)`, the factor 1), and after them a divisor `/d` or nothing (`(b+c)/2`).
+fn read_multiple<const N: usize, C: Constant>(
     text: &str,
     letters: &FormLetters<N>,
-) -> Result<Vector<Rational, N>, FormRefusal> {
+) -> Result<Multiple<N, C>, FormRefusal> {
     let one = BigFraction::of(Rational::ONE);
     let (factor, inner) = match text.split_once('(') {
         None => (one, text),
@@ -925,15 +1032,8 @@ pub(crate) fn read_vector<const N: usize>(
                 one
             } else {
                 let divisor = after.strip_prefix('/').ok_or(FormRefusal::Malformed)?;
-                // An integer, or a decimal, which the reading of a fraction refuses as one.
-                if number_end(divisor.as_bytes(), 0)? != divisor.len()
-                    || divisor.is_empty()
-                    || divisor.contains('/')
-                {
-                    return Err(FormRefusal::Malformed);
-                }
-                let divisor = BigFraction::read(divisor, false, i64::MIN)?;
-                one.div(&divisor).ok_or(FormRefusal::DivisionByZero)?
+                one.div(&read_divisor(divisor)?)
+                    .ok_or(FormRefusal::DivisionByZero)?
             };
             (before.mul(&after), inner)
         }
@@ -943,13 +1043,89 @@ pub(crate) fn read_vector<const N: usize>(
             form: text.to_string(),
         });
     }
-    let (coefficients, NoConstant) =
-        read_form::<N, BigFraction, NoConstant>(inner, letters, i64::MIN)?;
+    let (coefficients, constant) = read_form::<N, BigFraction, C>(inner, letters, i64::MIN)?;
+    Ok((factor, coefficients, constant))
+}
+
+/// The divisor written `text` after a bar: an integer, or a decimal, which the reading of a fraction
+/// refuses as one.
+fn read_divisor(text: &str) -> Result<BigFraction, FormRefusal> {
+    if text.is_empty() || text.contains('/') || number_end(text.as_bytes(), 0)? != text.len() {
+        return Err(FormRefusal::Malformed);
+    }
+    BigFraction::read(text, false, i64::MIN)
+}
+
+/// The vector written `text` in `letters` with fractions as coefficients and without a constant,
+/// as [`write_vector`] writes it and in the other spellings of print: a form whose coefficients
+/// are integers or fractions (`a-b`, `1/2a+b`), or a form in parentheses with a factor
+/// ([`read_multiple`]; `1/3(2a+b+c)`, Vol. A1 (2006) p. 283). Each written integer is read as the
+/// value it denotes below 2^[`BASIS_VECTOR_NUMBER_BITS`], which every number [`write_vector`]
+/// writes is (an overflow beyond), and each coefficient is computed exactly, the product of the
+/// factor and the sum of the coefficients of its letter, an overflow where it is no [`Rational`]:
+/// the content that [`write_vector`] writes, whose denominator may exceed 2⁶³, is read back.
+pub(crate) fn read_vector<const N: usize>(
+    text: &str,
+    letters: &FormLetters<N>,
+) -> Result<Vector<Rational, N>, FormRefusal> {
+    let (factor, coefficients, NoConstant) = read_multiple(text, letters)?;
     let mut product = [Rational::ZERO; N];
     for (p, c) in product.iter_mut().zip(&coefficients) {
         *p = rational(&factor.mul(c))?;
     }
     Ok(Vector::new(product))
+}
+
+/// The text with each divisor after a letter moved into the coefficient before it, as the reader of
+/// a form has it: `x/2` as `1/2x`, `2x/3` as `2/3x`. A term whose coefficient is a fraction already
+/// (`1/2x/3`) stays as it is, which no form is.
+fn divisors_before_letters(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(|c: char| c.is_ascii_alphabetic()) {
+        let (before, from_letter) = rest.split_at(at);
+        out.push_str(before);
+        let (letter, after) = from_letter.split_at(1);
+        rest = after;
+        let digits = after.strip_prefix('/').map_or(0, |divisor| {
+            divisor.bytes().take_while(u8::is_ascii_digit).count()
+        });
+        let number = out.len() - out.bytes().rev().take_while(u8::is_ascii_digit).count();
+        if digits > 0 && !out[..number].ends_with('/') {
+            if number == out.len() {
+                out.push('1');
+            }
+            out.push_str(&after[..=digits]);
+            rest = &after[digits + 1..];
+        }
+        out.push_str(letter);
+    }
+    out + rest
+}
+
+/// A side of an inequality written `text` in `letters`, its coefficients and its constant exact: a
+/// form as [`write_bound`] writes it, with integers or fractions as coefficients and a fraction as
+/// constant, alone or in parentheses with a factor or a divisor ([`read_multiple`]). A term may have
+/// its divisor after the letter (`x/2`). White space may stand anywhere but within a number or
+/// between a number and its letter.
+pub(crate) fn read_bound<const N: usize>(
+    text: &str,
+    letters: &FormLetters<N>,
+) -> Result<([BigFraction; N], BigFraction), FormRefusal> {
+    let mut joined = String::with_capacity(text.len());
+    for word in text.split_whitespace() {
+        let apart = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+        if !apart(joined.chars().next_back()) && !apart(word.chars().next()) {
+            return Err(FormRefusal::Malformed);
+        }
+        joined.push_str(word);
+    }
+    let form = divisors_before_letters(&joined);
+    let (factor, coefficients, constant) = read_multiple::<N, Rational>(&form, letters)?;
+    Ok((
+        coefficients.map(|c| factor.mul(&c)),
+        factor.mul(&BigFraction::of(constant)),
+    ))
 }
 
 /// The fraction that the decimal `number` of an origin shift is written to rounding, negated where

@@ -10,8 +10,10 @@ import { test } from 'node:test';
 import {
   AffineOperationKind,
   AsymmetricUnit,
+  AsymmetricUnitCondition,
   CrystalClass,
   FriezeGroup,
+  Inequality,
   LineGroup,
   LinePointGroup,
   OperationKind,
@@ -308,6 +310,53 @@ test('the asymmetric units are those printed', () => {
   assert.deepEqual(LineGroup.of('pm').standardSetting().asymmetricUnit().vertices().map((v) => v.map(String)), [['0'], ['1/2']]);
 });
 
+test('the text of a unit is the printed one, and so is that of each condition', () => {
+  for (const [type, printed] of FAMILIES) {
+    for (const g of printed) {
+      const unit = type.of(g.symbol).standardSetting().asymmetricUnit();
+      // Litvin prints the unit of p1 of the line in the coordinate z.
+      const text = type === LineGroup ? g.unit.replace(/ \(.*\)$/, '').replaceAll('z', 'x') : g.unit;
+      assert.equal(unit.toString().replaceAll('≤', '<='), text, g.symbol);
+      const conditions = unit.conditions();
+      assert.deepEqual(conditions.map((c) => String(c).replaceAll('≤', '<=')), text.split('; '), g.symbol);
+      assert.ok(conditions.every((c) => c instanceof AsymmetricUnitCondition && Object.isFrozen(c)));
+      const held = conditions.flatMap((c) => c.inequalities());
+      assert.ok(held.length === unit.inequalities().length && held.every((e, i) => e.equals(unit.inequalities()[i])), g.symbol);
+      for (const e of held) assert.ok(Inequality.parse(String(e), e.coefficients.length).equals(e), String(e));
+    }
+  }
+});
+
+test('an inequality is made, read, written and refused', () => {
+  const e = new Inequality({ coefficients: [2, -1], bound: 1 });
+  assert.ok(Object.isFrozen(e) && Object.isFrozen(e.coefficients));
+  assert.equal(String(e), 'x ≤ (1 + y)/2');
+  for (const text of ['x <= (1+y)/2', '2x - y ≤ 1', '4x ≤ 2 + 2y']) assert.ok(Inequality.parse(text, 2).equals(e), text);
+  assert.ok(Inequality.fromJSON(JSON.parse(JSON.stringify(e))).equals(e));
+  assert.equal(e.equals(new Inequality({ coefficients: [4, -2], bound: 2 })), false);
+  assert.equal(Inequality.parse('x ≤ 1', 1).equals(Inequality.parse('x ≤ 1', 2)), false);
+  const kinds = [
+    ['0 ≤ x ≤ 1/2', 'Parse'], ['y ≤ min(1 - x, x)', 'Parse'], ['x ≥ 0', 'Parse'], ['x ≤ x', 'InvalidInput'],
+    ['x ≤ 1/0', 'DivisionByZero'], ['x ≤ 9223372036854775808', 'Overflow'], ['x ≤ 9007199254740992', 'Overflow'],
+  ];
+  for (const [text, kind] of kinds) {
+    assert.throws(() => Inequality.parse(text, 2), (error) => {
+      assert.ok(error instanceof SymcrysError, String(error));
+      assert.equal(error.kind, kind, text);
+      assert.equal(error.data.operation, 'Inequality.parse');
+      return true;
+    });
+  }
+  // A text of another dimension is refused with the dimension in which it is read.
+  assert.throws(() => Inequality.parse('z ≤ 1', 2), /z is no letter of dimension 2.*3 as the dimension/);
+  throwsError(() => Inequality.parse('x ≤ 1', 4), RangeError);
+  throwsError(() => Inequality.parse('x ≤ 1'), TypeError);
+  throwsError(() => new Inequality({ coefficients: [], bound: 0 }), RangeError);
+  throwsError(() => new Inequality({ coefficients: [0.5], bound: 0 }), TypeError);
+  throwsError(() => new Inequality({ coefficients: [1] }), TypeError);
+  throwsError(() => new AsymmetricUnitCondition(), TypeError);
+});
+
 test('the edges are of the plane only', () => {
   throwsError(() => LineGroup.of('pm').standardSetting().asymmetricUnit().edges(), RangeError, 'AsymmetricUnit.edges: symcrys has this for units of dimension 2 only, not of dimension 1');
 });
@@ -322,8 +371,11 @@ test('an asymmetric unit reads back from its JSON form and compares field by fie
   const unit = PlaneGroup.of('p4mm').standardSetting().asymmetricUnit();
   const json = JSON.parse(JSON.stringify(unit));
   const r = (n, d = 1) => ({ numerator: n, denominator: d });
+  const other = [...json.inequalities.slice(0, 4), { coefficients: [-1, 1], bound: 0 }];
   const changes = [
-    { inequalities: [...json.inequalities.slice(0, 4), { coefficients: [-1, 1], bound: 0 }] },
+    { inequalities: other, conditions: [...json.conditions.slice(0, 2), { text: 'x ≤ y', inequalities: other.slice(4) }] },
+    { conditions: [...json.conditions.slice(0, 2), { ...json.conditions[2], text: 'y ≤ x' }] },
+    { text: 'x ≤ y' },
     { vertices: [[r(0), r(0)], [r(1, 2), r(1, 2)], [r(1, 2), r(0)]] },
     { facets: [...json.facets.slice(0, 2), { inequality: 4, vertices: [0, 2] }] },
     { edges: [4, 3, 1] },
@@ -347,6 +399,12 @@ test('a JSON form of an asymmetric unit that the crate never gives is refused', 
   throwsError(read({ ...json, edges: [5] }), RangeError);
   throwsError(read({ ...json, vertices: [[{ numerator: 0, denominator: 1 }]] }), RangeError);
   throwsError(read({ ...json, inequalities: [] }), RangeError);
+  // The conditions hold the inequalities of the unit, each once, in their order.
+  for (const conditions of [[], json.conditions.slice(1), [...json.conditions].reverse()]) {
+    throwsError(read({ ...json, conditions }), RangeError, 'AsymmetricUnit.fromJSON: conditions must hold the inequalities of the unit, each once, in their order');
+  }
+  throwsError(read({ ...json, conditions: [{ text: '', inequalities: [] }] }), RangeError);
+  throwsError(read({ ...json, text: undefined }), TypeError);
   throwsError(read({ ...json, inequalities: [{ coefficients: [1, 0], bound: 0.5 }] }), TypeError);
   throwsError(read({ ...json, directions: [[0.5, 1]] }), TypeError);
   assert.throws(read({ ...json, vertices: [[{ numerator: 1, denominator: 0 }, { numerator: 0, denominator: 1 }]] }), (e) => {

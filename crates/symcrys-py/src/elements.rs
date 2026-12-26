@@ -1,17 +1,21 @@
 //! The symmetry elements and the asymmetric units of a setting (`crates/MAPPING.md`, "Symmetry
-//! elements and asymmetric units"): `SymmetryElement`, `AsymmetricUnit`, `Inequality` and
-//! `Facet`, results that only the crate makes, each holding the crate's value of its dimension.
+//! elements and asymmetric units"): `SymmetryElement`, `AsymmetricUnit`,
+//! `AsymmetricUnitCondition` and `Facet`, results that only the crate makes, and `Inequality`, a
+//! value with a text form, each holding the crate's value of its dimension.
 
 use pyo3::prelude::{Bound, Py, PyAny, PyAnyMethods, PyResult, Python, pyclass, pymethods};
 use symcrys::{
-    AsymmetricUnit as Unit, Facet as CrateFacet, Inequality as CrateInequality,
-    SymmetryElement as Element, Vector,
+    AsymmetricUnit as Unit, AsymmetricUnitCondition as Condition, Facet as CrateFacet,
+    Inequality as CrateInequality, SymmetryElement as Element, Vector,
 };
 
-use crate::boundary::{Result, list, not_asked_of, vector_result};
+use crate::boundary::{
+    GivenAs, Place, Result, Takes, VectorInput, by_dimension, dimension, integer, list,
+    not_asked_of, object, reduced, text, vector_result,
+};
 use crate::descriptions::{optional_repr, optional_vector};
 use crate::dimensions::{dimensional, with_dimension};
-use crate::indices::Uvw;
+use crate::indices::{Uvw, dimension_of_text, parsed_in, read_dimensional};
 use crate::positions::Coordinates;
 use crate::vocabulary::Member;
 
@@ -330,11 +334,43 @@ dimensional!(
     AnyInequality(CrateInequality)
 );
 
+/// The inequality of the dimension `N` of the parts of a caller.
+fn inequality_made<const N: usize>(
+    coefficients: VectorInput<'_>,
+    bound: i64,
+) -> Result<AnyInequality>
+where
+    CrateInequality<N>: Into<AnyInequality>,
+{
+    let coefficients = *coefficients.vector::<i64, N>("coefficients")?.components();
+    Ok(CrateInequality {
+        coefficients,
+        bound,
+    }
+    .into())
+}
+
 /// An inequality a·x ≤ c that bounds an asymmetric unit, in the coordinates of the conventional
 /// cell: in the plane a₁x + a₂y ≤ c.
 ///
-/// Given by `AsymmetricUnit.inequalities`. The numbers are integers without a common factor, so
-/// that x ≤ 1/2 is 2x ≤ 1.
+/// Given by `AsymmetricUnit.inequalities`, where the numbers are integers without a common factor,
+/// so that x ≤ 1/2 is 2x ≤ 1; or made from a and c or from a text (`parse`).
+///
+/// Parameters
+/// ----------
+/// coefficients : array_like of int
+///     The factors a of the coordinates x, y, z, as many as the dimension, 1, 2 or 3.
+/// bound : int
+///     The bound c.
+///
+/// Raises
+/// ------
+/// OverflowError
+///     For an integer beyond the 64-bit integers.
+/// ValueError
+///     For another number of factors than 1, 2 or 3.
+/// TypeError
+///     For a factor or a bound that is no `int`.
 ///
 /// See Also
 /// --------
@@ -342,6 +378,9 @@ dimensional!(
 ///
 /// Notes
 /// -----
+/// ``str()`` writes the inequality solved for one coordinate, as the tables print it. Two values
+/// are equal where their numbers are: 2x ≤ 2 and x ≤ 1 bound the same region and are not equal.
+///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#asymmetric-units>.
 ///
@@ -355,6 +394,14 @@ dimensional!(
 /// ...     print(inequality.coefficients, inequality.bound)
 /// [-1] 0
 /// [2] 1
+///
+/// Their texts, and an inequality read from its text:
+///
+/// >>> [str(inequality) for inequality in unit.inequalities()]
+/// ['0 ≤ x', 'x ≤ 1/2']
+/// >>> from symcrys import Inequality
+/// >>> Inequality.parse("x <= 1/2", dimension=1) == Inequality([2], 1)
+/// True
 ///
 /// Whether a point of the plane lies in the unit of ``p4mm``, by its inequalities:
 ///
@@ -373,6 +420,70 @@ pub(crate) struct Inequality(AnyInequality);
 #[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
 #[pymethods]
 impl Inequality {
+    /// The constructor, which the docstring of the class describes: Python shows none of its own.
+    #[new]
+    fn new(coefficients: &Bound<'_, PyAny>, bound: &Bound<'_, PyAny>) -> Result<Self> {
+        const OPERATION: &str = "Inequality";
+        let place = Place::argument(OPERATION, "coefficients");
+        let coefficients = VectorInput::read(coefficients, place, Takes::Integer)?;
+        let n = dimension(coefficients.len(), place, GivenAs::Entries)?;
+        let bound = integer(bound, Place::argument(OPERATION, "bound"))?;
+        by_dimension!(n, inequality_made(coefficients, bound)).map(Self)
+    }
+
+    /// Reads one inequality as ``str()`` writes it, ``x ≤ 1/2``, with ``<=`` for ``≤`` as well and
+    /// solved for any coordinate or for none, ``x - y <= 0``.
+    ///
+    /// Parameters
+    /// ----------
+    /// text : str
+    ///     The text: on each side a sum of terms in the coordinates and a constant, with integers or
+    ///     fractions (``1/2 - x``, ``x/2``), or such a sum in parentheses with a number before them
+    ///     or a divisor after them (``(1 + x)/2``).
+    /// dimension : int
+    ///     1, 2 or 3.
+    ///
+    /// Returns
+    /// -------
+    /// Inequality
+    ///     The inequality, its numbers without a common factor.
+    ///
+    /// Raises
+    /// ------
+    /// ParseError
+    ///     For a text of another form, among them a double inequality such as ``0 ≤ x ≤ 1/2``,
+    ///     which is two inequalities.
+    /// InvalidInputError
+    ///     Where no coordinate remains, as in ``x ≤ x + 1``.
+    /// DivisionByZeroError
+    ///     For a denominator of 0.
+    /// OverflowError
+    ///     For a number that does not fit.
+    /// ValueError
+    ///     For a dimension other than 1, 2 and 3.
+    /// TypeError
+    ///     For a text that is no `str`, or a dimension that is no `int` or is left out.
+    ///
+    /// Examples
+    /// --------
+    /// An inequality of the plane, 2x − y ≤ 1:
+    ///
+    /// >>> from symcrys import Inequality
+    /// >>> inequality = Inequality.parse("x <= (1 + y)/2", dimension=2)
+    /// >>> inequality.coefficients, inequality.bound
+    /// (array([ 2, -1]), 1)
+    #[staticmethod]
+    #[pyo3(signature = (text, *, dimension))]
+    fn parse(text: &Bound<'_, PyAny>, dimension: &Bound<'_, PyAny>) -> Result<Self> {
+        const OPERATION: &str = "Inequality.parse";
+        let text = self::text(text, Place::argument(OPERATION, "text"))?;
+        let n = dimension_of_text(Some(dimension), OPERATION)?;
+        parsed_in(&text, n, OPERATION, |t, m| {
+            read_dimensional!(AnyInequality, CrateInequality, t, m)
+        })
+        .map(Self)
+    }
+
     /// The factors a of the coordinates x, y, z, as many as the dimension.
     ///
     /// Returns
@@ -417,6 +528,109 @@ impl Inequality {
         with_dimension!(&self.0, AnyInequality, |e| e.bound)
     }
 
+    fn __str__(&self) -> String {
+        with_dimension!(&self.0, AnyInequality, |e| e.to_string())
+    }
+
+    /// The parts, as the constructor takes them.
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        Ok(format!(
+            "Inequality({}, {})",
+            self.coefficients_listed(py)?.repr()?,
+            self.bound()
+        ))
+    }
+
+    /// The class and the parts, which its constructor takes, by which `pickle` and `copy` make
+    /// the value again.
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        let (py, this) = (slf.py(), slf.get());
+        reduced(
+            &slf.get_type(),
+            vec![this.coefficients_listed(py)?, object(py, this.bound())?],
+            &[],
+        )
+    }
+}
+
+impl Inequality {
+    /// The coefficients as a list, as the constructor takes them.
+    fn coefficients_listed<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        self.coefficients(py)?.call_method0("tolist")
+    }
+}
+
+dimensional!(
+    /// The crate's `AsymmetricUnitCondition` of the dimension 1, 2 or 3.
+    #[derive(Clone, PartialEq, Eq, Hash)]
+    AnyCondition(Condition)
+);
+
+/// A condition of an asymmetric unit as the tables print it: one inequality, a double inequality
+/// such as 0 ≤ x ≤ 1/2, or a bound by the least of several values, y ≤ min(1 − x, 2x).
+///
+/// Given by `AsymmetricUnit.conditions`.
+///
+/// See Also
+/// --------
+/// Inequality : The inequalities of which a condition consists.
+///
+/// Notes
+/// -----
+/// ``str()`` writes the condition.
+///
+/// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units>.
+/// Conventions: <https://manganite.github.io/symcrys/conventions.html#asymmetric-units>.
+///
+/// Examples
+/// --------
+/// The last condition of the unit of the plane group ``p31m`` is two inequalities:
+///
+/// >>> from symcrys.plane_groups import PlaneGroup
+/// >>> unit = PlaneGroup("p31m").standard_setting().asymmetric_unit()
+/// >>> condition = unit.conditions()[-1]
+/// >>> str(condition)
+/// 'y ≤ min(1 - x, x)'
+/// >>> [str(inequality) for inequality in condition.inequalities()]
+/// ['y ≤ 1 - x', 'y ≤ x']
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pyclass(module = "symcrys", frozen, eq, hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) struct AsymmetricUnitCondition(AnyCondition);
+
+// A docstring of Python, whose brackets (`[uvw]`, `positions[0]`, a list) link nothing.
+#[allow(rustdoc::broken_intra_doc_links, clippy::doc_link_with_quotes)]
+#[pymethods]
+impl AsymmetricUnitCondition {
+    /// The inequalities of the condition, which hold together.
+    ///
+    /// Returns
+    /// -------
+    /// list of Inequality
+    ///     One, the lower and the upper bound of a double inequality, or one for each value of a
+    ///     ``min``.
+    ///
+    /// Examples
+    /// --------
+    /// The first condition of the unit of the plane group ``p2``, 0 ≤ x ≤ 1/2:
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> unit = PlaneGroup("p2").standard_setting().asymmetric_unit()
+    /// >>> unit.conditions()[0].inequalities()
+    /// [Inequality([-1, 0], 0), Inequality([2, 0], 1)]
+    fn inequalities<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyCondition, |c| list(
+            py,
+            c.inequalities().iter().copied(),
+            |e| Ok(Bound::new(py, Inequality(e.into()))?.into_any())
+        ))
+    }
+
+    fn __str__(&self) -> String {
+        with_dimension!(&self.0, AnyCondition, |c| c.to_string())
+    }
+
     /// The value itself, which is immutable, for `copy.copy`.
     fn __copy__(slf: Py<Self>) -> Py<Self> {
         slf
@@ -430,9 +644,8 @@ impl Inequality {
     /// The fields, as the crate holds them.
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         Ok(format!(
-            "Inequality(coefficients={}, bound={})",
-            self.coefficients(py)?.repr()?,
-            self.bound()
+            "AsymmetricUnitCondition(inequalities={})",
+            self.inequalities(py)?.repr()?
         ))
     }
 }
@@ -491,7 +704,7 @@ impl Facet {
     /// >>> unit = PlaneGroup("p4mm").standard_setting().asymmetric_unit()
     /// >>> side = unit.facets()[0]
     /// >>> unit.inequalities()[side.inequality]
-    /// Inequality(coefficients=array([-1,  0]), bound=0)
+    /// Inequality([-1, 0], 0)
     #[getter]
     fn inequality(&self) -> usize {
         self.0.inequality
@@ -565,7 +778,8 @@ dimensional!(
 /// Notes
 /// -----
 /// Another region would serve as well; this is the one that the International Tables give for a
-/// plane or frieze group, and the tables of Litvin for a line group.
+/// plane or frieze group, and the tables of Litvin for a line group. ``str()`` writes it as they
+/// print it.
 ///
 /// Guide: <https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units>.
 /// Conventions: <https://manganite.github.io/symcrys/conventions.html#asymmetric-units>.
@@ -577,6 +791,8 @@ dimensional!(
 ///
 /// >>> from symcrys.plane_groups import PlaneGroup
 /// >>> unit = PlaneGroup("p4mm").standard_setting().asymmetric_unit()
+/// >>> str(unit)
+/// '0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y'
 /// >>> for corner in unit.vertices():
 /// ...     print(*corner)
 /// 0 0
@@ -655,6 +871,10 @@ impl AsymmetricUnit {
     ///     Those of the tables from which the unit is taken, in their order, also one on whose
     ///     limit no side lies, such as x ≤ 2/3 of ``p3``.
     ///
+    /// See Also
+    /// --------
+    /// AsymmetricUnit.conditions : The inequalities joined as the tables print them.
+    ///
     /// Examples
     /// --------
     /// The unit 0 ≤ x ≤ 1/2, 0 ≤ y ≤ 1 of the plane group ``pm``:
@@ -672,6 +892,35 @@ impl AsymmetricUnit {
             py,
             u.inequalities().iter().copied(),
             |e| Ok(Bound::new(py, Inequality(e.into()))?.into_any())
+        ))
+    }
+
+    /// The conditions of the unit as the tables print them, each with its inequalities.
+    ///
+    /// Returns
+    /// -------
+    /// list of AsymmetricUnitCondition
+    ///     The conditions in the order of `inequalities`, each of which belongs to one of them. A
+    ///     coordinate that no condition bounds is free, as in a strip of a frieze group.
+    ///
+    /// Examples
+    /// --------
+    /// The conditions of the unit of the plane group ``p3``, with the number of inequalities of
+    /// each:
+    ///
+    /// >>> from symcrys.plane_groups import PlaneGroup
+    /// >>> unit = PlaneGroup("p3").standard_setting().asymmetric_unit()
+    /// >>> for condition in unit.conditions():
+    /// ...     print(condition, len(condition.inequalities()))
+    /// 0 ≤ x ≤ 2/3 2
+    /// 0 ≤ y ≤ 2/3 2
+    /// x ≤ (1 + y)/2 1
+    /// y ≤ min(1 - x, (1 + x)/2) 2
+    fn conditions<'py>(&self, py: Python<'py>) -> Result<Bound<'py, PyAny>> {
+        with_dimension!(&self.0, AnyUnit, |u| list(
+            py,
+            u.conditions().into_iter(),
+            |c| Ok(Bound::new(py, AsymmetricUnitCondition(c.into()))?.into_any())
         ))
     }
 
@@ -759,6 +1008,10 @@ impl AsymmetricUnit {
         with_dimension!(&self.0, AnyUnit, |u| list(py, u.directions().iter(), |d| {
             vector_result(py, d)
         }))
+    }
+
+    fn __str__(&self) -> String {
+        with_dimension!(&self.0, AnyUnit, |u| u.to_string())
     }
 
     /// The value itself, which is immutable, for `copy.copy`.

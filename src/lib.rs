@@ -66,7 +66,7 @@
 //! With the feature `serde`, the value types implement `Serialize` and `Deserialize`, in forms for
 //! self-describing formats (JSON, CBOR, `MessagePack` and the like):
 //!
-//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`],
+//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`], [`Inequality`],
 //!   [`SymbolicIndices`], [`OperationDescription`], the names of lattices, settings, axial systems,
 //!   crystal systems, crystal families, lattice systems, the kinds of operations and of symmetry
 //!   elements, the senses of rotation, the cells of the lattices tP, tI, hP, cI and cF and the
@@ -140,11 +140,11 @@ pub use catalogue::{
 };
 
 pub use analysis::{
-    AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
-    Direction, DirectionElements, Facet, Identified, Inequality, MagneticWyckoffPosition,
-    OperationDescription, OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry,
-    SymbolPosition, SymmetryElement, SymmetryElementKind, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition,
+    AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit,
+    AsymmetricUnitCondition, CrystalForm, Direction, DirectionElements, Facet, Identified,
+    Inequality, MagneticWyckoffPosition, OperationDescription, OperationKind, OrbitEntry, Point,
+    Sense, Site, SiteSymmetry, SymbolPosition, SymmetryElement, SymmetryElementKind,
+    WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
 };
 
 pub use basis::indices::{Hkil, SymbolicIndex, SymbolicIndices, Uvtw};

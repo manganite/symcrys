@@ -16,7 +16,7 @@ mod polarity;
 mod symmetry_elements;
 pub(crate) mod wyckoff;
 
-pub use asymmetric_unit::{AsymmetricUnit, Facet, Inequality};
+pub use asymmetric_unit::{AsymmetricUnit, AsymmetricUnitCondition, Facet, Inequality};
 pub use descriptions::{
     AffineOperationDescription, AffineOperationKind, DirectionElements, OperationDescription,
     OperationKind, Sense, SymbolPosition,

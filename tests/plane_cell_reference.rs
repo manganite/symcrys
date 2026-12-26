@@ -137,6 +137,21 @@ fn every_asymmetric_unit_is_as_its_page_of_chapter_2_2_prints_it() {
             .map(|e| [e.coefficients[0], e.coefficients[1], e.bound])
             .collect();
         assert_eq!(got, printed, "{g:?}");
+        // The text of the unit is the printed one, that of its conditions the printed conditions;
+        // each has the inequalities it states.
+        let line = section.field("Asymmetric unit").unwrap();
+        assert_eq!(unit.to_string().replace('≤', "<="), line, "{g:?}");
+        let conditions = unit.conditions();
+        assert_eq!(conditions.len(), line.split("; ").count(), "{g:?}");
+        for (condition, part) in conditions.iter().zip(line.split("; ")) {
+            assert_eq!(condition.to_string().replace('≤', "<="), part, "{g:?}");
+            let stated: Vec<[i64; 3]> = condition
+                .inequalities()
+                .iter()
+                .map(|e| [e.coefficients[0], e.coefficients[1], e.bound])
+                .collect();
+            assert_eq!(stated, printed_unit(part), "{g:?}");
+        }
         inequalities += printed.len();
         if let Some(line) = section.field("Vertices") {
             assert_eq!(unit.vertices(), printed_vertices(line), "{g:?}");

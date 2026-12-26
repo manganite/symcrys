@@ -1,11 +1,13 @@
 // The symmetry elements of a setting and the asymmetric unit of a group with translations
 // (`crates/MAPPING.md`, "Symmetry elements and asymmetric units"): `SymmetryElement`, a value of
-// fields whose dimension the crate tells, and `AsymmetricUnit` with its inequalities and facets,
+// fields whose dimension the crate tells, and `AsymmetricUnit` with its conditions and facets,
 // results that hold the data the crate gave, compared field by field, each field as its own type
-// compares (decision 22); and the kinds of symmetry element, a union of names.
+// compares (decision 22); `Inequality`, a value of its fields with a text form; and the kinds of
+// symmetry element, a union of names.
 
 import * as native from '../pkg/symcrys_wasm.js';
 import {
+  fields,
   jsonAscending,
   jsonByte,
   jsonDimension,
@@ -14,7 +16,6 @@ import {
   jsonFilled,
   jsonIndex,
   jsonIndices,
-  jsonInteger,
   jsonIntegers,
   jsonList,
   jsonOfDimension,
@@ -453,12 +454,34 @@ export class SymmetryElement {
   }
 }
 
+/** The fields of an inequality as the crate gave them, the coefficients frozen. */
+type InequalityFields = readonly [readonly number[], number];
+
+/** The fields of the inequality that the crate wrote next. */
+function inequalityFields(r: Flat): InequalityFields {
+  const coefficients = r.numbers();
+  return [coefficients, r.number()];
+}
+
+/** The inequality that the crate wrote next. */
+function readInequality(r: Flat): Inequality {
+  return given(Inequality, inequalityFields(r));
+}
+
+/** Writes an inequality of its fields as the native module reads it (`GivenInequality` of
+ * `src/elements.rs`): the integer coefficients and the bound. */
+function writeInequality(w: Input, coefficients: unknown, bound: unknown): void {
+  w.integers(coefficients, 'coefficients');
+  w.integer(bound, 'bound');
+}
+
 /**
  * An inequality a·x ≤ c that bounds an asymmetric unit, in the coordinates of the conventional
  * cell: in the plane a₁x + a₂y ≤ c.
  *
- * The numbers are integers without a common factor, so that x ≤ 1/2 is 2x ≤ 1. Given by
- * {@link AsymmetricUnit.inequalities}.
+ * Given by {@link AsymmetricUnit.inequalities}, where the numbers are integers without a common
+ * factor, so that x ≤ 1/2 is 2x ≤ 1; or made from a and c, or from a text by
+ * {@link Inequality.parse}. Immutable.
  *
  * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
  *
@@ -467,18 +490,302 @@ export class SymmetryElement {
  * @example
  * ```ts
  * import { FriezeGroup } from 'symcrys';
- * import type { Inequality } from 'symcrys';
  *
  * // 0 ≤ x ≤ 1/2 of p2mm: −x ≤ 0 and 2x ≤ 1.
- * const inequalities: readonly Inequality[] = FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().inequalities();
- * inequalities.slice(0, 2); // => [{ coefficients: [-1, 0], bound: 0 }, { coefficients: [2, 0], bound: 1 }]
+ * const [lower, upper] = FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().inequalities();
+ * [lower?.coefficients, lower?.bound]; // => [[-1, 0], 0]
+ * [upper?.coefficients, upper?.bound]; // => [[2, 0], 1]
+ * [String(lower), String(upper)]; // => ['0 ≤ x', 'x ≤ 1/2']
  * ```
  */
-export interface Inequality {
-  /** The factors a of the coordinates x, y, z, as many as the dimension. */
+export class Inequality {
+  /**
+   * The factors a of the coordinates x, y, z, as many as the dimension.
+   *
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * Inequality.parse('x ≤ y', 2).coefficients; // => [1, -1]
+   * ```
+   */
   readonly coefficients: readonly number[];
-  /** The bound c. */
+
+  /**
+   * The bound c.
+   *
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * Inequality.parse('x ≤ 1/2', 2).bound; // => 1
+   * ```
+   */
   readonly bound: number;
+
+  /**
+   * The inequality a·x ≤ c of the factors a, `coefficients`, and the bound c, `bound`.
+   *
+   * @throws TypeError where `inequality` is no object or a number no integer; a `RangeError` for
+   * another number of coefficients than 1, 2 or 3; a {@link SymcrysError} of the kind `Overflow` for
+   * an integer beyond ±(2⁵³ − 1).
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * new Inequality({ coefficients: [2, -1], bound: 1 }).toString(); // => 'x ≤ (1 + y)/2'
+   * ```
+   */
+  constructor(inequality: { readonly coefficients: readonly number[]; readonly bound: number });
+  constructor(...args: unknown[]) {
+    let parts: InequalityFields;
+    if (args[0] === GIVEN) {
+      parts = args[1] as InequalityFields;
+    } else {
+      const operation = 'Inequality';
+      const { coefficients, bound } = fields<{ coefficients: unknown; bound: unknown }>(
+        args[0],
+        'the inequality',
+        operation,
+      );
+      parts = Flat.read(
+        call(() => native.inequality_new(Input.of(operation, (w) => writeInequality(w, coefficients, bound)))),
+        inequalityFields,
+      );
+    }
+    [this.coefficients, this.bound] = parts;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads one inequality of the dimension, 1, 2 or 3, as {@link Inequality.toString} writes it,
+   * `x ≤ 1/2`, with `<=` for `≤` as well and solved for any coordinate or for none, `x - y <= 0`.
+   *
+   * Each side is a sum of terms in the coordinates and a constant, with integers or fractions
+   * (`1/2 - x`, `x/2`), or such a sum in parentheses with a number before them or a divisor after
+   * them (`(1 + x)/2`). The numbers read have no common factor. A double inequality such as
+   * `0 ≤ x ≤ 1/2` is two inequalities and is refused.
+   *
+   * @throws TypeError where `text` is no string or `dimension` no integer; a `RangeError` for a
+   * dimension other than 1, 2 and 3; a {@link SymcrysError} of the kind `Parse` for any other text,
+   * `InvalidInput` where no coordinate remains, `DivisionByZero` for a denominator of 0, `Overflow`
+   * for a number that does not fit.
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * Inequality.parse('2x - y <= 1', 2).toString(); // => 'x ≤ (1 + y)/2'
+   * ```
+   */
+  static parse(text: string, dimension: number): Inequality {
+    return Flat.read(call(() => native.inequality_parse(text, dimension)), readInequality);
+  }
+
+  /**
+   * Reads the JSON form that {@link Inequality.toJSON} writes, `{ coefficients, bound }`.
+   *
+   * @throws TypeError where `json` is no object; the errors of the constructor.
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * Inequality.fromJSON({ coefficients: [-1, 0], bound: 0 }).toString(); // => '0 ≤ x'
+   * ```
+   */
+  static fromJSON(json: unknown): Inequality {
+    const operation = 'Inequality.fromJSON';
+    const { coefficients, bound } = jsonObject(json, 'Inequality', '{ coefficients, bound }', operation);
+    const input = Input.of(operation, (w) => writeInequality(w, coefficients, bound));
+    return Flat.read(call(() => native.inequality_from_json(input)), readInequality);
+  }
+
+  /**
+   * The JSON form, the coefficients and the bound, which {@link Inequality.fromJSON} reads.
+   *
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * JSON.stringify(Inequality.parse('x ≤ 1/2', 1)); // => '{"coefficients":[2],"bound":1}'
+   * ```
+   */
+  toJSON(): { coefficients: readonly number[]; bound: number } {
+    return { coefficients: this.coefficients, bound: this.bound };
+  }
+
+  /**
+   * Writes the inequality solved for one coordinate, as the tables print it: `x ≤ 1/2`, `0 ≤ y`,
+   * `y ≤ (1 + x)/2`, which {@link Inequality.parse} reads.
+   *
+   * The coordinate is the last one with a positive coefficient, or, where there is none, the last
+   * one that occurs, which then has a lower bound.
+   *
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * new Inequality({ coefficients: [2, 2], bound: 1 }).toString(); // => 'y ≤ 1/2 - x'
+   * ```
+   */
+  toString(): string {
+    return call(() =>
+      native.inequality_to_string(
+        Input.of('Inequality.toString', (w) => writeInequality(w, this.coefficients, this.bound)),
+      ),
+    );
+  }
+
+  /**
+   * Whether the two are the same inequality, number by number: 2x ≤ 2 and x ≤ 1 bound the same
+   * region and are not equal.
+   *
+   * @throws TypeError where `other` is no `Inequality`.
+   * @example
+   * ```ts
+   * import { Inequality } from 'symcrys';
+   *
+   * Inequality.parse('2x ≤ 2', 1).equals(Inequality.parse('x ≤ 1', 1)); // => true
+   * ```
+   */
+  equals(other: Inequality): boolean {
+    const o = instance(other, Inequality, 'other', 'Inequality.equals');
+    return sameNumbers(o.coefficients, this.coefficients) && o.bound === this.bound;
+  }
+}
+
+/** The condition that the crate wrote next. */
+function readCondition(r: Flat): AsymmetricUnitCondition {
+  const text = r.text();
+  return given(AsymmetricUnitCondition, text, r.list(readInequality));
+}
+
+/** Whether two lists hold the same inequalities. */
+function sameInequalities(a: readonly Inequality[], b: readonly Inequality[]): boolean {
+  return a.length === b.length && a.every((e, i) => e.equals(b[i] as Inequality));
+}
+
+/**
+ * A condition of an asymmetric unit as the tables print it: one inequality, a double inequality
+ * such as 0 ≤ x ≤ 1/2, or a bound by the least of several values, y ≤ min(1 − x, 2x).
+ *
+ * Given by {@link AsymmetricUnit.conditions}.
+ *
+ * Guide: {@link https://manganite.github.io/symcrys/groups-with-translations.html#asymmetric-units | Asymmetric units}.
+ *
+ * Conventions: {@link https://manganite.github.io/symcrys/conventions.html#asymmetric-units | Asymmetric units}.
+ *
+ * @example
+ * ```ts
+ * import { PlaneGroup } from 'symcrys';
+ *
+ * const condition = PlaneGroup.of('p31m').standardSetting().asymmetricUnit().conditions().at(-1);
+ * String(condition); // => 'y ≤ min(1 - x, x)'
+ * condition?.inequalities().map(String); // => ['y ≤ 1 - x', 'y ≤ x']
+ * ```
+ */
+export class AsymmetricUnitCondition {
+  readonly #text: string;
+  readonly #inequalities: readonly Inequality[];
+
+  private constructor(token: typeof GIVEN, text: string, inequalities: readonly Inequality[]) {
+    if (token !== GIVEN) {
+      throw new TypeError('AsymmetricUnitCondition: a condition is given by conditions() of an asymmetric unit');
+    }
+    this.#text = text;
+    this.#inequalities = inequalities;
+    Object.freeze(this);
+  }
+
+  /**
+   * Reads the JSON form that {@link AsymmetricUnitCondition.toJSON} writes, `{ text, inequalities }`.
+   *
+   * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for no
+   * inequalities; the errors of {@link Inequality.fromJSON}.
+   * @example
+   * ```ts
+   * import { AsymmetricUnitCondition, PlaneGroup } from 'symcrys';
+   *
+   * const [condition] = PlaneGroup.of('p2').standardSetting().asymmetricUnit().conditions();
+   * AsymmetricUnitCondition.fromJSON(JSON.parse(JSON.stringify(condition))).toString(); // => '0 ≤ x ≤ 1/2'
+   * ```
+   */
+  static fromJSON(json: unknown): AsymmetricUnitCondition {
+    const operation = 'AsymmetricUnitCondition.fromJSON';
+    return within(operation, () => {
+      const parts = jsonObject(json, 'AsymmetricUnitCondition', '{ text, inequalities }', operation);
+      const text = typed(parts['text'], 'string', 'text', operation);
+      const inequalities = jsonFilled(
+        jsonParts(parts['inequalities'], 'inequalities', operation, Inequality.fromJSON),
+        'inequalities',
+        operation,
+      );
+      return given(AsymmetricUnitCondition, text, inequalities);
+    });
+  }
+
+  /**
+   * The inequalities of the condition, which hold together: one, the lower and the upper bound of a
+   * double inequality, or one for each value of a `min`.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * const [condition] = PlaneGroup.of('p2').standardSetting().asymmetricUnit().conditions();
+   * condition?.inequalities().map(String); // => ['0 ≤ x', 'x ≤ 1/2']
+   * ```
+   */
+  inequalities(): readonly Inequality[] {
+    return this.#inequalities;
+  }
+
+  /**
+   * The JSON form, the text and the inequalities, which {@link AsymmetricUnitCondition.fromJSON}
+   * reads.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * const conditions = FriezeGroup.of('p11m').standardSetting().asymmetricUnit().conditions();
+   * JSON.stringify(conditions[1]); // => '{"text":"0 ≤ y","inequalities":[{"coefficients":[0,-1],"bound":0}]}'
+   * ```
+   */
+  toJSON(): { text: string; inequalities: readonly Inequality[] } {
+    return { text: this.#text, inequalities: this.#inequalities };
+  }
+
+  /**
+   * Writes the condition as the tables print it: `0 ≤ x ≤ 1/2`, `x ≤ 2y`, `y ≤ min(1 - x, 2x)`.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p3m1').standardSetting().asymmetricUnit().conditions().map(String); // => ['0 ≤ x ≤ 2/3', '0 ≤ y ≤ 2/3', 'x ≤ 2y', 'y ≤ min(1 - x, 2x)']
+   * ```
+   */
+  toString(): string {
+    return this.#text;
+  }
+
+  /**
+   * Whether the two are the same condition, field by field.
+   *
+   * @throws TypeError where `other` is no `AsymmetricUnitCondition`.
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * const [a, b] = PlaneGroup.of('p2').standardSetting().asymmetricUnit().conditions();
+   * a?.equals(a); // => true
+   * a?.equals(b!); // => false
+   * ```
+   */
+  equals(other: AsymmetricUnitCondition): boolean {
+    const o = instance(other, AsymmetricUnitCondition, 'other', 'AsymmetricUnitCondition.equals');
+    return o.#text === this.#text && sameInequalities(o.#inequalities, this.#inequalities);
+  }
 }
 
 /**
@@ -515,16 +822,6 @@ export interface Facet {
   readonly vertices: readonly number[];
 }
 
-/** The inequality of its JSON form, a part of that of an asymmetric unit. */
-function inequalityOf(json: unknown): Inequality {
-  const operation = 'AsymmetricUnit.fromJSON';
-  const fields = jsonObject(json, 'Inequality', '{ coefficients, bound }', operation);
-  return Object.freeze({
-    coefficients: jsonIntegers(fields['coefficients'], 'coefficients', operation),
-    bound: jsonInteger(fields['bound'], 'bound', operation),
-  });
-}
-
 /** The facet of its JSON form, a part of that of an asymmetric unit of so many `inequalities` and
  * `vertices`, which it indexes. */
 function facetOf(json: unknown, inequalities: number, vertices: number): Facet {
@@ -536,21 +833,21 @@ function facetOf(json: unknown, inequalities: number, vertices: number): Facet {
   });
 }
 
-/** The asymmetric unit of a result of the crate: its inequalities, vertices, facets, directions
- * and, in the plane, edges. */
+/** The asymmetric unit of a result of the crate: its text, its inequalities, vertices, facets,
+ * directions, conditions and, in the plane, edges. */
 export function unitOf(data: Float64Array): AsymmetricUnit {
   return Flat.read(data, (r) => {
-    const inequalities = r.list((t) => {
-      const coefficients = t.numbers();
-      return Object.freeze({ coefficients, bound: t.number() });
-    });
+    const text = r.text();
+    const inequalities = r.list(readInequality);
     const vertices = r.rationalRows();
     const facets = r.list((t) => {
       const inequality = t.number();
       return Object.freeze({ inequality, vertices: t.numbers() });
     });
     const directions = r.rows();
-    return given(AsymmetricUnit, inequalities, vertices, facets, directions, r.option((t) => t.numbers()));
+    const conditions = r.list(readCondition);
+    const edges = r.option((t) => t.numbers());
+    return given(AsymmetricUnit, text, inequalities, vertices, facets, directions, conditions, edges);
   });
 }
 
@@ -572,45 +869,53 @@ export function unitOf(data: Float64Array): AsymmetricUnit {
  * ```ts
  * import { PlaneGroup } from 'symcrys';
  *
- * // p4mm: 0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y, the triangle 0,0; 1/2,1/2; 0,1/2.
+ * // p4mm: the triangle 0,0; 1/2,1/2; 0,1/2.
  * const unit = PlaneGroup.of('p4mm').standardSetting().asymmetricUnit();
+ * unit.toString(); // => '0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y'
  * unit.vertices().map((v) => v.map(String).join(',')); // => ['0,0', '1/2,1/2', '0,1/2']
  * ```
  */
 export class AsymmetricUnit {
+  readonly #text: string;
   readonly #inequalities: readonly Inequality[];
   readonly #vertices: readonly (readonly Rational[])[];
   readonly #facets: readonly Facet[];
   readonly #directions: readonly (readonly number[])[];
+  readonly #conditions: readonly AsymmetricUnitCondition[];
   readonly #edges: readonly number[] | undefined;
 
   private constructor(
     token: typeof GIVEN,
+    text: string,
     inequalities: readonly Inequality[],
     vertices: readonly (readonly Rational[])[],
     facets: readonly Facet[],
     directions: readonly (readonly number[])[],
+    conditions: readonly AsymmetricUnitCondition[],
     edges: readonly number[] | undefined,
   ) {
     if (token !== GIVEN) {
       throw new TypeError('AsymmetricUnit: an asymmetric unit is given by asymmetricUnit() of a setting');
     }
+    this.#text = text;
     this.#inequalities = inequalities;
     this.#vertices = vertices;
     this.#facets = facets;
     this.#directions = directions;
+    this.#conditions = conditions;
     this.#edges = edges;
     Object.freeze(this);
   }
 
   /**
-   * Reads the JSON form that {@link AsymmetricUnit.toJSON} writes, `{ inequalities, vertices,
-   * facets, directions, edges? }`, the vertices as JSON forms of `Rational`s, the edges in the
-   * plane only.
+   * Reads the JSON form that {@link AsymmetricUnit.toJSON} writes, `{ text, inequalities, vertices,
+   * facets, directions, conditions, edges? }`, the vertices as JSON forms of `Rational`s, the edges
+   * in the plane only.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for
    * fields that cannot be those of a unit, such as no inequalities, vertices of different
-   * dimensions, an index of no inequality or vertex, or a unit of the plane without its edges; a
+   * dimensions, an index of no inequality or vertex, conditions of other inequalities than those of
+   * the unit, or a unit of the plane without its edges; a
    * {@link SymcrysError} of the kind `Overflow` for an integer beyond ±(2⁵³ − 1); the errors of
    * {@link Rational.fromJSON}.
    * @example
@@ -627,11 +932,12 @@ export class AsymmetricUnit {
       const fields = jsonObject(
         json,
         'AsymmetricUnit',
-        '{ inequalities, vertices, facets, directions, edges? }',
+        '{ text, inequalities, vertices, facets, directions, conditions, edges? }',
         operation,
       );
+      const text = typed(fields['text'], 'string', 'text', operation);
       const inequalities = jsonFilled(
-        jsonParts(fields['inequalities'], 'inequalities', operation, inequalityOf),
+        jsonParts(fields['inequalities'], 'inequalities', operation, Inequality.fromJSON),
         'inequalities',
         operation,
       );
@@ -652,11 +958,15 @@ export class AsymmetricUnit {
       const facets = jsonParts(fields['facets'], 'facets', operation, (x) =>
         facetOf(x, inequalities.length, vertices.length),
       );
+      const conditions = jsonParts(fields['conditions'], 'conditions', operation, AsymmetricUnitCondition.fromJSON);
+      if (!sameInequalities(conditions.flatMap((c) => c.inequalities()), inequalities)) {
+        throw new RangeError(`${operation}: conditions must hold the inequalities of the unit, each once, in their order`);
+      }
       const edges = jsonOptional(fields['edges'], (e) => jsonIndices(e, 'edges', inequalities.length, operation));
       if ((edges !== undefined) !== (dimension === 2)) {
         throw new RangeError(`${operation}: an asymmetric unit of the plane has edges, and only it`);
       }
-      return given(AsymmetricUnit, inequalities, vertices, facets, directions, edges);
+      return given(AsymmetricUnit, text, inequalities, vertices, facets, directions, conditions, edges);
     });
   }
 
@@ -685,17 +995,36 @@ export class AsymmetricUnit {
    * 2x ≤ 1.
    *
    * They are those printed for the group, also where one touches no side, such as x ≤ 2/3 of `p3`.
+   * {@link AsymmetricUnit.conditions} joins them as the tables print them.
    *
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
    * // 0 ≤ x ≤ 1/2 of pm.
-   * LineGroup.of('pm').standardSetting().asymmetricUnit().inequalities(); // => [{ coefficients: [-1], bound: 0 }, { coefficients: [2], bound: 1 }]
+   * LineGroup.of('pm').standardSetting().asymmetricUnit().inequalities().map(String); // => ['0 ≤ x', 'x ≤ 1/2']
    * ```
    */
   inequalities(): readonly Inequality[] {
     return this.#inequalities;
+  }
+
+  /**
+   * The conditions of the unit as the tables print them, each with its inequalities, in the order of
+   * {@link AsymmetricUnit.inequalities}.
+   *
+   * Each inequality of the unit belongs to one condition. A coordinate that no condition bounds is
+   * free, as in a strip of a frieze group.
+   *
+   * @example
+   * ```ts
+   * import { PlaneGroup } from 'symcrys';
+   *
+   * PlaneGroup.of('p3').standardSetting().asymmetricUnit().conditions().map(String); // => ['0 ≤ x ≤ 2/3', '0 ≤ y ≤ 2/3', 'x ≤ (1 + y)/2', 'y ≤ min(1 - x, (1 + x)/2)']
+   * ```
+   */
+  conditions(): readonly AsymmetricUnitCondition[] {
+    return this.#conditions;
   }
 
   /**
@@ -751,30 +1080,50 @@ export class AsymmetricUnit {
   }
 
   /**
-   * The JSON form: the inequalities, the vertices as JSON forms of `Rational`s, the facets, the
-   * directions and, in the plane, the edges, which {@link AsymmetricUnit.fromJSON} reads.
+   * The JSON form: the text, the inequalities, the vertices as JSON forms of `Rational`s, the
+   * facets, the directions, the conditions and, in the plane, the edges, which
+   * {@link AsymmetricUnit.fromJSON} reads.
    *
    * @example
    * ```ts
    * import { LineGroup } from 'symcrys';
    *
-   * JSON.stringify(LineGroup.of('p1').standardSetting().asymmetricUnit()); // => '{"inequalities":[{"coefficients":[-1],"bound":0},{"coefficients":[1],"bound":1}],"vertices":[[{"numerator":0,"denominator":1}],[{"numerator":1,"denominator":1}]],"facets":[{"inequality":0,"vertices":[0]},{"inequality":1,"vertices":[1]}],"directions":[]}'
+   * JSON.stringify(LineGroup.of('p1').standardSetting().asymmetricUnit()); // => '{"text":"0 ≤ x ≤ 1","inequalities":[{"coefficients":[-1],"bound":0},{"coefficients":[1],"bound":1}],"vertices":[[{"numerator":0,"denominator":1}],[{"numerator":1,"denominator":1}]],"facets":[{"inequality":0,"vertices":[0]},{"inequality":1,"vertices":[1]}],"directions":[],"conditions":[{"text":"0 ≤ x ≤ 1","inequalities":[{"coefficients":[-1],"bound":0},{"coefficients":[1],"bound":1}]}]}'
    * ```
    */
   toJSON(): {
+    text: string;
     inequalities: readonly Inequality[];
     vertices: readonly (readonly Rational[])[];
     facets: readonly Facet[];
     directions: readonly (readonly number[])[];
+    conditions: readonly AsymmetricUnitCondition[];
     edges?: readonly number[];
   } {
     return {
+      text: this.#text,
       inequalities: this.#inequalities,
       vertices: this.#vertices,
       facets: this.#facets,
       directions: this.#directions,
+      conditions: this.#conditions,
       ...optional('edges', this.#edges),
     };
+  }
+
+  /**
+   * Writes the conditions as the tables print them, separated by semicolons.
+   *
+   * @example
+   * ```ts
+   * import { FriezeGroup } from 'symcrys';
+   *
+   * // The half-strip of p2mm has no upper bound of y.
+   * FriezeGroup.of('p2mm').standardSetting().asymmetricUnit().toString(); // => '0 ≤ x ≤ 1/2; 0 ≤ y'
+   * ```
+   */
+  toString(): string {
+    return this.#text;
   }
 
   /**
@@ -793,10 +1142,8 @@ export class AsymmetricUnit {
   equals(other: AsymmetricUnit): boolean {
     const o = instance(other, AsymmetricUnit, 'other', 'AsymmetricUnit.equals');
     return (
-      sameNumbers(
-        this.#inequalities.map((e) => [...e.coefficients, e.bound]),
-        o.#inequalities.map((e) => [...e.coefficients, e.bound]),
-      ) &&
+      this.#text === o.#text &&
+      sameInequalities(this.#inequalities, o.#inequalities) &&
       this.#vertices.length === o.#vertices.length &&
       this.#vertices.every((v, i) => sameRationals(v, o.#vertices[i])) &&
       sameNumbers(
@@ -804,6 +1151,8 @@ export class AsymmetricUnit {
         o.#facets.map((f) => [f.inequality, ...f.vertices]),
       ) &&
       sameNumbers(this.#directions, o.#directions) &&
+      this.#conditions.length === o.#conditions.length &&
+      this.#conditions.every((c, i) => c.equals(o.#conditions[i] as AsymmetricUnitCondition)) &&
       sameOptional(this.#edges, o.#edges, sameNumbers)
     );
   }

@@ -473,6 +473,19 @@ pub(crate) fn primitive_integers<const N: usize>(
     v: &[BigFraction; N],
     operation: &'static str,
 ) -> Result<[i64; N]> {
+    let integers = primitive_integers_of(v, operation)?;
+    Ok(std::array::from_fn(|i| integers[i]))
+}
+
+/// [`primitive_integers`] of any number of components, in their order.
+///
+/// # Errors
+///
+/// As [`primitive_integers`].
+pub(crate) fn primitive_integers_of(
+    v: &[BigFraction],
+    operation: &'static str,
+) -> Result<Vec<i64>> {
     // The least common multiple of the denominators makes every component an integer.
     let lcm = v.iter().fold(BigInt::from_i64(1), |l, x| {
         let g = l.gcd(&x.den);
@@ -486,15 +499,13 @@ pub(crate) fn primitive_integers<const N: usize>(
     if g.is_zero() {
         return Err(Error::ZeroVector { operation });
     }
-    let mut out = [0; N];
-    for (o, x) in out.iter_mut().zip(&integers) {
-        *o = x
-            .div_rem_euclid(&g)
-            .0
-            .to_i64()
-            .ok_or(Error::Overflow { operation })?;
-    }
-    Ok(out)
+    integers
+        .iter()
+        .map(|x| {
+            let quotient = x.div_rem_euclid(&g).0;
+            quotient.to_i64().ok_or(Error::Overflow { operation })
+        })
+        .collect()
 }
 
 /// One equation a·x = b of a linear system in exact fractions.

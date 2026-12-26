@@ -66,6 +66,7 @@ TOPICS: dict[str, dict[str, tuple[str, ...]]] = {
             "SymmetryElement",
             "SymmetryElementKind",
             "AsymmetricUnit",
+            "AsymmetricUnitCondition",
             "Inequality",
             "Facet",
             "SymbolPosition",
