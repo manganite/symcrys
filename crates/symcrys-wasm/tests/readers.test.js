@@ -321,7 +321,7 @@ test('the readers refuse lists without entries or of other counts, and parts of 
     [() => AsymmetricUnit.fromJSON({ ...unit, inequalities: [] }), 'AsymmetricUnit.fromJSON: inequalities holds at least one entry'],
     [
       () => AsymmetricUnit.fromJSON({ ...unit, inequalities: [{ coefficients: [1, 0, 0, 0], bound: 0 }, ...unit.inequalities.slice(1)] }),
-      'AsymmetricUnit.fromJSON: there are 4 entries in coefficients of entry 0 of inequalities, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis',
+      'AsymmetricUnit.fromJSON: there are 4 entries in coefficients, and symcrys computes in 1, 2 and 3 dimensions: pass 1, 2 or 3 entries, one per axis; in entry 0 of inequalities',
     ],
     [
       () => MagneticWyckoffPosition.fromJSON({ ...magnetic, moments: [...magnetic.moments, magnetic.moments[0]] }),
@@ -433,7 +433,7 @@ function values() {
     ...[group, group.pointGroupMap(), OperationDescription.parse("3+'_111", 3)],
     ...[cubic.symbolPositions()[0], cubic.symbolPositions()[0].directions[0]],
     ...[p2mg.describeOperations()[3], SymOp.parse('x+1/2,y', { affine: true }).describe(), SymOp.parse('y,-x,-z+1/2', { affine: true }).describe()],
-    ...[p2mg.symmetryElements().find((e) => e.kind === 'Glide'), p2mg.asymmetricUnit()],
+    ...[p2mg.symmetryElements().find((e) => e.kind === 'Glide'), p2mg.asymmetricUnit(), p2mg.asymmetricUnit().conditions()[0], p2mg.asymmetricUnit().inequalities()[0]],
     ...[cubic.siteSymmetry(new Hkl(0, 0, 1)), p2mg.siteSymmetry(point), cubic.cartesianGroup().siteSymmetry([0, 0, 1])],
     ...[cubic.orbit(new Uvw(0, 0, 1))[0], p2mg.orbit([0.25, 0.3])[1], cubic.crystalForms()[0]],
     ...[p2mg.wyckoffPositions()[0], MagneticPointGroup.of("4'").standardSetting().wyckoffPositions()[0]],
@@ -776,6 +776,7 @@ test('a hole in a list of a JSON form is refused as undefined, naming the reader
     [() => WyckoffDistance.fromJSON({ ...form(p2mg.wyckoffDistances([0.26, 0.3])[0]), point: [, 0.3] }), 'WyckoffDistance.fromJSON: the coordinates of point must be all numbers or all JSON forms of Rationals'],
     [() => SymmetryElement.fromJSON(withHole(p2mg.symmetryElements()[0], ['location', 'constant'])), 'SymmetryElement.fromJSON: entry 0 of constant must be a Rational, an object of a numerator and a denominator, not undefined; in location'],
     [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['inequalities'])), 'AsymmetricUnit.fromJSON: the JSON form of Inequality is an object { coefficients, bound }, not undefined; in entry 0 of inequalities'],
+    [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['conditions'])), 'AsymmetricUnit.fromJSON: the JSON form of AsymmetricUnitCondition is an object { text, inequalities }, not undefined; in entry 0 of conditions'],
     [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['vertices'])), 'AsymmetricUnit.fromJSON: entry 0 of vertices must be an array, not undefined'],
     [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['directions'])), 'AsymmetricUnit.fromJSON: entry 0 of directions must be an array, not undefined'],
     [() => AsymmetricUnit.fromJSON(withHole(p2mg.asymmetricUnit(), ['facets'])), 'AsymmetricUnit.fromJSON: the JSON form of Facet is an object { inequality, vertices }, not undefined; in entry 0 of facets'],

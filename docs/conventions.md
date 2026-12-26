@@ -202,7 +202,8 @@ point group all elements go through the origin.
 ### Asymmetric units
 
 The asymmetric unit is the printed one, given by its inequalities in the printed order; its vertices
-and edges are computed from them.
+and edges are computed from them. Its text is that of print, `0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y`; a
+direction in which it is unbounded is not mentioned.
 
 <span id="groups-of-one-dimension"></span><span id="frieze-groups"></span><span id="plane-groups"></span>
 

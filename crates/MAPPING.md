@@ -401,7 +401,7 @@ to them.
   (`SymOp.parse('x,y,z', { magnetic: true })`: `…; symcrys reads it as a point operation
   without time reversal: pass { magnetic: false }`), after the crate's own description of the text
   it expects. The cases are: the kind of `SymOp.parse` (`affine`, `magnetic`); the dimension of
-  `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndex`, `SymbolicIndices`, `SymbolicDirection` and
+  `parse(text, dimension)` of `Hkl`, `Uvw`, `SymbolicIndex`, `SymbolicIndices`, `SymbolicDirection`, `Inequality` and
   `OperationDescription`; the family of `Setting.parse` and `Setting.fromJSON`, and of the key
   and the setting that `Identified.fromJSON`, `AffineIdentified.fromJSON` and
   `CartesianIdentified.fromJSON` read in the family their caller names. The others have none:
@@ -721,13 +721,16 @@ the note of each row names the families, found by compiling every method for eve
 | `DirectionElements::has_mirror` | `has_mirror() -> bool` | `hasMirror(): boolean` |  |
 | `DirectionElements::rotation` | `rotation() -> int \| None` | `rotation(): number \| undefined` | Of space only (`DirectionElements<3>`): raises `ValueError` (`RangeError`) for N ≠ 3 (decision 17). |
 | `DirectionElements::rotoinversion` | `rotoinversion() -> int \| None` | `rotoinversion(): number \| undefined` | As `rotation`. |
-| `AsymmetricUnit` | `class AsymmetricUnit` | `class AsymmetricUnit` | A result value with methods (rule R). Traits: Eq. |
+| `AsymmetricUnit` | `class AsymmetricUnit` | `class AsymmetricUnit` | A result value with methods and a text (rule R). Traits: Display, Eq. |
 | `AsymmetricUnit::edges` | `edges() -> list[int]` | `edges(): number[]` | Of the plane only (`AsymmetricUnit<2>`): raises `ValueError` (`RangeError`) for N ≠ 2 (decision 17). |
 | `AsymmetricUnit::inequalities` | `inequalities() -> list[Inequality]` | `inequalities(): Inequality[]` |  |
+| `AsymmetricUnit::conditions` | `conditions() -> list[AsymmetricUnitCondition]` | `conditions(): AsymmetricUnitCondition[]` |  |
 | `AsymmetricUnit::vertices` | `vertices() -> list[FractionArray]` | `vertices(): Rational[][]` |  |
 | `AsymmetricUnit::facets` | `facets() -> list[Facet]` | `facets(): Facet[]` |  |
 | `AsymmetricUnit::directions` | `directions() -> list[IntArray]` | `directions(): number[][]` |  |
-| `Inequality` | `class Inequality` | `interface Inequality` | Fields only. Traits: Eq, Hash. |
+| `AsymmetricUnitCondition` | `class AsymmetricUnitCondition` | `class AsymmetricUnitCondition` | A result value with a text (rule R). Traits: Display, Eq, Hash. |
+| `AsymmetricUnitCondition::inequalities` | `inequalities() -> list[Inequality]` | `inequalities(): Inequality[]` |  |
+| `Inequality` | `class Inequality` | `class Inequality` | Fields with a text form (`x ≤ 1/2`): a value class (rule R). Made of the object of its fields, as the crate's struct (decision 21): TypeScript `new Inequality({ coefficients, bound })`; Python of its fields, `Inequality(coefficients: IntArrayLike, bound: int)`. Its text, which does not give `N`, is read with the dimension (decision 2): `Inequality.parse(text, *, dimension)`, `Inequality.parse(text, dimension)`. Traits: Display, FromStr, Eq, Hash. |
 | `Inequality::coefficients` | `coefficients: IntArray` | `readonly coefficients: number[]` |  |
 | `Inequality::bound` | `bound: int` | `readonly bound: number` |  |
 | `Facet` | `class Facet` | `interface Facet` | Fields only. Traits: Eq, Hash. |
@@ -1288,7 +1291,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
    across the modules of the crate; `tolerances` is a namespace.
 2. **The dimension `N`.** One class per type of the crate, `N` the length of its data. Where the
    input does not give it (`SymOp.identity`, `CoordinateChange.identity`, the text `(12)` of
-   `Hkl`, which is (1, 2) in the plane and h = 12 on the line), an explicit argument `dimension`.
+   `Hkl`, which is (1, 2) in the plane and h = 12 on the line, the text `x ≤ 1/2` of
+   `Inequality`), an explicit argument `dimension`.
    A result whose type depends on `N` is a union in the stubs and declarations, narrowed by
    overloads where the family is known (`Setting[CrystalClass].crystal_forms()` gives
    `list[CrystalForm[CrystalFormType]]`, `CrystalForm` generic over its form type). A wrong
@@ -1583,9 +1587,9 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     registry that wasm-bindgen generates for the class releases the crate's value once the garbage
     collector has taken the object; the map of an `AffineGroup` shares its group in the module.
 21. **Values of fields and values of text** (TypeScript). A struct of the crate whose fields are
-    public (`CellParameters`, `PlaneCellParameters`, `CellAngles`, `Coordinates`) is made by its
-    constructor from the object of its fields, named as in the crate in `camelCase`, the same
-    object as its JSON form: `new CellParameters({ a, b, c, alpha, beta, gamma })`. A value has a
+    public (`CellParameters`, `PlaneCellParameters`, `CellAngles`, `Coordinates`, `Inequality`) is
+    made by its constructor from the object of its fields, named as in the crate in `camelCase`, the
+    same object as its JSON form: `new CellParameters({ a, b, c, alpha, beta, gamma })`. A value has a
     JSON form that reads back as the value (decision 16), so that a field that JSON cannot hold, a
     number that is not finite, is refused where the value is made, a `RangeError` with the
     binding's text. A value that the crate makes from its text only, without a constructor of its
@@ -1594,7 +1598,7 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
 22. **Results the crate makes only itself** (TypeScript). A result of the crate without a
     constructor of its parts (`SymbolPosition`, `DirectionElements`, `SiteSymmetry`, `OrbitEntry`,
     `Identified`, `AffineIdentified`, `CartesianIdentified`, `CrystalForm`, `WyckoffPosition`,
-    `MagneticWyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`, `FamilyGroupMap`, `TensorForm`,
+    `MagneticWyckoffPosition`, `WyckoffDistance`, `AsymmetricUnit`, `AsymmetricUnitCondition`, `FamilyGroupMap`, `TensorForm`,
     `ComponentClass`), and a struct of public fields of which the package makes no value of a caller
     (`AffineOperationDescription`, `SymmetryElement`), holds the data the crate gave it. Its
     `equals` compares them field by field, each as its own type compares (a number, a string, a
@@ -1624,7 +1628,8 @@ What holds where the rules of `GUIDE.md` §5 leave a choice; the rows above foll
     or an element that its kind does not have (a glide vector of a rotation, an inversion point of a
     mirror, a location of a translation) and the absence of one that it has (the intrinsic
     translation of a glide, the axis of a mirror), an index of a facet or an edge of no inequality
-    or vertex, edges of an asymmetric unit not of the plane, an orientation of a
+    or vertex, conditions of an asymmetric unit of other inequalities than its own, edges of one not
+    of the plane, an orientation of a
     `CartesianIdentified` that is no square matrix of finite numbers of the dimension of the family,
     and Cartesian operations in the site-symmetry group of a site that is no Cartesian direction, a
     point in floating point; another number of moments of a magnetic Wyckoff position than of its

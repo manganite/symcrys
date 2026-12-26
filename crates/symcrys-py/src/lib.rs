@@ -58,7 +58,9 @@ mod _native {
         AffineOperationDescription, DirectionElements, OperationDescription, SymbolPosition,
     };
     #[pymodule_export]
-    use crate::elements::{AsymmetricUnit, Facet, Inequality, SymmetryElement};
+    use crate::elements::{
+        AsymmetricUnit, AsymmetricUnitCondition, Facet, Inequality, SymmetryElement,
+    };
     #[pymodule_export]
     use crate::errors::defect_text;
     #[pymodule_export]

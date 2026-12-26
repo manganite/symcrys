@@ -81,6 +81,7 @@ macro_rules! read_dimensional {
         }
     };
 }
+pub(crate) use read_dimensional;
 
 /// The dimension that a caller passes as the keyword `dimension` of `operation` with a text: 1, 2
 /// or 3; a text without it is a `TypeError`, as an argument missing.

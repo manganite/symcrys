@@ -42,6 +42,7 @@ from symcrys import (
     AffineOperationDescription,
     AffineOperationKind,
     AsymmetricUnit,
+    AsymmetricUnitCondition,
     CoordinateChange,
     Coordinates,
     Facet,
@@ -607,6 +608,17 @@ def test_the_asymmetric_units_are_those_of_print() -> None:
             n = len(g.positions[0].coordinates[0].split(","))
             found = [(list(i.coefficients), i.bound) for i in unit.inequalities()]
             assert found == inequalities(g.fields["Asymmetric unit"], n), g.symbol
+            # The text is the printed one, that of each condition its part; Litvin prints the unit
+            # of the line group p1 in the coordinate z.
+            text = g.fields["Asymmetric unit"]
+            if key_type is LineGroup:
+                text = text.split(" (")[0].replace("z", "x")
+            assert str(unit).replace("≤", "<=") == text, g.symbol
+            conditions = unit.conditions()
+            assert [str(c).replace("≤", "<=") for c in conditions] == text.split("; "), g.symbol
+            assert [e for c in conditions for e in c.inequalities()] == unit.inequalities()
+            for e in unit.inequalities():
+                assert Inequality.parse(str(e), dimension=n) == e
             if "Vertices" in g.fields:
                 assert [list(v) for v in unit.vertices()] == [
                     [Fraction(c) for c in v.split(",")] for v in g.fields["Vertices"].split("; ")
@@ -720,6 +732,39 @@ def test_coordinates_are_read_and_written_as_print_writes_them() -> None:
 # The results and the refusals.
 
 
+def test_an_inequality_is_made_read_written_and_refused() -> None:
+    e = Inequality([2, -1], 1)
+    assert str(e) == "x ≤ (1 + y)/2" and repr(e) == "Inequality([2, -1], 1)"
+    for text in ("x <= (1+y)/2", "2x - y ≤ 1", "4x ≤ 2 + 2y"):
+        assert Inequality.parse(text, dimension=2) == e
+    assert e != Inequality([4, -2], 2) and e != Inequality([2, -1, 0], 1)
+    assert pickle.loads(pickle.dumps(e)) == copy.deepcopy(e) == e and hash(copy.copy(e)) == hash(e)
+    refusals: list[tuple[str, type[Exception]]] = [
+        ("0 ≤ x ≤ 1/2", symcrys.ParseError),
+        ("y ≤ min(1 - x, x)", symcrys.ParseError),
+        ("x ≥ 0", symcrys.ParseError),
+        ("x ≤ x", symcrys.InvalidInputError),
+        ("x ≤ 1/0", symcrys.DivisionByZeroError),
+        (f"x ≤ {2**63}", symcrys.OverflowError),
+    ]
+    for text, error in refusals:
+        with pytest.raises(error, match=r"^Inequality\.parse: "):
+            Inequality.parse(text, dimension=2)
+    # A text of another dimension is refused with the dimension in which it is read.
+    with pytest.raises(symcrys.ParseError, match="z is no letter of dimension 2.*3 as the dimension"):
+        Inequality.parse("z ≤ 1", dimension=2)
+    with pytest.raises(ValueError, match=r"^Inequality\.parse: "):
+        Inequality.parse("x ≤ 1", dimension=4)
+    with pytest.raises(TypeError):
+        Inequality.parse("x ≤ 1")  # type: ignore[call-arg]
+    with pytest.raises(ValueError, match=r"^Inequality: "):
+        Inequality([], 0)
+    with pytest.raises(TypeError, match=r"^Inequality: "):
+        Inequality([0.5], 0)  # type: ignore[list-item]
+    with pytest.raises(symcrys.OverflowError, match=r"^Inequality: "):
+        Inequality([1], 2**63)
+
+
 def test_the_results_are_values() -> None:
     s = PlaneGroup.P4gm.standard_setting()
     results: list[Any] = [
@@ -729,7 +774,7 @@ def test_the_results_are_values() -> None:
         s.wyckoff_distances([Fraction(1, 4), Fraction(1, 2)])[1],
         s.symmetry_elements()[0],
         s.asymmetric_unit(),
-        s.asymmetric_unit().inequalities()[0],
+        s.asymmetric_unit().conditions()[0],
         s.asymmetric_unit().facets()[0],
         s.site_symmetry([Fraction(1, 2), 0]),
         s.orbit([0.5, 0.0])[0],
@@ -742,7 +787,7 @@ def test_the_results_are_values() -> None:
     assert isinstance(results[0], AffineOperationDescription)
     assert isinstance(results[1], WyckoffPosition) and isinstance(results[2], WyckoffDistance)
     assert isinstance(results[4], SymmetryElement) and isinstance(results[5], AsymmetricUnit)
-    assert isinstance(results[6], Inequality) and isinstance(results[7], Facet)
+    assert isinstance(results[6], AsymmetricUnitCondition) and isinstance(results[7], Facet)
     # Hashable where the crate's type is.
     for hashable in (results[0], results[4], results[6], results[7]):
         assert hash(hashable) == hash(copy.copy(hashable))

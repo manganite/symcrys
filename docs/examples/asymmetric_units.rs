@@ -1,5 +1,5 @@
-//! The asymmetric units of two plane groups and of a frieze group: the inequalities
-//! (m,n)·(x,y) ≤ c that bound each, and the vertices and unbounded directions of the region.
+//! The asymmetric units of two plane groups and of a frieze group: the conditions of each with
+//! their inequalities (m,n)·(x,y) ≤ c, and the vertices and unbounded directions of the region.
 
 use symcrys::frieze_groups::FriezeGroup;
 use symcrys::plane_groups::PlaneGroup;
@@ -11,11 +11,18 @@ fn point(x: &Vector<Rational, 2>) -> String {
     coordinates.join(",")
 }
 
-/// The inequalities, the vertices and, for an unbounded unit, the directions.
+/// The conditions with their inequalities, the vertices and, for an unbounded unit, the directions.
 fn show(unit: &AsymmetricUnit<2>) {
-    for inequality in unit.inequalities() {
-        let [a, b] = inequality.coefficients;
-        println!("  ({a},{b})·(x,y) <= {}", inequality.bound);
+    for condition in unit.conditions() {
+        let inequalities: Vec<String> = condition
+            .inequalities()
+            .iter()
+            .map(|e| {
+                let [a, b] = e.coefficients;
+                format!("({a},{b})·(x,y) ≤ {}", e.bound)
+            })
+            .collect();
+        println!("  {condition}: {}", inequalities.join(", "));
     }
     let vertices: Vec<String> = unit.vertices().iter().map(point).collect();
     println!("  vertices {}", vertices.join("; "));

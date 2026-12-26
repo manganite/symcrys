@@ -67,13 +67,13 @@
 //! self-describing formats (JSON, CBOR, `MessagePack` and the like):
 //!
 //! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`],
-//!   [`SymbolicIndices`], [`OperationDescription`], the names of lattices, settings, axial systems,
-//!   crystal systems, crystal families, lattice systems, the kinds of operations and of symmetry
-//!   elements, the senses of rotation, the cells of the lattices tP, tI, hP, cI and cF and the
-//!   triple hexagonal cells, cell parameters, crystal form types, tensor kinds and properties are
-//!   written in their text form, as `Display` writes it, and read as `FromStr` reads it. A value
-//!   whose text form would be read back as another value (a description with public fields that no
-//!   symbol writes) is refused when it is written.
+//!   [`Inequality`], [`SymbolicIndices`], [`OperationDescription`], the names of lattices,
+//!   settings, axial systems, crystal systems, crystal families, lattice systems, the kinds of
+//!   operations and of symmetry elements, the senses of rotation, the cells of the lattices tP, tI,
+//!   hP, cI and cF and the triple hexagonal cells, cell parameters, crystal form types, tensor
+//!   kinds and properties are written in their text form, as `Display` writes it, and read as
+//!   `FromStr` reads it. A value whose text form would be read back as another value (a description
+//!   with public fields that no symbol writes) is refused when it is written.
 //! - A [`Setting`] is `{"key": …, "setting": n}`, its number counted from 1; a tensor rank is its
 //!   number; a tolerance is its value; a matrix is the list of its rows, a vector the list of its
 //!   components, an array of a length `N` a list of exactly `N`. The variants of other enums are
@@ -140,11 +140,11 @@ pub use catalogue::{
 };
 
 pub use analysis::{
-    AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit, CrystalForm,
-    Direction, DirectionElements, Facet, Identified, Inequality, MagneticWyckoffPosition,
-    OperationDescription, OperationKind, OrbitEntry, Point, Sense, Site, SiteSymmetry,
-    SymbolPosition, SymmetryElement, SymmetryElementKind, WyckoffDistance, WyckoffDistanceOptions,
-    WyckoffPosition,
+    AffineIdentified, AffineOperationDescription, AffineOperationKind, AsymmetricUnit,
+    AsymmetricUnitCondition, CrystalForm, Direction, DirectionElements, Facet, Identified,
+    Inequality, MagneticWyckoffPosition, OperationDescription, OperationKind, OrbitEntry, Point,
+    Sense, Site, SiteSymmetry, SymbolPosition, SymmetryElement, SymmetryElementKind,
+    WyckoffDistance, WyckoffDistanceOptions, WyckoffPosition,
 };
 
 pub use basis::indices::{Hkil, SymbolicIndex, SymbolicIndices, Uvtw};

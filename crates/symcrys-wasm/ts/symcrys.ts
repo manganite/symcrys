@@ -42,8 +42,8 @@ export {
   Sense,
   SymbolPosition,
 } from './descriptions.js';
-export { AsymmetricUnit, SymmetryElement, SymmetryElementKind } from './elements.js';
-export type { Facet, Inequality } from './elements.js';
+export { AsymmetricUnit, AsymmetricUnitCondition, Inequality, SymmetryElement, SymmetryElementKind } from './elements.js';
+export type { Facet } from './elements.js';
 export { CrystalForm } from './forms.js';
 export { AffineGroup, AffineIdentified, PointGroupMap } from './groups.js';
 export { Hkil, Hkl, SymbolicDirection, SymbolicIndex, SymbolicIndices, Uvtw, Uvw } from './indices.js';

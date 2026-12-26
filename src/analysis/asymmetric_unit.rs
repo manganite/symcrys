@@ -12,6 +12,9 @@
 //! the boundary in the plane is computed in [`boundary`].
 
 mod boundary;
+mod conditions;
+
+pub use conditions::AsymmetricUnitCondition;
 
 use crate::catalogue::{AffineGroupKey, Setting};
 use crate::math::exact::{self, BigFraction};
@@ -24,14 +27,29 @@ use std::cmp::Ordering;
 /// cell: in the plane a₁x + a₂y ≤ c.
 ///
 /// The numbers are integers without a common factor, so that x ≤ 1/2 is 2x ≤ 1. Given by
-/// [`AsymmetricUnit::inequalities`].
+/// [`AsymmetricUnit::inequalities`], or read from its text:
+///
+/// ```
+/// use symcrys::Inequality;
+///
+/// let e: Inequality<2> = "x <= (1 + y)/2".parse()?;
+/// assert_eq!((e.coefficients, e.bound), ([2, -1], 1));
+/// assert_eq!(e.to_string(), "x ≤ (1 + y)/2");
+/// # Ok::<(), symcrys::Error>(())
+/// ```
+///
+/// `N` is 1, 2 or 3; reading and writing an inequality of another dimension is refused at compile
+/// time:
+///
+/// ```compile_fail,E0080
+/// use symcrys::Inequality;
+///
+/// let four: Inequality<4> = "x ≤ 1".parse().unwrap();
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 #[must_use]
 pub struct Inequality<const N: usize> {
     /// The factors a of the coordinates x, y, z, as many as the dimension.
-    #[cfg_attr(feature = "serde", serde(with = "crate::serde::array"))]
     pub coefficients: [i64; N],
     /// The bound c.
     pub bound: i64,
@@ -60,7 +78,8 @@ pub struct Facet {
 /// It is given by its inequalities and by the region they bound: its vertices, its sides (facets)
 /// and the directions in which it extends to infinity, all exact, in the coordinates of the
 /// conventional cell. Another region would serve as well; this is the one printed for the group.
-/// Given by [`Setting::asymmetric_unit`].
+/// Its text is the printed one, `0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; x ≤ y`, and
+/// [`conditions`](Self::conditions) gives its parts. Given by [`Setting::asymmetric_unit`].
 ///
 /// # Printed source
 ///
@@ -85,7 +104,7 @@ impl<const N: usize> AsymmetricUnit<N> {
     /// 2x ≤ 1.
     ///
     /// They are those printed for the group, also where one touches no side, such as x ≤ 2/3 of
-    /// `p3`.
+    /// `p3`. [`conditions`](Self::conditions) joins them as print does.
     #[must_use]
     pub fn inequalities(&self) -> &[Inequality<N>] {
         &self.inequalities

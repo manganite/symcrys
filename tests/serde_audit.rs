@@ -20,7 +20,7 @@ use symcrys::plane_groups::PlaneGroup;
 use symcrys::plane_point_groups::{PlaneCrystalFormType, PlaneCrystalSystem, PlanePointGroup};
 use symcrys::{
     AffineGroup, AffineOp, CartesianGroup, CartesianOp, CatalogueKey, CoordinateChange, Hkil, Hkl,
-    IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
+    Inequality, IntrinsicSymmetry, Magnetic, MagneticTensorProperty, MagneticTensorSpec, Matrix,
     OrthogonalMatrix, PointOp, Rational, SymbolicDirection, SymbolicIndex, SymbolicIndices, Tensor,
     TensorKind, TensorProperty, TensorRank, TensorSpec, Tolerance, Uvtw, Uvw, Vector,
     WyckoffDistanceOptions,
@@ -371,6 +371,24 @@ fn directions_in_letters_are_read_back_in_their_text_form() {
         "in letters (u, v, w) or all of them numbers",
         json!("[1,v,w]"),
     );
+}
+
+#[test]
+fn inequalities_are_read_back_in_their_text_form_or_refused() {
+    let read: Inequality<2> = "2y <= x + 1".parse().expect("an inequality");
+    assert_eq!(round_trip(&read), json!("y ≤ (1 + x)/2"));
+    let line: Inequality<1> = "0 <= x".parse().expect("an inequality");
+    assert_eq!(round_trip(&line), json!("0 ≤ x"));
+    // The text of 2x ≤ 2 is read as x ≤ 1, another value.
+    let common = Inequality {
+        coefficients: [2],
+        bound: 2,
+    };
+    assert!(serde_json::to_value(common).is_err());
+    refused::<Inequality<2>>("one inequality in the coordinates x, y", json!("0 ≤ x ≤ 1"));
+    let unit = PlaneGroup::P4mm.standard_setting().asymmetric_unit();
+    let written = serde_json::to_value(unit.conditions()).expect("written");
+    assert_eq!(written[0], json!({"inequalities": ["0 ≤ x", "x ≤ 1/2"]}));
 }
 
 #[test]

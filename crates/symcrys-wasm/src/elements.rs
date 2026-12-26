@@ -5,15 +5,17 @@
 //! the crate's struct again; every answer is the crate's.
 
 use symcrys::{
-    AsymmetricUnit, Coordinates, Facet, Inequality, Rational, SymmetryElement, SymmetryElementKind,
-    Uvw, Vector,
+    AsymmetricUnit, AsymmetricUnitCondition, Coordinates, Facet, Inequality, Rational,
+    SymmetryElement, SymmetryElementKind, Uvw, Vector,
 };
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::arrays::dimension_given;
-use crate::arrays::{array, by_dimension, integers_result, rationals, rationals_result, vector};
-use crate::boundary::{Refusal, count_result};
+use crate::arrays::{
+    array, by_dimension, dimension_given, dimensions_reading, integers_result, rationals,
+    rationals_result, vector,
+};
+use crate::boundary::{Refusal, count_result, remedy_of_argument, text};
 use crate::conversion::Parts;
 use crate::flat::{Encode, Flat, Input, encode_fields};
 use crate::indices::GivenCoordinates;
@@ -246,6 +248,150 @@ impl<const N: usize> Encode for Inequality<N> {
     }
 }
 
+/// The factors and the bound of an inequality as a caller or an instance passes them, written by
+/// `writeInequality` of `ts/elements.ts`.
+struct GivenInequality {
+    coefficients: Vec<i64>,
+    bound: i64,
+}
+
+impl GivenInequality {
+    /// The inequality of the input `data` of `operation`.
+    fn read(data: &[f64], operation: &'static str) -> Result<Self, Refusal> {
+        Input::read(data, operation, |r| {
+            Ok(Self {
+                coefficients: r.integers(),
+                bound: r.integer(),
+            })
+        })
+    }
+
+    /// The inequality in the dimension `N`.
+    fn inequality<const N: usize>(self, operation: &'static str) -> Result<Inequality<N>, Refusal> {
+        Ok(Inequality {
+            coefficients: array(self.coefficients, "coefficients", operation)?,
+            bound: self.bound,
+        })
+    }
+}
+
+/// `new Inequality({ coefficients, bound })` and `Inequality.fromJSON(json)`, the `operation`.
+fn inequality_made<const N: usize>(
+    given: GivenInequality,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    Flat::of(&given.inequality::<N>(operation)?, operation)
+}
+
+/// `new Inequality({ coefficients, bound })`: the inequality a·x ≤ c.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the number of the coefficients.
+#[wasm_bindgen]
+pub fn inequality_new(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] inequality: &[f64],
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "Inequality";
+    let given = GivenInequality::read(inequality, OPERATION)?;
+    Ok(by_dimension!(
+        given.coefficients.len(),
+        "coefficients",
+        OPERATION,
+        inequality_made(given, OPERATION)
+    )?)
+}
+
+/// `Inequality.fromJSON(json)`: the inequality of the fields of the JSON form.
+///
+/// # Errors
+///
+/// The refusals of the boundary for the number of the coefficients.
+#[wasm_bindgen]
+pub fn inequality_from_json(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] inequality: &[f64],
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "Inequality.fromJSON";
+    let given = GivenInequality::read(inequality, OPERATION)?;
+    Ok(by_dimension!(
+        given.coefficients.len(),
+        "coefficients",
+        OPERATION,
+        inequality_made(given, OPERATION)
+    )?)
+}
+
+/// `Inequality.parse(text, dimension)` in the dimension `N`.
+fn inequality_parsed<const N: usize>(
+    text: &str,
+    operation: &'static str,
+) -> Result<Vec<f64>, Refusal> {
+    let inequality: Inequality<N> = text.parse().map_err(Refusal::of(operation))?;
+    Flat::of(&inequality, operation)
+}
+
+/// `Inequality.parse(text, dimension)`: the inequality the crate reads.
+///
+/// # Errors
+///
+/// The refusals of the boundary and of the crate's `FromStr`, with the dimensions in which the
+/// crate reads the text where it reads it in others.
+#[wasm_bindgen]
+pub fn inequality_parse(
+    #[wasm_bindgen(unchecked_param_type = "string")] input: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "number")] dimension: &JsValue,
+) -> Result<Vec<f64>, JsValue> {
+    const OPERATION: &str = "Inequality.parse";
+    let input = text(input, "the text", OPERATION)?;
+    let n = dimension_given(dimension, OPERATION)?;
+    Ok(by_dimension!(
+        n,
+        "the dimension",
+        OPERATION,
+        inequality_parsed(&input, OPERATION)
+    )
+    .map_err(|refusal| {
+        refusal.remedied(|| {
+            remedy_of_argument("the dimension", &dimensions_reading!(n, Inequality, &input))
+        })
+    })?)
+}
+
+/// `toString()` of `Inequality` in the dimension `N`.
+fn inequality_written<const N: usize>(
+    given: GivenInequality,
+    operation: &'static str,
+) -> Result<String, Refusal> {
+    Ok(given.inequality::<N>(operation)?.to_string())
+}
+
+/// `toString()` of `Inequality`: the crate's text.
+///
+/// # Errors
+///
+/// The refusals of the boundary for an instance that is none.
+#[wasm_bindgen]
+pub fn inequality_to_string(
+    #[wasm_bindgen(unchecked_param_type = "Float64Array")] inequality: &[f64],
+) -> Result<String, JsValue> {
+    const OPERATION: &str = "Inequality.toString";
+    let given = GivenInequality::read(inequality, OPERATION)?;
+    Ok(by_dimension!(
+        given.coefficients.len(),
+        "coefficients",
+        OPERATION,
+        inequality_written(given, OPERATION)
+    )?)
+}
+
+/// A condition of an asymmetric unit as a result: its text and its inequalities.
+impl<const N: usize> Encode for AsymmetricUnitCondition<N> {
+    fn encode(&self, out: &mut Flat) {
+        self.to_string().encode(out);
+        self.inequalities().encode(out);
+    }
+}
+
 /// A facet of an asymmetric unit as a result: its inequality and its vertices.
 impl Encode for Facet {
     fn encode(&self, out: &mut Flat) {
@@ -254,17 +400,19 @@ impl Encode for Facet {
     }
 }
 
-/// An asymmetric unit as a result: its inequalities, vertices, facets and directions, and its
-/// edges, of the plane only.
+/// An asymmetric unit as a result: its text, its inequalities, vertices, facets, directions and
+/// conditions, and its edges, of the plane only.
 impl<const N: usize> Encode for AsymmetricUnit<N>
 where
     AsymmetricUnit<N>: Edges,
 {
     fn encode(&self, out: &mut Flat) {
+        self.to_string().encode(out);
         self.inequalities().encode(out);
         self.vertices().encode(out);
         self.facets().encode(out);
         self.directions().encode(out);
+        self.conditions().encode(out);
         self.edges_of().encode(out);
     }
 }

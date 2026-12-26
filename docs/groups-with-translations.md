@@ -344,14 +344,16 @@ point, which also takes the option `latticeBasis` and, with it, `tolerance`.
 
 ## Asymmetric units
 
-The asymmetric unit of a group with translations is the tabulated one, given by its inequalities,
-(m,n)·(x,y) ≤ c in the plane and m·x ≤ c on the line, with integers m, n and c; the region they
-bound is computed from them: its vertices, its facets and, where it is unbounded, its directions. A
-double inequality is two of them, so that 0 ≤ x ≤ 1/2 is (−1,0)·(x,y) ≤ 0 and (2,0)·(x,y) ≤ 1 in the
-plane. A point group has no asymmetric unit. The example prints the units of the plane groups `p4gm`
-and `p6mm` (ITA 2016, pp. 187, 192) and of the frieze group `p11m` (ITC Vol. E, p. 35), the last
-unbounded along b. The order of the inequalities and of the vertices, and the vertices of an
-unbounded unit are stated in the complete conventions, ["Asymmetric
+The asymmetric unit of a group with translations is the tabulated one. Its text is that of the
+tables, `0 ≤ x ≤ 1/2; 0 ≤ y ≤ 1/2; y ≤ 1/2 - x` for `p4gm`, and its conditions can be asked one by
+one. To compute with it, it is given by its inequalities, (m,n)·(x,y) ≤ c in the plane and m·x ≤ c on
+the line, with integers m, n and c; the region they bound is computed from them: its vertices, its
+facets and, where it is unbounded, its directions. A double inequality is two of them, so that
+0 ≤ x ≤ 1/2 is (−1,0)·(x,y) ≤ 0 and (2,0)·(x,y) ≤ 1 in the plane. A point group has no asymmetric
+unit. The example prints the units of the plane groups `p4gm` and `p6mm` (ITA 2016, pp. 187, 192)
+and of the frieze group `p11m` (ITC Vol. E, p. 35), the last unbounded along b: each condition with
+its inequalities, then the region. The order of the inequalities and of the vertices, and the
+vertices of an unbounded unit are stated in the complete conventions, ["Asymmetric
 units"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.md#asymmetric-units).
 
 ```{example} asymmetric_units
@@ -363,8 +365,10 @@ units"](https://github.com/manganite/symcrys/blob/main/docs/process/conventions.
 ````{tab-item} Rust
 :sync: rust
 
-`asymmetric_unit()` gives a `&AsymmetricUnit<N>`: `inequalities()`, each an `Inequality<N>` with
-its `coefficients`, an `[i64; N]`, and its `bound`; `vertices()`, each a `Vector<Rational, N>`;
+`asymmetric_unit()` gives a `&AsymmetricUnit<N>`, whose text `Display` writes: `conditions()`, each
+an `AsymmetricUnitCondition<N>` with its text and its `inequalities()`; `inequalities()`, all of
+them, each an `Inequality<N>` with its `coefficients`, an `[i64; N]`, and its `bound`, which is also
+read from a text, `"x <= 1/2".parse()`; `vertices()`, each a `Vector<Rational, N>`;
 `facets()`, each a `Facet` with the index of its inequality and of its vertices; `directions()`,
 each a `Vector<i64, N>`; and in the plane `edges()`.
 ````
@@ -372,17 +376,21 @@ each a `Vector<i64, N>`; and in the plane `edges()`.
 ````{tab-item} Python
 :sync: python
 
-`asymmetric_unit()` gives an {py:class}`~symcrys.AsymmetricUnit`: `inequalities()`, each an
-{py:class}`~symcrys.Inequality` with its `coefficients`, a NumPy array of integers, and its
-`bound`; `vertices()`, NumPy arrays of `Fraction`; `facets()`; `directions()`, NumPy arrays of
-integers; and in the plane `edges()`.
+`asymmetric_unit()` gives an {py:class}`~symcrys.AsymmetricUnit`, whose text `str()` writes:
+`conditions()`, each an {py:class}`~symcrys.AsymmetricUnitCondition` with its text and its
+`inequalities()`; `inequalities()`, all of them, each an {py:class}`~symcrys.Inequality` with its
+`coefficients`, a NumPy array of integers, and its `bound`, which is also read from a text,
+`Inequality.parse("x <= 1/2", dimension=2)`; `vertices()`, NumPy arrays of `Fraction`; `facets()`;
+`directions()`, NumPy arrays of integers; and in the plane `edges()`.
 ````
 
 ````{tab-item} TypeScript
 :sync: typescript
 
-`asymmetricUnit()` gives an `AsymmetricUnit`: `inequalities()`, each with its `coefficients`, an
-array of integers, and its `bound`; `vertices()`, arrays of `Rational`; `facets()`;
+`asymmetricUnit()` gives an `AsymmetricUnit`, whose text `toString()` writes: `conditions()`, each an
+`AsymmetricUnitCondition` with its text and its `inequalities()`; `inequalities()`, all of them,
+each an `Inequality` with its `coefficients`, an array of integers, and its `bound`, which is also
+read from a text, `Inequality.parse('x <= 1/2', 2)`; `vertices()`, arrays of `Rational`; `facets()`;
 `directions()`, arrays of integers; and in the plane `edges()`.
 ````
 `````
