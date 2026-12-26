@@ -560,8 +560,8 @@ export class Inequality {
   /**
    * Reads one inequality of the dimension, 1, 2 or 3, as {@link Inequality.toString} writes it,
    * `x ≤ 1/2`, with `<=` for `≤` as well and solved for any coordinate or for none, `x - y <= 0`.
-   * White space may stand about the signs and the parentheses or be left out, but does not stand
-   * within a term.
+   * White space may be left out, and may stand anywhere but within a number and between a number and
+   * its letter.
    *
    * Each side is a sum of terms in the coordinates and a constant, with integers or fractions
    * (`1/2 - x`, `x/2`), or such a sum in parentheses with a number before them or a divisor after

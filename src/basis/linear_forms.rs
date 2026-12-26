@@ -1113,7 +1113,7 @@ fn divisors_before_letters(text: &str) -> Result<String, FormRefusal> {
                     fraction: true,
                 });
             }
-            if !out.ends_with(|c: char| c.is_ascii_digit()) {
+            if !out.ends_with(|c: char| c.is_ascii_digit() || c == '.') {
                 out.push('1');
             }
             out.push('/');

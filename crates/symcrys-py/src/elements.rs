@@ -439,8 +439,8 @@ impl Inequality {
     /// text : str
     ///     The text: on each side a sum of terms in the coordinates and a constant, with integers or
     ///     fractions (``1/2 - x``, ``x/2``), or such a sum in parentheses with a number before them
-    ///     or a divisor after them (``(1 + x)/2``). White space may stand about the signs and the
-    ///     parentheses or be left out, but does not stand within a term.
+    ///     or a divisor after them (``(1 + x)/2``). White space may be left out, and may stand
+    ///     anywhere but within a number and between a number and its letter.
     /// dimension : int
     ///     1, 2 or 3.
     ///

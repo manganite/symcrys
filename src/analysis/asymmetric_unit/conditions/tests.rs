@@ -155,6 +155,7 @@ fn other_texts_are_refused_with_what_is_wrong() {
         "x ≤ y/2/3",
         "x ≤ y/",
         "x/1.5 ≤ 1",
+        "3.x/2 ≤ 1",
         "x ≤ 1; y ≤ 1",
         "h ≤ 1",
     ] {
@@ -182,6 +183,7 @@ fn other_texts_are_refused_with_what_is_wrong() {
     assert!(message("0x/2 ≤ 1").contains("; 0x/2 has a coefficient that is zero"));
     assert!(message("x ≤ (1 + y + 1)/2").contains("; (1+y+1)/2 has two constants"));
     assert!(message("x/1.5 ≤ 1").contains("; 1.5 is a decimal"));
+    assert!(!message("3.x/2 ≤ 1").contains("decimal"));
     for text in ["0 ≤ 1", "x ≤ x + 1", "x - y ≤ x - y"] {
         let refused = text.parse::<Inequality<2>>();
         assert!(matches!(refused, Err(Error::InvalidInput { .. })), "{text}");

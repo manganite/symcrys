@@ -111,8 +111,8 @@ impl<const N: usize> FromStr for Inequality<N> {
     type Err = Error;
 
     /// Reads one inequality as [`Display`](fmt::Display) writes it, `x ≤ 1/2`, with `<=` for `≤` as
-    /// well, and solved for any coordinate or for none: `2x ≤ 1`, `x - y <= 0`. White space may
-    /// stand about the signs and the parentheses or be left out, but does not stand within a term.
+    /// well, and solved for any coordinate or for none: `2x ≤ 1`, `x - y <= 0`. White space may be
+    /// left out, and may stand anywhere but within a number and between a number and its letter.
     ///
     /// Each side is a sum of terms in the coordinates and a constant, their numbers integers or
     /// fractions (`1/2 - x`, `1/2x` or `x/2`), or such a sum in parentheses with a number before
