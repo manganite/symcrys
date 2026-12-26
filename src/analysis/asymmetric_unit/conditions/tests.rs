@@ -47,13 +47,38 @@ fn the_inequalities_of_every_unit_read_back_and_stand_in_its_conditions() {
     check_units::<LineGroup, 1>();
 }
 
-/// Litvin, _Magnetic Space Groups_ (2007), Table 3-1D, prints the units of the line groups in the
-/// coordinate z or x; on the line of the crate it is x.
+/// The conditions of a unit made of these inequalities, `[a, b, c]` for a·x + b·y ≤ c.
+fn conditions_of(rows: &[[i64; 3]]) -> Vec<String> {
+    let inequalities = rows.iter().map(|&[a, b, c]| of([a, b], c)).collect();
+    let unit: AsymmetricUnit<2> = AsymmetricUnit::new(inequalities);
+    unit.conditions().iter().map(ToString::to_string).collect()
+}
+
+/// An upper bound joins the bound of the same coordinate before it, a lower one never: in orders
+/// that no unit of the catalogue has.
 #[test]
-fn the_units_of_the_line_groups_are_those_of_print() {
-    let text = |g: LineGroup| g.standard_setting().asymmetric_unit().to_string();
-    assert_eq!(text(LineGroup::P1), "0 ≤ x ≤ 1");
-    assert_eq!(text(LineGroup::Pm), "0 ≤ x ≤ 1/2");
+fn only_an_upper_bound_joins_the_inequality_before_it() {
+    // x ≤ 1; 0 ≤ x; 0 ≤ y; -1 ≤ y; y ≤ 1: an upper bound, then a lower one of the same coordinate,
+    // two lower ones, and an upper one that joins the second.
+    let rows = [[1, 0, 1], [-1, 0, 0], [0, -1, 0], [0, -1, 1], [0, 1, 1]];
+    assert_eq!(
+        conditions_of(&rows),
+        ["x ≤ 1", "0 ≤ x", "0 ≤ y", "-1 ≤ y ≤ 1"]
+    );
+    // Three upper bounds are one `min`; one after a double inequality begins a condition.
+    let rows = [
+        [0, 1, 1],
+        [1, 1, 1],
+        [-1, 1, 0],
+        [-1, 0, 0],
+        [1, 0, 1],
+        [2, 0, 1],
+        [0, -1, 0],
+    ];
+    assert_eq!(
+        conditions_of(&rows),
+        ["y ≤ min(1, 1 - x, x)", "0 ≤ x ≤ 1", "x ≤ 1/2", "0 ≤ y"]
+    );
 }
 
 #[test]
@@ -152,6 +177,11 @@ fn other_texts_are_refused_with_what_is_wrong() {
     assert!(message("x + x ≤ 1").contains("x stands twice in x+x"));
     assert!(message("x ≤ 0.5").contains("0.5 is a decimal"));
     assert!(message("0x ≤ 1").contains("a coefficient that is zero"));
+    // The side is quoted as it was given, without its white space.
+    assert!(message("x ≤ y/2 + y/2").contains("y stands twice in y/2+y/2,"));
+    assert!(message("0x/2 ≤ 1").contains("; 0x/2 has a coefficient that is zero"));
+    assert!(message("x ≤ (1 + y + 1)/2").contains("; (1+y+1)/2 has two constants"));
+    assert!(message("x/1.5 ≤ 1").contains("; 1.5 is a decimal"));
     for text in ["0 ≤ 1", "x ≤ x + 1", "x - y ≤ x - y"] {
         let refused = text.parse::<Inequality<2>>();
         assert!(matches!(refused, Err(Error::InvalidInput { .. })), "{text}");
@@ -182,7 +212,21 @@ fn the_largest_numbers_are_written_and_read_exactly() {
         of([3, i64::MIN], i64::MIN).to_string(),
         "x ≤ (9223372036854775808y - 9223372036854775808)/3"
     );
+    // −2⁶³ is written, but a number read has a magnitude below 2⁶³.
+    let least = of([1, 0], i64::MIN);
+    assert_eq!(least.to_string(), "x ≤ -9223372036854775808");
+    assert_eq!(
+        least.to_string().parse::<Inequality<2>>(),
+        Err(Error::Overflow {
+            operation: "Inequality::from_str"
+        })
+    );
     assert_eq!(of([0, 0], 2).to_string(), "0 ≤ 2");
+    // A number beyond 2⁶³ on the way, as a coefficient and as the constant.
+    assert_eq!(
+        "1/18446744073709551616x ≤ 1/18446744073709551616".parse(),
+        Ok(of([1, 0], 1))
+    );
     assert_eq!(
         format!("{n}x ≤ {n}y + {n}").parse(),
         Ok(of([1, -1], 1)),

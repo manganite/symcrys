@@ -334,6 +334,7 @@ test('an inequality is made, read, written and refused', () => {
   for (const text of ['x <= (1+y)/2', '2x - y ≤ 1', '4x ≤ 2 + 2y']) assert.ok(Inequality.parse(text, 2).equals(e), text);
   assert.ok(Inequality.fromJSON(JSON.parse(JSON.stringify(e))).equals(e));
   assert.equal(e.equals(new Inequality({ coefficients: [4, -2], bound: 2 })), false);
+  assert.equal(e.equals(new Inequality({ coefficients: [2, -1], bound: 0 })), false);
   assert.equal(Inequality.parse('x ≤ 1', 1).equals(Inequality.parse('x ≤ 1', 2)), false);
   const kinds = [
     ['0 ≤ x ≤ 1/2', 'Parse'], ['y ≤ min(1 - x, x)', 'Parse'], ['x ≥ 0', 'Parse'], ['x ≤ x', 'InvalidInput'],
@@ -355,6 +356,21 @@ test('an inequality is made, read, written and refused', () => {
   throwsError(() => new Inequality({ coefficients: [0.5], bound: 0 }), TypeError);
   throwsError(() => new Inequality({ coefficients: [1] }), TypeError);
   throwsError(() => new AsymmetricUnitCondition(), TypeError);
+});
+
+test('a condition reads back from its JSON form and compares field by field', () => {
+  const [condition] = PlaneGroup.of('p2').standardSetting().asymmetricUnit().conditions();
+  const json = JSON.parse(JSON.stringify(condition));
+  assert.ok(AsymmetricUnitCondition.fromJSON(json).equals(condition));
+  for (const change of [{ text: '0 ≤ x' }, { inequalities: json.inequalities.slice(0, 1) }]) {
+    assert.equal(AsymmetricUnitCondition.fromJSON({ ...json, ...change }).equals(condition), false, JSON.stringify(change));
+  }
+  const mixed = [{ coefficients: [1], bound: 1 }, { coefficients: [1, 2], bound: 1 }];
+  throwsError(
+    () => AsymmetricUnitCondition.fromJSON({ text: '', inequalities: mixed }),
+    RangeError,
+    'AsymmetricUnitCondition.fromJSON: entry 1 of inequalities is not of the dimension 1 of entry 0 of inequalities',
+  );
 });
 
 test('the edges are of the plane only', () => {

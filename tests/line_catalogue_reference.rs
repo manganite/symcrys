@@ -230,6 +230,22 @@ fn printed_description(symbol: &str) -> (AffineOperationKind, Option<String>) {
     }
 }
 
+/// The asymmetric unit has the printed text; that of `p1` is printed in the coordinate z of space.
+#[test]
+fn every_line_group_has_the_text_of_the_printed_asymmetric_unit() {
+    let document = document();
+    for &group in LineGroup::ALL {
+        let printed = section(&document, group)
+            .field("Asymmetric unit")
+            .expect("the asymmetric unit");
+        let printed = printed
+            .strip_suffix(" (printed with z)")
+            .map_or_else(|| printed.to_string(), |text| text.replace('z', "x"));
+        let unit = group.standard_setting().asymmetric_unit();
+        assert_eq!(unit.to_string().replace('≤', "<="), printed, "{group}");
+    }
+}
+
 #[test]
 fn every_operation_of_a_line_group_is_described_as_its_symbol_prints_it() {
     let document = document();

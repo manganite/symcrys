@@ -66,9 +66,9 @@
 //! With the feature `serde`, the value types implement `Serialize` and `Deserialize`, in forms for
 //! self-describing formats (JSON, CBOR, `MessagePack` and the like):
 //!
-//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`], [`Inequality`],
-//!   [`SymbolicIndices`], [`OperationDescription`], the names of lattices, settings, axial systems,
-//!   crystal systems, crystal families, lattice systems, the kinds of operations and of symmetry
+//! - Keys, [`Rational`] (`"1/3"`), [`Uvw`], [`Hkl`], [`Uvtw`], [`Hkil`], [`Coordinates`],
+//!   [`Inequality`], [`SymbolicIndices`], [`OperationDescription`], the names of lattices, settings,
+//!   axial systems, crystal systems, crystal families, lattice systems, the kinds of operations and of symmetry
 //!   elements, the senses of rotation, the cells of the lattices tP, tI, hP, cI and cF and the
 //!   triple hexagonal cells, cell parameters, crystal form types, tensor kinds and properties are
 //!   written in their text form, as `Display` writes it, and read as `FromStr` reads it. A value

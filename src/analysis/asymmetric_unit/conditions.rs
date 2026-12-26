@@ -111,8 +111,8 @@ impl<const N: usize> FromStr for Inequality<N> {
     type Err = Error;
 
     /// Reads one inequality as [`Display`](fmt::Display) writes it, `x ≤ 1/2`, with `<=` for `≤` as
-    /// well, with or without the spaces, and solved for any coordinate or for none: `2x ≤ 1`,
-    /// `x - y <= 0`.
+    /// well, and solved for any coordinate or for none: `2x ≤ 1`, `x - y <= 0`. White space may
+    /// stand about the signs and the parentheses or be left out, but does not stand within a term.
     ///
     /// Each side is a sum of terms in the coordinates and a constant, their numbers integers or
     /// fractions (`1/2 - x`, `1/2x` or `x/2`), or such a sum in parentheses with a number before
@@ -125,8 +125,9 @@ impl<const N: usize> FromStr for Inequality<N> {
     /// [`Error::Parse`] for any other text, with what is wrong where a coordinate or the constant
     /// stands twice on a side, a coefficient is zero, a number is a decimal or a letter is a
     /// coordinate of another dimension; [`Error::InvalidInput`] where no coordinate remains, as in
-    /// `x ≤ x + 1`; [`Error::DivisionByZero`] for a denominator of 0; [`Error::Overflow`] for a
-    /// number that does not fit.
+    /// `x ≤ x + 1`; [`Error::DivisionByZero`] for a denominator of 0; [`Error::Overflow`] where a
+    /// number of the inequality has a magnitude of 2⁶³ or more, −2⁶³ included, which only a caller's
+    /// fields can hold.
     fn from_str(text: &str) -> Result<Self> {
         crate::error::named("Inequality::from_str", || {
             assert_small::<N>();

@@ -560,6 +560,8 @@ export class Inequality {
   /**
    * Reads one inequality of the dimension, 1, 2 or 3, as {@link Inequality.toString} writes it,
    * `x ≤ 1/2`, with `<=` for `≤` as well and solved for any coordinate or for none, `x - y <= 0`.
+   * White space may stand about the signs and the parentheses or be left out, but does not stand
+   * within a term.
    *
    * Each side is a sum of terms in the coordinates and a constant, with integers or fractions
    * (`1/2 - x`, `x/2`), or such a sum in parentheses with a number before them or a divisor after
@@ -700,7 +702,7 @@ export class AsymmetricUnitCondition {
    * Reads the JSON form that {@link AsymmetricUnitCondition.toJSON} writes, `{ text, inequalities }`.
    *
    * @throws TypeError where `json` is no object of the fields of their types; a `RangeError` for no
-   * inequalities; the errors of {@link Inequality.fromJSON}.
+   * inequalities or inequalities of different dimensions; the errors of {@link Inequality.fromJSON}.
    * @example
    * ```ts
    * import { AsymmetricUnitCondition, PlaneGroup } from 'symcrys';
@@ -718,6 +720,10 @@ export class AsymmetricUnitCondition {
         jsonParts(parts['inequalities'], 'inequalities', operation, Inequality.fromJSON),
         'inequalities',
         operation,
+      );
+      const dimension = (inequalities[0] as Inequality).coefficients.length;
+      inequalities.forEach((e, i) =>
+        jsonOfDimension(e.coefficients.length, `entry ${i} of inequalities`, dimension, 'entry 0 of inequalities', operation),
       );
       return given(AsymmetricUnitCondition, text, inequalities);
     });

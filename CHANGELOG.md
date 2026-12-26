@@ -24,7 +24,8 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 - With `serde` an `Inequality` is written in its text form, `"x ≤ 1/2"`, as the other values with a
   text form are, no longer as `{"coefficients": [2, 0], "bound": 1}`; an asymmetric unit writes its
-  inequalities so as well.
+  inequalities so as well. One that its text would not give back, with a common factor (2x ≤ 2) or
+  without a coordinate, is refused; no asymmetric unit has such.
 - npm: `Inequality` is a class, no longer an interface: its fields are as before, and a plain object
   of them is made one by `new Inequality(…)`. The JSON form of an `AsymmetricUnit` has the fields
   `text` and `conditions`; one written by an earlier version is not read.

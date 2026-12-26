@@ -439,7 +439,8 @@ impl Inequality {
     /// text : str
     ///     The text: on each side a sum of terms in the coordinates and a constant, with integers or
     ///     fractions (``1/2 - x``, ``x/2``), or such a sum in parentheses with a number before them
-    ///     or a divisor after them (``(1 + x)/2``).
+    ///     or a divisor after them (``(1 + x)/2``). White space may stand about the signs and the
+    ///     parentheses or be left out, but does not stand within a term.
     /// dimension : int
     ///     1, 2 or 3.
     ///
@@ -458,7 +459,7 @@ impl Inequality {
     /// DivisionByZeroError
     ///     For a denominator of 0.
     /// OverflowError
-    ///     For a number that does not fit.
+    ///     Where a number of the inequality has a magnitude of 2⁶³ or more.
     /// ValueError
     ///     For a dimension other than 1, 2 and 3.
     /// TypeError

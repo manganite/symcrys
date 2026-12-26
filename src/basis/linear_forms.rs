@@ -1,9 +1,9 @@
 //! Linear forms in letters, as ITA writes coordinates (`-x+y+1/2`), the images of a magnetic moment
 //! (`u-v`), directions in letters (`[u,2u,w]`), symbolic Miller indices (`2k-h`), the bounds of an
-//! asymmetric unit (`(1 + x)/2`) and the basis vectors of a change of coordinates (`a-b`, `1/3(2a+b+c)`): one writer and one reader for all of
-//! them, whose parameters are the letters, the kind of the coefficients (integers or fractions),
-//! the kind of the constant (an integer, a fraction or none) and, for the writer, the order of the
-//! terms, as print writes each.
+//! asymmetric unit (`(1 + x)/2`) and the basis vectors of a change of coordinates (`a-b`,
+//! `1/3(2a+b+c)`): one writer and one reader for all of them, whose parameters are the letters, the
+//! kind of the coefficients (integers or fractions), the kind of the constant (an integer, a
+//! fraction or none) and, for the writer, the order of the terms, as print writes each.
 //!
 //! A form is read as a sum of terms in any order: a letter with an optional coefficient before it
 //! (`x`, `-2y`; with fractions as coefficients also `1/2a`), and a constant (`1/2`, `-1`) anywhere
@@ -201,6 +201,18 @@ pub(crate) enum FormRefusal {
 }
 
 impl FormRefusal {
+    /// The refusal with `text` as the form it quotes, where the reader was given another writing of
+    /// that text.
+    fn of(mut self, text: &str) -> Self {
+        if let Self::RepeatedLetter { form, .. }
+        | Self::RepeatedConstant { form }
+        | Self::ZeroCoefficient { form } = &mut self
+        {
+            *form = text.to_string();
+        }
+        self
+    }
+
     /// The error of the refusal of `input` in `operation`: [`Error::Overflow`] for a number that
     /// does not fit, [`Error::DivisionByZero`] for a denominator of 0, otherwise [`Error::Parse`]
     /// with what the text should have been and, where the refusal says more, what is wrong with it.
@@ -298,9 +310,10 @@ pub(crate) trait Number: Clone + Default {
     fn is_zero(&self) -> bool;
 }
 
-/// The kind of the constant of a form: an integer ([`i64`]), a fraction ([`Rational`]), a
-/// component of the translation part of an operation ([`Translation`]) or none ([`NoConstant`]).
-pub(crate) trait Constant: Written + Default {
+/// The kind of the constant of a form: an integer ([`i64`]), a fraction ([`Rational`]), an exact
+/// fraction ([`BigFraction`]), a component of the translation part of an operation
+/// ([`Translation`]) or none ([`NoConstant`]).
+pub(crate) trait Constant: Default {
     /// The constant written `text`, as [`Number::read`] reads it; `None` for a kind of form
     /// without a constant.
     fn read_constant(text: &str, negative: bool, least: i64) -> Option<Result<Self, FormRefusal>>;
@@ -519,6 +532,12 @@ impl Number for BigFraction {
 
     fn is_zero(&self) -> bool {
         BigFraction::is_zero(self)
+    }
+}
+
+impl Constant for BigFraction {
+    fn read_constant(text: &str, negative: bool, least: i64) -> Option<Result<Self, FormRefusal>> {
+        Some(Number::read(text, negative, least))
     }
 }
 
@@ -1077,9 +1096,8 @@ pub(crate) fn read_vector<const N: usize>(
 }
 
 /// The text with each divisor after a letter moved into the coefficient before it, as the reader of
-/// a form has it: `x/2` as `1/2x`, `2x/3` as `2/3x`. A term whose coefficient is a fraction already
-/// (`1/2x/3`) stays as it is, which no form is.
-fn divisors_before_letters(text: &str) -> String {
+/// a form has it: `x/2` as `1/2x`, `2x/3` as `2/3x`. A decimal as a divisor is refused as one.
+fn divisors_before_letters(text: &str) -> Result<String, FormRefusal> {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(|c: char| c.is_ascii_alphabetic()) {
@@ -1087,27 +1105,32 @@ fn divisors_before_letters(text: &str) -> String {
         out.push_str(before);
         let (letter, after) = from_letter.split_at(1);
         rest = after;
-        let digits = after.strip_prefix('/').map_or(0, |divisor| {
-            divisor.bytes().take_while(u8::is_ascii_digit).count()
-        });
-        let number = out.len() - out.bytes().rev().take_while(u8::is_ascii_digit).count();
-        if digits > 0 && !out[..number].ends_with('/') {
-            if number == out.len() {
+        if let Some(divisor) = after.strip_prefix('/') {
+            let divisor = &divisor[..number_end(divisor.as_bytes(), 0)?];
+            if is_decimal(divisor) {
+                return Err(FormRefusal::Decimal {
+                    number: divisor.to_string(),
+                    fraction: true,
+                });
+            }
+            if !out.ends_with(|c: char| c.is_ascii_digit()) {
                 out.push('1');
             }
-            out.push_str(&after[..=digits]);
-            rest = &after[digits + 1..];
+            out.push('/');
+            out.push_str(divisor);
+            rest = &after[divisor.len() + 1..];
         }
         out.push_str(letter);
     }
-    out + rest
+    Ok(out + rest)
 }
 
 /// A side of an inequality written `text` in `letters`, its coefficients and its constant exact: a
-/// form as [`write_bound`] writes it, with integers or fractions as coefficients and a fraction as
-/// constant, alone or in parentheses with a factor or a divisor ([`read_multiple`]). A term may have
-/// its divisor after the letter (`x/2`). White space may stand anywhere but within a number or
-/// between a number and its letter.
+/// form as [`write_bound`] writes it, with integers or fractions as coefficients and as constant,
+/// alone or in parentheses with a factor or a divisor ([`read_multiple`]). A term may have its
+/// divisor after the letter (`x/2`). White space may stand about signs, bars and parentheses, but
+/// neither within a number nor between a number and its letter. A refusal quotes the side as given,
+/// without its white space.
 pub(crate) fn read_bound<const N: usize>(
     text: &str,
     letters: &FormLetters<N>,
@@ -1120,12 +1143,10 @@ pub(crate) fn read_bound<const N: usize>(
         }
         joined.push_str(word);
     }
-    let form = divisors_before_letters(&joined);
-    let (factor, coefficients, constant) = read_multiple::<N, Rational>(&form, letters)?;
-    Ok((
-        coefficients.map(|c| factor.mul(&c)),
-        factor.mul(&BigFraction::of(constant)),
-    ))
+    let form = divisors_before_letters(&joined)?;
+    let (factor, coefficients, constant) =
+        read_multiple::<N, BigFraction>(&form, letters).map_err(|refusal| refusal.of(&joined))?;
+    Ok((coefficients.map(|c| factor.mul(&c)), factor.mul(&constant)))
 }
 
 /// The fraction that the decimal `number` of an origin shift is written to rounding, negated where
@@ -1177,7 +1198,7 @@ mod tests {
     /// A form written by [`write_form`].
     struct WrittenForm<'a, C>(&'a [i64], C, &'a str, TermOrder);
 
-    impl<C: Constant> fmt::Display for WrittenForm<'_, C> {
+    impl<C: Written> fmt::Display for WrittenForm<'_, C> {
         fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             write_form(f, self.0, self.1, self.2, self.3)
         }
