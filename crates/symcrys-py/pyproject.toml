@@ -32,7 +32,7 @@ Changelog = "https://github.com/manganite/symcrys/blob/main/CHANGELOG.md"
 # The tools that build and check the package (`CONTRIBUTING.md`), at exact versions, and
 # `typing_extensions`, which the stubs and the type checkers read (`Self`, PEP 696), not the package.
 [dependency-groups]
-dev = ["maturin==1.16.0", "mypy==2.5.0", "pytest==9.2.0", "typing_extensions==4.16.0"]
+dev = ["maturin==1.17.0", "mypy==2.5.0", "pytest==9.2.0", "typing_extensions==4.16.0"]
 
 [tool.maturin]
 # A mixed project: the package `python/symcrys` over the native module `symcrys._native`.
