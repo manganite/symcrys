@@ -15,6 +15,8 @@ The computed results and the API are those of 0.20.0; the texts that introduce t
 - The READMEs and the start page of the documentation introduce symcrys as a library for building
   applications that work with crystallographic symmetry. The descriptions of the packages and the
   first sentence of each reference are worded to match.
+- The READMEs say that symcrys is developed with the help of Claude Code, and what its results are
+  tested against.
 
 ## [0.20.0] - 2026-12-26
 
