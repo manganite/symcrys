@@ -1,7 +1,7 @@
 {
   "name": "symcrys",
   "version": "0.20.0",
-  "description": "Crystallographic symmetry for TypeScript and JavaScript, following the International Tables: point, plane and magnetic groups, Wyckoff positions, crystal forms and property tensors",
+  "description": "Crystallographic symmetry for applications in TypeScript and JavaScript: point, plane and magnetic groups, Wyckoff positions, crystal forms and property tensors",
   "keywords": [
     "crystallography",
     "symmetry",
@@ -47,6 +47,6 @@
   "devDependencies": {
     "@types/node": "22.20.8",
     "typescript": "6.0.3",
-    "vite": "8.4.5"
+    "vite": "8.4.6"
   }
 }

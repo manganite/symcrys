@@ -2,10 +2,11 @@
 
 ![symcrys: crystallographic symmetry for Rust, Python and TypeScript](logo/banner.svg)
 
-**Crystallographic symmetry following the _International Tables for Crystallography_:** read a group
-from its symbol, and ask it for its operations, Wyckoff positions, symmetry elements, crystal forms
-and property tensors. Operations in the basis of a lattice are exact, and the results the same in
-Rust, Python and TypeScript.
+**symcrys is a library for building applications that work with crystallographic symmetry.** Give it
+the symbol of a group, and you get its operations, Wyckoff positions, symmetry elements, crystal
+forms and property tensors. The group theory is done for you, and the results come in standard
+crystallographic notation. Operations in the basis of a lattice are exact, and the results the same
+in Rust, Python and TypeScript.
 
 `````{grid} 1 1 3 3
 :gutter: 3
