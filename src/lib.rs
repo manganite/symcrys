@@ -1,5 +1,4 @@
-//! Crystallographic symmetry in one, two and three dimensions, following the _International Tables
-//! for Crystallography_.
+//! A library for crystallographic symmetry in one, two and three dimensions.
 //!
 //! A group is named by its Hermann–Mauguin symbol, read as a key of its family; a setting of it
 //! ([`Setting`]) has its operations and answers what follows from them: Wyckoff positions, site

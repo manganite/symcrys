@@ -5,9 +5,10 @@
 [![Documentation](https://img.shields.io/badge/docs-manganite.github.io%2Fsymcrys-2f7ed0)](https://manganite.github.io/symcrys/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/manganite/symcrys/blob/main/LICENSE)
 
-**Crystallographic symmetry in Python, following the _International Tables for Crystallography_:
-read a group from its symbol, and ask it for its operations, Wyckoff positions, symmetry elements,
-crystal forms and property tensors.** Matrices and vectors are NumPy arrays, exact rational numbers
+**symcrys is a library for building Python applications that work with crystallographic symmetry.**
+Give it the symbol of a group, and you get its operations, Wyckoff positions, symmetry elements,
+crystal forms and property tensors. The group theory is done for you, and the results come in
+standard crystallographic notation. Matrices and vectors are NumPy arrays, exact rational numbers
 `fractions.Fraction`, and the package ships its type annotations. It computes with the Rust crate
 [symcrys](https://crates.io/crates/symcrys).
 
@@ -26,8 +27,7 @@ crystal forms and property tensors.** Matrices and vectors are NumPy arrays, exa
   point groups, 17 plane groups and 7 frieze groups, and the 2 point groups and 2 space groups of
   one dimension, each with its settings, operations, generators and symbols.
 - **Wyckoff positions, site symmetry and orbits** of points, directions and faces: letter,
-  multiplicity, site symmetry and coordinates as the International Tables print them, and the
-  distance of a point from each position.
+  multiplicity, site symmetry and coordinates, and the distance of a point from each position.
 - **Symmetry elements** with their place in the cell: the mirror line `x+1/2,-x` and the glide lines
   of `p4gm` that its symbol does not name.
 - **Crystal forms** of the 32 classes with their names, faces and face symmetry.
