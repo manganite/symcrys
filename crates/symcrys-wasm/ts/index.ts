@@ -26,8 +26,7 @@ await init(
 initialise();
 
 /**
- * Crystallographic symmetry in one, two and three dimensions, following the International Tables
- * for Crystallography.
+ * A library for crystallographic symmetry in one, two and three dimensions.
  *
  * A group is named by its Hermann–Mauguin symbol, read as a key of its family,
  * `CrystalClass.of('m-3m')`; a setting of it ({@link Setting}) has its operations and answers what

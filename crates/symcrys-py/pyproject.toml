@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "symcrys"
-description = "Crystallographic symmetry for Python, following the International Tables: point, plane and magnetic groups, Wyckoff positions, crystal forms and property tensors"
+description = "Crystallographic symmetry for applications in Python: point, plane and magnetic groups, Wyckoff positions, crystal forms and property tensors"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "Thomas Lottermoser" }]

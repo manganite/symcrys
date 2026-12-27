@@ -1,7 +1,8 @@
 # symcrys (Rust)
 
-The crate `symcrys`, crystallographic symmetry following the International Tables, with its Python
-and npm packages of the same name. Everything else about it is in [`README.md`](README.md).
+The crate `symcrys`, a library for building applications that work with crystallographic
+symmetry, with its Python and npm packages of the same name. Everything else about it is in
+[`README.md`](README.md).
 
 This file is the source of the rules for everyone who works here, human or agent. Where another
 document disagrees on process, this one wins. The rules of symcrys, the predecessor, and of the

@@ -17,9 +17,7 @@ if TYPE_CHECKING:
     from docutils import nodes
     from sphinx.application import Sphinx
 
-DESCRIPTION = (
-    "Crystallographic symmetry for Rust, Python and TypeScript, following the International Tables."
-)
+DESCRIPTION = "A library for crystallographic symmetry in Rust, Python and TypeScript."
 
 
 def tags(title: str) -> str:
