@@ -6,6 +6,18 @@ All notable changes to the crate `symcrys` are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-27
+
+The computed results and the API are those of 0.20.0; the texts that introduce the packages change.
+
+### Changed
+
+- The READMEs and the start page of the documentation introduce symcrys as a library for building
+  applications that work with crystallographic symmetry. The descriptions of the packages and the
+  first sentence of each reference are worded to match.
+- The READMEs say that symcrys is developed with the help of Claude Code, and what its results are
+  tested against.
+
 ## [0.20.0] - 2026-12-26
 
 The computed results are those of 0.19.0; the release adds functions, among them texts as the
@@ -666,7 +678,8 @@ errors change.
     whose members are named as the crate's variants, written, read and ordered as the crate does
     where it does.
 
-[Unreleased]: https://github.com/manganite/symcrys/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/manganite/symcrys/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/manganite/symcrys/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/manganite/symcrys/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/manganite/symcrys/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/manganite/symcrys/compare/v0.18.0...v0.18.1
